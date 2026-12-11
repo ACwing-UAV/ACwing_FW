@@ -8,6 +8,7 @@ import { Icon, Mark } from "../ui/icons";
 import { Confirm, HoldButton, SlideToConfirm, useCommand } from "../ui/kit";
 import { BatteryIcon, HeadingTape, HorizonBackdrop, Hud, MiniCompass, Stick } from "../ui/flightWidgets";
 import { fmt } from "../ui/format";
+import { ValueTape } from "../ui/tape";
 
 type XY = { x: number; y: number };
 
@@ -325,12 +326,14 @@ export function CockpitScreen() {
       ) : (
         <>
           <section className="ck-left" aria-label={t("telemetry.title")}>
-            <div className="ck-card">
-              <span className="k">{t("cockpit.relAlt")}</span>
-              <span className="big">{fmt.altNum(f?.altRelM ?? 0).toFixed(1)}<small>{fmt.altUnit()}</small></span>
-              <span className="small muted">{tof != null ? `ToF ${fmt.alt(tof, 2)}` : `Baro${gps ? " + GNSS" : ""} · ToF ${t("common.outOfRange")}`}</span>
+            {/* altitude and climb on tapes (design canvas): the scale scrolls behind a fixed read-out */}
+            <div className="ck-tapes">
+              <ValueTape height={220} value={f ? fmt.altNum(f.altRelM) : null} min={0} label={t("cockpit.relAlt")} unit={fmt.altUnit()}
+                {...(fmt.altUnit() === "ft" ? { step: 1, majorEvery: 5, pxPerUnit: 14 } : { step: 0.5, majorEvery: 2, pxPerUnit: 60 })} />
+              <ValueTape height={220} value={f ? fmt.speedNum(f.vzMs) : null} signed label={t("cockpit.vSpeed")} unit={fmt.speedUnit()}
+                {...(fmt.speedUnit() === "mph" ? { step: 1, majorEvery: 2, pxPerUnit: 24 } : { step: 0.5, majorEvery: 2, pxPerUnit: 60 })} />
             </div>
-            <div className="ck-card"><span className="k">{t("cockpit.vSpeed")}</span><span className="big">{fmt.signed(fmt.speedNum(f?.vzMs ?? 0))}<small>{fmt.speedUnit()}</small></span></div>
+            <span className="small muted" style={{ padding: "0 4px" }}>{tof != null ? `ToF ${fmt.alt(tof, 2)}` : `Baro${gps ? " + GNSS" : ""} · ToF ${t("common.outOfRange")}`}</span>
             <div className="ck-card"><span className="k">{t("cockpit.gSpeed")}</span><span className="big">{fmt.speedNum(f?.groundSpeedMs ?? 0).toFixed(1)}<small>{fmt.speedUnit()}</small></span></div>
             {gps ? (
               <div className="ck-card" style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -348,7 +351,7 @@ export function CockpitScreen() {
               <div className="ck-card"><span className="k">{t("cockpit.ceiling")}</span><span className="big">{fmt.altNum(ceiling).toFixed(1)}<small>{fmt.altUnit()}</small></span><span className="small muted">{t("cockpit.indoorStatus")}</span></div>
             )}
             {s.motors && (
-              <div className="ck-card">
+              <div className="ck-card ck-motors">
                 <span className="k">{s.motors.motors.some((m) => m.rpm !== null) ? t("cockpit.motorsRpm") : t("cockpit.motorsOut")}</span>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 6 }} className="num">
                   {s.motors.motors.map((m, i) => <span key={i}>M{i + 1} · {m.rpm !== null ? `${(m.rpm / 1000).toFixed(1)}k` : `${m.outPct}%`}</span>)}

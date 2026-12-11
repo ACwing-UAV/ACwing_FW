@@ -371,3 +371,13 @@ details.acc > div { padding: 12px 0; }
 .wiz-mark { width: min(180px, 40%); height: auto; opacity: 0.35; }
 /* cockpit: attitude from a link that went silent or closed (old data) */
 .hud.stale { opacity: 0.45; filter: grayscale(1); }
+
+/* vertical tapes (altitude, climb): the scale scrolls behind a fixed read-out (ui/tape.tsx) */
+.vtape { position: relative; border-radius: 12px; background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--line); overflow: hidden; flex: none; }
+.vtape svg { position: absolute; inset: 0; }
+.vtape-now { position: absolute; left: 8px; right: 18px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--select); color: var(--select-ink); font-weight: 700; font-size: 26px; }
+.vtape-label { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 12px; color: var(--text-2); }
+.ck-tapes { display: flex; gap: 10px; }
+.ck-tapes .vtape { flex: 1; }
+/* the motors card needs a tall window: under it, the left column would reach the throttle stick (Telemetry shows them) */
+@media (max-height: 879px) { .ck-motors { display: none; } }
