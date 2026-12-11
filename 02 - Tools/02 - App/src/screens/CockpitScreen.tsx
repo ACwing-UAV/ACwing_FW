@@ -303,10 +303,18 @@ export function CockpitScreen() {
       {compact ? (
         <>
           <div className="ck-mini">
-            <div><div className="k">{gps ? t("cockpit.short.alt") : `${t("cockpit.short.alt")} · TOF`}</div><div className="v">{fmt.alt(gps ? f?.altRelM : tof ?? f?.altRelM)}</div></div>
             <div><div className="k">{t("cockpit.short.speed")}</div><div className="v">{fmt.speed(f?.groundSpeedMs)}</div></div>
             {gps ? <div><div className="k">{t("cockpit.short.home")}</div><div className="v">{fmt.dist(f?.homeDistM)}</div></div>
               : <div><div className="k">{t("cockpit.ceiling")}</div><div className="v">{fmt.alt(ceiling)}</div></div>}
+          </div>
+          {/* phone landscape: narrow altitude and climb tapes beside the side buttons (design canvas) */}
+          <div className="ck-ctape l">
+            <ValueTape width={64} height={140} value={f ? fmt.altNum(gps ? f.altRelM : tof ?? f.altRelM) : null} min={0} label={t("cockpit.short.alt")} unit={fmt.altUnit()}
+              {...(fmt.altUnit() === "ft" ? { step: 1, majorEvery: 5, pxPerUnit: 10 } : { step: 0.5, majorEvery: 2, pxPerUnit: 40 })} />
+          </div>
+          <div className="ck-ctape r">
+            <ValueTape width={64} height={140} value={f ? fmt.speedNum(f.vzMs) : null} signed label={t("cockpit.short.climb")} unit={fmt.speedUnit()}
+              {...(fmt.speedUnit() === "mph" ? { step: 1, majorEvery: 2, pxPerUnit: 16 } : { step: 0.5, majorEvery: 2, pxPerUnit: 40 })} />
           </div>
           <div className="ck-side l">
             <HoldButton ms={2000} onHold={kill} className="btn icon danger" label={`${t("cockpit.kill")}, ${t("cockpit.killHold")}`}><Icon name="power" size={22} stroke={2} /></HoldButton>
@@ -362,28 +370,10 @@ export function CockpitScreen() {
 
           <section className="ck-right" aria-label={t("cockpit.flight")}>
             <div className="ck-card">
-              <span className="k">{t("cockpit.flightMode")}</span>
-              <div className="ck-modes">
-                {modes.map(({ m, dis }) => (
-                  <button key={m} aria-pressed={f?.mode === m} disabled={dis} onClick={() => setMode(m)} title={dis && m === FlightMode.POS_HOLD ? t("cockpit.noPosHold") : undefined}>{t(`modes.${m}`)}</button>
-                ))}
-              </div>
-            </div>
-            <div className="ck-card">
               <span className="k">{t("cockpit.flight")}</span>
-              {armControl}
               {actions}
             </div>
-            <HoldButton ms={2000} onHold={kill} className="btn danger big" label={`${t("cockpit.kill")}, ${t("cockpit.killHold")}`}>
-              <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
-                <span className="display">{t("cockpit.kill")}</span>
-                <span className="small" style={{ fontWeight: 500 }}>{t("cockpit.killHold")}</span>
-              </span>
-            </HoldButton>
-          </section>
-
-          <div className="ck-bottom">
-            <div className="grid" style={{ gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 8 }}>
+            <div className="grid ck-batt" style={{ gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 8 }}>
               <div className="kpi" style={{ padding: "8px 10px" }}><span className="k">{t("cockpit.avgCell")}</span><span className="num" style={{ fontSize: 16, fontWeight: 600 }}>{p ? `${p.cellV.toFixed(2)} V` : "–"}</span></div>
               <div className="kpi" style={{ padding: "8px 10px" }}><span className="k">{t("cockpit.used")}</span><span className="num" style={{ fontSize: 16, fontWeight: 600 }}>{p ? `${p.usedMah} mAh` : "–"}</span></div>
               <div className="kpi" style={{ padding: "8px 10px" }}><span className="k">{t("cockpit.remaining")}</span>{needCapacity
@@ -391,11 +381,29 @@ export function CockpitScreen() {
                 : <span className="num" style={{ fontSize: 16, fontWeight: 600 }}>{p?.remainS != null ? `≈ ${Math.round(p.remainS / 60)} min` : "–"}</span>}</div>
               <div className="kpi" style={{ padding: "8px 10px" }}><span className="k">{gps ? t("cockpit.wind") : "ToF"}</span><span className="num" style={{ fontSize: 16, fontWeight: 600 }}>{gps ? fmt.speed(s.nav?.windMs) : fmt.alt(tof, 2)}</span></div>
             </div>
+          </section>
+
+          {/* control bar between the sticks (design canvas): mode, arm, stop; the status line above it */}
+          <div className="ck-bottom">
             <div className="ck-status" role="status">
               <span className="dot" style={{ background: statusDot }} />
               <span>{statusLine()}</span>
               <span style={{ flex: 1 }} />
               {p && p.warn !== BattWarn.OK && <span style={{ color: p.warn >= 2 ? "var(--crit)" : "var(--warn)" }}>{t(`events.${29 + p.warn}`)}</span>}
+            </div>
+            <div className="ck-bar">
+              <div className="ck-modes" role="group" aria-label={t("cockpit.flightMode")}>
+                {modes.map(({ m, dis }) => (
+                  <button key={m} aria-pressed={f?.mode === m} disabled={dis} onClick={() => setMode(m)} title={dis && m === FlightMode.POS_HOLD ? t("cockpit.noPosHold") : undefined}>{t(`modes.${m}`)}</button>
+                ))}
+              </div>
+              <div className="ck-arm">{armControl}</div>
+              <HoldButton ms={2000} onHold={kill} className="btn danger ck-kill" label={`${t("cockpit.kill")}, ${t("cockpit.killHold")}`}>
+                <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 0 }}>
+                  <span className="display">{t("cockpit.kill")}</span>
+                  <span className="small" style={{ fontWeight: 500 }}>{t("cockpit.killHold")}</span>
+                </span>
+              </HoldButton>
             </div>
           </div>
         </>

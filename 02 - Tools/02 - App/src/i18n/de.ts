@@ -48,7 +48,7 @@ const de: Translation = {
     background: "Hintergrund: FPV‑Video (falls vorhanden) oder Karte", ekfOk: "EKF in Ordnung", ekfBad: "Schätzer beeinträchtigt",
     compassOk: "Kompass OK", compassBad: "Kompassstörung {p} %", geofence: "Geofence {d} m", indoorStatus: "Indoor‑Modell · Position aus optischem Fluss + ToF",
     noPosHold: "POS HOLD braucht GPS oder optischen Fluss",
-    short: { alt: "Höhe", speed: "Tempo", home: "Home" },
+    short: { alt: "Höhe", climb: "Steigen", speed: "Tempo", home: "Home" },
     battLocked: "Akku leer: die Drohne landet, nur der Motor‑Stopp funktioniert",
     battEmergency: "Akku leer – Landung bis zum Sichern gesperrt. Nur MOTOR‑STOPP funktioniert.",
     battLanding: "Landung: Akku kritisch",
