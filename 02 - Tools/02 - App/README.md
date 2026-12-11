@@ -83,6 +83,27 @@ npm run cap:android    # build, sync, open Android Studio
   `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT` permissions; the app scans with
   `neverForLocation`.
 
+## Look and feel
+
+Two themes on the same layout, chosen in Settings › General (night is the default). All colours are tokens in
+`src/styles.css` (`:root` for night, `:root[data-theme="day"]` for day); a screen never writes a hex value.
+
+| Token | Role | Night | Day |
+|---|---|---|---|
+| `--accent` / `--accent-ink` | safety orange: slide to arm, alerts, progress, current step; ink on it | `#ff7a3d` / `#0d0f17` | `#e8580c` / `#12161b` |
+| `--warn` | orange as **text** (passes 4.5:1) | `#ff7a3d` | `#b23a09` |
+| `--select` / `--select-ink` | what is selected: pressed mode, switch on, primary button | `#eef0f7` / `#0d0f17` | `#12161b` / `#ffffff` |
+| `--link` | links and text buttons | `#9db8ff` | `#a33a04` |
+| `--crit` | only the motor stop and blocking errors | `#ff5c5c` | `#c42127` |
+| `--ok` | checks passed | `#7fe0a8` | `#13703f` |
+| `--hud-mark` | aircraft symbol on the horizon | orange | ink |
+
+- Every text/background pair of the tokens is at least 4.5:1 in both themes, graphics at least 3:1 (checked when the
+  tokens were set; keep it when changing one).
+- Type: Archivo for text and headings, Archivo Narrow (`--display`, `.num`) for numbers and dense values. The fonts
+  are bundled (`@fontsource`), so the app looks the same with no network.
+- Sentence case everywhere, no letter-spaced capitals; flight modes are written Acro, Angle, Alt hold, Pos hold.
+
 ## Code map
 
 ```

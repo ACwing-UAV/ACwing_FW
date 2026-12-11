@@ -355,7 +355,7 @@ export function Connection() {
           )}
           <div className="row">
             {s.link !== "idle" ? <button className="btn" onClick={() => drone.disconnect()}>{t("link.disconnect")}</button>
-              : <a className="btn" href="#/connect" style={{ borderColor: "var(--accent)", color: "var(--accent)" }}>{t("connection.pairNew")}</a>}
+              : <a className="btn" href="#/connect" style={{ borderColor: "var(--text)", color: "var(--text)" }}>{t("connection.pairNew")}</a>}
           </div>
         </section>
       </div>
@@ -445,7 +445,7 @@ export function About() {
           {!c && <Row label={t("link.notConnected")} />}
           {hw.map(([name, present, note]) => (
             <Row key={name} label={name} badge={<Dot state={present ? "ok" : "na"} />}>
-              <span className="small" style={{ color: name === t("about.gps") && present ? "var(--accent)" : "var(--muted)" }}>{present ? note ?? "OK" : note ?? t("about.absent")}</span>
+              <span className="small" style={{ color: name === t("about.gps") && present ? "var(--ok)" : "var(--muted)" }}>{present ? note ?? "OK" : note ?? t("about.absent")}</span>
             </Row>
           ))}
         </section>

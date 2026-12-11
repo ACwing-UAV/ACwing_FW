@@ -71,18 +71,18 @@ export function Hud({ rollRight, pitchUp, width = 520 }: { rollRight: number; pi
           <g key={p} strokeWidth="1.5" fill="none" opacity="0.85" strokeDasharray={p < 0 ? "6 5" : undefined}>
             <path d={`M${cx - 65} ${cy - p * ppd} h-50 v${p > 0 ? 8 : -8}`} />
             <path d={`M${cx + 65} ${cy - p * ppd} h50 v${p > 0 ? 8 : -8}`} />
-            <text x={cx - 121} y={cy + 4 - p * ppd} textAnchor="end" fontSize="12" fill="var(--hud-line)" stroke="none" fontFamily="Chakra Petch, sans-serif">{p}</text>
-            <text x={cx + 121} y={cy + 4 - p * ppd} textAnchor="start" fontSize="12" fill="var(--hud-line)" stroke="none" fontFamily="Chakra Petch, sans-serif">{p}</text>
+            <text x={cx - 121} y={cy + 4 - p * ppd} textAnchor="end" fontSize="12" fill="var(--hud-line)" stroke="none" style={{ fontFamily: "var(--display)" }}>{p}</text>
+            <text x={cx + 121} y={cy + 4 - p * ppd} textAnchor="start" fontSize="12" fill="var(--hud-line)" stroke="none" style={{ fontFamily: "var(--display)" }}>{p}</text>
           </g>
         ))}
       </g>
       </g>
       {/* aircraft symbol: wings 36 px each side of a 24 px chevron whose apex is at the centre */}
-      <path d={`M${cx - 48} ${cy} h36 l12 12 l12 -12 h36`} fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={cx} cy={cy} r="3" fill="var(--accent)" />
+      <path d={`M${cx - 48} ${cy} h36 l12 12 l12 -12 h36`} fill="none" stroke="var(--hud-mark)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={cx} cy={cy} r="3" fill="var(--hud-mark)" />
       <path d={`M${cx - sx} ${sy} A ${r} ${r} 0 0 1 ${cx + sx} ${sy}`} fill="none" stroke="var(--line-3)" strokeWidth="1.5" />
       <g transform={`rotate(${-Math.max(-HUD_ROLL_MAX, Math.min(HUD_ROLL_MAX, rollRight))} ${cx} ${cy})`}>
-        <path d={`M${cx} ${cy - r} l-7 -12 h14 z`} fill="var(--accent)" />
+        <path d={`M${cx} ${cy - r} l-7 -12 h14 z`} fill="var(--hud-mark)" />
       </g>
     </svg>
   );
@@ -101,7 +101,7 @@ export function HeadingTape({ heading, width = 520 }: { heading: number; width?:
     ticks.push(
       <g key={d}>
         <line x1={x} y1={lbl ? 22 : 26} x2={x} y2={34} stroke="var(--text-2)" strokeWidth="1.5" />
-        {lbl && <text x={x} y={16} textAnchor="middle" fontSize="13" fill="var(--text-2)" fontFamily="Chakra Petch, sans-serif">{lbl}</text>}
+        {lbl && <text x={x} y={16} textAnchor="middle" fontSize="13" fill="var(--text-2)" style={{ fontFamily: "var(--display)" }}>{lbl}</text>}
       </g>,
     );
   }
@@ -113,7 +113,7 @@ export function HeadingTape({ heading, width = 520 }: { heading: number; width?:
         {ticks}
       </g>
       <rect x="226" y="0" width="68" height="26" rx="4" fill="var(--bg)" stroke="var(--accent)" strokeWidth="1.5" />
-      <text x="260" y="19" textAnchor="middle" fontSize="16" fontWeight="700" fill="var(--text)" fontFamily="Chakra Petch, sans-serif">{String(Math.round(heading) % 360).padStart(3, "0")}°</text>
+      <text x="260" y="19" textAnchor="middle" fontSize="16" fontWeight="700" fill="var(--text)" style={{ fontFamily: "var(--display)" }}>{String(Math.round(heading) % 360).padStart(3, "0")}°</text>
       <path d="M254 34 L260 42 L266 34 Z" fill="var(--accent)" />
     </svg>
   );
@@ -182,7 +182,7 @@ export function MiniCompass({ heading, homeBearing, magBad, size = 116, labels }
         )}
       </g>
       <path d={`M${c} 46 l-9 20 l9 -5 l9 5 z`} fill="var(--text)" />
-      <text x={c} y="85" textAnchor="middle" fontSize="15" fontWeight="700" fill={magBad ? "var(--warn)" : "var(--text)"} fontFamily="Chakra Petch, sans-serif">{hdg}°</text>
+      <text x={c} y="85" textAnchor="middle" fontSize="15" fontWeight="700" fill={magBad ? "var(--warn)" : "var(--text)"} style={{ fontFamily: "var(--display)" }}>{hdg}°</text>
       {magBad && (
         <g>
           <rect x={c - 16} y="119" width="32" height="14" rx="3" fill="var(--warn)" />

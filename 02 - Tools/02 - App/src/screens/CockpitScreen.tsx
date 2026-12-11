@@ -240,7 +240,7 @@ export function CockpitScreen() {
         ) : (
           <div className="ck-stat full"><span className="k">{t("cockpit.flow")}</span><span className="v">{s.nav?.flowQ != null ? `${s.nav.flowQ}%` : "–"}</span></div>
         )}
-        {compact && <span className="num small">{gps ? `GNSS ${s.nav?.sats ?? "–"}` : `FLOW ${s.nav?.flowQ ?? "–"}%`}</span>}
+        {compact && <span className="num small">{gps ? `GNSS ${s.nav?.sats ?? "–"}` : `${t("cockpit.flow")} ${s.nav?.flowQ ?? "–"}%`}</span>}
         <div className="ck-stat"><span className="k full">{t("cockpit.flightTime")}</span><span className="v">{fmt.mmss(f?.flightTimeS ?? 0)}</span></div>
         <div className="batt">
           <BatteryIcon pct={p?.pct ?? 0} warn={p?.warn ?? 0} />
@@ -257,7 +257,7 @@ export function CockpitScreen() {
         <div className="ck-modepick" role="group" aria-label={t("cockpit.flightMode")}>
           {modes.map(({ m, dis }) => (
             <button key={m} className="btn small" aria-pressed={f?.mode === m} disabled={dis} onClick={() => setMode(m)}
-              style={f?.mode === m ? { background: "var(--accent)", color: "var(--accent-ink)", borderColor: "var(--accent)" } : undefined}>{t(`modes.${m}`)}</button>
+              style={f?.mode === m ? { background: "var(--select)", color: "var(--select-ink)", borderColor: "var(--select)" } : undefined}>{t(`modes.${m}`)}</button>
           ))}
         </div>
       )}
@@ -305,7 +305,7 @@ export function CockpitScreen() {
             <div><div className="k">{gps ? t("cockpit.short.alt") : `${t("cockpit.short.alt")} · TOF`}</div><div className="v">{fmt.alt(gps ? f?.altRelM : tof ?? f?.altRelM)}</div></div>
             <div><div className="k">{t("cockpit.short.speed")}</div><div className="v">{fmt.speed(f?.groundSpeedMs)}</div></div>
             {gps ? <div><div className="k">{t("cockpit.short.home")}</div><div className="v">{fmt.dist(f?.homeDistM)}</div></div>
-              : <div><div className="k">{t("cockpit.ceiling").toUpperCase()}</div><div className="v">{fmt.alt(ceiling)}</div></div>}
+              : <div><div className="k">{t("cockpit.ceiling")}</div><div className="v">{fmt.alt(ceiling)}</div></div>}
           </div>
           <div className="ck-side l">
             <HoldButton ms={2000} onHold={kill} className="btn icon danger" label={`${t("cockpit.kill")}, ${t("cockpit.killHold")}`}><Icon name="power" size={22} stroke={2} /></HoldButton>
@@ -373,7 +373,7 @@ export function CockpitScreen() {
             </div>
             <HoldButton ms={2000} onHold={kill} className="btn danger big" label={`${t("cockpit.kill")}, ${t("cockpit.killHold")}`}>
               <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
-                <span className="display" style={{ letterSpacing: "0.06em" }}>{t("cockpit.kill")}</span>
+                <span className="display">{t("cockpit.kill")}</span>
                 <span className="small" style={{ fontWeight: 500 }}>{t("cockpit.killHold")}</span>
               </span>
             </HoldButton>

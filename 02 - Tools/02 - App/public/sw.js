@@ -1,5 +1,5 @@
 // ACwing Pilot offline cache: network first for the page, cache first for built assets.
-const CACHE = "acwing-pilot-v1";
+const CACHE = "acwing-pilot-v2";   // v2: bundled fonts and the new theme tokens
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png"])));
   self.skipWaiting();

@@ -54,7 +54,7 @@ export function TelemetryScreen() {
     <figure className="card chart" style={{ margin: 0 }}>
       <figcaption style={{ display: "flex", justifyContent: "space-between", fontWeight: 600 }}><span>{t("telemetry.altChart")}</span><span className="small muted" style={{ fontWeight: 400 }}>{t("telemetry.last2min")}</span></figcaption>
       <Chart label={t("telemetry.altChart")} unit={fmt.altUnit()} yMin={0} yMax={altMax}
-        series={[{ values: altVals, color: "var(--accent)" }, { values: h.map((x) => x.vz), color: "var(--warn)", dashed: true, scale: [-3, 3] }]} />
+        series={[{ values: altVals, color: "var(--accent)" }, { values: h.map((x) => x.vz), color: "var(--text-2)", dashed: true, scale: [-3, 3] }]} />
       <div className="legend"><span><i style={{ background: "var(--accent)" }} />{t("telemetry.altitude")}</span><span><i className="dash" />{t("telemetry.vertical")} (±3 m/s)</span></div>
     </figure>
   );
