@@ -62,7 +62,7 @@ export function CompassWizard() {
   const visual = step === 0 ? <Mark className="wiz-mark" alt="" /> : step === 1 ? (
     <svg width="100%" style={{ maxWidth: 380 }} viewBox="0 0 270 270" role="img" aria-label={`${t("calib.compass.coverage")} ${pct}%`}>
       {segs.map((g, i) => <path key={i} d={g.d} fill={g.on ? "var(--accent)" : "var(--line)"} />)}
-      <text x="135" y="132" textAnchor="middle" fill="var(--text)" fontFamily="Chakra Petch, sans-serif" fontWeight="700" fontSize="40">{pct}%</text>
+      <text x="135" y="132" textAnchor="middle" fill="var(--text)" style={{ fontFamily: "var(--display)" }} fontWeight="700" fontSize="40">{pct}%</text>
       <text x="135" y="158" textAnchor="middle" fill="var(--muted)" fontSize="13">{t("calib.compass.coverage")}</text>
     </svg>
   ) : (
@@ -124,7 +124,7 @@ export function CompassWizard() {
           </select>
         </div>
       )}
-      <button className="btn ghost" style={{ alignSelf: "flex-start", padding: 0, color: "var(--accent)" }} onClick={() => toast(t("calib.compass.advanced"))}>{t("calib.compass.advanced")}</button>
+      <button className="btn ghost" style={{ alignSelf: "flex-start", padding: 0, color: "var(--link)" }} onClick={() => toast(t("calib.compass.advanced"))}>{t("calib.compass.advanced")}</button>
       <span className="grow" />
       <SaveRow onDiscard={restart} saveLabel={t("calib.saveToDrone")} />
     </>
@@ -152,7 +152,7 @@ export function AccelWizard() {
   const cur = d?.current ?? 0;
   const visual = step === 0 ? <Mark className="wiz-mark" alt="" /> : step === 1 ? (
     <>
-      <span className="small muted" style={{ letterSpacing: "0.08em", textTransform: "uppercase" }}>{t("calib.accel.position", { n: cur + 1 })}</span>
+      <span className="small muted">{t("calib.accel.position", { n: cur + 1 })}</span>
       <span className="display" style={{ fontSize: 28, fontWeight: 700 }}>{t(`calib.accel.pos.${cur}`)}</span>
       <DroneSide transform={POS_TF[cur]} size={240} label={t(`calib.accel.pos.${cur}`)} />
       <span className="muted">{t("calib.accel.arrowNose")}</span>
@@ -188,7 +188,7 @@ export function AccelWizard() {
             <div key={i} className={`tile${now ? " cur" : ok ? " done" : ""}`}>
               <DroneSide transform={POS_TF[i]} size={64} />
               <span>{t(`calib.accel.pos.${i}`)}</span>
-              <b style={{ color: ok ? "var(--ok)" : now ? "var(--accent)" : "var(--muted)" }}>{ok ? t("calib.accel.done") : now ? t("calib.accel.now") : t("calib.accel.todo")}</b>
+              <b style={{ color: ok ? "var(--ok)" : now ? "var(--warn)" : "var(--muted)" }}>{ok ? t("calib.accel.done") : now ? t("calib.accel.now") : t("calib.accel.todo")}</b>
             </div>
           );
         })}
@@ -308,7 +308,7 @@ export function GyroWizard() {
       <svg width="240" height="240" viewBox="0 0 200 200" role="img" aria-label={`${5 - left} / 5 s`}>
         <circle cx="100" cy="100" r="84" fill="none" stroke="var(--line)" strokeWidth="14" />
         <circle cx="100" cy="100" r="84" fill="none" stroke="var(--accent)" strokeWidth="14" strokeLinecap="round" strokeDasharray={`${527.8 * frac} 527.8`} transform="rotate(-90 100 100)" />
-        <text x="100" y="100" textAnchor="middle" fill="var(--text)" fontFamily="Chakra Petch, sans-serif" fontWeight="700" fontSize="40">{left} s</text>
+        <text x="100" y="100" textAnchor="middle" fill="var(--text)" style={{ fontFamily: "var(--display)" }} fontWeight="700" fontSize="40">{left} s</text>
         <text x="100" y="126" textAnchor="middle" fill="var(--muted)" fontSize="13">{t("calib.gyro.ofFive")}</text>
       </svg>
       <span className="small muted">{t("calib.gyro.band")}</span>
@@ -408,7 +408,7 @@ export function FlowWizard() {
           return (
             <div key={b} className={`tile${now ? " cur" : ok ? " done" : ""}`} style={{ flexDirection: "row", justifyContent: "space-between", padding: "10px 12px", fontSize: 14 }}>
               <span>{b === 1 ? t("calib.flow.roll") : t("calib.flow.pitch")}</span>
-              <b style={{ color: ok ? "var(--ok)" : now ? "var(--accent)" : "var(--muted)" }}>{ok ? t("calib.flow.done") : now ? t("calib.flow.now") : "–"}</b>
+              <b style={{ color: ok ? "var(--ok)" : now ? "var(--warn)" : "var(--muted)" }}>{ok ? t("calib.flow.done") : now ? t("calib.flow.now") : "–"}</b>
             </div>
           );
         })}
@@ -656,7 +656,7 @@ export function MotorsWizard() {
           <button className="btn" style={{ flex: 1, background: "var(--ok)", color: "#04140b", borderColor: "var(--ok)" }} onClick={() => { setOk({ ...ok, [sel]: true }); setWrong({ ...wrong, [sel]: false }); setSel((sel % n) + 1); }}>{t("calib.motors.yes")}</button>
           <button className="btn warn" style={{ flex: 1 }} onClick={() => reverse(sel)}>{t("calib.motors.reverse")}</button>
         </div>
-        <button className="btn ghost" style={{ alignSelf: "flex-start", padding: 0, color: "var(--accent)", minHeight: 30 }} onClick={() => toast(t("calib.motors.remap"))}>{t("calib.motors.remap")}</button>
+        <button className="btn ghost" style={{ alignSelf: "flex-start", padding: 0, color: "var(--link)", minHeight: 30 }} onClick={() => toast(t("calib.motors.remap"))}>{t("calib.motors.remap")}</button>
       </div>
       <span className="grow" />
       <div className="btn-row end"><button className="btn primary big" onClick={() => setFinished(true)}>{t("common.finish")}</button></div>
@@ -771,7 +771,7 @@ export function SticksWizard() {
   ) : (
     <>
       <h2>{steps[2]}</h2>
-      <button className="btn ghost" style={{ alignSelf: "flex-start", padding: 0, color: "var(--accent)" }} onClick={() => toast(t("calib.sticks.changeSwitches"))}>{t("calib.sticks.changeSwitches")}</button>
+      <button className="btn ghost" style={{ alignSelf: "flex-start", padding: 0, color: "var(--link)" }} onClick={() => toast(t("calib.sticks.changeSwitches"))}>{t("calib.sticks.changeSwitches")}</button>
       <span className="grow" />
       <SaveRow onDiscard={async () => { await drone.calAbort(); run(drone.calStart(CalType.STICKS)); }} />
     </>

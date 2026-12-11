@@ -4,6 +4,14 @@ import { Capacitor } from "@capacitor/core";
 import { App } from "./App";
 import { flightLog } from "./link/flightLog";
 import { startAlerts } from "./alerts/alerts";
+// bundled fonts (no network in the field): Archivo for text, Archivo Narrow for numbers and dense values
+import "@fontsource/archivo/400.css";
+import "@fontsource/archivo/500.css";
+import "@fontsource/archivo/600.css";
+import "@fontsource/archivo/700.css";
+import "@fontsource/archivo-narrow/500.css";
+import "@fontsource/archivo-narrow/600.css";
+import "@fontsource/archivo-narrow/700.css";
 import "./styles.css";
 
 flightLog.start();

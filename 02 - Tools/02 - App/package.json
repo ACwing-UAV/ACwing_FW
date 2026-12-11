@@ -24,6 +24,8 @@
     "@capacitor/filesystem": "^8.1.5",
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/share": "^8.0.3",
+    "@fontsource/archivo": "^5.3.1",
+    "@fontsource/archivo-narrow": "^5.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

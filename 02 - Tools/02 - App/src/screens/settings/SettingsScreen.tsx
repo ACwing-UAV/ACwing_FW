@@ -58,7 +58,7 @@ export function SettingsScreen({ section }: { section?: string }) {
             <nav aria-label={t("settings.sections")} className="card tight menu-list">
               {SECTIONS.map((x, i) => (
                 <a key={x.id} className={`row${i === 0 ? " first" : ""}`} href={`#/settings/${x.id}`}>
-                  <span style={{ color: x.id === "calibration" && calWarn ? "var(--warn)" : "var(--accent)", display: "flex" }}><Icon name={x.icon} size={22} /></span>
+                  <span style={{ color: x.id === "calibration" && calWarn ? "var(--warn)" : "var(--text-2)", display: "flex" }}><Icon name={x.icon} size={22} /></span>
                   <span className="grow"><span className="label">{t(`settings.${x.id}`)}</span>
                     <span className="hint" style={x.id === "calibration" && calWarn ? { color: "var(--warn)" } : undefined}>{summary[x.id]}</span></span>
                   <Icon name="chevron" size={16} />
