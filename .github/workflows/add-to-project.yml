@@ -9,17 +9,25 @@ name: Add to project
 on:
   issues:
     types: [opened, reopened, transferred]
-  # pull_request_target (not pull_request) so that pull requests from forks can
-  # read the secret too. Safe here: no code of the pull request is checked out.
-  pull_request_target:
+  # pull_request, not pull_request_target: since December 2026 every
+  # pull_request_target run of this workflow ends in "startup_failure" with no
+  # job (the issues runs, same action and token, still pass), while the same
+  # file worked until 2026-11-25. The pull requests of this repository come
+  # from its own branches, which read the secret on pull_request; a pull
+  # request from a fork is skipped (no secret there) and can be added by hand.
+  pull_request:
     types: [opened, reopened]
 
+# pinned to the commit of v2.0.0 (a tag can be moved; some organisations
+# require full-length SHAs and refuse to start a workflow that uses tags)
 permissions: {}
 
 jobs:
   add-to-project:
     # Dependabot runs do not get Actions secrets: skip its pull requests
-    if: github.actor != 'dependabot[bot]'
+    if: >-
+      github.actor != 'dependabot[bot]' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     # Several issues opened together start several runs at once; the Projects
     # GraphQL API then fails some of them with transient errors ("Something went
@@ -28,7 +36,7 @@ jobs:
     steps:
       - id: try1
         continue-on-error: true
-        uses: actions/add-to-project@v2.0.0
+        uses: actions/add-to-project@5afcf98fcd03f1c2f92c3c83f58ae24323cc57fd  # v2.0.0
         with:
           project-url: https://github.com/orgs/ACwing-UAV/projects/1
           github-token: ${{ secrets.ADD_TO_PROJECT_TOKEN }}
@@ -37,14 +45,14 @@ jobs:
       - id: try2
         if: steps.try1.outcome == 'failure'
         continue-on-error: true
-        uses: actions/add-to-project@v2.0.0
+        uses: actions/add-to-project@5afcf98fcd03f1c2f92c3c83f58ae24323cc57fd  # v2.0.0
         with:
           project-url: https://github.com/orgs/ACwing-UAV/projects/1
           github-token: ${{ secrets.ADD_TO_PROJECT_TOKEN }}
       - if: steps.try2.outcome == 'failure'
         run: sleep $((60 + RANDOM % 30))
       - if: steps.try2.outcome == 'failure'
-        uses: actions/add-to-project@v2.0.0
+        uses: actions/add-to-project@5afcf98fcd03f1c2f92c3c83f58ae24323cc57fd  # v2.0.0
         with:
           project-url: https://github.com/orgs/ACwing-UAV/projects/1
           github-token: ${{ secrets.ADD_TO_PROJECT_TOKEN }}
