@@ -48,7 +48,7 @@ const es: Translation = {
     background: "Fondo: vídeo FPV (si lo hay) o mapa", ekfOk: "EKF correcto", ekfBad: "Estimador degradado",
     compassOk: "brújula OK", compassBad: "interferencia de brújula {p} %", geofence: "geovalla {d} m", indoorStatus: "Modelo de interior · posición por flujo óptico + ToF",
     noPosHold: "POS HOLD necesita GPS o flujo óptico",
-    short: { alt: "Alt.", speed: "Velocidad", home: "Home" },
+    short: { alt: "Alt.", climb: "Ascenso", speed: "Velocidad", home: "Home" },
     battLocked: "Batería agotada: el dron está aterrizando, solo funciona el paro de motores",
     battEmergency: "Batería agotada – aterrizaje bloqueado hasta desarmar. Solo funciona PARO DE MOTORES.",
     battLanding: "Aterrizando: batería crítica",

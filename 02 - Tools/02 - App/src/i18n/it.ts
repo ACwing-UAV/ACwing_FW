@@ -48,7 +48,7 @@ const it: Translation = {
     background: "Sfondo: video FPV (se presente) o mappa", ekfOk: "EKF in salute", ekfBad: "Stimatore degradato",
     compassOk: "bussola OK", compassBad: "interferenza bussola {p}%", geofence: "geofence {d} m", indoorStatus: "Modello indoor · posizione da flusso ottico + ToF",
     noPosHold: "POS HOLD richiede GPS o flusso ottico",
-    short: { alt: "Quota", speed: "Velocità", home: "Home" },
+    short: { alt: "Quota", climb: "Salita", speed: "Velocità", home: "Home" },
     battLocked: "Batteria scarica: il drone sta atterrando, funziona solo lo stop motori",
     battEmergency: "Batteria scarica – atterraggio bloccato fino al disarmo. Funziona solo STOP MOTORI.",
     battLanding: "Atterraggio: batteria critica",

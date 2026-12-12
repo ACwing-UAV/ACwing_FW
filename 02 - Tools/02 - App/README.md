@@ -102,6 +102,9 @@ Two themes on the same layout, chosen in Settings › General (night is the defa
   tokens were set; keep it when changing one).
 - Type: Archivo for text and headings, Archivo Narrow (`--display`, `.num`) for numbers and dense values. The fonts
   are bundled (`@fontsource`), so the app looks the same with no network.
+- Cockpit: altitude and climb rate on vertical tapes (`ui/tape.tsx`, the scale logic `tapeTicks` is tested), the
+  heading scale on top. PC and tablet: a control bar between the sticks (flight mode, slide to arm, motor stop), the
+  automatic actions and the battery figures in the right column. Phone landscape: 64 px tapes beside the side buttons.
 - Sentence case everywhere, no letter-spaced capitals; flight modes are written Acro, Angle, Alt hold, Pos hold.
 
 ## Code map

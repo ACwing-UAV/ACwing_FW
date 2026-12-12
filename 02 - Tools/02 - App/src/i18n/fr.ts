@@ -48,7 +48,7 @@ const fr: Translation = {
     background: "Fond : vidéo FPV (si présente) ou carte", ekfOk: "EKF sain", ekfBad: "Estimateur dégradé",
     compassOk: "boussole OK", compassBad: "interférence boussole {p} %", geofence: "géobarrière {d} m", indoorStatus: "Modèle intérieur · position par flux optique + ToF",
     noPosHold: "POS HOLD nécessite le GPS ou le flux optique",
-    short: { alt: "Alt.", speed: "Vitesse", home: "Home" },
+    short: { alt: "Alt.", climb: "Montée", speed: "Vitesse", home: "Home" },
     battLocked: "Batterie vide : le drone atterrit, seul l'arrêt moteurs fonctionne",
     battEmergency: "Batterie vide – atterrissage verrouillé jusqu'au désarmement. Seul ARRÊT MOTEURS fonctionne.",
     battLanding: "Atterrissage : batterie critique",

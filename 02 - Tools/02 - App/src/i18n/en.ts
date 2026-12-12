@@ -46,7 +46,7 @@ const en = {
     background: "Background: FPV video (if fitted) or map", ekfOk: "EKF healthy", ekfBad: "Estimator degraded",
     compassOk: "compass OK", compassBad: "compass interference {p}%", geofence: "geofence {d} m", indoorStatus: "Indoor model · position from optical flow + ToF",
     noPosHold: "POS HOLD needs GPS or optical flow",
-    short: { alt: "Alt", speed: "Speed", home: "Home" },
+    short: { alt: "Alt", climb: "Climb", speed: "Speed", home: "Home" },
     battLocked: "Battery empty: the drone is landing, only motor kill works",
     battEmergency: "Battery empty – landing locked until disarm. Only MOTOR KILL works.",
     battLanding: "Landing: battery critical",
