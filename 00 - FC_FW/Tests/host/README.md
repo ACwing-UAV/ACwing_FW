@@ -25,6 +25,9 @@ with the app decoders (`02 - Tools/02 - App/src/protocol`), parse it with the
 app's `StreamParser` and `decodeFrame()` and re-encode each frame with the
 matching `encode*()`: the bytes must be identical.
 
+`dshot_test` covers the DShot outputs: frames, timer ticks, DMA words, and the arming, test, command and KILL rules
+against a model of an ESC.
+
 `power_test` covers the battery chain: estimator (`control/battery.c`),
 BattTask signals and heartbeat, battery failsafes in the flight core, the
 BATTERY calibration, CHECKS item 1, the POWER frame and the migration of the

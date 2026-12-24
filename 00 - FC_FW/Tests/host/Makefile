@@ -63,7 +63,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test
+run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test dshot_test
 	./host_test
 	./ext_test
 	./gnss_test
@@ -76,6 +76,7 @@ run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_t
 	./pos_test
 	./launch_test
 	./flip_test
+	./dshot_test
 	./hover_test
 	./rc_test
 rc_test: $(RC_SRC) $(wildcard $(APP)/drivers/rc/*.h $(APP)/control/rc_input.h)
@@ -91,6 +92,9 @@ launch_test: $(LAUNCH_SRC) $(APP)/control/launch.h plant6.h
 POS_SRC = $(APP)/control/pos_ctrl.c test_pos.c
 pos_test: $(POS_SRC) $(APP)/control/pos_ctrl.h
 	$(CC) $(CFLAGS) -I$(APP)/control $(POS_SRC) -lm -o $@
+DSHOT_SRC = $(APP)/control/dshot.c $(APP)/control/dshot_out.c test_dshot.c
+dshot_test: $(DSHOT_SRC) $(wildcard $(APP)/control/dshot*.h)
+	$(CC) $(CFLAGS) -I$(APP)/control $(DSHOT_SRC) -lm -o $@
 ctrl_test: $(CTRL_SRC) $(wildcard $(APP)/control/*.h)
 	$(CC) $(CFLAGS) -I$(APP)/control $(CTRL_SRC) -lm -o $@
 log_test: $(LOG_SRC) $(wildcard $(APP)/*/*.h)
@@ -109,5 +113,5 @@ boot_test: $(BOOT_SRC) $(BOOT)/port/acwing_flash_layout.h make_boot_images.sh
 gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/iis2mdc/*.h $(APP)/app/ext_sens.h $(APP)/app/gnss_nav.h)
 	$(CC) $(CFLAGS) $(INC) $(GNSS_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test frames.bin power_frames.bin log_sample.bin
+	rm -rf boot_img; rm -f host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test dshot_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test

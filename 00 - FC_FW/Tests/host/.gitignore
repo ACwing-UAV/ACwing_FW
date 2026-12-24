@@ -17,3 +17,4 @@ launch_test
 flip_test
 boot_test
 boot_img/
+dshot_test
