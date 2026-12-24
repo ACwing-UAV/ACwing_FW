@@ -35,8 +35,8 @@ flowchart LR
   tests 1 to 11 must pass before the first free indoor flight.
 - **Vehicle Mech B1** (hover thrust about 0.2 instead of 0.51): the vertical
   thrust constants follow the hover estimate and the altitude validity expires
-  (firmware 0.16.11, host-tested on an assumed plant,
-  [ADR 0010](../decisions/0010-hover-thrust-model.md#amendments-firmware-01611-thrust-relative-to-the-hover)).
+  (firmware 0.17.0, host-tested on an assumed plant,
+  [ADR 0010](../decisions/0010-hover-thrust-model.md#amendments-firmware-0170-thrust-relative-to-the-hover)).
   Next: set `hoverThr` for the frame, measure thrust, inertia and motor lag on
   the bench, then the rate-loop gains, the sample rates, crash detection and the
   flip.

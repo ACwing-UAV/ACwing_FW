@@ -108,7 +108,7 @@ $$
   
   The ground effect below ≈ 2 propeller diameters (11 cm) biases $t_h$ low. Skip the update when the ToF height
   is under 0.15 m.
-- **Clamp** $\hat t_h$ to 0.25 … 0.85 (0.08 … 0.85 since the [amendment of 0.16.11](#amendments-firmware-01611-thrust-relative-to-the-hover)). If it leaves 0.35 … 0.75, send a WARN event: wrong tray parameter, lost
+- **Clamp** $\hat t_h$ to 0.25 … 0.85 (0.08 … 0.85 since the [amendment of 0.17.0](#amendments-firmware-0170-thrust-relative-to-the-hover)). If it leaves 0.35 … 0.75, send a WARN event: wrong tray parameter, lost
   propeller, or a damaged motor.
 
 The cost is about 30 floating-point operations per update.
@@ -197,7 +197,7 @@ Other choices of the implementation:
 - The seed matters during the take-off: the estimate does not update while climbing faster than 0.5 m/s. A seed 21 %
   too high made the 0.6 m/s take-off climb at 0.83 m/s in the host test. The app must set `hoverThr` from the tray.
 
-## Amendments (firmware 0.16.11): thrust relative to the hover
+## Amendments (firmware 0.17.0): thrust relative to the hover
 
 The numbers of this record were chosen for 1S frames that hover at 0.5–0.7. The next frame (Mech B1, 4S, 3 inch
 brushless) hovers at about 0.2 (calculated, not measured). There the absolute limits are wrong: the estimate stops at

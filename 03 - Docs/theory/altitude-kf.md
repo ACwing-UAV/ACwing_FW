@@ -165,7 +165,7 @@ over above 4 m or over gaps.
 accelerometer, and the flight core changes to its rules without a height
 ([Manual collective](../firmware/flight-core.md#manual-collective-acro--angle)).
 `tof_valid` and `tof_ground` expire 300 ms after the last ToF sample. Before
-firmware 0.16.11 none of them expired: with a ToF that stopped at 1.7 m the
+firmware 0.17.0 none of them expired: with a ToF that stopped at 1.7 m the
 touchdown test waited for a height under 8 cm and the motors never stopped.
 
 When a source comes back, its first sample opens the covariance by the drift that
