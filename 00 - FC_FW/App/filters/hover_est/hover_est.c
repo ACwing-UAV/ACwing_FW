@@ -10,19 +10,20 @@
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
-void hover_est_init(hover_est_t *e, float seed, float sigma0)
+void hover_est_init(hover_est_t *e, float seed)
 {
     memset(e, 0, sizeof *e);
     e->th = clampf(seed, HOVER_EST_MIN, HOVER_EST_MAX);
+    const float sigma0 = HOVER_EST_SIGMA0_K * e->th;
     e->P = sigma0 * sigma0;
-    e->q = 0.012f * 0.012f;        /* sqrt(q) = 0.012 s^-1/2: a +15 g step tracked in ~2 s (test_hover.c) */
     e->r = 2.0f * 2.0f;            /* sigma_a = 2 m/s^2: vibration with the props on (tune from the logs) */
     e->gate = 9.0f;
 }
 
 void hover_est_predict(hover_est_t *e, float dt)
 {
-    if (dt > 0.0f && dt < 1.0f) e->P += e->q * dt;
+    const float sq = HOVER_EST_SQRT_Q_K * e->th;    /* a +20 % mass step tracked in ~2 s (test_hover.c) */
+    if (dt > 0.0f && dt < 1.0f) e->P += sq * sq * dt;
 }
 
 uint8_t hover_est_update(hover_est_t *e, float a_up, float t_c, float dt)

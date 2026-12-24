@@ -3,6 +3,7 @@
  * @brief Hand launch state machine (see launch.h, ADR 0011).
  */
 #include "launch.h"
+#include "hover_est.h"
 #include <math.h>
 #include <string.h>
 
@@ -107,7 +108,7 @@ static void recover_step(ln_t *l, const ln_in_t *in, ln_out_t *out)
         enter(l, LN_DONE);
         return;
     }
-    const float h = clampf(in->hover, 0.2f, 0.9f);
+    const float h = clampf(in->hover, HOVER_EST_MIN, 0.9f);
     if (in->cos_tilt < 0.5f) out->thrust = h;                         /* far from level: the attitude first */
     else if (in->vz < -0.05f) out->thrust = 1.0f;                      /* falling: all the thrust there is */
     else out->thrust = clampf(h / in->cos_tilt, 0.0f, 1.0f);

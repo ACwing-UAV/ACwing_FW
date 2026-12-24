@@ -10,16 +10,15 @@
 _Static_assert(HT_LAG_MS / HT_STEP_MS < RING, "lag ring too short");
 
 static hover_est_t s_he;
-static float       s_learned;
+static float       s_learned, s_ref;       /* s_ref: the parameter, centre of the plausible band */
 static uint8_t     s_have_learned, s_warned;
 static float       s_ring[RING];       /* vertical collective of the last steps */
 static uint8_t     s_ri;
 static uint32_t    s_last_ms;
 static uint8_t     s_have_last;
 
-static float seed_from(float param)
+static float param_or_default(float param)
 {
-    if (s_have_learned) return s_learned;
     return (param >= HOVER_EST_MIN && param <= HOVER_EST_MAX) ? param : HT_SEED_DEFAULT;
 }
 
@@ -56,7 +55,7 @@ static uint8_t model_holds(const hover_gate_t *g)
 /* the plausibility warning: once per flight, after the estimate has settled */
 static uint8_t warn_once(void)
 {
-    if (s_warned || s_he.n_upd < HT_MIN_UPDATES || !hover_est_abnormal(&s_he)) return 0u;
+    if (s_warned || s_he.n_upd < HT_MIN_UPDATES || !hover_est_abnormal(&s_he, s_ref)) return 0u;
     s_warned = 1u;
     return 1u;
 }
@@ -69,7 +68,8 @@ void hover_track_init(void)
 
 void hover_track_arm(float param_seed)
 {
-    hover_est_init(&s_he, seed_from(param_seed), 0.1f);
+    s_ref = param_or_default(param_seed);
+    hover_est_init(&s_he, s_have_learned ? s_learned : s_ref);
     memset(s_ring, 0, sizeof s_ring);
     s_ri = 0u; s_have_last = 0u; s_warned = 0u;
 }
@@ -86,7 +86,7 @@ uint8_t hover_track_step(uint32_t now, uint8_t armed, const hover_gate_t *g)
     if (!armed || !update_due(now, &dt)) return 0u;
     hover_est_predict(&s_he, dt);
     const float t_c = ring_delayed();
-    if (!model_holds(g) || t_c <= 0.02f) return 0u;
+    if (!model_holds(g) || t_c <= HT_MIN_TC_K * s_he.th) return 0u;
     (void)hover_est_update(&s_he, g->a_up, t_c, dt);
     return warn_once();
 }
