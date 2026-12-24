@@ -22,6 +22,7 @@ record replaces the old one, and the old one is marked *Superseded*.
 | [0013](0013-control-law-interface.md) | A generic control-law interface: reference in, getters and setters, swappable laws | Accepted |
 | [0014](0014-gnss-input.md) | GNSS input: u-blox M10 on the Qwiic bus, UBX only, detected but not a position source yet | Accepted |
 | [0015](0015-firmware-and-app-updates.md) | Firmware and app updates: MCUboot on the FC, the FC as gateway for the flow board, a release manifest on GitHub Pages | Accepted |
+| [0016](0016-h7-and-ble-bridge.md) | STM32H743 for the flight, STM32WB5MMG as BLE bridge: repository structure and serial link | Proposed |
 
 **New record.** Copy the template below to `NNNN-short-title.md`, add it to
 this table and to `nav` in `mkdocs.yml`.

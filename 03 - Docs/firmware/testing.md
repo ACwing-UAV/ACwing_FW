@@ -12,10 +12,12 @@ the tests that run without a board, and what each one proves.
 | Battery | same `make` (`power_test`) | 95 | estimator, BattTask signals, battery failsafes, BATTERY calibration, CHECKS item 1, POWER, flash image v1 → v2 |
 | Flight log | same `make` (`log_test`) | 63 | W25Q driver on a simulated chip, sector ring (wrap, re-mount, power loss), queues, LogTask policy, USB download protocol, BLE last-flight download through the AppTask, SET_TIME and LR_TIME |
 | USB ground link | same `make` (`link_test`) | 42 | flight commands refused over USB, ARM / TAKEOFF / MOTOR_TEST refused with a USB host (CHECKS item 12), the first link has control of the settings, ACKs to their own link, three producers on one endpoint without cut frames, calibration aborted when USB closes |
+| Link to the BLE bridge | same `make` (`bridge_test`) | 125 | both ends of the H7 ↔ WB5MMG link ([page](bridge-link.md)) on a wire that loses, corrupts and cuts frames: KILL with the queue full and no window, age limits with two clocks, frames held for 1 s, telemetry window, reset limit of the supervision |
 | Attitude IEKF, cold start | same `make` (`iekf_test`) | 32 | the production estimator pipeline (`app_est_config()`) re-initialised 30°–179° off, static and moving, with and without the tangential innovation ([Cold start](../theory/iekf-embedded.md#cold-start-and-re-initialisation)) |
 | Flow bridge | `make test` in `01 - FLOW_FW` | 22 | register map against the FC driver, I²C target protocol, PMW3901 sequences |
 | Frames vs app decoders | `frames.bin` and `power_frames.bin` from the FC host tests, decoded by the app (`src/protocol`) | every v2 frame | byte-for-byte layout of CAPS, FLIGHT, POWER, NAV, MOTORS, SYSTEM, EVENT, PARAM, CALIB (battery too), ACK, CHECKS |
 | Python tools | `pytest` in `02 - Tools/01 - Python` | 33 | parity of the Python filters and parsers with MATLAB; flight-log decoder on a log written by the firmware code (`log_test` → `flightlog_sample.bin`), download client against an emulated drone |
+| Portable sources on the Cortex-M7 | `python3 Tests/target/build_m7.py` in `00 - FC_FW` | – | `App/` without `bsp/` compiles for the STM32H743 (ADR 0016) |
 | Firmware builds | CubeIDE / `arm-none-eabi-gcc` | – | the FC firmware (include paths and defines from `.cproject`) and the Flow firmware (`make`) |
 
 The C suites build with **AddressSanitizer and UBSan**, so an out-of-bounds
