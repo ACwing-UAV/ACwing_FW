@@ -607,6 +607,21 @@ static void test_takeoff_rules(void)
     }
 }
 
+/* The arrival times and the flight core share one clock. Up to 0.16.10 the BLE stamp came
+ * from HAL_GetTick, ahead by the start-up time: silence read 0 until 'now' caught up. */
+static void test_app_link_one_clock(void)
+{
+    const uint8_t hb[2] = { PV2_OP_HEARTBEAT, 0 };
+    appl_reset();
+    appl_on_cmd_write(hb, 2, 5000u);
+    CHECK(appl_silence_ms(5300u, 0u) == 300u, "silence measured from the arrival");
+    CHECK(appl_silence_ms(4999u, 0u) == 0u, "frame arrived just after 'now' was read: no silence");
+    CHECK(appl_silence_ms(5000u - APPL_AHEAD_MAX_MS, 0u) == 0u &&
+          appl_silence_ms(4999u - APPL_AHEAD_MAX_MS, 0u) == UINT32_MAX, "stamp from another clock: link lost, not silence 0");
+    appl_on_cmd_write(hb, 2, 0xFFFFFFF0u);
+    CHECK(appl_silence_ms(0x10u, 0u) == 32u, "silence across the wrap of the tick");
+}
+
 static void test_app_link_failsafe(void)
 {
     /* in the air (takeoff to 1 m), then the app goes silent: BLE stalled or app closed */
@@ -1770,6 +1785,7 @@ int main(void)
     test_no_hover_learning_dbg();
     test_disarm_causes();
     test_takeoff_tof();
+    test_app_link_one_clock();
     test_app_link_failsafe();
     test_manual_collective();
     test_no_alt_estimate();

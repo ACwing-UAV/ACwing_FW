@@ -68,7 +68,11 @@ state: motors off first, then the ACK, the disarm and EVENT 70.
 ## App-link failsafe
 
 The silence is measured from the arrival time of the last CMD frame, which
-the BLE thread stores, against `HAL_GetTick()`. A GAP disconnection counts as
+the BLE thread stores. Stamp and flight core use the same clock, the kernel tick
+(`osKernelGetTickCount()`). Up to firmware 0.16.10 the stamp came from
+`HAL_GetTick()`, which starts earlier, at `HAL_Init()`: every app-link failsafe
+fired late by the start-up time. A stamp more than 20 ms ahead of the core now
+counts as a lost link. A GAP disconnection counts as
 at least the short silence, so it can only make the failsafe start earlier.
 
 ```mermaid
