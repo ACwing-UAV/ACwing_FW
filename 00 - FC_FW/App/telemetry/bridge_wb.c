@@ -88,6 +88,12 @@ static uint16_t send(bwb_t *b, uint8_t type, uint32_t age, const void *p, uint16
     return n;
 }
 
+/* the writer can run after the sender has read 'now': that arrival is a little newer, its age is 0 */
+static uint32_t age_of(uint32_t now, const bwb_cmd_t *c)
+{
+    return (c->t_ms - now <= BWB_AHEAD_MAX_MS) ? 0u : now - c->t_ms;
+}
+
 static uint16_t send_kill(bwb_t *b, uint32_t now, uint8_t *out, uint16_t cap)
 {
     if (!bwb_kill_pending(b)) return 0u;
@@ -101,12 +107,12 @@ static uint16_t send_kill(bwb_t *b, uint32_t now, uint8_t *out, uint16_t cap)
     memcpy(&p[2], c.b, c.len);
     b->kill_sent = gen;                                 /* before the frame can be answered */
     b->kill_ms = now;
-    return send(b, BL_T_KILL, now - c.t_ms, p, (uint16_t)(2u + c.len), out, cap);
+    return send(b, BL_T_KILL, age_of(now, &c), p, (uint16_t)(2u + c.len), out, cap);
 }
 
 static uint16_t send_app(bwb_t *b, uint32_t now, const bwb_cmd_t *c, uint8_t *out, uint16_t cap)
 {
-    const uint32_t age = now - c->t_ms;
+    const uint32_t age = age_of(now, c);
     if (age > bl_age_limit(c->b[0])) { b->stale++; return 0u; }
     return send(b, BL_T_APP, age, c->b, c->len, out, cap);
 }

@@ -461,6 +461,21 @@ static void test_age(void)
 }
 
 /* the bridge alive, the phone gone: STATUS and telemetry must not hide it */
+/* the writer interrupts the sender after it has read 'now': the arrival is a little newer, the command is fresh */
+static void test_arrival_after_now(void)
+{
+    static bwb_t w;
+    uint8_t out[BL_WIRE_MAX];
+    const uint8_t rc[11] = { PV2_OP_RC, 0 }, hb[2] = { PV2_OP_HEARTBEAT, 0 };
+    bwb_init(&w);
+    bwb_on_write(&w, rc, sizeof rc, 1001u);
+    CHECK(bwb_next(&w, 1000u, NULL, out, sizeof out) != 0u && w.stale == 0u, "RC arrived 1 ms after 'now' is sent");
+    bwb_on_write(&w, hb, sizeof hb, 0u);
+    CHECK(bwb_next(&w, 0xFFFFFFFFu, NULL, out, sizeof out) != 0u && w.stale == 0u, "the same over the wrap of the clock");
+    bwb_on_write(&w, rc, sizeof rc, 1000u + BWB_AHEAD_MAX_MS + 1u);
+    CHECK(bwb_next(&w, 1000u, NULL, out, sizeof out) == 0u && w.stale == 1u, "far in the future: another clock, dropped");
+}
+
 static void test_f1(void)
 {
     reset_all();
@@ -632,6 +647,7 @@ int main(void)
     test_priority();
     test_kill();
     test_age();
+    test_arrival_after_now();
     test_f1();
     test_hold();
     test_downlink();

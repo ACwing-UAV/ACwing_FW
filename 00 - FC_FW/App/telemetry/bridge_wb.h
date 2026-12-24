@@ -33,6 +33,7 @@
 #define BWB_KILL_REPEAT_MS  5u
 #define BWB_STATUS_MS       100u
 #define BWB_CREDIT_STEP     256u
+#define BWB_AHEAD_MAX_MS    20u      /**< an arrival this much newer than the sender's 'now' is just fresh; more = another clock */
 
 typedef struct {
     uint32_t t_ms;                   /**< arrival, bridge clock */
