@@ -27,7 +27,7 @@ STM32C011F4U6 (UFQFPN-20).
 | 9 | PA4 | PMW_NCS | output, high = deselected |
 | 10/11/12 | PA5/PA6/PA7 | SPI_SCK/MISO/MOSI | SPI1, AF0 |
 | 13 | PA8 | LED_K | output, low = LED on |
-| 16/17 | PA13/PA14 | SWDIO/SWCLK | SWD, test pads TP1/TP2 |
+| 16/17 | PA13/PA14 | SWDIO/SWCLK | SWD, test pads DIO / CLK |
 | 18/19 | PB6/PB7 | I2C_SCL/SDA | I2C1 target, AF6, open drain (pull-ups on the FC) |
 
 ## What it does
@@ -117,8 +117,8 @@ make flash           # STM32_Programmer_CLI over SWD (connect under reset)
 make test            # host tests
 ```
 
-**SWD connection** on the board's test pads: TP1 SWDIO, TP2 SWCLK, TP3 NRST,
-TP4 3.3 V, TP5 GND, from an ST-LINK (for example the one on the NUCLEO-WB55,
+**SWD connection** on the pads of the board back, named CLK, DIO, GND, RST,
+3V3 (go by the names, not by TP numbers), from an ST-LINK (for example the one on the NUCLEO-WB55,
 with its CN4 jumpers removed). The board can be powered from the Qwiic cable.
 PA14 is also BOOT0. The SWCLK pull-down keeps it low, so the chip boots from
 flash after the first programming.

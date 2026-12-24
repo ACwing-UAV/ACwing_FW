@@ -78,6 +78,7 @@ ACwing_FW/
 │   └── 02 - App/                   ACwing Pilot: flight/telemetry/settings/calibration app (web/PWA, iOS, Android)
 │       ├── src/                    React + TypeScript; protocol/ (v2 frames and commands), sim/ (reference drone)
 │       ├── HANDOVER_FW.md          drone ↔ app protocol v2: what the firmware must implement
+│       ├── HANDOVER_INDOOR.md      indoor flight over Bluetooth only: requirements for app and firmware
 │       └── README.md               run, simulator, native builds
 ├── 03 - Docs/                      documentation site sources (MkDocs Material): theory, firmware,
 │   │                               tools, guides, decisions (ADR); renders on GitHub as well

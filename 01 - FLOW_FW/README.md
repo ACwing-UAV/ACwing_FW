@@ -13,7 +13,7 @@ reading, LED codes, tests and the first-board checklist are on the
 
 ```
 make                 # build/ACwing_Flow_FW.elf / .bin / .hex (arm-none-eabi-gcc)
-make flash           # STM32_Programmer_CLI over SWD: pads TP1 SWDIO, TP2 SWCLK, TP3 NRST, TP4 3.3 V, TP5 GND
+make flash           # STM32_Programmer_CLI over SWD: pads on the board back, by name: CLK, DIO, GND, RST, 3V3
 make test            # host tests (register map vs the FC driver, I²C protocol, PMW3901)
 ```
 

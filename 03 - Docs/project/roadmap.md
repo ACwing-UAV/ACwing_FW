@@ -28,6 +28,11 @@ flowchart LR
 
 ## Firmware features
 
+- **Indoor flight over Bluetooth only** (no radio receiver): app life cycle,
+  kill path, silence timers, bridge supervision, crash detection. Requirements
+  and tests in
+  [`HANDOVER_INDOOR.md`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/02%20-%20Tools/02%20-%20App/HANDOVER_INDOOR.md):
+  tests 1 to 11 must pass before the first free indoor flight.
 - FLOW_TOF calibration: ToF offset, flow scale, axis-sign check. Then POS_HOLD
   on the flow velocity.
 - ACwing Pilot app: flight logs (BLE last flight, USB all logs, viewer,
