@@ -158,6 +158,20 @@ This is why both models use the same filter. With GNSS outdoors the baro is
 the reference. Indoors the ToF dominates near the floor, and the baro takes
 over above 4 m or over gaps.
 
+## Validity
+
+`valid` needs a good baro sample or a ToF sample used by the filter in the last
+300 ms (`ALT_FRESH_S`). After that the state is only the integral of the
+accelerometer, and the flight core changes to its rules without a height
+([Manual collective](../firmware/flight-core.md#manual-collective-acro--angle)).
+`tof_valid` and `tof_ground` expire 300 ms after the last ToF sample. Before
+firmware 0.16.11 none of them expired: with a ToF that stopped at 1.7 m the
+touchdown test waited for a height under 8 cm and the motors never stopped.
+
+When a source comes back, its first sample opens the covariance by the drift that
+an acceleration error of 0.1 m/s² gives over the gap, and `valid` returns after
+300 ms of steady samples.
+
 ## Tuning (`alt_est_default_cfg()`)
 
 | Parameter | Value | Note |
@@ -184,6 +198,7 @@ state, so there are no locks.
   0.1 m/s; the vertical speed RMS stays below 0.08 m/s;
 - re-anchoring on a 0.7 m step;
 - `tof_ground` with a short reading;
+- expiry and return of `valid`, `tof_valid` and `tof_ground` (`vert_test`);
 - $a_z$ = 0 at rest and at 30° of tilt.
 
 ## Limits and next steps

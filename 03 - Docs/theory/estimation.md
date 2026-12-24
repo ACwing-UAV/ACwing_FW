@@ -59,7 +59,7 @@ flowchart LR
 | predict $f$ | $R \leftarrow R\,\mathrm{Exp}((\omega - b_g)h)$ | $h \mathrel{+}= v\Delta t + \tfrac12 (a_z - b_a)\Delta t^2$, $v \mathrel{+}= (a_z - b_a)\Delta t$ | $t_h$ constant |
 | measurements | gravity direction (acc), field direction (mag) | $h + b_b$ (baro), $h$ − ground (ToF) | $a_{up} = g(t_c/t_h - 1)$ |
 | $H$ | $[\hat z]_\times$ of the predicted direction, in the invariant error | constant rows | $-g t_c/\hat t_h^2$ |
-| $\oplus$ | retraction $R \leftarrow R\,\mathrm{Exp}(\delta)$, $b \leftarrow b + \delta b$ | sum | sum, clamped 0.25…0.85 |
+| $\oplus$ | retraction $R \leftarrow R\,\mathrm{Exp}(\delta)$, $b \leftarrow b + \delta b$ | sum | sum, clamped 0.08…0.85 |
 | gate | NIS with adaptive inflation, stillness detector, dip check | 3σ on the ToF, re-anchor after 0.5 s | NIS > 9: reject, R × 4 for 0.5 s |
 | rate | 960 Hz predict, 240 Hz acc, ~100 Hz mag | 240 Hz predict, 50 Hz baro, 30 Hz ToF | 50 Hz |
 
