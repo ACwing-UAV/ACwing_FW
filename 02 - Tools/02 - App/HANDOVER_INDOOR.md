@@ -1,0 +1,104 @@
+# Indoor flight over Bluetooth only: handover to the app and the firmware
+
+**Author:** Andrea Cirillo (ACwing) · **Date:** 2026-12-24 · **For:** the agents that own ACwing Pilot (app) and the flight-controller firmware
+**Extends:** `HANDOVER_FW.md` of ACwing Pilot (protocol 2), sections 6, 7, 8, 11 and 16. App code read at commit d74609b.
+
+## 1. Decision and what it costs
+
+The indoor drone flies **without an ELRS receiver**. Phone, app and Bluetooth carry both the control and the kill command. A second phone as a kill switch was considered and rejected (owner, 2026-12-24).
+
+There is then no second way to stop the motors when the phone fails. The drone must therefore make itself safe, and the app must never leave without telling it. Rules for both sides:
+
+1. **The drone never needs the phone to become safe.** Every timer runs on the H7, in the control loop.
+2. **The app never disappears silently.** It sends LAND before the system suspends it.
+3. **Control is never given back by itself.** After an interruption the pilot takes it again with a deliberate action.
+
+Residual risk, accepted: with the phone dead the drone reacts after 1 s and lands. From 2 m this takes about 5 s more (0.7 m/s, then 0.3 m/s below 1 m), with the propellers turning.
+
+## 2. What the app does today
+
+| Fact in the code | Consequence |
+|---|---|
+| No wake lock, no page-visibility or app-state handling anywhere in `src/` | the screen locks in flight; the RC timer (`setInterval`, 40 ms) slows down or stops |
+| `send()` rejects while the link is `reconnecting` | a KILL pressed in those 5 s is lost |
+| KILL uses the normal command path: a write with response, repeated after 600 ms, 3 attempts | it waits behind other writes; one lost packet costs 0.6 s |
+| KILL = 2 s hold, plus a confirmation when `killConfirm` is on | 3 s or more before the motors stop |
+| After a reconnection the session starts again and RC flows at once | the old stick position can act again |
+
+On iOS a suspended app can keep its Bluetooth connection open. The drone must not wait for a disconnection.
+
+## 3. Cases and required reaction
+
+| # | Case | App | Drone |
+|---|---|---|---|
+| 1 | Screen timeout | wake lock from the pre-flight page to disarm: it must not happen | – |
+| 2 | Lock button | background: neutral sticks, then LAND | LAND; if nothing arrives, silence timers |
+| 3 | Incoming call, banner only | `inactive`: neutral sticks, HOLD | HOLD |
+| 4 | Call answered, or full-screen call | background: LAND | LAND |
+| 5 | Other app, home gesture | background: LAND | LAND |
+| 6 | Notification or control centre pulled down | `inactive`: HOLD; page returns: pilot taps **Resume** | HOLD |
+| 7 | App crash, phone off, phone battery empty | – | 0.25 s neutral, 1 s land |
+| 8 | Out of range, interference | banner; KILL stays armed (A5) | as 7 |
+| 9 | Bluetooth switched off | banner | as 7 |
+| 10 | App user interface frozen, Bluetooth alive | RC must stop when the page does not draw (A4) | as 7 |
+| 11 | Bluetooth module of the drone stalls or resets | – | as 7, plus restart of the module (F4) |
+| 12 | Drone hits something, or is grabbed | – | motors off (F5) |
+
+## 4. Requirements for the app
+
+- **A1 – Wake lock.** Held from the pre-flight page until disarm, and requested again when the page returns. Native plugin on iOS and Android, Screen Wake Lock API in the browser. **If it cannot be obtained, ARM is disabled** and the reason is shown.
+- **A2 – Life cycle.** One module (`src/link/flightGuard.ts`) listens to the native app state and to `visibilitychange` / `pagehide`.
+  - `inactive`: sticks to neutral, then HOLD.
+  - `hidden` or `background`, in air: sticks to neutral, then LAND, sent first in the queue, 3 times, 40 ms apart, without waiting for the ACK. RC and HEARTBEAT then **stop**: silence is the back-up.
+  - on the ground and armed: DISARM.
+- **A3 – Return.** RC does not restart by itself. The cockpit shows what the drone is doing and a **Resume control** button; the first RC frame after it has centred sticks. The same applies after a reconnection.
+- **A4 – No blind RC.** An RC frame is sent only if the page has drawn within the last 200 ms and the stick values are younger than 100 ms. Never send RC from a background task.
+- **A5 – KILL path.** Its own path, ahead of every queued write: write without response, every 40 ms, until the ACK or DISARMED, for up to 5 s. Pressed while the link is down, it stays pending and is **the first frame** after the reconnection. A pending kill older than 10 s is dropped with a message.
+- **A6 – KILL button.** Always visible in flight, at least 64 × 64 px, reachable with the left and the right thumb, never under a dialog. Indoor models: 0.5 s hold, no confirmation. Outdoor models keep today's rule.
+- **A7 – Pre-flight page, indoor.** Phone battery above 20 % (ARM refused below 10 %, LAND at 5 %); 5 s link test with no gap above 0.25 s; reminder to switch on Do Not Disturb; `fsAppShort` and `fsAppLong` equal to *land*.
+- **A8 – Link quality in flight.** Longest gap between FLIGHT frames in the last 5 s. Yellow above 0.25 s, red above 0.5 s with sound and vibration.
+- **A9 – Browser.** A browser tab gives fewer guarantees than the native app. Indoor flight with propellers is for the native app; in the browser the page says so and asks for a confirmation.
+
+A background Bluetooth mode is **not** the answer: it would keep a link that nobody is watching.
+
+## 5. Requirements for the firmware
+
+- **F1 – Silence timers**, H7 control loop, hardware time base: 0.25 s neutral sticks, 1 s `fsAppShort`, 3 s `fsAppLong`. Only frames that come **from the phone** restart them.
+- **F2 – Defaults for `model` = INDOOR.** `fsAppShort` = 1 (land), `fsAppLong` = 1 (land), `gfCeiling` = 2.0 m. `fsAppShort` = 0 is refused until the flow hold is proven in flight.
+- **F3 – Bridge STM32WB5MMG ↔ H7** (USART3).
+  - The bridge never creates or repeats RC or HEARTBEAT.
+  - RC is not queued: a new frame replaces the old one, and a frame older than 100 ms is dropped.
+  - KILL goes to the H7 ahead of everything else.
+  - A CRC and a counter on every serial frame.
+- **F4 – Bridge supervision.** The bridge sends its own heartbeat at 10 Hz, which does **not** count for F1. Missing for 0.5 s: the H7 resets it with `WB_NRST`, at most once every 3 s, while the landing goes on. Arming needs a healthy bridge.
+- **F5 – Crash and grab detection.** Motors off when the tilt stays above 70° for 0.3 s, or when the rate error is saturated for 0.5 s with thrust above hover. Disabled during FLIP. Thresholds are to be tuned from logs.
+- **F6 – Motors.** The ESC must stop when DShot frames stop. Measure the time on the bench; required below 0.3 s.
+- **F7 – LAND without height sensor.** Open-loop descent as today; limit it to 8 s indoors, then motors off.
+- **F8 – Control given back.** After a LAND caused by silence or by the app, only SET_MODE, TAKEOFF or KILL change the state. RC alone does not.
+- **F9 – Heading.** Indoors the magnetometer is not fused in flight.
+- **F10 – Record** for each flight: longest app gap, number of gaps above 0.25 s, bridge resets, reason of the last landing.
+
+New event codes to assign (free numbers, firmware owner): `CRASH_STOP` (CRITICAL, tilt or saturation), `BRIDGE_RESET` (ERROR, count).
+
+## 6. Acceptance tests
+
+Propellers off, except test 12. Each test 10 times, all must pass.
+
+| # | Test | Pass |
+|---|---|---|
+| 1 | Armed for 10 min without touching the screen | screen on, no gap above 0.25 s |
+| 2 | Lock button | LAND starts within 0.3 s |
+| 3 | Incoming call, not answered | HOLD within 0.3 s, Resume works |
+| 4 | Incoming call, answered | LAND within 0.3 s |
+| 5 | Home gesture, then back after 2 s | LAND goes on, RC does not restart by itself |
+| 6 | App killed by the system; phone switched off | neutral at 0.25 s, LAND at 1 s ± 0.1 s |
+| 7 | KILL during a reconnection | motors off within 0.2 s of the link coming back |
+| 8 | KILL with the telemetry at 50 Hz | motors off within 0.15 s of the end of the hold |
+| 9 | Bluetooth task of the bridge blocked; bridge held in reset | as 6, bridge recovered |
+| 10 | Old RC frames held in the bridge for 1 s, then released | dropped, sticks stay neutral |
+| 11 | Drone tilted by hand above 70° | motors off within 0.5 s |
+| 12 | Tethered or netted, phone locked at 1 m height | lands and disarms, drift below 1 m |
+
+Phones: at least one iPhone and two Android phones of different makers, because battery savers behave differently.
+
+**Gate:** no free indoor flight before tests 1–11 pass.

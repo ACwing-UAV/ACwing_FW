@@ -16,6 +16,9 @@ are in **[HANDOVER_FW.md](HANDOVER_FW.md)**.
 What the firmware added since (battery failsafes, flight log, USB log
 download) and what the app still has to build for it are in
 **[HANDOVER_APP.md](HANDOVER_APP.md)**.
+Indoor flight without a radio receiver (screen lock, calls, app switch, kill
+path, failsafes) is in **[HANDOVER_INDOOR.md](HANDOVER_INDOOR.md)**: not
+implemented yet, on either side.
 
 UI languages: English (default), Italiano, Français, Deutsch, Español
 (Settings › General).

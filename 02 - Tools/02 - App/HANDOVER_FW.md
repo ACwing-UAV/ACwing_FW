@@ -1100,6 +1100,10 @@ simulator (Connect › Simulator).
 
 ## 17. Out of scope and open points
 
+- **Indoor flight over Bluetooth only** (no ELRS receiver, owner decision of
+  2026-12-24): requirements for the app and the firmware, with the acceptance
+  tests, in [`HANDOVER_INDOOR.md`](HANDOVER_INDOOR.md). To do on both sides
+  before the first free indoor flight.
 - **Firmware update over BLE** – not in v2 (Settings shows "with the USB
   tools"). A later DFU service can be added without touching this protocol.
 - **USB as a flight link** – by design never (ADR 0009): from firmware 0.6.0
