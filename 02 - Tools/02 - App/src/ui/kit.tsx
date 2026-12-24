@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
 import { Icon } from "./icons";
+import { onGripLoss } from "../input/gripLoss";
 import { useT } from "../i18n";
 import { CommandError } from "../link/drone";
 import { commandErrorToast } from "./commandError";
@@ -137,6 +138,8 @@ export function SlideToConfirm({ label, aria, onConfirm, armed, disabled, compac
 
 /* ---------- hold-to-activate (motor kill) ---------- */
 
+/** Acts after `ms` of uninterrupted hold. The hold is cancelled when the pointer or the focus is lost and when the
+ * button leaves the screen: a FLIP that is no longer offered must not start. */
 export function HoldButton({ ms, onHold, children, className, label }: { ms: number; onHold: () => void; children: ReactNode; className?: string; label?: string }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [pct, setPct] = useState(0);
@@ -148,7 +151,13 @@ export function HoldButton({ ms, onHold, children, className, label }: { ms: num
     cancelAnimationFrame(raf.current);
     setPct(0);
   };
+  useEffect(() => {
+    const off = onGripLoss(stop);
+    return () => { off(); stop(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const begin = () => {
+    if (timer.current) return;        // a second finger: the running hold goes on (its timer would be lost and fire)
     t0.current = performance.now();
     const step = () => {
       setPct(Math.min(100, ((performance.now() - t0.current) / ms) * 100));
@@ -159,6 +168,7 @@ export function HoldButton({ ms, onHold, children, className, label }: { ms: num
   };
   return (
     <button type="button" className={className} aria-label={label} onPointerDown={begin} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+      onLostPointerCapture={stop} onBlur={stop}
       onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !timer.current) begin(); }} onKeyUp={stop}
       style={{ backgroundImage: pct ? `linear-gradient(90deg, rgba(255,77,79,.35) ${pct}%, transparent ${pct}%)` : undefined }}>
       {children}
