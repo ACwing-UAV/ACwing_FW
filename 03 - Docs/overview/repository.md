@@ -1,7 +1,7 @@
 # Repository structure
 
-The repository has four numbered top-level folders: the two firmwares
-(flight controller, ACwing Flow bridge), the PC tools and the documentation
+The repository has five numbered top-level folders: the firmwares
+(flight controller, ACwing Flow bridge, start-up of the STM32H743), the PC tools and the documentation
 assets. Names follow the ACwing convention of the
 hardware repository: `ACwing_<part>_<what>` (CubeIDE project `ACwing_FC_FW`,
 Python package `acwing_tools`, MATLAB viewer `acwingLiveViewer`, logs
@@ -84,6 +84,8 @@ ACwing_FW/
 │   │                               tools, guides, decisions (ADR); renders on GitHub as well
 │   ├── api/                        API reference landing page; Doxygen output goes to api/fc, api/flow
 │   └── requirements.txt            pinned MkDocs versions
+├── 04 - FC_H7_FW/                  firmware of the next flight board (STM32H743): start-up only, does not fly yet;
+│                                   Makefile, compiles the shared App/ of 00 - FC_FW; see its README
 ├── .github/workflows/docs.yml      CI: Doxygen + mkdocs build --strict, publish to GitHub Pages
 ├── mkdocs.yml                      site configuration (navigation, math, Mermaid, link checking)
 ├── Doxyfile.fc, Doxyfile.flow      API reference of the two firmwares (Doxygen + Graphviz)
