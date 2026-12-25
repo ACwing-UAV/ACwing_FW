@@ -3,12 +3,15 @@
  * @brief Memory protection and caches (see mem.h).
  */
 #include "mem.h"
+#include "flash_map.h"
 #include "stm32h7xx.h"
 #include <string.h>
 
 #define D2_BASE    0x30000000u
 #define D2_LEN     (288u * 1024u)
 #define NORMAL_NC  1u, 0u, 0u, 0u                            /* TEX 1, not shareable, not cacheable, not bufferable */
+
+_Static_assert(MAP_CFG_BYTES == 256u * 1024u && MAP_CFG_ADDR % MAP_CFG_BYTES == 0u, "an MPU region is aligned to its size");
 
 extern uint32_t _sdma_d2, _edma_d2, _sdma_axi, _edma_axi, _sdma_d3, _edma_d3;
 
@@ -30,6 +33,8 @@ static void mpu_on(void)
     region(3u, 0x24078000u, ARM_MPU_REGION_SIZE_32KB,  1u, ARM_MPU_AP_FULL, NORMAL_NC, 0u);
     region(4u, 0x38000000u, ARM_MPU_REGION_SIZE_64KB,  1u, ARM_MPU_AP_FULL, NORMAL_NC, 0u);
     region(5u, 0x38800000u, ARM_MPU_REGION_SIZE_4KB,   1u, ARM_MPU_AP_FULL, NORMAL_NC, 0u);
+    /* configuration in flash: Device memory, so no speculative read while its bank is erased and nothing in the cache */
+    region(6u, MAP_CFG_ADDR, ARM_MPU_REGION_SIZE_256KB, 1u, ARM_MPU_AP_FULL, 0u, 1u, 0u, 1u, 0u);
     ARM_MPU_Enable(MPU_CTRL_PRIVDEFENA_Msk);
 }
 
