@@ -390,6 +390,8 @@ details.acc > div { padding: 12px 0; }
 .ck-bar .ck-modes button[aria-pressed="true"] { background: var(--select); color: var(--select-ink); }
 .ck-bar .ck-arm { flex: 1 1 200px; min-width: 180px; }
 .ck-bar .ck-arm .slide { height: 52px; }
+/* also outside the cockpit ("turn the phone" page): a long hold must not scroll or select text */
+.ck-kill { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .ck-bar .ck-kill { min-height: 52px; padding: 0 14px; }
 .ck-batt .kpi { background: color-mix(in srgb, var(--surface) 92%, transparent); }
 /* phone landscape tapes */

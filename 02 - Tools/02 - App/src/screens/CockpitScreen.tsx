@@ -6,6 +6,7 @@ import { attachKeyboard, gamepad, keyboardAxes, sticksToAxes, ThrottleArbiter, t
 import { go, useDrone, useSettings, useViewport } from "../ui/hooks";
 import { Icon, Mark } from "../ui/icons";
 import { Confirm, HoldButton, SlideToConfirm, useCommand } from "../ui/kit";
+import { onGripLoss } from "../input/gripLoss";
 import { BatteryIcon, HeadingTape, HorizonBackdrop, Hud, MiniCompass, Stick } from "../ui/flightWidgets";
 import { fmt } from "../ui/format";
 import { ValueTape } from "../ui/tape";
@@ -23,6 +24,7 @@ export function CockpitScreen() {
   const [killAsk, setKillAsk] = useState(false);
   const [modePick, setModePick] = useState(false);
   const [portraitOk, setPortraitOk] = useState(false);
+  const [rcHeld, setRcHeld] = useState(false);
 
   const f = s.flight;
   const caps = s.caps;
@@ -73,22 +75,26 @@ export function CockpitScreen() {
   const holdRef = useRef(holdMode);
   holdRef.current = holdMode;
   const thrArb = useRef(new ThrottleArbiter());
+  /** throttle that neither climbs nor falls: the centre; for a collective on the ground, the bottom */
+  const restThr = () => (holdRef.current || inAirRef.current ? 0 : -1);
   useEffect(() => {
     if (prevHold.current !== holdMode) {
       prevHold.current = holdMode;
-      const y = holdMode || inAirRef.current ? 0 : -1;
+      const y = restThr();
       if (throttleIsLeft) setLeft((v) => ({ ...v, y }));
       else setRight((v) => ({ ...v, y }));
       thrArb.current.reset(y);          // keyboard and gamepad start from the same place, not from their own rest
     }
   }, [holdMode, throttleIsLeft]);
   useEffect(() => {
-    if (!holdMode) { (throttleIsLeft ? setLeft : setRight)((v) => ({ ...v, y: -1 })); thrArb.current.reset(-1); }
-    else thrArb.current.reset(0);
+    // cockpit opened again in flight (from Settings) in ACRO / ANGLE: the centre too, the bottom would cut the motors
+    const y = restThr();
+    if (!holdMode) (throttleIsLeft ? setLeft : setRight)((v) => ({ ...v, y }));
+    thrArb.current.reset(y);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // stream RC at 25 Hz while the cockpit is open
+  // stream RC at 25 Hz while the cockpit is open: read here at every drawn frame, sent by the link timer (rcGate.ts)
   const latest = useRef({ left, right });
   latest.current = { left, right };
   useEffect(() => {
@@ -102,7 +108,8 @@ export function CockpitScreen() {
       const pad = g ? sticksToAxes(g.left, g.right, appMode()) : null;
       const keys = keyboardAxes();
       const thr = thrArb.current.step(touch.throttle, pad ? pad.throttle : null, keys.throttle, holdRef.current, dt);
-      drone.setRc(toRc(pad ? [touch, pad, keys] : [touch, keys], currentSettings(), thr));
+      drone.setRc(toRc(pad ? [touch, pad, keys] : [touch, keys], currentSettings(), thr), restThr() * 1000);
+      setRcHeld(drone.gate?.held ?? false);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -112,8 +119,16 @@ export function CockpitScreen() {
       KeyH: () => drone.hasGps && run(drone.rth()),
       Space: () => run(drone.hold()),
     });
+    // window without focus, page hidden, phone turned: neutral at once, not at the next frame (there may be none).
+    // The sticks centre themselves (Stick); the keyboard collective is reset here.
+    const offGrip = onGripLoss(() => {
+      const y = restThr();
+      thrArb.current.reset(y);
+      drone.restRc(y * 1000);
+    });
     return () => {
       cancelAnimationFrame(raf);
+      offGrip();
       detach();
       drone.setRc(null);
     };
@@ -165,11 +180,11 @@ export function CockpitScreen() {
   const throttleTags = { top: t("cockpit.up"), bottom: t("cockpit.down") };
   const leftStick = (
     <Stick size={stickSize} value={left} onChange={setLeft} label={st.stickMode === 2 ? t("cockpit.leftStick") : t("cockpit.leftStickM1")}
-      springY={!throttleIsLeft || holdMode} tags={throttleIsLeft ? throttleTags : { top: t("cockpit.fwd") }} />
+      springY={!throttleIsLeft || holdMode} restY={throttleIsLeft ? restThr() : 0} tags={throttleIsLeft ? throttleTags : { top: t("cockpit.fwd") }} />
   );
   const rightStick = (
     <Stick size={stickSize} value={right} onChange={setRight} label={st.stickMode === 2 ? t("cockpit.rightStick") : t("cockpit.rightStickM1")}
-      springY={throttleIsLeft || holdMode} tags={throttleIsLeft ? { top: t("cockpit.fwd") } : throttleTags} />
+      springY={throttleIsLeft || holdMode} restY={throttleIsLeft ? 0 : restThr()} tags={throttleIsLeft ? { top: t("cockpit.fwd") } : throttleTags} />
   );
 
   const armControl = armed ? (
@@ -206,15 +221,31 @@ export function CockpitScreen() {
   // hand launch (ADR 0011): in the hand with the motors stopped; the gesture and the one rule that protects the hand
   const launchReady = !!f && f.auto === AutoAction.LAUNCH && !inAir;
 
+  const killDialog = killAsk && (
+    <Confirm danger title={t("cockpit.kill")} body={t("cockpit.killConfirm")} yes={t("cockpit.killYes")}
+      onYes={() => { setKillAsk(false); run(drone.kill()); }} onNo={() => setKillAsk(false)} />
+  );
+  // the motor stop with its text: control bar, and the "turn the phone" page while armed
+  const killButton = (
+    <HoldButton ms={2000} onHold={kill} className="btn danger ck-kill" label={`${t("cockpit.kill")}, ${t("cockpit.killHold")}`}>
+      <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 0 }}>
+        <span className="display">{t("cockpit.kill")}</span>
+        <span className="small" style={{ fontWeight: 500 }}>{t("cockpit.killHold")}</span>
+      </span>
+    </HoldButton>
+  );
+
   if (vp.phone && vp.h > vp.w && !portraitOk) {
     return (
       <div className="page" style={{ alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", gap: 16 }}>
         <Mark />
-        <p style={{ maxWidth: 300 }}>{t("telemetry.rotateHint")}</p>
+        <p style={{ maxWidth: 300 }}>{t("cockpit.rotateHint")}</p>
+        {armed && killButton}
         <div className="btn-row" style={{ justifyContent: "center" }}>
           <a className="btn" href="#/connect">{t("common.back")}</a>
           <button className="btn primary" onClick={() => setPortraitOk(true)}>{t("common.continue")}</button>
         </div>
+        {killDialog}
       </div>
     );
   }
@@ -286,6 +317,9 @@ export function CockpitScreen() {
           <a className="btn small primary" href="#/logs/last">{t("logs.downloadThis")}</a>
           <button className="btn small" aria-label={t("common.close")} onClick={() => setLogPrompt(false)}><Icon name="close" size={14} /></button>
         </div>
+      )}
+      {rcHeld && !radio && (
+        <div className="override banner warn" role="alert" style={{ top: compact ? 100 : 130, zIndex: 4 }}>{t("cockpit.centreSticks")}</div>
       )}
       {(s.link === "lost" || s.link === "reconnecting") && (
         <div className="override banner crit" role="alert" style={{ top: compact ? 52 : 70, zIndex: 4 }}>
@@ -399,12 +433,7 @@ export function CockpitScreen() {
                 ))}
               </div>
               <div className="ck-arm">{armControl}</div>
-              <HoldButton ms={2000} onHold={kill} className="btn danger ck-kill" label={`${t("cockpit.kill")}, ${t("cockpit.killHold")}`}>
-                <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 0 }}>
-                  <span className="display">{t("cockpit.kill")}</span>
-                  <span className="small" style={{ fontWeight: 500 }}>{t("cockpit.killHold")}</span>
-                </span>
-              </HoldButton>
+              {killButton}
             </div>
           </div>
         </>
@@ -413,10 +442,7 @@ export function CockpitScreen() {
       <div className="stick-wrap l">{leftStick}<span className="stick-caption">{st.stickMode === 2 ? t("cockpit.throttleYaw") : t("cockpit.pitchYaw")}</span></div>
       <div className="stick-wrap r">{rightStick}<span className="stick-caption">{st.stickMode === 2 ? t("cockpit.pitchRoll") : t("cockpit.throttleRoll")}</span></div>
 
-      {killAsk && (
-        <Confirm danger title={t("cockpit.kill")} body={t("cockpit.killConfirm")} yes={t("cockpit.killYes")}
-          onYes={() => { setKillAsk(false); run(drone.kill()); }} onNo={() => setKillAsk(false)} />
-      )}
+      {killDialog}
       {!connected && (
         <div className="modal-back" style={{ background: "rgba(0,0,0,.55)" }}>
           <div className="modal">

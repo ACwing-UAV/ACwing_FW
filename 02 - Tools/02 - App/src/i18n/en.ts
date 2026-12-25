@@ -35,6 +35,8 @@ const en = {
     dir: { n: "N", e: "E", s: "S", w: "W" }, mag: "MAG",
     armed: "Armed", disarmed: "Disarmed", slideToDisarm: "Armed · slide to disarm", slideToDisarmAria: "Slide to disarm (on the ground only)",
     flightMode: "Flight mode", flight: "Flight", autoTakeoff: "Auto takeoff", launch: "Hand launch", launchHold: "hold to start", launchReady: "Toss it up from a flat palm · keep your hand below the drone, never above the propellers", flip: "Flip", flipHold: "hold to flip", flipFwd: "forward", flipBack: "back", flipLeft: "left", flipRight: "right", autoLand: "Auto land", rth: "RTH", rthLong: "Return to home",
+    rotateHint: "Turn the phone sideways to fly. The touch sticks stay centred until then.",
+    centreSticks: "Control paused: centre the sticks to fly again",
     pause: "Pause / hover", kill: "Motor kill", killHold: "hold for 2 s", killConfirm: "Stop the motors in flight? The drone will fall.",
     killYes: "Stop motors", relAlt: "Relative altitude", vSpeed: "Vertical speed", gSpeed: "Ground speed", home: "Home",
     homeDetail: "bearing {brg}° · RTH ≈ {eta}", motorsRpm: "Motors (RPM)", motorsOut: "Motors (output)", avgCell: "Avg cell", used: "Used",

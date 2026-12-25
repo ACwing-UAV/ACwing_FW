@@ -68,6 +68,7 @@ nav:
       - Building and flashing: firmware/build.md
       - BLE telemetry: firmware/ble.md
       - ACwing Pilot protocol v2: firmware/protocol-v2.md
+      - Link to the BLE bridge: firmware/bridge-link.md
       - ACwing Flow bridge: firmware/flow-bridge.md
       - Battery and failsafes: firmware/battery.md
       - Flight log and USB: firmware/logging.md
@@ -96,6 +97,7 @@ nav:
       - decisions/0013-control-law-interface.md
       - decisions/0014-gnss-input.md
       - decisions/0015-firmware-and-app-updates.md
+      - decisions/0016-h7-and-ble-bridge.md
   - Project:
       - Lessons learned: project/lessons-learned.md
       - Roadmap: project/roadmap.md

@@ -38,7 +38,6 @@
 #include "cmsis_os2.h"
 #include "tlm_ble.h"
 #include "app_link.h"
-#include "stm32wbxx_hal.h"   /* HAL_GetTick. Not main.h: its app_common.h redefines PAUSE of ble_common.h */
 #include <string.h>
 
 #ifndef CFG_BLE_MAX_ATT_MTU
@@ -101,11 +100,12 @@ static SVCCTL_EvtAckStatus_t TlmSvc_EventHandler(void *Event)
             kick();
         } else if (am->Attr_Handle == (uint16_t)(s_cmdHdl + 1u)) {   /* CMD value */
             ret = SVCCTL_EvtAckFlowEnable;
-            /* Only the arrival is recorded here (app_link.h): time from the 1 kHz
-             * HAL tick, RC values, or a copy into the command queue drained by
+            /* Only the arrival is recorded here (app_link.h): time from the kernel
+             * tick (the flight core's clock, never HAL_GetTick: that one starts
+             * earlier and would delay the failsafe), RC values, or a copy into the command queue drained by
              * the AppTask. No command is executed in the BLE context. */
             if (!g_dbg_ble_stall) {
-                appl_on_cmd_write(am->Attr_Data, am->Attr_Data_Length, HAL_GetTick());
+                appl_on_cmd_write(am->Attr_Data, am->Attr_Data_Length, osKernelGetTickCount());
                 tlm_ble_on_command(am->Attr_Data, am->Attr_Data_Length);
             }
         }
