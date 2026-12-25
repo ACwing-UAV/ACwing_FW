@@ -98,8 +98,8 @@
    disarmed (`app/boot_confirm.c`). Before that, any reset brings back the previous image.
 
 Bring-up check in *Live Expressions*: `s_irqCount` grows by ~480/s at 960 Hz,
-`s_busErr` stays 0, `s_est.running` becomes 1 about 2 s after reset with the board
-still. `s_procCycMax / 64` = worst-case processing time in µs.
+`s_diag.bus_err` stays 0, `s_est.running` (both in `flight_loop.c`) becomes 1 about 2 s after reset with the board
+still. `s_diag.proc_cyc_max / 64` = worst-case processing time in µs.
 
 All parameters live in `App/app/app_config.h`. The switches that matter for the
 procedures below:

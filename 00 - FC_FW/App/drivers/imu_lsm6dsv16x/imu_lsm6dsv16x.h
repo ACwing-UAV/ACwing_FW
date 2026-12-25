@@ -86,7 +86,7 @@ int32_t imu_init(imu_t *imu, const sensor_bus_t *bus, const imu_config_t *cfg);
 
 /** LSM6DSV16X INTERNAL_FREQ_FINE (0x4F): deviation of the real ODR from the typical one, 0.13 % per LSB, two's
  * complement (datasheet). The sensor runs on its own RC oscillator; the trimmed value seeds the sample period
- * from the first sample, before the measurement against the MCU clock (app_main.c, 2 s windows) takes over.
+ * from the first sample, before the measurement against the MCU clock (sample_clock.c, 2 s windows) takes over.
  * A value beyond +-10 % is not plausible for this part: the nominal ODR is kept. */
 #define IMU_ODR_FINE_STEP   0.0013f
 #define IMU_ODR_FINE_MAX    0.10f

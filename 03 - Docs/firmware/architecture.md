@@ -101,9 +101,10 @@ sequenceDiagram
 ```mermaid
 flowchart TB
   subgraph APPL["app/ · tasks and glue"]
-    A1["app_main · app_task · ext_sens · batt_task · log_task<br/>est_pipeline · params · cfg_store · fc_shared"]
+    A1["app_main · app_task · ext_sens · batt_task · log_task<br/>params · cfg_store"]
   end
   subgraph LOGIC["portable logic (no HAL, no RTOS, host-tested)"]
+    L["app/ (portable part)<br/>flight_loop · flow_tof · sample_clock · est_pipeline<br/>ctrl_loop · imu_watch · fc_shared"]
     C["control/<br/>fc_core · alt_ctrl · calib_mgr · checks · battery"]
     LG["log/<br/>log_store · log_queue · log_feed"]
     F["filters/<br/>iekf/ · altitude_kf/"]
@@ -127,6 +128,28 @@ flowchart TB
 - Porting to the ACwing FC rev A (IMU on SPI, compass and baro on the sensor
   hub, I²C1 only for the expansion bus) changes `bsp/` and the CubeMX project,
   not the logic.
+
+### The flight loop
+
+`app/flight_loop.c` is the loop of the ImuTask, the same on every board. One `floop_step()`:
+
+1. feeds the watchdog, unless the IMU has been lost for too long while disarmed;
+2. every 4 ms: calibrations, ToF and flow (`flow_tof.c`), `fc_service()`, the rate-loop watchdog `ctrl_service()`, the
+   flight log and the published estimate;
+3. runs the IMU watch: event, disarm, restart of the IMU;
+4. waits for the IMU interrupt, reads and decodes the FIFO, corrects the samples, measures the sample period
+   (`sample_clock.c`);
+5. calls `est_process()`, which calls the rate loop at every gyro step, and the altitude prediction and the attitude
+   loop at every accelerometer window. The mixer and the motors are at the end of the rate step (`ctrl_loop.c`).
+
+The board gives it eight functions (`floop_board_t`: clock, cycle counter, wait for the interrupt, burst read, IMU
+restart, watchdog feed, two telemetry callbacks) and its rates (`floop_cfg_t`). `app_main.c` is this board code for the
+WB55. The gyro step rate is free, 960 Hz here; the accelerometer windows stay at 240 Hz (`FLOOP_ACC_HZ`), because the
+low-pass gains of the loop are written for it. The filter constants of `est_config.c` still follow `app_config.h`: a
+board with other rates needs its own values there.
+
+The state that the flight core gets is built at every service, never kept: a validity flag that the altitude filter
+clears reaches `fc_service()` at the next service.
 
 ## Safety isolation
 
