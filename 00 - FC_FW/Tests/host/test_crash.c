@@ -10,6 +10,7 @@
  * crash_test -v prints every run.
  */
 #include "app_link.h"
+#include "test_frame.h"
 #include "control_hooks.h"
 #include "crash_detect.h"
 #include "ctl_io.h"
@@ -92,6 +93,7 @@ static void sim_init(sim_t *s, int frame)
     c.sensors = PV2_S_IMU | PV2_S_BARO | PV2_S_TOF | PV2_S_FLOW; c.n_motors = 4; c.motors_arm = motors_arm;
     fc_init(&c);
     params_defaults();
+    test_frame(FRAME_BENCH);
     set(80, frame == B1 ? 0.20f : 0.51f);
     set(34, s_in ? 1.0f : 2.0f);                         /* flightArea */
     set(4, 45.0f); set(5, 360.0f);                       /* maxTilt, maxYawRate: the highest; a room has its own limits (indoor_rules.h) */
@@ -175,7 +177,7 @@ static void fc_step(sim_t *s, const float q[4])
     in.exempt = (uint8_t)(st.autom == PV2_AUTO_FLIP || st.autom == PV2_AUTO_LAUNCH || (st.mode == PV2_MODE_ACRO && st.autom == PV2_AUTO_NONE));
     in.flying = st.in_air; memcpy(in.q, q, sizeof in.q);
     in.roll = sp.roll; in.pitch = sp.pitch; in.torque[0] = c.torque[0]; in.torque[1] = c.torque[1];
-    in.thrust = sp.thrust; in.hover = st.hover; in.indoor = s_in; in.v_cell = s->vcell; memcpy(in.w, p->w, sizeof in.w);
+    in.thrust = sp.thrust; in.hover = st.hover; in.indoor = s_in; { const mixer_cfg_t mx = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX) }; in.top = mixer_ceiling(&mx, s->vcell); } memcpy(in.w, p->w, sizeof in.w);
     if (p->p[2] > s->h_peak) s->h_peak = p->p[2];
     if (st.in_air) s->hov = st.hover;
     if (st.armed) {
@@ -211,7 +213,7 @@ static void step_1ms(sim_t *s)
     ctl_cmd_t c; ctl_io_take_cmd(&c);
     fc_setpoint_t sp; fc_setpoint(&sp);
     if (s_motors && !sp.motors_off && c.kind == CTL_CMD_THRUST_TORQUE) {
-        const mixer_cfg_t m = { PARAM(P_MOTOR_IDLE), 1.0f };
+        const mixer_cfg_t m = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX) };
         mixer_quadx(c.collective, c.torque, s->vcell, &m, &o);
     }
     s->pl.vcell = s->vcell;
@@ -394,7 +396,8 @@ static void test_crash(int frame)
         char n[64]; snprintf(n, sizeof n, "propeller %d blocked in flight", m + 1);
         const uint32_t t0 = s.t; run_until_stop(&s, 4000);
         if (s_verbose) printf("  %-44s %-5s rule %d value %3d after %4u ms (tilt %.0f deg)\n", n, frame ? "B1" : "bench", s.arg >> 8, s.arg & 0xFF, s.stops ? (unsigned)(s.t_stop - t0) : 9999u, tilt(&s));
-        CHECK((s.stops == 1 && s.t_stop - t0 < LIMIT + 1500u) || (tilt(&s) < 5.0f && s.pl.p[2] < 0.05f), "%s, %d: stopped", n, frame);
+        CHECK((s.stops == 1 && s.t_stop - t0 < LIMIT + 1800u) ||   /* on the floor after 0.7 s; it bounces before it spins */
+              (tilt(&s) < 5.0f && s.pl.p[2] < 0.05f), "%s, %d: stopped", n, frame);
     }
     {   /* lands upside down after a hit on a wall */
         sim_t s; sim_init(&s, frame); fly(&s, 50); quat_rp(170.0f * DEG, 0.0f, s.pl.q); s.pl.p[2] = 0.05f;
@@ -415,7 +418,7 @@ static void test_crash(int frame)
 static void test_module(void)
 {
     cd_t c; cd_in_t in; cd_reset(&c); memset(&in, 0, sizeof in);
-    in.q[0] = 1.0f; in.thrust = in.hover = 0.5f; in.flying = 1u; in.indoor = 1u;
+    in.q[0] = 1.0f; in.thrust = in.hover = 0.5f; in.flying = 1u; in.indoor = 1u; in.top = 1.0f;
     quat_rp(69.0f * DEG, 0.0f, in.q);
     int n = 0; for (int k = 0; k < 1000; ++k) n += cd_step(&c, &in, 4u) != CD_NONE;
     CHECK(n == 0, "69 deg for 4 s: nothing");
@@ -436,6 +439,10 @@ static void test_module(void)
     CHECK(n == 0, "torque the other way: nothing");
     in.torque[0] = 0.5f; k = 0; while (cd_step(&c, &in, 4u) == CD_NONE && k < 1000) k++;
     CHECK(k > 120 && k < 150, "30 deg off with the torque towards level: blocked (%d ms)", (k + 1) * 4);
+    /* the motor limit counts as the battery does: no room left for torque, not judged */
+    in.top = 0.55f; n = 0; cd_reset(&c); for (k = 0; k < 1000; ++k) n += cd_step(&c, &in, 4u);
+    CHECK(n == 0, "collective 0.50 under a motor limit of 0.55: not judged");
+    in.top = 1.0f;
     in.flying = 0u; n = 0; for (k = 0; k < 1000; ++k) n += cd_step(&c, &in, 4u);
     CHECK(n == 0, "not flying: not judged");
     /* pitch, with a heading: the same */

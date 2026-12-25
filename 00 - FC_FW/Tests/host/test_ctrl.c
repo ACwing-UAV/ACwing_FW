@@ -93,7 +93,7 @@ static void sim_init(sim_t *s, float yaw0)
     att_gains_t g;
     att_gains_default(&g);
     att_ctrl_init(&s->c, &g);
-    s->m.idle = 0.05f; s->m.theta = 1.0f;
+    s->m.idle = 0.05f; s->m.theta = 1.0f; s->m.max = 1.0f;
     s->collective = 0.5f;
     s->integrate = 1;
     for (int i = 0; i < 4; ++i) s->duty[i] = sqrtf(0.5f);
@@ -213,7 +213,7 @@ static void test_disturbance(void)
 static void test_battery_comp(void)
 {
     /* the same hover thrust at 4.2 and 3.6 V per cell: the duty scales by 4.2 / 3.6 */
-    mixer_cfg_t m = { 0.05f, 1.0f };
+    mixer_cfg_t m = { 0.05f, 1.0f, 1.0f };
     const float z[3] = { 0, 0, 0 };
     mixer_out_t a, b;
     mixer_quadx(0.5f, z, 4.2f, &m, &a);
@@ -226,7 +226,7 @@ static void test_battery_comp(void)
 
 static void test_mixer(void)
 {
-    mixer_cfg_t m = { 0.05f, 1.0f };
+    mixer_cfg_t m = { 0.05f, 1.0f, 1.0f };
     mixer_out_t o;
     /* signs: + roll raises the left motors (M3, M4), + pitch the rear ones (M1, M3), + yaw the CW ones (M1, M4) */
     float tq[3] = { 0.1f, 0, 0 };
@@ -286,6 +286,30 @@ static void test_filters(void)
     CHECK(fabsf(amp_dc - 1.0f) < 1e-4f, "reset: steady at the input");
 }
 
+/* motorMax (requirement F12): the command never exceeds the limit, at any voltage, and roll keeps its torque at full throttle */
+static void test_motor_limit(void)
+{
+    static const float vs[] = { 0.0f, 3.3f, 3.7f, 4.2f, 4.35f }, lim[] = { 0.80f, 0.90f, 1.0f }, th[] = { 0.0f, 0.35f, 1.0f };
+    for (int i = 0; i < 5; ++i) for (int j = 0; j < 3; ++j) for (int k = 0; k < 3; ++k) {
+        const mixer_cfg_t m = { 0.05f, th[k], lim[j] };
+        const float tq[3] = { 0.10f, 0.0f, 0.05f }, one[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+        mixer_out_t o, d;
+        mixer_quadx(1.0f, tq, vs[i], &m, &o);
+        mixer_direct(one, vs[i], &m, &d);
+        float hi = 0.0f;
+        for (int n = 0; n < 4; ++n) hi = fmaxf(hi, fmaxf(o.duty[n], d.duty[n]));
+        /* more torque than the span: the pairs use all of it, from the idle to the limit */
+        const float big[3] = { 2.0f, 0.0f, 0.0f }; mixer_out_t b;
+        mixer_quadx(0.5f, big, vs[i], &m, &b);
+        const float top = mixer_ceiling(&m, vs[i]);
+        CHECK(fabsf(b.t[2] - top) < 1e-4f && fabsf(b.t[0] - 0.05f) < 1e-4f && b.sat_rp, "%.2f V, limit %.2f: full torque from %.3f to %.3f", vs[i], lim[j], b.t[0], b.t[2]);
+        const float roll = 0.25f * (-o.t[0] - o.t[1] + o.t[2] + o.t[3]);
+        CHECK(hi <= lim[j] + 1e-4f, "%.2f V, limit %.2f, curve %.2f: command %.3f", vs[i], lim[j], th[k], hi);
+        CHECK(hi > lim[j] * 0.95f, "%.2f V, limit %.2f, curve %.2f: the limit is used (%.3f)", vs[i], lim[j], th[k], hi);
+        CHECK(fabsf(roll - 0.10f) < 1e-4f && !o.sat_rp, "%.2f V, limit %.2f, curve %.2f: roll torque kept (%.3f)", vs[i], lim[j], th[k], roll);
+    }
+}
+
 int main(void)
 {
     srand(1);
@@ -297,6 +321,7 @@ int main(void)
     test_yaw();
     test_disturbance();
     test_battery_comp();
+    test_motor_limit();
     printf("ctrl: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

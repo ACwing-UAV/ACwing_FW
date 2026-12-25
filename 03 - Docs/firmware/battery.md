@@ -90,8 +90,9 @@ $$
 n = \left\lceil \frac{V}{4.35\ \mathrm{V}} \right\rceil, \quad 1 \le n \le 6
 $$
 
-A deeply discharged pack (below 3.5 V per cell on 6S) can be counted one cell
-short: set `battCells` on such models.
+The detection is only for the display. A 4S at 3.20 V per cell is counted 3S and looks full, a LiHV 4S just charged is counted
+5S. So from firmware 0.30.0 the drone arms only with `battCells` set, normally by the
+[frame profile](control.md#frame-profile).
 
 **Warning level.** It uses the *sagged* cell voltage, as the handover asks:
 $v_c = V/n$, low-pass filtered with $\tau$ = 0.5 s. A level (LOW < battWarn,
@@ -141,7 +142,7 @@ the app simulator). Otherwise POWER.remain is `0xFFFF` (n/a).
 | 21 | battCrit | 3.5 | 3.2–3.8 V/cell | handover |
 | 22 | battEmerg | 3.3 | 3.0–3.6 V/cell | handover; warn > crit > emerg |
 | 23 | **battCapacity** | 0 | 0–20000 mAh | **firmware extension**; 0 = unknown (no coulomb counting, no time left); listed only with CAPS CURRENT |
-| 24 | **battCells** | 0 | 0–6 | **firmware extension**; 0 = detect |
+| 24 | **battCells** | 0 | 0–6 | **firmware extension**; 0 = detect, no arming (0.30.0) |
 
 The ids 23, 24 (and 70, logMode) are firmware extensions. The ACwing Pilot
 app shows them in Settings › Safety › Battery (and › Drone & firmware for

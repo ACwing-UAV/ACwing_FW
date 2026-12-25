@@ -46,11 +46,10 @@ static uint8_t held(uint32_t *t, uint8_t cond, uint32_t dt, uint32_t limit)
     return (uint8_t)(*t >= limit);
 }
 
-/* the motors can still turn the drone: the collective leaves room below the most the battery gives, (V / Vfull)^2 */
+/* the motors can still turn the drone: the collective leaves room below the most they give now */
 static uint8_t torque_room(const cd_in_t *in)
 {
-    const float k = (in->v_cell > 2.5f && in->v_cell < CD_V_FULL) ? in->v_cell / CD_V_FULL : 1.0f;
-    return (uint8_t)(in->thrust > CD_MIN_THR_K * in->hover && in->thrust + CD_TORQUE < k * k);
+    return (uint8_t)(in->thrust > CD_MIN_THR_K * in->hover && in->thrust + CD_TORQUE < in->top);
 }
 
 void cd_reset(cd_t *c) { memset(c, 0, sizeof *c); }

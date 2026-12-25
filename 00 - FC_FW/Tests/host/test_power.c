@@ -4,6 +4,8 @@
  * POWER frame, configuration image v1 -> v2, v2 -> v3 and v3 -> v4 migrations.
  */
 #include "proto_v2.h"
+#include "test_frame.h"
+#include "mixer.h"
 #include "tlm_ble.h"
 #include "app_link.h"
 #include "fc_core.h"
@@ -139,6 +141,15 @@ static void test_estimator(void)
     L.cells = 2;
     for (int k = 0; k < 40; ++k) batt_step(7.0f / 11.0f, 0.0f, 20, 0, &L);
     CHECK(batt_state()->cells == 2, "battCells forces the count");
+    /* why the profile sets it (frame.h): the voltage alone counts wrong */
+    static const struct { float v; uint8_t found; } amb[] = { { 12.8f, 3 }, { 17.44f, 5 } };   /* 4S at 3.20 V per cell, 4S LiHV just charged */
+    for (int j = 0; j < 2; ++j) for (int set = 0; set < 2; ++set) {
+        batt_init(&cfg); L.cells = set ? 4 : 0;
+        for (int k = 0; k < 250; ++k) batt_step(amb[j].v / 11.0f, 0.0f, 20, 0, &L);
+        CHECK(batt_state()->cells == (set ? 4 : amb[j].found), "%.2f V, battCells %d: %uS", amb[j].v, L.cells, batt_state()->cells);
+        if (set && !j) CHECK(batt_state()->level != PV2_BATT_OK, "an empty 4S is not OK");
+        if (!set && !j) CHECK(batt_state()->level == PV2_BATT_OK, "counted as 3S it looks full");
+    }
     L.cells = 0;
 
     /* warning level: 2 s below the threshold, kept while armed, left disarmed */
@@ -209,6 +220,7 @@ static void bt_setup(uint16_t sensors)
 {
     appl_reset();
     params_defaults();
+    test_frame(FRAME_BENCH);
     { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor. The indoor rules (no ToF: no ARM) have their own test */
     const fc_config_t c = { sensors, 4, 0, NULL, NULL, on_event, 1, NULL, NULL, NULL };
     fc_init(&c);
@@ -535,7 +547,8 @@ static void test_calibration(void)
 /* ================================================================== */
 static void test_checks(void)
 {
-    checks_in_t in; memset(&in, 0, sizeof in);
+    checks_in_t in; memset(&in, 0, sizeof in); in.frame_ok = 1;
+    const mixer_cfg_t mx = { 0.05f, 1.0f, 1.0f };
     in.sensors = PV2_S_IMU; in.imu_ok = 1; in.est_running = 1; in.cal_done_mask = 1;
     pv2_check_t it[PV2_CHECKS_MAX]; uint8_t ready, bf;
     checks_build(&in, it, &ready, &bf);
@@ -564,15 +577,29 @@ static void test_checks(void)
     const pv2_check_t *t13 = NULL;
     in.batt_stale = 0; in.batt_present = 1; in.batt_level = 0;
     in.hover = 0.51f; in.batt_cell_v = 3.6f;                       /* T400 at 3.6 V: 69 % */
+    in.thr_top = mixer_ceiling(&mx, in.batt_cell_v);
     uint8_t n = checks_build(&in, it, &ready, &bf);
     for (uint8_t k = 0; k < n; ++k) if (it[k].id == PV2_CHK_THRUST) t13 = &it[k];
     int16_t val; memcpy(&val, &t13->value, 2);
     CHECK(t13 && t13->state == PV2_CK_OK && val == 69, "thrust margin T400 3.6 V: OK, 69 %% (%d)", val);
     in.hover = 0.65f; in.batt_cell_v = 3.7f;                       /* T1200 at 3.7 V: 84 % */
+    in.thr_top = mixer_ceiling(&mx, in.batt_cell_v);
     n = checks_build(&in, it, &ready, &bf);
     for (uint8_t k = 0; k < n; ++k) if (it[k].id == PV2_CHK_THRUST) t13 = &it[k];
     memcpy(&val, &t13->value, 2);
     CHECK(t13->state == PV2_CK_WARN && val == 84 && ready, "thrust margin T1200 3.7 V: WARN (does not block), 84 %% (%d)", val);
+    /* Mech B1: the motor limit counts */
+    { const mixer_cfg_t b1 = { 0.05f, 0.35f, 0.80f }; in.hover = 0.17f; in.batt_cell_v = 4.2f; in.thr_top = mixer_ceiling(&b1, 4.2f); }
+    n = checks_build(&in, it, &ready, &bf);
+    for (uint8_t k = 0; k < n; ++k) if (it[k].id == PV2_CHK_THRUST) t13 = &it[k];
+    memcpy(&val, &t13->value, 2);
+    CHECK(t13->state == PV2_CK_OK && val == 23, "thrust margin Mech B1: 23 %% (%d)", val);
+    in.frame_ok = 0;
+    n = checks_build(&in, it, &ready, &bf);
+    for (uint8_t k = 0; k < n; ++k) if (it[k].id == PV2_CHK_THRUST) t13 = &it[k];
+    memcpy(&val, &t13->value, 2);
+    CHECK(t13->state == PV2_CK_FAIL && val == 0 && !ready, "no frame profile: FAIL");
+    in.frame_ok = 1;
     in.batt_present = 0;
     n = checks_build(&in, it, &ready, &bf);
     for (uint8_t k = 0; k < n; ++k) if (it[k].id == PV2_CHK_THRUST) t13 = &it[k];
@@ -598,6 +625,7 @@ static void test_power_frame(void)
         fsh_apply_t a; while (fsh_apply_take(&a)) {}
     }
     bt_setup(PV2_S_IMU | PV2_S_CURRENT);
+    { uint8_t why; (void)params_set(24, 0.0f, &why); }    /* battCells: detected */
     app_task_cfg_t ac; memset(&ac, 0, sizeof ac);
     ac.hw_rev = 'A'; ac.n_motors = 4; ac.get_init = fake_init;
     ac.batt_monitor = 1; ac.board_sensors = PV2_S_CURRENT;
@@ -690,6 +718,7 @@ static void test_power_frame(void)
     const uint8_t arm[2] = { PV2_ARM_MAGIC0, PV2_ARM_MAGIC1 };
     { uint8_t why; (void)params_set(50, 0.0f, &why); }   /* accel never calibrated on this test drone */
     for (int k = 0; k < 60; ++k) { now += 4; fc_service(now, 1, &v); app_step(now); drain(); }   /* ground info 10 Hz */
+    { uint8_t why; (void)params_set(24, 3.0f, &why); }    /* battCells: ARM wants it set */
     f1 = s_nf;
     cmd(PV2_OP_ARM, 45, arm, 2);
     s_pack_i = 10.0f;

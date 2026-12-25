@@ -8,6 +8,8 @@
  * part is only the task loop at the end of the file (not built with HOST_TEST).
  */
 #include "app_task.h"
+#include "frame.h"
+#include "mixer.h"
 #include "proto_v2.h"
 #include "ack_cache.h"
 #include "app_link.h"
@@ -426,6 +428,9 @@ static void build_checks(pv2_check_t *it, uint8_t *n)
     }
     in.usb_host = usbl_host();
     in.hover = f.hover;
+    const mixer_cfg_t mix = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX) };
+    in.thr_top = mixer_ceiling(&mix, in.batt_cell_v);
+    in.frame_ok = frame_ready(PARAM(P_FRAME), PARAM(P_BATT_CELLS), in.batt_cell_v);
     {
         ext_gnss_t g;
         if (ext_gnss_read(&g) && gnss_fresh(&g, s_now)) { in.gnss_fix = gnss_fix_code(&g.pvt); in.gnss_sats = g.pvt.num_sv; }
@@ -576,6 +581,17 @@ static uint8_t armed_now(void)
     return f.armed;
 }
 
+/* a frame profile was chosen: its values go in the parameters, and to the app */
+static void frame_chosen(void)
+{
+    const frame_param_t *v = frame_values((uint8_t)(PARAM(P_FRAME) + 0.5f));
+    for (unsigned i = 0; v && i < FRAME_N_PARAMS; ++i) {
+        uint8_t why;
+        (void)params_set(g_param_def[v[i].param].id, v[i].value, &why);
+        send_param(v[i].param);
+    }
+}
+
 static void local_cmd(uint8_t op, uint8_t seq, const uint8_t *p, uint8_t plen, uint32_t now)
 {
     uint8_t why = PV2_R_NONE, res;
@@ -593,9 +609,12 @@ static void local_cmd(uint8_t op, uint8_t seq, const uint8_t *p, uint8_t plen, u
         const uint16_t id = pv2_rd_u16(p);
         const int idx = params_index(id);
         if (idx >= 0 && !params_visible(idx, s_sensors)) { ack(op, seq, PV2_ACK_INVALID, PV2_R_UNKNOWN_PARAM); return; }
+        if (idx == P_FRAME && armed_now()) { ack(op, seq, PV2_ACK_REJECTED, PV2_R_ARMED); return; }
         res = params_set(id, pv2_rd_f32(&p[2]), &why);
         ack(op, seq, res, why);
-        if (res == PV2_ACK_OK) send_param(idx);
+        if (res != PV2_ACK_OK) return;
+        send_param(idx);
+        if (idx == P_FRAME) frame_chosen();
         return;
     }
     case PV2_OP_PARAM_SAVE:

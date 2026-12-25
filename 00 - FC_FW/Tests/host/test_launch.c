@@ -139,8 +139,10 @@ static void test_traces(void)
            r.motors_on_at > 0 ? "RELEASED - indistinguishable from a toss" : "not released", r.start_ms);
 
     /* T/W available */
-    CHECK(fabsf(ln_tw_available(0.51f, 4.2f) - 1.96f) < 0.01f && fabsf(ln_tw_available(0.51f, 3.7f) - 1.52f) < 0.01f &&
-          ln_tw_available(0.5f, 0.0f) == 0.0f, "T/W available");
+    static const mixer_cfg_t k_mix = { 0.05f, 1.0f, 1.0f }, k_b1 = { 0.05f, 0.35f, 0.80f };
+    CHECK(fabsf(ln_tw_available(0.51f, 4.2f, mixer_ceiling(&k_mix, 4.2f)) - 1.96f) < 0.01f && fabsf(ln_tw_available(0.51f, 3.7f, mixer_ceiling(&k_mix, 3.7f)) - 1.52f) < 0.01f &&
+          ln_tw_available(0.5f, 0.0f, 1.0f) == 0.0f, "T/W available");
+    CHECK(fabsf(ln_tw_available(0.17f, 4.2f, mixer_ceiling(&k_b1, 4.2f)) - 0.744f / 0.17f) < 0.01f, "T/W with the motor limit of Mech B1");
 }
 
 /* ------------------------------------------------------------------ closed loop: 6-DOF plant (plant6.h) */
@@ -154,7 +156,7 @@ static cl_res_t closed_loop(float mass, float vcell, float vz0, float roll0, flo
     const float qr[4] = { cosf(hr), sinf(hr), 0, 0 }, qp[4] = { cosf(hp), 0, sinf(hp), 0 };
     att_gains_t g; att_gains_default(&g);
     att_ctrl_t ac; att_ctrl_init(&ac, &g);
-    mixer_cfg_t mc = { 0.05f, 1.0f };
+    mixer_cfg_t mc = { 0.05f, 1.0f, 1.0f };
     ln_t l; ln_out_t o; ln_start(&l, drop);
     const float hover = mass * G0 / (4.0f * pl.tmax);
     /* presented in the hand, then released at the attitude, rates and speed given (the push is abstracted) */

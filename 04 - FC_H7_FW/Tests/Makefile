@@ -38,9 +38,9 @@ watch_test: test_watch.c ../app/watch.c ../app/watch.h
 journal_test: $(JRN) flash_model.h $(wildcard ../app/*.h $(APP)/*/*.h)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -I. -I../app $(patsubst %,-I$(APP)/%,app control telemetry filters drivers drivers/rc) $(JRN) -lm -o $@
 link_test: $(LINK) $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
-	$(CC) $(CFLAGS) -Wno-unused-parameter -Wno-missing-field-initializers -DHOST_TEST -DMOTORS_ENABLE=0 -I../app -I$(FC)/Tests/host/stubs $(addprefix -I$(APP)/,$(IMU_DIR) drivers/w25q) $(LINK) -lm -o $@
+	$(CC) $(CFLAGS) -Wno-unused-parameter -Wno-missing-field-initializers -DHOST_TEST -DMOTORS_ENABLE=0 -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR) drivers/w25q) $(LINK) -lm -o $@
 imu_test_%: $(IMU) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
-	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DMOTORS_ENABLE=0 -DIMU_ODR=$* -I. -I../app -I$(FC)/Tests/host/stubs $(addprefix -I$(APP)/,$(IMU_DIR)) $(IMU) -lm -o $@
+	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DMOTORS_ENABLE=0 -DIMU_ODR=$* -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(IMU) -lm -o $@
 clean:
 	rm -rf build
 	rm -f watch_test journal_test link_test imu_test_960 imu_test_1920

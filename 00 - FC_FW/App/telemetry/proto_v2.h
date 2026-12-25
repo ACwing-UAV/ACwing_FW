@@ -103,7 +103,8 @@ enum {
     PV2_R_FIXED_DIRECTION = 22, /**< MOTOR_REVERSE: brushed motors turn one way only (swap the wires or the motor) */
     PV2_R_INDOOR = 23,          /**< ACRO, LAUNCH or FLIP while the indoor rules apply (parameter flightArea)     */
     PV2_R_NO_TOF = 24,          /**< ARM while the indoor rules apply, without a ToF that answers                 */
-    PV2_R_NO_BRIDGE = 25        /**< ARM, LAUNCH, TAKEOFF, MOTOR_TEST: the Bluetooth bridge does not answer (F4)     */
+    PV2_R_NO_BRIDGE = 25,       /**< ARM, LAUNCH, TAKEOFF, MOTOR_TEST: the Bluetooth bridge does not answer (F4)     */
+    PV2_R_NO_FRAME = 26         /**< ARM, LAUNCH: no frame profile chosen, or no number of cells (control/frame.h)   */
 };
 
 /* ---------------- enums and bit masks ---------------- */

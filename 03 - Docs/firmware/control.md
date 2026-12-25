@@ -78,7 +78,7 @@ left CW.
 | M4 FL | +1 | −1 | +1 |
 
 Saturation keeps the attitude first: roll/pitch are scaled only if they alone do not fit in the span
-$[t_{idle}, 1]$, then yaw gets the room left, then the collective is moved down at full throttle or up at low
+$[t_{idle}, t_{top}]$, then yaw gets the room left, then the collective is moved down at full throttle or up at low
 throttle (airmode), so every motor keeps its share of the torque.
 
 Each motor thrust $t_i$ (normalised, 0…1) becomes a duty through the inverse thrust curve and the battery
@@ -88,6 +88,38 @@ $$u_i = f^{-1}(t_i)\cdot\frac{4.2\ \text{V}}{V_{cell}},\qquad f(u) = \theta u^2 
 
 $V_{cell}$ is the sagged cell voltage of the BattTask (filtered 0.5 s). Without a battery monitor the factor is 1.
 $\theta$ is `thrCurve` (1 for the brushed 8520 motors until the thrust stand says otherwise).
+
+**Motor limit** (firmware 0.30.0, requirement F12). `motorMax` is the highest ESC throttle. The mixer turns it into a
+ceiling of the thrust per motor, which takes the place of the full thrust in every step above:
+
+$$t_{top} = f\!\left(\frac{u_{max}}{\max(1,\ 4.2\ \text{V}/V_{cell})}\right)$$
+
+- The limit is applied before the priorities, not by clipping the result: roll and pitch keep their torque at full throttle.
+- It holds on a sagging pack too, where the battery factor would raise the command above it.
+- The vertical loop stops at the same ceiling (at most 0.95): no wind-up, and no hover estimate read from a thrust that the
+  motors did not give. The thrust-to-weight of launch and flip, CHECKS item 13 and the crash detection use it as well.
+- `MOTOR_TEST` does not pass through the mixer; it has its own limit of 20 %.
+
+## Frame profile
+
+`App/control/frame.c`, firmware 0.30.0. Four numbers belong to the airframe and no sensor finds them. The parameter `frame` (110)
+writes them together:
+
+| `frame` | hoverThr | thrCurve | motorMax | battCells |
+|---|---|---|---|---|
+| 0 not chosen (default) | – | – | – | – |
+| 1 Mech B1 (brushless, 4S) | 0.17 | 0.35 | 0.80 | 4 |
+| 2 bench (brushed, 1S, T400) | 0.51 | 1.0 | 1.0 | 1 |
+| 3 custom | kept | kept | kept | kept |
+
+- **Without a profile, or with `battCells` 0, the drone does not arm**: reason `26` NO_FRAME, CHECKS item 13 FAIL with value 0. It
+  does not depend on `armRequireChecks`. The same above 4.5 V per cell, which means that the number of cells is too low.
+- Each value can be changed after the choice. PARAM_SAVE stores them; a reset of the settings goes back to "not chosen".
+- The frame is not changed while armed (`REJECTED / ARMED`).
+- Why: with the values of the bench a Mech B1 starts from three times its hover thrust. With the cells counted from the voltage, a
+  4S at 3.20 V per cell is a full 3S at 4.27 V, and the battery warnings never come.
+- The values of Mech B1 come from the maker's table and the calculated mass. Nothing is measured yet.
+- Not found by the firmware: too many cells set for the pack. It reads as an empty battery, and the arming is refused for that.
 
 ## Hover thrust
 

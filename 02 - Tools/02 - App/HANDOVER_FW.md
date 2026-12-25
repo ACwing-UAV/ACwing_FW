@@ -303,7 +303,8 @@ the motors calibration on a firmware built without motor outputs, `MOTORS_ENABLE
 `SENSOR_MISSING`); `22` FIXED_DIRECTION (MOTOR_REVERSE on brushed motors, which turn one way only: the
 wires of that motor must be swapped; firmware 0.16.4); `23` INDOOR (ACRO, LAUNCH or FLIP while the indoor rules
 apply) and `24` NO_TOF (ARM indoors without a ToF that answers), firmware 0.18.0, `flightArea` in §8; `25` NO_BRIDGE (ARM, LAUNCH, TAKEOFF,
-MOTOR_TEST while the Bluetooth module does not answer), firmware 0.25.0, only on boards with a separate module. The app translates each reason into the user's language
+MOTOR_TEST while the Bluetooth module does not answer), firmware 0.25.0, only on boards with a separate module; `26` NO_FRAME (ARM, LAUNCH: no frame profile chosen, `battCells` 0, or more than
+4.5 V per cell), firmware 0.30.0, `frame` in §8. The app translates each reason into the user's language
 ("Not done: throttle is not at minimum").
 
 ### 0x0F CHECKS (2 + 4·n B)
@@ -769,7 +770,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 21 | battCrit | 3.5 | 3.2 | 3.8 | V/cell | |
 | 22 | battEmerg | 3.3 | 3.0 | 3.6 | V/cell | |
 | 23 | battCapacity | 0 | 0 | 20000 | mAh | 0 = unknown: no remaining time, `pct` from voltage only (CURRENT models) — firmware 0.5.0 |
-| 24 | battCells | 0 | 0 | 6 | cells | 0 = detected when the pack is connected — firmware 0.5.0 |
+| 24 | battCells | 0 | 0 | 6 | cells | 0 = detected when the pack is connected — firmware 0.5.0; from 0.30.0 the drone does not arm with 0 |
 | 30 | gfMaxAlt | 30 | 5 | 120 | m | all models (baro) |
 | 31 | gfCeiling | 2.0 (2.5 before firmware 0.24.1; a saved value stays) | 1 | 4 | m | ToF models, indoors only (`flightArea`, firmware 0.20.0). Without a ToF reading only gfMaxAlt is left |
 | 32 | gfMaxDist | 150 | 20 | 500 | m | GNSS models |
@@ -782,6 +783,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 70 | logMode | 1 | 0 | 2 | enum | flight log: 0 off, 1 each flight (arm → 1 s after disarm), 2 always (FLASH_LOG models) — firmware 0.5.0 |
 | 80 | hoverThr | 0.51 | 0.08 | 0.85 | – | hover thrust of the frame (normalised): the seed of the in-flight estimate at every arm; T400 0.51, T800 0.58, T1200 0.65, +0.04 with the GPS board (ADR 0010) — firmware 0.7.0 |
 | 81 | thrCurve | 1.0 | 0 | 1 | – | thrust curve θ of the mixer, f(u) = θu² + (1−θ)u: 1 quadratic (brushed motors), 0 linear; from the thrust stand (ADR 0010) — firmware 0.7.0 |
+| 82 | motorMax | 0.80 | 0.50 | 1.0 | – | highest ESC throttle, limited inside the mixer (F12): Mech B1 0.80 for the first flights, then 0.90; brushed frames 1.0 — firmware 0.30.0 |
 | 90 | rateP | 0.020 | 0.002 | 0.1 | per rad/s | roll/pitch rate loop P — firmware 0.7.0 |
 | 91 | rateI | 0.20 | 0 | 2 | per rad | roll/pitch rate loop I |
 | 92 | rateD | 0.0004 | 0 | 0.004 | per rad/s² | roll/pitch rate loop D (on the measurement) |
@@ -801,6 +803,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 106 | flipRate | 1400 | 600 | 2000 | °/s | flip rotation rate (§7.8) — firmware 0.13 |
 | 107 | flipMinH | 2.0 | 1.0 | 5.0 | m | least height above the floor (ToF) or the take-off point |
 | 108 | flipMinTw | 1.6 | 1.3 | 2.5 | – | least thrust-to-weight available now |
+| 110 | frame | 0 | 0 | 3 | enum | frame profile: 0 not chosen (no ARM: `NO_FRAME`), 1 Mech B1, 2 bench, 3 custom. A SET writes hoverThr, thrCurve, motorMax and battCells (1 and 2), and the drone sends a PARAM for each; refused while armed — firmware 0.30.0 |
 
 The loop gains (90–95) are in **normalised thrust per motor**: a roll torque of 0.1 raises the left motors and lowers
 the right ones by 0.1 of the maximum thrust. The mixer compensates the battery and the thrust curve, so the gains do

@@ -18,6 +18,8 @@
 #include "flip.h"
 #include "indoor_rules.h"
 #include "land_lock.h"
+#include "frame.h"
+#include "mixer.h"
 #include "hover_timeout.h"
 #include "crash_detect.h"
 #include <string.h>
@@ -351,6 +353,7 @@ static uint8_t arm_refusal(uint32_t now, uint8_t est_running)
     if (s_rc.have && age_ms(now, s_rc.t_ms) < FC_ARM_RC_FRESH_MS &&
         s_rc.thr > (hold_mode() ? 100 : -900)) return PV2_R_THROTTLE_NOT_LOW;
     if (s_batt_fail || batt_unusable()) return PV2_R_BATTERY_LOW;
+    if (!frame_ready(PARAM(P_FRAME), PARAM(P_BATT_CELLS), s_v.v_cell)) return PV2_R_NO_FRAME;
     const uint8_t room = indr_arm_refusal(area_indoor(), s_mode, tof_ok());
     if (room) return room;                       /* whatever armRequireChecks says */
     /* never arm without a running attitude estimate, whatever armRequireChecks says */
@@ -376,6 +379,13 @@ static void arm_now(uint32_t now)
     event(PV2_EV_INFO, PV2_E_ARMED, 0);
 }
 
+/* highest thrust of a motor now, in the unit of the hover thrust */
+static float thrust_top(void)
+{
+    const mixer_cfg_t m = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX) };
+    return mixer_ceiling(&m, s_v.v_cell);
+}
+
 /* LAUNCH: the altitude source it needs besides arming (ADR 0011 §1); PV2_R_NONE = none missing */
 static uint8_t launch_refusal(void)
 {
@@ -397,7 +407,7 @@ static uint8_t flip_refusal(void)
     g.alt_valid = alt_ok();
     g.height = (s_have_v && s_v.tof_valid) ? s_v.tof_h : s_v.h - s_h_ground;   /* above the floor, else the take-off */
     g.ceiling_room = ceiling_h() - s_v.h;
-    g.tw = ln_tw_available(s_hover, s_v.v_cell);
+    g.tw = ln_tw_available(s_hover, s_v.v_cell, thrust_top());
     g.cos_tilt = s_v.cos_tilt; g.w = s_v.w; g.vz = s_v.vz;
     g.v_h = s_v.flow_usable ? sqrtf(s_v.vel_b[0] * s_v.vel_b[0] + s_v.vel_b[1] * s_v.vel_b[1]) : 0.0f;
     g.batt_ok = (uint8_t)(s_batt_level == PV2_BATT_OK && !s_batt_stale);
@@ -515,7 +525,7 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
         if (!why) why = launch_refusal();
         if (why) { REJ(why); return; }
         const uint8_t drop = (uint8_t)(PARAM(P_LAUNCH_DROP) > 0.5f);
-        if (ln_tw_available(hover_track_value(), s_v.v_cell) < (drop ? LN_TW_MIN_DROP : LN_TW_MIN)) {
+        if (ln_tw_available(hover_track_value(), s_v.v_cell, thrust_top()) < (drop ? LN_TW_MIN_DROP : LN_TW_MIN)) {
             REJ(PV2_R_THRUST_LOW); return;
         }
         OK();
@@ -1268,7 +1278,7 @@ static void crash_service(uint8_t est_running, uint32_t dt_ms)
     torque_commanded(in.torque);
     memset(in.w, 0, sizeof in.w);
     if (s_have_v) memcpy(in.w, s_v.w_b, sizeof in.w);
-    in.thrust = s_sp.thrust; in.hover = s_hover; in.v_cell = s_have_v ? s_v.v_cell : 0.0f;
+    in.thrust = s_sp.thrust; in.hover = s_hover; in.top = thrust_top();
     const uint8_t rule = cd_step(&s_cd, &in, dt_ms > FC_CRASH_DT_MAX_MS ? FC_CRASH_DT_MAX_MS : dt_ms);
     if (rule == CD_NONE) return;
     event(PV2_EV_CRITICAL, PV2_E_CRASH_STOP, (int32_t)((rule << 8) | cd_value(&s_cd, rule)));

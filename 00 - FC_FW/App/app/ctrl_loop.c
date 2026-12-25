@@ -40,6 +40,7 @@ static void mixer_from_params(void)
 {
     s_mix.idle = PARAM(P_MOTOR_IDLE);
     s_mix.theta = PARAM(P_THR_CURVE);
+    s_mix.max = PARAM(P_MOTOR_MAX);
 }
 
 void ctrl_init(void)

@@ -14,13 +14,21 @@ static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi 
 
 static float batt_k(float v_cell) { return (v_cell > 2.5f) ? MIXER_VREF / clampf(v_cell, 3.0f, 4.35f) : 1.0f; }
 
+float mixer_ceiling(const mixer_cfg_t *cfg, float v_cell)
+{
+    const float k = batt_k(v_cell), theta = clampf(cfg->theta, 0.0f, 1.0f);
+    const float u = clampf(cfg->max, 0.0f, 1.0f) / (k > 1.0f ? k : 1.0f);
+    return theta * u * u + (1.0f - theta) * u;
+}
+
 void mixer_direct(const float thrust[MIXER_MOTORS], float v_cell, const mixer_cfg_t *cfg, mixer_out_t *o)
 {
     memset(o, 0, sizeof *o);
     o->batt_k = batt_k(v_cell);
+    const float top = mixer_ceiling(cfg, v_cell);
     float sum = 0.0f;
     for (unsigned i = 0; i < MIXER_MOTORS; ++i) {
-        const float t = clampf(thrust[i], 0.0f, 1.0f);
+        const float t = clampf(thrust[i], 0.0f, top);
         o->t[i] = t; sum += t;
         o->duty[i] = clampf(mixer_curve_inv(t, cfg->theta) * o->batt_k, 0.0f, 1.0f);
     }
@@ -40,7 +48,8 @@ void mixer_quadx(float collective, const float torque[3], float v_cell, const mi
 {
     memset(o, 0, sizeof *o);
     const float idle = clampf(cfg->idle, 0.0f, 0.3f);
-    const float room = 1.0f - idle;                 /* the span every motor can use */
+    const float top = mixer_ceiling(cfg, v_cell);
+    const float room = (top > idle) ? top - idle : 0.0f;   /* the span every motor can use */
     float rp[MIXER_MOTORS], yw[MIXER_MOTORS];
     float rmin = 0.0f, rmax = 0.0f;
     for (unsigned i = 0; i < MIXER_MOTORS; ++i) {
@@ -73,9 +82,9 @@ void mixer_quadx(float collective, const float torque[3], float v_cell, const mi
         k = (ys > 1e-9f) ? clampf((room - span) / ys, 0.0f, 1.0f) : 0.0f;
         o->sat_yaw = 1u;
     }
-    /* 3. collective: every motor in [idle, 1] */
+    /* 3. collective: every motor in [idle, top] */
     float T = collective;
-    const float lo = idle - mmin, hi = 1.0f - mmax;
+    const float lo = idle - mmin, hi = top - mmax;
     if (T < lo) { T = lo; o->sat_col = 1u; }
     if (T > hi) { T = hi; o->sat_col = 1u; }
     o->collective = T;
@@ -83,7 +92,7 @@ void mixer_quadx(float collective, const float torque[3], float v_cell, const mi
     const float bk = batt_k(v_cell);
     o->batt_k = bk;
     for (unsigned i = 0; i < MIXER_MOTORS; ++i) {
-        const float t = clampf(T + rp[i] + k * yw[i], 0.0f, 1.0f);
+        const float t = clampf(T + rp[i] + k * yw[i], 0.0f, top);
         o->t[i] = t;
         o->duty[i] = clampf(mixer_curve_inv(t, cfg->theta) * bk, 0.0f, 1.0f);
     }

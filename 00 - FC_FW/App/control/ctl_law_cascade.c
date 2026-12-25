@@ -12,12 +12,15 @@
  */
 #include "ctl_api.h"
 #include "alt_ctrl.h"
+#include "mixer.h"
 #include "pos_ctrl.h"
 #include "att_ctrl.h"
 #include <math.h>
 #include <string.h>
 
 /* parameter ids used by this law (HANDOVER_FW §8) */
+#define ID_CURVE    81u
+#define ID_MOTOR_MAX 82u
 #define ID_RATE_P   90u
 #define ID_RATE_I   91u
 #define ID_RATE_D   92u
@@ -76,6 +79,15 @@ static void cascade_reset(void)
     s_closed = 0u; s_was_armed_outer = s_was_armed_rate = 0u;
     s_coll = s_coll_att = 0.0f; s_roll = s_pitch = 0.0f;
     memset(&s_r_att, 0, sizeof s_r_att);
+}
+
+/* the ceiling of the vertical loop: what the motors can give now. Above it the integrator would wind up, and the
+ * hover estimate would read a thrust that is not there */
+static float thrust_ceiling(void)
+{
+    const mixer_cfg_t m = { 0.0f, par(ID_CURVE, 1.0f), par(ID_MOTOR_MAX, 1.0f) };
+    const float top = mixer_ceiling(&m, ctl_get_cell_voltage());
+    return (top < AC_THR_MAX) ? top : AC_THR_MAX;
 }
 
 /* ------------------------------------------------------------------ outer: vertical */
@@ -146,6 +158,7 @@ static void cascade_outer(float dt)
     }
     if (!s_was_armed_outer) { alt_ctrl_reset(&s_ac, 0.0f); s_was_armed_outer = 1u; }
     s_ac.hover = ctl_get_hover_thrust();          /* the vertical loop works around the live hover estimate */
+    s_ac.thr_max = thrust_ceiling();
     s_coll = vertical(&r, dt, &st.vz_sp);
     horizontal(&r, dt);
     st.collective = s_coll;

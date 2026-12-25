@@ -6,6 +6,7 @@
 #define VERT_SIM_H
 
 #include "alt_ctrl.h"
+#include "test_frame.h"
 #include "alt_est.h"
 #include "app_link.h"
 #include "control_hooks.h"
@@ -83,6 +84,7 @@ static void sim_init(sim_t *s, float hover, float seed, uint8_t fitted)
     c.n_motors = 4; c.motors_arm = motors_arm; c.on_event = s_on_event;
     fc_init(&c);
     params_defaults();
+    test_frame(FRAME_BENCH);
     (void)set(80, seed);                                         /* refused when out of range: the default stays */
     (void)set(10, 1.0f);                                         /* fsAppShort = LAND */
     (void)set(34, 2.0f);                                         /* flightArea: outdoor, some of these drones have no ToF */
@@ -133,7 +135,7 @@ static void step_1ms(sim_t *s)
     mixer_out_t o; memset(&o, 0, sizeof o);
     if (s_motors) {
         ctl_cmd_t c; ctl_io_take_cmd(&c);
-        const mixer_cfg_t m = { PARAM(P_MOTOR_IDLE), 1.0f };
+        const mixer_cfg_t m = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX) };
         const float level[3] = { 0.0f, 0.0f, 0.0f };
         mixer_quadx(c.collective, level, VCELL, &m, &o);
     }

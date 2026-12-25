@@ -232,7 +232,9 @@ described in
 | EVENT | 49 BRIDGE_RESET (ERROR) | the Bluetooth module of the drone did not answer and was reset; arg = resets since the start ([bridge](flight-core.md#bluetooth-bridge)) |
 | EVENT | 33 BATTERY_MONITOR_LOST (ERROR) | the BattTask stopped: battery unknown, ARM refused |
 | PARAM | 23 battCapacity (mAh, 0 = unknown) | coulomb counting and POWER.remain |
-| PARAM | 24 battCells (0 = detect) | forces the cell count |
+| PARAM | 24 battCells (0 = detect) | forces the cell count; 0 = no arming (0.30.0) |
+| PARAM | 110 frame, 82 motorMax | [frame profile](control.md#frame-profile) and highest motor command (0.30.0). A SET of `frame` is answered with the PARAM of the frame and of the values it wrote |
+| ACK reason | 26 NO_FRAME | no frame profile, or the number of cells not set or wrong |
 | PARAM | 70 logMode (0 off, 1 armed, 2 always) | flight log, listed with CAPS FLASH_LOG |
 | ACK reason | 17 USB_CONNECTED, 18 NOT_OVER_USB, 19 OTHER_LINK | see [USB: a ground link](#usb-a-ground-link) |
 | CHECKS | 12 USB | FAIL while a USB host is connected: no ARM |

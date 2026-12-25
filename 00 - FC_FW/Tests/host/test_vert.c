@@ -220,6 +220,27 @@ static void test_bench_numbers(void)
     CHECK(g_param_def[P_HOVER_THR].min == HOVER_EST_MIN && g_param_def[P_HOVER_THR].max == HOVER_EST_MAX, "range of hoverThr = clamp of the estimate");
 }
 
+/* motorMax below what a fast climb asks for: the hover estimate does not learn from thrust the motors did not give */
+static void test_motor_limit(void)
+{
+    sim_t s; sim_init(&s, 0.40f, 0.40f, BARO | TOF);
+    (void)set(82, 0.70f); (void)set(6, 5.0f);                    /* motorMax, maxClimb */
+    const mixer_cfg_t m = { 0.05f, 1.0f, 0.70f };
+    const float lim = mixer_ceiling(&m, VCELL);                  /* 11 % above the hover */
+    arm(&s); takeoff(&s, 200); s.thr = 0; run(&s, 8000);
+    fc_state_t st; float top = 0.0f, worst = 0.0f;
+    s.thr = 1000;
+    for (int k = 0; k < 5000; ++k) {
+        step_1ms(&s); fc_snapshot(&st);
+        if (s.thrust > top) top = s.thrust;
+        const float e = fabsf(st.hover / 0.40f - 1.0f); if (e > worst) worst = e;
+    }
+    s.thr = 0; const float h0 = s.pl.p[2]; s.h_max = 0.0f; run(&s, 4000);
+    if (s_verbose) printf("  motor limit: collective %.3f, hover off by %.1f %%, overshoot %.2f m\n", top, worst * 100.0f, s.h_max - h0);
+    CHECK(fabsf(top - lim) < 0.001f, "the vertical loop stops at the motor limit (%.3f)", top);
+    CHECK(worst < 0.06f, "hover estimate off by %.1f %%", worst * 100.0f);
+}
+
 int main(int argc, char **argv)
 {
     s_verbose = argc > 1;
@@ -230,6 +251,7 @@ int main(int argc, char **argv)
     test_dies_in_land();
     test_land_cap();
     test_loss_consumers();
+    test_motor_limit();
     printf("vert: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

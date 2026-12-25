@@ -109,12 +109,13 @@ uint8_t checks_build(const checks_in_t *in, pv2_check_t *it, uint8_t *ready, uin
     /* 12 USB: a cable to a PC must not be in the drone when it arms (ADR 0009) */
     put(&it[n++], PV2_CHK_USB, in->usb_host ? PV2_CK_FAIL : PV2_CK_OK, 0);
 
-    /* 13 thrust margin (ADR 0010 §4): the hover thrust at the present cell voltage, % of the maximum */
-    if (!in->batt_monitor || in->batt_stale || !in->batt_present || !(in->batt_cell_v > 2.5f))
+    /* 13 thrust margin (ADR 0010 §4): the hover thrust, % of the highest one at the present cell voltage */
+    if (!in->frame_ok)
+        put(&it[n++], PV2_CHK_THRUST, PV2_CK_FAIL, 0);          /* no frame profile: nothing to compare with */
+    else if (!in->batt_monitor || in->batt_stale || !in->batt_present || !(in->batt_cell_v > 2.5f))
         put(&it[n++], PV2_CHK_THRUST, PV2_CK_NA, 0);
     else {
-        const float k = 4.2f / in->batt_cell_v;
-        const float need = in->hover * k * k;
+        const float need = (in->thr_top > 0.01f) ? in->hover / in->thr_top : 9.99f;
         put(&it[n++], PV2_CHK_THRUST, need > CHECKS_THRUST_MARGIN ? PV2_CK_WARN : PV2_CK_OK, (int32_t)(need * 100.0f + 0.5f));
     }
 

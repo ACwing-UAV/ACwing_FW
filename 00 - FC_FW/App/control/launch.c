@@ -12,11 +12,10 @@
 
 static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
-float ln_tw_available(float hover, float v_cell)
+float ln_tw_available(float hover, float v_cell, float top)
 {
     if (!(hover > 0.05f) || !(v_cell > 2.5f)) return 0.0f;
-    const float k = v_cell / 4.2f;
-    return k * k / hover;
+    return top / hover;
 }
 
 static void enter(ln_t *l, uint8_t phase) { l->phase = phase; l->t_phase = 0u; }

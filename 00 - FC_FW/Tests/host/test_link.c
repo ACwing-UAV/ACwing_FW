@@ -10,6 +10,7 @@
  * Runs the real LogTask, AppTask, flight core, BLE rings and USB link.
  */
 #include "log_store.h"
+#include "test_frame.h"
 #include "log_flash_ram.h"
 #include "log_task.h"
 #include "usb_link.h"
@@ -159,6 +160,7 @@ static void setup(void)
     appl_reset();
     tlm_ble_reset();
     params_defaults();
+    test_frame(FRAME_BENCH);
     { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor. The indoor rules (no ToF: no ARM) have their own test */
     { uint8_t why; params_set(50, 0.0f, &why); }          /* armRequireChecks off: only the USB rule is left */
     const fc_config_t fcc = { PV2_S_IMU, 4, 1, NULL, NULL, NULL, 0, usbl_host, NULL, NULL };

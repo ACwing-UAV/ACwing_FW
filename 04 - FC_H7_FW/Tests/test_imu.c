@@ -4,6 +4,7 @@
  *        attitude, with the faults of a cable and of a sensor; and the flight core that must not arm.
  */
 #include "imu_app.h"
+#include "test_frame.h"
 #include "imu_model.h"
 #include "app_link.h"
 #include "drone_tlm.h"
@@ -401,19 +402,21 @@ static uint8_t try_to_arm(uint8_t locked, float area)
 static void test_no_arm(void)
 {
     for (unsigned a = 0; a < 3u; ++a) {                              /* auto, indoor, outdoor */
-        params_defaults();
+        params_defaults(); test_frame(FRAME_BENCH);
         no_arm_init(NULL, NULL);
         CHECK(!try_to_arm(1u, (float)a), "armed with the lock, area %u", a);
     }
     /* the same commands arm a normal flight core: the test above looks at something */
-    params_defaults();
+    params_defaults(); test_frame(FRAME_BENCH);
     s_arm_calls = 0u;
     core_normal(1u, 0u, 0u);
     CHECK(try_to_arm(0u, 2.0f) && s_arm_calls > 0u, "a normal core must arm");
     CHECK(!no_arm_ok(), "no_arm_ok sees it");
+    /* the same drone without a frame profile */
+    params_defaults(); core_normal(1u, 0u, 0u); CHECK(!try_to_arm(0u, 2.0f), "no frame profile");
     /* each of the two reasons is enough alone */
-    params_defaults(); core_normal(1u, 1u, 0u); CHECK(!try_to_arm(0u, 2.0f), "battery alone");
-    params_defaults(); core_normal(1u, 0u, 1u); CHECK(!try_to_arm(0u, 2.0f), "calibration alone");
+    params_defaults(); test_frame(FRAME_BENCH); core_normal(1u, 1u, 0u); CHECK(!try_to_arm(0u, 2.0f), "battery alone");
+    params_defaults(); test_frame(FRAME_BENCH); core_normal(1u, 0u, 1u); CHECK(!try_to_arm(0u, 2.0f), "calibration alone");
 }
 
 int main(void)

@@ -6,6 +6,7 @@
  * cross-check with the app decoders (decode_frames.test.ts).
  */
 #include "proto_v2.h"
+#include "test_frame.h"
 #include "telemetry.h"
 #include "tlm_ble.h"
 #include "app_link.h"
@@ -83,6 +84,16 @@ static int count_type(int from, uint8_t type)
     return n;
 }
 
+/* state of an item in the last CHECKS frame since `from`, -1 none */
+static int chk_state(int from, uint8_t id)
+{
+    int st = -1;
+    for (int i = from; i < s_nf; ++i) {
+        if (s_f[i].type != PV2_FT_CHECKS) continue;
+        for (uint8_t k = 0; k < s_f[i].p[1]; ++k) if (s_f[i].p[2 + 4 * k] == id) st = s_f[i].p[3 + 4 * k];
+    }
+    return st;
+}
 static const pv2_ack_t *find_ack(int from, uint8_t op, uint8_t seq, int *count)
 {
     const pv2_ack_t *a = NULL;
@@ -147,6 +158,7 @@ static void fc_setup(uint16_t sensors)
     const fc_config_t c = { sensors, 4, 0, NULL, NULL, NULL, 0, NULL, NULL, NULL };
     fc_init(&c);
     params_defaults();
+    test_frame(FRAME_BENCH);
     { uint8_t why; (void)params_set(80, 0.42f, &why); }   /* hoverThr of the test vehicle (plant hover 0.40-0.42), as the app sets it */
     { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor. The indoor rules (no ToF: no ARM) have their own test */
     fc_set_ground_info(1, 0, 0);
@@ -275,6 +287,41 @@ static void test_mag_hold(void)
     (void)params_set(34, 1, &why); now += 4; fc_service(now, 1, NULL);
     CHECK(!fc_mag_hold(), "also when flightArea changes");
     fc_setup(0);
+}
+
+/* frame profile (control/frame.h) */
+static void test_frame_profile(void)
+{
+    uint8_t why;
+    const uint8_t arm[2] = { 0xA5, 0x5A };
+    fc_vert_t v; memset(&v, 0, sizeof v); v.valid = 1; v.cos_tilt = 1; v.v_cell = 4.0f;
+    static const struct { float frame, cells; uint8_t want; } k[] = {
+        { 0, 0, PV2_R_NO_FRAME }, { 0, 4, PV2_R_NO_FRAME }, { 3, 0, PV2_R_NO_FRAME }, { 3, 4, PV2_R_NONE }, { 1, 4, PV2_R_NONE }, { 2, 1, PV2_R_NONE } };
+    for (unsigned i = 0; i < sizeof k / sizeof k[0]; ++i) {
+        fc_setup(PV2_S_IMU | PV2_S_BARO);
+        (void)params_set(110, k[i].frame, &why); (void)params_set(24, k[i].cells, &why); (void)params_set(50, 0.0f, &why);
+        now += 1000; heartbeat();
+        const fc_res_t r = post(PV2_OP_ARM, 1, arm, 2, &v);
+        CHECK(r.reason == k[i].want && (r.result == PV2_ACK_OK) == (k[i].want == PV2_R_NONE), "frame %.0f, %.0f cells: ARM %d/%d", k[i].frame, k[i].cells, r.result, r.reason);
+    }
+    /* the pack denies the number of cells: a full 6S declared 4S has 6.3 V per cell */
+    static const struct { float v; uint8_t want; } vc[] = { { 0.0f, PV2_R_NONE }, { 4.36f, PV2_R_NONE }, { 4.6f, PV2_R_NO_FRAME }, { 6.3f, PV2_R_NO_FRAME } };
+    for (unsigned i = 0; i < sizeof vc / sizeof vc[0]; ++i) {
+        fc_setup(PV2_S_IMU | PV2_S_BARO);
+        (void)params_set(50, 0.0f, &why);
+        now += 1000; heartbeat(); v.v_cell = vc[i].v;
+        CHECK(post(PV2_OP_ARM, 1, arm, 2, &v).reason == vc[i].want, "%.2f V per cell", vc[i].v);
+    }
+    v.v_cell = 4.0f;
+    fc_setup(PV2_S_IMU | PV2_S_BARO);
+    params_defaults(); now += 1000; heartbeat();
+    CHECK(post(PV2_OP_ARM, 1, arm, 2, &v).reason == PV2_R_NO_FRAME && PARAM(P_MOTOR_MAX) == 0.80f, "after a reset of the settings: no arming, motors limited");
+    CHECK(!frame_values(FRAME_NONE) && !frame_values(FRAME_CUSTOM) && !frame_values(200), "nothing written for the others");
+    for (uint8_t f = FRAME_B1; f <= FRAME_BENCH; ++f) for (unsigned i = 0; i < FRAME_N_PARAMS; ++i) {
+        const frame_param_t *p = &frame_values(f)[i];
+        CHECK(params_set(g_param_def[p->param].id, p->value, &why) == PV2_ACK_OK, "profile %u, value %u accepted", f, i);
+    }
+    params_defaults();
 }
 
 static void test_takeoff_land(void)
@@ -1155,6 +1202,17 @@ static void test_ctrl_loop(void)
     same = 1;
     for (uint8_t i = 0; i < 4; ++i) same &= (ctrl_motor_pct(i) == idle);
     CHECK(same, "armed on a slope at idle: no differential thrust");
+    /* the control loop hands motorMax to the mixer: full stick in ANGLE */
+    {
+        const uint8_t ang = PV2_MODE_ANGLE; uint8_t why;
+        (void)params_set(82, 0.60f, &why);
+        CHECK(post(PV2_OP_SET_MODE, 2, &ang, 1, &v).result == PV2_ACK_OK, "ANGLE");
+        run_plant(NULL, &v, 200, 1000);
+        ctrl_steps(480, q0, g0);
+        CHECK(ctrl_motor_pct(0) == 60u && ctrl_motor_pct(2) == 60u, "full stick: every motor at motorMax (%u %%)", ctrl_motor_pct(0));
+        run_plant(NULL, &v, 200, -1000);
+        (void)params_set(82, 1.0f, &why);
+    }
     /* the rate loop stops (IMU / estimator stalled) while armed: motors off after CTRL_STALL_MS */
     uint8_t st = 0;
     for (int k = 0; k < 20; ++k) { now += 4; fc_service(now, 1, &v); st = ctrl_service(now); }
@@ -1954,10 +2012,28 @@ static void test_app(void)
     app_init(&ac);
 
     { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor, this drone has no ToF */
+    const uint8_t arm[2] = { 0xA5, 0x5A };
+    /* no frame profile: no ARM. PARAM_SET of the frame writes its values and sends them */
+    f0 = s_nf;
+    app_run(200, &v, 1);
+    cmd(PV2_OP_ARM, 30, arm, 2); app_run(40, &v, 1);
+    a = find_ack(f0, PV2_OP_ARM, 30, NULL);
+    CHECK(a && a->result == PV2_ACK_REJECTED && a->reason == PV2_R_NO_FRAME, "no profile (%d/%d)", a ? a->result : -1, a ? a->reason : -1);
+    app_run(1100, &v, 1);
+    CHECK(chk_state(f0, PV2_CHK_THRUST) == PV2_CK_FAIL, "no profile: CHECKS item 13 FAIL");
+    const uint16_t idfr = 110; const float b1 = 1.0f, bench = 2.0f;
+    memcpy(p, &idfr, 2); memcpy(p + 2, &b1, 4);
+    f0 = s_nf;
+    cmd(PV2_OP_PARAM_SET, 31, p, 6); app_run(200, &v, 1);
+    CHECK(count_type(f0, PV2_FT_PARAM) == 5, "the frame and its four values sent (%d)", count_type(f0, PV2_FT_PARAM));
+    CHECK(PARAM(P_HOVER_THR) == 0.17f && PARAM(P_THR_CURVE) == 0.35f && PARAM(P_MOTOR_MAX) == 0.80f && PARAM(P_BATT_CELLS) == 4.0f, "Mech B1 values");
+    memcpy(p + 2, &bench, 4);
+    cmd(PV2_OP_PARAM_SET, 32, p, 6); app_run(200, &v, 1);
+    CHECK(PARAM(P_HOVER_THR) == 0.51f && PARAM(P_THR_CURVE) == 1.0f && PARAM(P_MOTOR_MAX) == 1.0f && PARAM(P_BATT_CELLS) == 1.0f, "bench values");
+    f0 = s_nf; app_run(1100, &v, 1);
+    CHECK(chk_state(f0, PV2_CHK_THRUST) == PV2_CK_NA, "profile chosen: item 13 waits for a battery (%d)", chk_state(f0, PV2_CHK_THRUST));
     /* ARM: checks fail (accelerometer never calibrated) -> CHECKS_FAILING */
     f0 = s_nf;
-    const uint8_t arm[2] = { 0xA5, 0x5A };
-    app_run(200, &v, 1);
     cmd(PV2_OP_ARM, 20, arm, 2); app_run(40, &v, 1);
     a = find_ack(f0, PV2_OP_ARM, 20, NULL);
     CHECK(a && a->result == PV2_ACK_REJECTED && a->reason == PV2_R_CHECKS_FAILING, "arm blocked by checks (%d/%d)", a ? a->result : -1, a ? a->reason : -1);
@@ -1976,6 +2052,10 @@ static void test_app(void)
     cmd(PV2_OP_PARAM_SAVE, 23, NULL, 0); app_run(40, &v, 1);
     a = find_ack(f0, PV2_OP_PARAM_SAVE, 23, NULL);
     CHECK(a && a->result == PV2_ACK_REJECTED && a->reason == PV2_R_ARMED, "save armed refused");
+    memcpy(p, &idfr, 2); memcpy(p + 2, &b1, 4);
+    cmd(PV2_OP_PARAM_SET, 33, p, 6); app_run(40, &v, 1);
+    a = find_ack(f0, PV2_OP_PARAM_SET, 33, NULL);
+    CHECK(a && a->result == PV2_ACK_REJECTED && a->reason == PV2_R_ARMED && PARAM(P_HOVER_THR) == 0.51f, "the frame does not change while armed");
     const uint16_t alt = 0;
     cmd(PV2_OP_TAKEOFF, 24, &alt, 2); app_run(40, &v, 1);
     a = find_ack(f0, PV2_OP_TAKEOFF, 24, NULL);
@@ -2221,6 +2301,7 @@ static void test_bridge_resets(void)
 
 int main(void)
 {
+    test_frame_profile();
     s_bin = fopen("frames.bin", "wb");
     test_ack_cache();
     test_takeoff_rules();
