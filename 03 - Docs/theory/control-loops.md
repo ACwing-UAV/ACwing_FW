@@ -39,7 +39,7 @@ flowchart LR
 | rate, roll/pitch | 960 Hz | ≈ 22 rad/s | $\frac{b}{s(\tau_m s + 1)}$, $b$ ≈ 1100 rad/s² per unit torque | P 0.020 (90), I 0.20 (91), D 0.0004 (92) |
 | rate, yaw | 960 Hz | ≈ 11 rad/s | $b$ ≈ 270 rad/s² | P 0.040 (93), I 0.20 (94) |
 | tilt | 240 Hz | 6 rad/s | the closed rate loop ≈ 1/s | P 6.0 1/s (95) |
-| vertical speed | 250 Hz | ≈ 4.8 rad/s | $g/t_h$ ≈ 19 m/s² per unit collective | $k_{p,v}$ 0.25, $k_{i,v}$ 0.15 |
+| vertical speed | 250 Hz | ≈ 4.8 rad/s | $g/t_h$ ≈ 19 m/s² per unit collective | $k_{p,v}$ 0.490 $\hat t_h$, $k_{i,v}$ 0.294 $\hat t_h$ (0.25, 0.15 at 0.51) |
 | height | 250 Hz | 1.2 rad/s | the closed speed loop ≈ 1/s | $k_{p,h}$ 1.2 1/s |
 | horizontal velocity | 250 Hz | 1.8 rad/s | $g$ per rad of tilt, via the tilt loop | $k_{p,vel}$ 1.8, $k_{i,vel}$ 0.9 |
 | horizontal position | 250 Hz | 0.8 rad/s | the closed velocity loop | $k_{p,pos}$ 0.8 1/s |
@@ -115,12 +115,19 @@ hover feed-forward, divided by $\cos(\text{tilt})$ so the vertical thrust does n
 
 $$
 v_{z,sp} = \mathrm{clamp}\big(k_{p,h}(h_{sp} - h),\ -v_{dn},\ v_{up}\big),\qquad
-t = \frac{\hat t_h + k_{p,v}(v_{z,sp} - v_z) + I}{\cos(\text{tilt})},\quad \dot I = k_{i,v}(v_{z,sp} - v_z),\ \lvert I\rvert \le 0.15
+t = \frac{\hat t_h + k_{p,v}(v_{z,sp} - v_z) + I}{\cos(\text{tilt})},\quad \dot I = k_{i,v}(v_{z,sp} - v_z),\ \lvert I\rvert \le 0.294\,\hat t_h
 $$
 
-The speed loop crosses over at $k_{p,v}\,g/t_h$ ≈ 4.8 rad/s, the height loop at 1.2 rad/s (ratio 4). The integrator
+$$
+k_{p,v} = 0.490\,\hat t_h,\qquad k_{i,v} = 0.294\,\hat t_h
+$$
+
+The gains and the limits are fractions of the hover thrust, because the plant gain is $g/t_h$: the loop is then the
+same at 0.51 (1S bench vehicle) and at 0.2 (thrust-to-weight 5).
+
+The speed loop crosses over at $k_{p,v}\,g/t_h$ = 0.490 g ≈ 4.8 rad/s, the height loop at 1.2 rad/s (ratio 4). The integrator
 has its zero at $k_{i,v}/k_{p,v}$ ≈ 0.6 rad/s and covers only the error of the hover model: the bulk is the live
-estimate $\hat t_h$, so switching into the loop never needs a thrust jump. The output is limited to 0.05…0.95.
+estimate $\hat t_h$, so switching into the loop never needs a thrust jump. The output is limited to 0.098 $\hat t_h$…0.95.
 
 ```mermaid
 flowchart LR
@@ -134,7 +141,7 @@ flowchart LR
   E2 --> PI["k_p,v + k_i,v/s"]
   TH["t̂_h (hover KF)"] --> S(("Σ"))
   PI --> S
-  S --> DIV["÷ cos tilt<br/>clamp 0.05…0.95"] --> T["collective → mixer"]
+  S --> DIV["÷ cos tilt<br/>clamp 0.098 t̂_h…0.95"] --> T["collective → mixer"]
 ```
 
 ## Flight conditions
@@ -283,9 +290,9 @@ Gate, numbers and validation: [ADR 0012](../decisions/0012-autonomous-flip.md).
 ### LAND and RTH
 
 With an altitude estimate: descent at `landSpeed` (0.7 m/s), 0.3 m/s below 1 m when a ToF sees the floor;
-touchdown when $\lvert v_z\rvert$ < 0.12 m/s for 0.7 s near the floor (ToF); without ToF for 1 s with the collective 0.15 under $\hat t_h$, after the drone has sunk (or 5 s of descent commanded), then disarm. Without GNSS and home, RTH
+touchdown when $\lvert v_z\rvert$ < 0.12 m/s for 0.7 s near the floor (ToF); without ToF for 1 s with the collective under 0.706 $\hat t_h$, after the drone has sunk (or 5 s of descent commanded), then disarm. Without GNSS and home, RTH
 lands in place. **Without** an altitude estimate: open-loop descent, the collective ramps in 1 s to 0.85 $\hat t_h$
-and stays there for at most 20 s.
+and stays there for 20 s, then LANDED and motors off.
 
 ### HOLD (pause)
 

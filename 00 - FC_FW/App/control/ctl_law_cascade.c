@@ -150,7 +150,9 @@ static void cascade_outer(float dt)
     horizontal(&r, dt);
     st.collective = s_coll;
     st.roll = s_roll; st.pitch = s_pitch;
-    st.saturated = (uint8_t)(s_coll <= s_ac.thr_min + 0.01f || s_coll >= s_ac.thr_max - 0.01f);
+    /* at a limit the hover estimate must not read the collective: the lower one is the minimum of the loop or the
+     * motor idle, whichever is higher (on a light frame the mixer holds the idle above the minimum of the loop) */
+    st.saturated = (uint8_t)(s_coll <= 1.2f * alt_ctrl_thr_min(&s_ac) || s_coll <= s_idle + 0.01f || s_coll >= s_ac.thr_max - 0.01f);
     ctl_set_status(&st);
 }
 

@@ -29,7 +29,33 @@ void alt_est_init(alt_est_t *e, const alt_est_cfg_t *c)
     memset(e, 0, sizeof *e);
     e->c = *c;
     e->P[0][0] = 0.01f; e->P[1][1] = 0.01f; e->P[2][2] = 1.0f; e->P[3][3] = 0.04f;
-    e->tof_age_s = 1e3f;
+    e->tof_age_s = e->tof_rx_age_s = e->baro_age_s = 1e3f;
+}
+
+/* the accelerometer alone does not hold a height: 0.1 m/s^2 of model error (bias, tilt, scale) over the gap */
+#define GAP_ACC_ERR 0.1f
+
+/* ages of the sources, at every predict: expiry of valid, tof_valid and tof_ground, and the way back */
+static void freshness(alt_est_t *e, float dt)
+{
+    e->tof_age_s += dt; e->tof_rx_age_s += dt; e->baro_age_s += dt;
+    if (e->tof_rx_age_s > ALT_FRESH_S) e->tof_valid = e->tof_ground = 0u;
+    const uint8_t fresh = (uint8_t)(e->baro_age_s <= ALT_FRESH_S || e->tof_age_s <= ALT_FRESH_S);
+    if (e->valid && !fresh) { e->valid = 0u; e->lost = 1u; e->gap_s = ALT_FRESH_S; e->back_s = 0.0f; }
+    else if (e->lost) {
+        e->gap_s += dt;
+        e->back_s = fresh ? e->back_s + dt : 0.0f;
+        if (e->back_s >= ALT_FRESH_S) { e->lost = 0u; e->valid = 1u; }
+    }
+}
+
+/* first sample after a loss: the filter does not know how far it drifted, open the covariance once */
+static void reopen(alt_est_t *e)
+{
+    if (!e->lost || e->back_s > 0.0f) return;
+    const float sv = GAP_ACC_ERR * e->gap_s, sh = 0.5f * GAP_ACC_ERR * e->gap_s * e->gap_s;
+    e->P[1][1] += sv * sv; e->P[0][0] += sh * sh;
+    e->gap_s = 0.0f;                                     /* once per return */
 }
 
 float alt_est_accel_up(const float q[4], const float f[3], float nom_g)
@@ -76,7 +102,7 @@ void alt_est_predict(alt_est_t *e, float a, float dt)
     N[3][3] += e->c.sigma_acc_bias * e->c.sigma_acc_bias * dt;
     for (int i = 0; i < 4; ++i)
         for (int j = 0; j < 4; ++j) e->P[i][j] = 0.5f * (N[i][j] + N[j][i]);
-    e->tof_age_s += dt;
+    freshness(e, dt);
 }
 
 /* scalar update with H = [h0 0 h2 0]; returns 0 if applied, -1 if gated */
@@ -108,11 +134,14 @@ void alt_est_baro(alt_est_t *e, float pa)
         if (++e->p_n < BARO_INIT_N) return;
         e->p_ref = e->p_sum / (float)e->p_n;
         e->baro_ok = 1;
+        e->baro_age_s = 0.0f;
         /* bias such that the baro agrees with the current h */
         e->x[2] = -e->x[0];
-        e->valid = 1;
+        if (!e->lost) e->valid = 1;
         return;
     }
+    reopen(e);
+    e->baro_age_s = 0.0f;
     e->baro_alt = 44330.0f * (1.0f - powf(pa / e->p_ref, 0.190295f));
     (void)update(e, 1.0f, 1.0f, e->baro_alt, e->c.sigma_baro * e->c.sigma_baro, 0.0f);
 }
@@ -121,6 +150,7 @@ void alt_est_tof(alt_est_t *e, float range, uint8_t ok, float ct)
 {
     const alt_est_cfg_t *c = &e->c;
     e->tof_valid = 0;
+    e->tof_rx_age_s = 0.0f;
     /* below the minimum range, or no return right after a short reading: on the floor */
     const uint8_t short_rd = (range < c->tof_min_m + 0.02f) || (!ok && e->have_tof && e->tof_h < 0.15f);
     e->tof_ground = (uint8_t)(short_rd && ct > c->tof_max_tilt_cos);
@@ -135,6 +165,7 @@ void alt_est_tof(alt_est_t *e, float range, uint8_t ok, float ct)
         const float s = c->sigma_tof + 0.01f * range;
         r  = s * s;
     }
+    reopen(e);
     if (!e->have_tof) {
         /* first ToF: the floor sits under the current h */
         e->ground = e->x[0] - hm;
@@ -153,7 +184,7 @@ void alt_est_tof(alt_est_t *e, float range, uint8_t ok, float ct)
     e->tof_h = hm;
     e->tof_valid = 1;
     e->tof_age_s = 0.0f;
-    e->valid = 1;
+    if (!e->lost) e->valid = 1;
 }
 
 void alt_est_zero(alt_est_t *e)
