@@ -58,6 +58,7 @@ On iOS a suspended app can keep its Bluetooth connection open. The drone must no
 ## 4. Requirements for the app
 
 - **A1 – Wake lock.** Held from the pre-flight page until disarm, and requested again when the page returns. Native plugin on iOS and Android, Screen Wake Lock API in the browser. **If it cannot be obtained, ARM is disabled** and the reason is shown.
+  - **Done** (`src/preflight/screenKeeper.ts`), to be tested on phones. ARM is disabled indoors only; the lock is asked for with every drone. Bluefy has no Wake Lock API: no indoor arming there.
 - **A2 – Life cycle.** One module (`src/link/flightGuard.ts`) listens to the native app state and to `visibilitychange` / `pagehide`.
   - `inactive`: sticks to neutral, then HOLD.
   - `hidden` or `background`, in air: sticks to neutral, then LAND, sent first in the queue, 3 times, 40 ms apart, without waiting for the ACK. RC and HEARTBEAT then **stop**: silence is the back-up.
@@ -74,8 +75,11 @@ On iOS a suspended app can keep its Bluetooth connection open. The drone must no
 - **A6 – KILL button.** Always visible in flight, at least 64 × 64 px, reachable with the left and the right thumb, never under a dialog: two buttons, one beside each stick. Indoors (`flightArea`, F11): 0.5 s hold, no confirmation. Outdoors today's rule.
   - **Done** (`src/ui/KillOverlay.tsx`, `KillButton.tsx`; rule in `src/link/killRule.ts`): in a bar at the bottom on the other pages and with the phone upright.
 - **A7 – Pre-flight page, indoor.** Phone battery above 20 % (ARM refused below 10 %, LAND at 5 %); 5 s link test with no gap above 0.25 s; reminder to switch on Do Not Disturb; `fsAppShort` and `fsAppLong` equal to *land*.
+  - **Done** (`src/preflight/`). Below 20 % the pilot may accept a short flight. Where the phone does not tell its battery (Safari, iOS app) the pilot confirms it, and there is no LAND at 5 %. LAND at 5 % is not sent while charging, with the ELRS radio in control or during a KILL.
 - **A8 – Link quality in flight.** Longest gap between FLIGHT frames in the last 5 s. Orange (the warning colour of the palette) above 0.25 s, red above 0.5 s with sound and vibration.
+  - **Done** (`src/link/linkQuality.ts`, `src/ui/LinkBadge.tsx`), indoor drones only. A state ends 2 s after its gap has left the 5 s window.
 - **A9 – Browser.** A browser tab gives fewer guarantees than the native app. Indoor flight with propellers is for the native app; in the browser the page says so and asks for a confirmation.
+  - **Done** as a confirmation, once for each connection. **Open, for the owner:** confirmation or block.
 
 A background Bluetooth mode is **not** the answer: it would keep a link that nobody is watching.
 
