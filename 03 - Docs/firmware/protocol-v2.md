@@ -61,7 +61,7 @@ configuration (INIT) before the first periodic frame.
 
 Commands are `[op][seq][payload]`, at most 20 bytes, written without
 response on the CMD characteristic. RC (`0x11`) and HEARTBEAT (`0x10`) have no
-ACK; every other command gets **exactly one** ACK.
+ACK, and their second byte is the [time of the app](flight-core.md#time-of-the-app); every other command gets **exactly one** ACK.
 
 ```mermaid
 sequenceDiagram

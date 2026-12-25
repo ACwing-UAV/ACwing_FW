@@ -3,6 +3,7 @@
  * @brief CMD reception: arrival time, RC store, command queue (see app_link.h).
  */
 #include "app_link.h"
+#include "app_time.h"
 #include "proto_v2.h"
 #include <string.h>
 
@@ -29,24 +30,47 @@ static volatile uint32_t s_rc_ms;
 static volatile uint8_t  s_rc_ever;
 static appl_rc_t         s_rc;
 
+static apt_t             s_time;          /* writer's context only */
+static volatile uint32_t s_conn, s_old;
+static uint32_t          s_conn_seen;
+static volatile uint8_t  s_armed;
+
 void appl_reset(void)
 {
     s_head = s_tail = s_qdrop = 0u;
     s_last_ms = 0u; s_ever = 0u; s_down = 0u;
     s_rc_seq = 0u; s_rc_ms = 0u; s_rc_ever = 0u;
     memset(&s_rc, 0, sizeof s_rc);
+    apt_reset(&s_time);
+    s_conn = s_conn_seen = s_old = 0u; s_armed = 0u;
 }
 
 /* ------------------------------------------------------------ BLE context */
+/* delay of the frame: only RC and HEARTBEAT carry a time, in the byte that is the seq of the other commands */
+static uint32_t late_ms(const uint8_t *d, uint16_t len, uint32_t now_ms)
+{
+    const uint32_t conn = s_conn;             /* a connection may bring another phone, or the app started again */
+    if (conn != s_conn_seen) { s_conn_seen = conn; apt_reset(&s_time); }
+    if (len < 2u || (d[0] != PV2_OP_RC && d[0] != PV2_OP_HEARTBEAT)) return 0u;
+    return apt_late(&s_time, d[1], now_ms, (uint8_t)!s_armed);
+}
+
+/* the silence is counted from when the frame should have arrived; never from before the last one */
+static void stamp(uint32_t now_ms, uint32_t late)
+{
+    if (!s_ever || now_ms - s_last_ms > late) s_last_ms = now_ms - late;   /* one atomic 32-bit store */
+    APPL_BARRIER();
+    s_ever = 1u;
+    s_down = 0u;
+}
+
 void appl_on_cmd_write(const uint8_t *d, uint16_t len, uint32_t now_ms)
 {
     if (!d || len == 0u) return;
 
-    /* every CMD frame refreshes the app-link time: one atomic 32-bit store */
-    s_last_ms = now_ms;
-    APPL_BARRIER();
-    s_ever = 1u;
-    s_down = 0u;
+    const uint32_t late = late_ms(d, len, now_ms);
+    if (late > APT_OLD_MS) { s_old++; return; }    /* held somewhere on the way: as if it had not arrived */
+    stamp(now_ms, late);
 
     const uint8_t op = d[0];
     if (op < PV2_OP_HEARTBEAT) return;         /* legacy 0x01/0x02: handled inline */
@@ -61,7 +85,7 @@ void appl_on_cmd_write(const uint8_t *d, uint16_t len, uint32_t now_ms)
         s_rc.pitch   = pv2_rd_i16(&d[6]);
         s_rc.roll    = pv2_rd_i16(&d[8]);
         s_rc.buttons = d[10];
-        s_rc_ms      = now_ms;
+        s_rc_ms      = now_ms - late;
         APPL_BARRIER();
         s_rc_seq++;                            /* even: consistent */
         s_rc_ever = 1u;
@@ -78,7 +102,7 @@ void appl_on_cmd_write(const uint8_t *d, uint16_t len, uint32_t now_ms)
     s_head = head + 1u;
 }
 
-void appl_on_connect(void)    { }
+void appl_on_connect(void)    { s_conn++; }
 void appl_on_disconnect(void) { s_down = 1u; }
 
 /* ------------------------------------------------------------ AppTask */
@@ -99,6 +123,8 @@ uint32_t appl_queue_dropped(void) { return s_qdrop; }
 uint8_t  appl_ever(void)      { return s_ever; }
 uint32_t appl_last_ms(void)   { return s_last_ms; }
 uint8_t  appl_link_down(void) { return s_down; }
+uint32_t appl_old(void)       { return s_old; }
+void     appl_armed(uint8_t armed) { s_armed = armed; }
 
 uint32_t appl_silence_ms(uint32_t now_ms, uint32_t down_floor_ms)
 {

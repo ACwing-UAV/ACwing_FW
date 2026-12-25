@@ -324,7 +324,8 @@ INIT) and `0x02 N` (STATE decimation) keep their phase-2 format without seq.
   port opened): a new session restarts its sequence numbers, the other link's
   retries are still answered from its cache (firmware 0.6.1).
 - Every command with a seq is answered by exactly one ACK `{op, seq, result,
-  reason}`, **except RC (0x11) and HEARTBEAT (0x10)** (seq = 0, no ACK).
+  reason}`, **except RC (0x11) and HEARTBEAT (0x10)**: no ACK, and
+  that byte is the time of the app (§6, "Time of the app"); 0 = no time, as the apps before firmware 0.26.0 send.
 - The app re-sends a command without ACK after **600 ms**, **twice at most**,
   with the **same seq**. The firmware must keep a cache of the last ≥ 16
   `(op, seq) → ACK` pairs and, on a repeat, **re-send the cached ACK without
@@ -340,8 +341,8 @@ INIT) and `0x02 N` (STATE decimation) keep their phase-2 format without seq.
 
 | op | name | payload after seq | ACK / rules |
 |---|---|---|---|
-| `0x10` | HEARTBEAT | – | no ACK; refreshes app-link timer (5 Hz when the cockpit is closed) |
-| `0x11` | RC | `thr i16, yaw i16, pitch i16, roll i16` (−1000…1000), `buttons u8` | no ACK; 25 Hz while the cockpit is open; refreshes app-link timer. thr −1000 = stick bottom; yaw + = right; pitch + = forward; roll + = right |
+| `0x10` | HEARTBEAT | – (time of the app in the seq byte) | no ACK; refreshes app-link timer (5 Hz when the cockpit is closed) |
+| `0x11` | RC | `thr i16, yaw i16, pitch i16, roll i16` (−1000…1000), `buttons u8` (time of the app in the seq byte) | no ACK; 25 Hz while the cockpit is open; refreshes app-link timer. thr −1000 = stick bottom; yaw + = right; pitch + = forward; roll + = right |
 | `0x12` | ARM | `A5 5A` | §7.1 |
 | `0x13` | DISARM | – | only on the ground (`NOT_LANDED`) |
 | `0x14` | TAKEOFF | `alt u16` cm (0 = param `takeoffAlt`) | §7.2 |
@@ -503,6 +504,13 @@ drone acts on its own timers above.
 >   as silence (do not reset the timer), and keep the hardware watchdog
 >   (IWDG) fed only by the control loop, so that a hung control task resets
 >   the MCU rather than flying on stale commands.
+> - **Time of the app** (firmware 0.26.0, `App/telemetry/app_time.c`; reference in the app: `src/link/appClock.ts`,
+>   `src/sim/appTime.ts`). RC and HEARTBEAT carry, in the byte that is the seq of the other commands,
+>   `floor(t / 10 ms) mod 255 + 1`: 1…255, never 0. `t` never goes back. The firmware compares the time between two
+>   frames with the time between their arrivals, and so knows how late a frame is with respect to the fastest one of
+>   this connection. The delay is taken off the arrival time: the silence counts the true age of the sticks. A frame
+>   more than **250 ms** late is dropped and restarts no timer. In flight a jump of the app's clock is never
+>   forgiven; with the drone disarmed the firmware learns the clock again after 3 s.
 > - Stale RC: when `silence > 0.25 s`, stop using the last RC values for
 >   attitude/thrust setpoints (hold the last mode's neutral: level attitude,
 >   hold altitude where available) before the 1 s failsafe proper. In ACRO /

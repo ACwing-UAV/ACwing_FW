@@ -106,6 +106,12 @@ static void app_rc(int16_t thr)
     const uint8_t c[11] = { PV2_OP_RC, 0, (uint8_t)thr, (uint8_t)((uint16_t)thr >> 8), 0, 0, 0, 0, 0, 0, 0 };
     app(c, sizeof c);
 }
+/* with the time of the app, whose clock starts elsewhere */
+static void app_rc_at(int16_t thr, uint32_t made_ms)
+{
+    const uint8_t c[11] = { PV2_OP_RC, (uint8_t)((made_ms + 777u) / 10u % 255u + 1u), (uint8_t)thr, (uint8_t)((uint16_t)thr >> 8) };
+    app(c, sizeof c);
+}
 static const uint8_t KILL[6] = { PV2_OP_KILL, 9u, 'K', 'I', 'L', 'L' };
 
 /* ------------------------------------------------------------------ frames */
@@ -519,9 +525,8 @@ static void test_f1(void)
 
 /* Test 10 of HANDOVER_INDOOR: frames held for 1 s, then released.
  *  a) held after their time was taken (thread, queue, UART): all dropped, F1 not restarted;
- *  b) KNOWN LIMIT: held BEFORE the bridge can take their time (phone, radio core): they look fresh. Only a time put
- *     in the frame by the app can show it (ADR 0016 section 5, proposed). This check documents the limit: it must be
- *     turned round when that is implemented. */
+ *  b) held BEFORE the bridge can take their time (phone, radio core): they look fresh to the link, the time that the
+ *     app writes in them shows it (app_time.c). */
 static void test_hold(void)
 {
     reset_all();
@@ -542,10 +547,15 @@ static void test_hold(void)
     CHECK(appl_rc_read(&rc, &t) && rc.thr == 50 && silence() <= 1u, "a new frame is accepted at once");
 
     reset_all();                                                   /* b) */
+    for (uint32_t ms = 0; ms < 400u; ++ms) { if (ms % 40u == 0u) app_rc_at(100, now_b()); tick(&ST); }
+    const uint32_t made = now_b();
     T_us += 1000000u;
-    bwb_on_write(&B, old, 11u, now_b());
-    run(1u, &ST);
-    CHECK(s_op_count[PV2_OP_RC] == 1u, "known limit: held before the time stamp = accepted");
+    app_rc_at(800, made);
+    run(5u, &ST);
+    CHECK(s_op_count[PV2_OP_RC] == 11u && appl_old() == 1u, "the link lets it pass, the flight MCU drops it");
+    CHECK(appl_rc_read(&rc, &t) && rc.thr == 100 && silence() > 1000u, "thr %d, silence %u", rc.thr, (unsigned)silence());
+    app_rc_at(50, now_b()); run(1u, &ST);
+    CHECK(appl_rc_read(&rc, &t) && rc.thr == 50 && silence() <= 12u, "a new frame is accepted at once: %u", (unsigned)silence());
 }
 
 /* ------------------------------------------------------------------ downlink */

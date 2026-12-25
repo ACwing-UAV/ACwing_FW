@@ -716,6 +716,7 @@ static int stick_moved(void)
 
 static void app_link_failsafe(uint32_t now)
 {
+    appl_armed(s_armed);
     /* a GAP disconnection counts as at least the short silence: earlier, never later */
     const uint32_t sil = appl_silence_ms(now, FC_FS_SHORT_MS + 1u);
     s_silence = sil;

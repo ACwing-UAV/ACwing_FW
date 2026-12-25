@@ -761,6 +761,28 @@ static void test_app_link_one_clock(void)
     CHECK(appl_silence_ms(0x10u, 0u) == 32u, "silence across the wrap of the tick");
 }
 
+/* frames that are all 1 s late (app_time.h): armed they never count again, on the ground after 3 s */
+static void test_app_link_late(void)
+{
+    const uint8_t arm[2] = { 0xA5, 0x5A };
+    fc_state_t s;
+    for (int armed = 0; armed <= 1; ++armed) {
+        fc_setup(PV2_S_IMU);
+        now = 50000; g_fc_dbg_in_air = (uint8_t)armed;
+        cmd(PV2_OP_HEARTBEAT, 100u, NULL, 0);
+        if (armed) (void)post(PV2_OP_ARM, 1, arm, 2, NULL);
+        for (uint32_t t = 1000u; t < 5500u; t += 100u) {
+            now = 50000u + t;
+            cmd(PV2_OP_HEARTBEAT, (uint8_t)((100u + (t - 1000u) / 10u - 1u) % 255u + 1u), NULL, 0);
+            fc_service(now, 1, NULL);
+        }
+        fc_snapshot(&s);
+        CHECK(s.armed == armed, "armed %u", s.armed);
+        CHECK(armed ? (s.silence_ms > 5000u && (s.failsafe & PV2_FS_APP_LINK)) : s.silence_ms < 200u, "armed %d: silence %u", armed, (unsigned)s.silence_ms);
+    }
+    g_fc_dbg_in_air = 0;
+}
+
 static void test_app_link_failsafe(void)
 {
     /* in the air (takeoff to 1 m), then the app goes silent: BLE stalled or app closed */
@@ -2215,6 +2237,7 @@ int main(void)
     test_takeoff_tof();
     test_app_link_one_clock();
     test_app_link_failsafe();
+    test_app_link_late();
     test_manual_collective();
     test_no_alt_estimate();
     test_dbg_no_alt();

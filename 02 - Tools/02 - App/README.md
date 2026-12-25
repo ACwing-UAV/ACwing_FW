@@ -113,6 +113,10 @@ outdoors, as in the browser. With the notifications open the drone hovers for
 indoors LAND, then silence.
 The two systems use different names for these moments: the table is in the file.
 
+**Time of the app** (`src/link/appClock.ts`). RC and HEARTBEAT carry the time of the app, so that the drone finds the
+frames that waited in the phone or in the radio (`HANDOVER_FW.md` §6). The clock never goes back, and it counts the time
+that the phone slept.
+
 **One write at a time** (`src/link/writeLane.ts`). Every write to the drone goes
 through one lane: KILL, then LAND / DISARM, then the other commands, then the
 newest RC or HEARTBEAT (older ones are replaced, never queued). Writes go

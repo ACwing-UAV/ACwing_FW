@@ -94,6 +94,8 @@ A background Bluetooth mode is **not** the answer: it would keep a link that nob
 - **F3 – Bridge STM32WB5MMG ↔ H7** (USART3).
   - The bridge never creates or repeats RC or HEARTBEAT.
   - RC is not queued: a new frame replaces the old one, and a frame older than 100 ms is dropped.
+  - A frame held before the bridge can take its time (phone, radio) is found by the flight MCU from the time that the app
+    writes in it: dropped above 250 ms (firmware 0.26.0, `HANDOVER_FW.md` §6).
   - KILL goes to the H7 ahead of everything else.
   - A CRC and a counter on every serial frame.
   - **Bridge written** (`05 - BRIDGE_FW`), not run on hardware. The serial port of the H7 is still to do.
@@ -134,7 +136,7 @@ Propellers off, except test 12. Each test 10 times, all must pass.
 | 7 | KILL during a reconnection | motors off within 0.2 s of the link coming back |
 | 8 | KILL with the telemetry at 50 Hz | motors off within 0.15 s of the end of the hold |
 | 9 | Bluetooth task of the bridge blocked; bridge held in reset | as 6, bridge recovered |
-| 10 | Old RC frames held in the bridge for 1 s, then released | dropped, sticks stay neutral |
+| 10 | Old RC frames held in the bridge for 1 s, then released | those more than 0.25 s old dropped, sticks stay neutral until a fresh one |
 | 11 | Drone tilted by hand above 70° | motors off within 0.5 s |
 | 12 | Tethered or netted, phone locked at 1 m height | lands and disarms, drift below 1 m |
 

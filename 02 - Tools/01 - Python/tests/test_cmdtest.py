@@ -215,3 +215,18 @@ def test_log_link_lost_is_a_link_error():
     link = fl.FcLink(Pulled(), timeout=0.5)
     with pytest.raises(fl.LinkError, match="cable unplugged"):
         link.list_logs()
+
+
+def test_rc_and_heartbeat_carry_no_time():
+    """Their second byte is the time of the app: a running seq there would look like a clock gone mad."""
+    sent = []
+
+    class Port:
+        def write(self, b):
+            sent.append(bytes(b))
+
+    L = ct.CmdLink(Port(), "ble", raw=True)
+    L.write(ct.OP["heartbeat"])
+    L.write(ct.OP["rc"], bytes(9))
+    L.write(ct.OP["hold"])
+    assert [s[1] for s in sent] == [0, 0, 0x41]

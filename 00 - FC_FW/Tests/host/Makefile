@@ -2,7 +2,7 @@
 #   make        build and run
 APP  = ../../App
 SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/ack_cache.c \
-       $(APP)/telemetry/app_link.c $(APP)/telemetry/tlm_ble.c \
+       $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/tlm_ble.c \
        $(APP)/app/params.c $(APP)/app/cfg_store.c $(APP)/app/fc_shared.c $(APP)/app/app_task.c \
        $(APP)/control/fc_core.c $(APP)/control/calib_mgr.c $(APP)/control/cal_motors.c $(APP)/control/checks.c \
        $(APP)/control/battery.c $(APP)/app/batt_task.c $(APP)/log/log_queue.c $(APP)/log/log_feed.c \
@@ -40,7 +40,7 @@ RC_SRC = $(APP)/drivers/rc/rc_crsf.c $(APP)/drivers/rc/rc_sbus.c $(APP)/drivers/
 HOVER_SRC = $(APP)/filters/hover_est/hover_est.c $(APP)/control/hover_track.c $(APP)/control/alt_ctrl.c test_hover.c
 
 # fc_core with the cascade law, the mixer and the altitude filter on the vertical plants of plant6.h
-VERT_SRC = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c $(APP)/app/params.c \
+VERT_SRC = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/app/params.c \
            $(addprefix $(APP)/control/,fc_core.c alt_ctrl.c att_ctrl.c mixer.c hover_track.c rc_input.c input_arb.c radio_fs.c \
              cal_sticks.c rc_switches.c pos_ctrl.c launch.c flip.c indoor_rules.c crash_detect.c land_lock.c flight_rec.c hover_timeout.c ctl_io.c ctl_law_cascade.c) \
            $(APP)/filters/hover_est/hover_est.c $(APP)/filters/altitude_kf/alt_est.c \
@@ -77,7 +77,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test flight_loop_test vert_test crash_test heading_test land_test dshot_test
+run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test land_test dshot_test
 	./host_test
 	./ext_test
 	./gnss_test
@@ -98,6 +98,7 @@ run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_t
 	./land_test
 	./rc_test
 	./bridge_test
+	./app_time_test
 	./flight_loop_test
 # The flight loop as the board runs it: app_main.c (built without HOST_TEST) on the board stubs, every module behind it.
 # FLOOP_REF: commit whose app_main.c still holds the loop; `make flight_loop_ref` runs that file with the modules of
@@ -132,7 +133,11 @@ flight_loop_ref: flight_loop_test
 	./flight_loop_test --trace flight_loop_new.trace
 	cmp flight_loop_old.trace flight_loop_new.trace && wc -l flight_loop_new.trace
 	./flight_loop_test
-BRIDGE_SRC = $(addprefix $(APP)/telemetry/,bridge_link.c bridge_wb.c bridge_fc.c bridge_sup.c app_link.c proto_v2.c telemetry.c) test_bridge.c
+APP_TIME_SRC = $(addprefix $(APP)/telemetry/,app_time.c app_link.c proto_v2.c telemetry.c) test_app_time.c
+app_time_test: $(APP_TIME_SRC) $(wildcard $(APP)/telemetry/*.h)
+	$(CC) $(CFLAGS) -I$(APP)/telemetry $(APP_TIME_SRC) -o $@
+
+BRIDGE_SRC = $(addprefix $(APP)/telemetry/,bridge_link.c bridge_wb.c bridge_fc.c bridge_sup.c app_link.c app_time.c proto_v2.c telemetry.c) test_bridge.c
 bridge_test: $(BRIDGE_SRC) $(wildcard $(APP)/telemetry/*.h)
 	$(CC) $(CFLAGS) -I$(APP)/telemetry $(BRIDGE_SRC) -o $@
 land_test: $(LAND_SRC) vert_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
@@ -177,5 +182,5 @@ boot_test: $(BOOT_SRC) $(BOOT)/port/acwing_flash_layout.h make_boot_images.sh
 gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/iis2mdc/*.h $(APP)/app/ext_sens.h $(APP)/app/gnss_nav.h)
 	$(CC) $(CFLAGS) $(INC) $(GNSS_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test land_test dshot_test frames.bin power_frames.bin log_sample.bin
+	rm -rf boot_img; rm -f host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test land_test dshot_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test flight_loop_ref

@@ -214,6 +214,8 @@ class CmdLink:
         return out
 
     def write(self, op: int, payload: bytes = b"", seq: Optional[int] = None) -> int:
+        if seq is None and op in NO_ACK:
+            seq = 0                        # the byte is the time of the app there; 0 = no time
         if seq is None:
             self.seq = (self.seq + 1) & 0xFF
             seq = self.seq

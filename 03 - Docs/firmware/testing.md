@@ -6,13 +6,14 @@ the tests that run without a board, and what each one proves.
 
 | Suite | Command | Checks | What it covers |
 |---|---|---|---|
-| FC host tests | `make` in `00 - FC_FW/Tests/host` | 597 checks | flight core, failsafes, IMU watch (#106), TAKEOFF/LAND, altitude filter, drivers, AppTask protocol, BLE rings |
+| FC host tests | `make` in `00 - FC_FW/Tests/host` | 756 checks | flight core, failsafes, IMU watch (#106), TAKEOFF/LAND, altitude filter, drivers, AppTask protocol, BLE rings |
 | ExtTask, end to end | same `make` (`ext_test`) | 12 | Qwiic probing and polling, with the real bridge logic of `01 - FLOW_FW` |
 | GNSS input | same `make` (`gnss_test`) | 58 | UBX parser and builders, NAV-PVT, the M10 on a simulated DDC, the IIS2MDC, the ExtTask with the GPS board, NAV and CHECKS items 3–5 (ADR 0014) |
 | Battery | same `make` (`power_test`) | 95 | estimator, BattTask signals, battery failsafes, BATTERY calibration, CHECKS item 1, POWER, flash image v1 → v2 |
 | Flight log | same `make` (`log_test`) | 63 | W25Q driver on a simulated chip, sector ring (wrap, re-mount, power loss), queues, LogTask policy, USB download protocol, BLE last-flight download through the AppTask, SET_TIME and LR_TIME |
 | USB ground link | same `make` (`link_test`) | 42 | flight commands refused over USB, ARM / TAKEOFF / MOTOR_TEST refused with a USB host (CHECKS item 12), the first link has control of the settings, ACKs to their own link, three producers on one endpoint without cut frames, calibration aborted when USB closes |
-| Link to the BLE bridge | same `make` (`bridge_test`) | 128 | both ends of the H7 ↔ WB5MMG link ([page](bridge-link.md)) on a wire that loses, corrupts and cuts frames: KILL with the queue full and no window, age limits with two clocks, frames held for 1 s, telemetry window, reset limit of the supervision |
+| Time of the app | same `make` (`app_time_test`) | 261 | delay of a frame from the time of the app: every delay up to 2.4 s, bursts, silences, drift of 100 ppm for an hour, jumps of the clock, a new connection, old apps; sticks and silence through `app_link` ([rule](flight-core.md#time-of-the-app)) |
+| Link to the BLE bridge | same `make` (`bridge_test`) | 136 | both ends of the H7 ↔ WB5MMG link ([page](bridge-link.md)) on a wire that loses, corrupts and cuts frames: KILL with the queue full and no window, age limits with two clocks, frames held for 1 s, telemetry window, reset limit of the supervision |
 | DShot outputs | same `make` (`dshot_test`) | 88 | frames against published values, timer ticks, DMA words read back as an ESC does, ARM after 1.5 s of stops, one-shot frames, KILL, motor test, commands ([page](dshot.md)) |
 | Flight loop | same `make` (`flight_loop_test`) | 142 | the ImuTask of `app_main.c` on a simulated board, down to the PWM values: 43 s with take-off, position hold, landing, bus errors, a FIFO overrun, the IMU lost and found. Order, times and rates of every call against a reference taken from the loop before it was moved ([below](#flight-loop)); the loop alone at 960 and 1920 gyro steps/s |
 | Attitude IEKF, cold start | same `make` (`iekf_test`) | 32 | the production estimator pipeline (`app_est_config()`) re-initialised 30°–179° off, static and moving, with and without the tangential innovation ([Cold start](../theory/iekf-embedded.md#cold-start-and-re-initialisation)) |

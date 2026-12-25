@@ -2,7 +2,7 @@
 
 - **Status:** Proposed. The portable code of the link (§3, §4) is implemented and host-tested, and both ends
   are written; nothing has run on hardware. The time of the app
-  in the RC frame (§5) is a separate proposal, **not accepted** and not implemented
+  in the RC frame (§5) is accepted and implemented (firmware 0.26.0)
 - **Date:** 2026-12-24
 
 ## Context
@@ -70,19 +70,24 @@ The bridge sends its STATUS at 10 Hz only while its BLE thread and its radio cor
 flight MCU resets it, at most once every 3 s, and also at its own start. Arming needs a healthy bridge. STATUS never
 restarts the silence timers.
 
-### 5. Time of the app in the RC frame (proposed, not accepted)
+### 5. Time of the app in the RC frame (accepted 2026-12-25)
 
 The age starts when the bridge takes the time of arrival. A frame held before that point, in the phone or in the
-radio core, looks fresh when it is released. **Without a change of the app protocol, test 10 does not fully pass.**
+radio core, looks fresh when it is released, and test 10 would not fully pass.
 
-Proposal: the app writes its own time in the `seq` byte of the RC frame (always 0 today), in units of 10 ms, 8 bits.
-The flight MCU compares the time between frames with the time between their arrivals. A frame that comes later than
-the best seen so far by more than 100 ms is old, wherever it waited.
+The app writes its own time in the `seq` byte of RC (0 until now), in units of 10 ms, 8 bits. The flight MCU compares the
+time between frames with the time between their arrivals ([rule](../firmware/flight-core.md#time-of-the-app)).
 
-- 0 stays "no time", for the apps of today.
-- The 8 bits wrap after 2.56 s, so a delay of about 2.5 s looks like none. The silence timers have started the
-  landing by then.
-- It changes HANDOVER_FW, the app, the simulator and the firmware together, in a PR of its own.
+- 0 stays "no time", for older apps. The values go from 1 to 255, so a turn is 2.55 s.
+- After a silence, a delay near a multiple of 2.55 s looks like none. The silence timers have started the landing by then.
+- HANDOVER_FW, the app, the simulator and the firmware changed together.
+
+Two things differ from the first proposal:
+
+- **The delay is taken off the arrival time, and frames are dropped only above 250 ms**, not above 100 ms. With a
+  sharp limit at 100 ms, a tired link that still flies (120 ms) would have been a silent app, and would have landed
+  the drone. 250 ms is where the sticks are not used any more.
+- **HEARTBEAT carries the time too.** A held HEARTBEAT hides a lost link as well as a held RC.
 
 ## Consequences
 

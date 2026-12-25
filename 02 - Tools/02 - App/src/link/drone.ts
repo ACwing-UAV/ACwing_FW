@@ -13,6 +13,7 @@
  *  - KILL is repeated every 40 ms until it is confirmed, also across a reconnection (killSwitch.ts); every write goes
  *    out in order of urgency (writeLane.ts).
  */
+import { appClock } from "./appClock";
 import { indoorRules } from "./indoorRules";
 import { landsAloneIndoors } from "./landsAlone";
 import { StreamParser } from "../protocol/frame";
@@ -475,7 +476,7 @@ export class Drone implements GuardedDrone {
   }
   takeAway() {
     this.lease.interrupt("app", null);
-    this.fire(Cmd.rc(0, neutral(0)));                            // in the air the centre is neutral in every mode
+    this.fire(Cmd.rc(appClock.byte(), neutral(0)));             // in the air the centre is neutral in every mode
   }
   awayFor(ms: number) {
     this.lease.lasted(ms);
@@ -497,11 +498,11 @@ export class Drone implements GuardedDrone {
       const rc = this.gate ? this.gate.rc() : this.rc;
       if (!rc) return;                                           // held back: silence, not a HEARTBEAT
       this.lease.beforeSend();
-      if (this.lease.mayRc) { this.fire(Cmd.rc(0, rc)); return; } // every 40 ms = 25 Hz
+      if (this.lease.mayRc) { this.fire(Cmd.rc(appClock.byte(), rc)); return; } // every 40 ms = 25 Hz
     } else if (this.gate && !this.gate.open) return;
     if (this.tick % 5 !== 0) return;
     this.lease.beforeSend();
-    this.fire(Cmd.heartbeat(0));                                 // 5 Hz
+    this.fire(Cmd.heartbeat(appClock.byte()));                  // 5 Hz
   }
 
   /** STATE (attitude) rate over BLE, through the phase-2 decimation command (no ACK). */

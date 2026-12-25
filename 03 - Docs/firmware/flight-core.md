@@ -155,6 +155,28 @@ fired late by the start-up time. A stamp more than 20 ms ahead of the core now
 counts as a lost link. A GAP disconnection counts as
 at least the short silence, so it can only make the failsafe start earlier.
 
+### Time of the app
+
+`App/telemetry/app_time.c`, firmware 0.26.0. The time of arrival does not say how long a frame has waited in the phone or
+in the radio. A phone that releases one second of old frames would restart the timers and move the drone with old
+sticks. So the app writes its own time in RC and HEARTBEAT: one byte, steps of 10 ms, round again after 2.55 s.
+
+The two clocks are never compared. Only differences count: `delay = previous delay + time between the arrivals - time
+between the frames`. It never goes below zero: the fastest frame of the connection is the reference.
+
+| Delay | Effect |
+|---|---|
+| up to 250 ms | the delay is taken off the arrival time. A link 150 ms late still flies, and the neutral sticks and the failsafes come at the true age of the sticks |
+| more than 250 ms | the frame is dropped: no sticks, no timer restarted |
+| no time in the frame (older app) | arrival time only, as before |
+
+- **Commands are not touched**: their byte is the seq. A late KILL or LAND is always executed.
+- The reference moves by 0.5 ms per second, for the drift of the two clocks.
+- A new connection starts again. A clock of the app that stood still looks like a delay: in flight it is never
+  forgiven (failsafe), and disarmed it is learned again after 3 s. The app moves its clock forward after the phone has slept.
+- **Not seen:** a delay that is there from the first frame of the connection on; after a silence, a delay near a multiple
+  of 2.55 s (15 % of the values in `app_time_test`). The failsafe has started by then.
+
 ```mermaid
 gantt
   title Outdoors: app silent while in the air (fsAppShort = HOLD, fsAppLong = land without GNSS)
