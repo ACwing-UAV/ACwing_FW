@@ -231,13 +231,91 @@ describe("armed on the ground, indoors", () => {
   });
 });
 
-describe("not its business", () => {
-  it.each([["background", hide], ["inactive", () => fire(window, "blur")]] as const)("outdoors, %s: no order", async (_name, go) => {
+describe("outdoors: hover at once", () => {
+  const cases = [["background", hide], ["inactive", () => fire(window, "blur")]] as const;
+  const pushStick = async () => {
+    const stick = host.querySelector(".stick-wrap.r .stick")!;
+    await pointer(stick, "pointerdown");
+    await pointer(stick, "pointermove", 0, -45);
+    await run(200);
+    expect(sim().rc.pitch).toBeGreaterThan(500);
+    writes = [];
+  };
+
+  it.each(cases)("%s with a stick moved: neutral, then HOLD, and the drone hovers", async (_name, go) => {
     await fly("outdoor");
+    await pushStick();
     await go();
+    await run(100);
+    expect(writes[0].op).toBe(OP.RC);
+    expect(orders()).toEqual([OP.HOLD, OP.HOLD, OP.HOLD]);
+    expect(new Set(ops(OP.HOLD).map((w) => w.seq)).size).toBe(3);
+    await run(400);
+    expect(sim().rc.pitch).toBe(0);
+    expect(sim().auto).toBe(AutoAction.HOLD);
+  });
+
+  it("a HOLD that overtakes the neutral RC is cancelled by the drone: the next one holds", async () => {
+    await fly("outdoor");
+    await pushStick();
+    const write = link.write;
+    let late: Uint8Array | null = null;                      // the first neutral RC arrives after the first HOLD
+    link.write = async (b) => {
+      if (b[0] === OP.RC && !late) { late = b; return; }
+      await write(b);
+      if (b[0] === OP.HOLD && ops(OP.HOLD).length === 1) { sim().auto = AutoAction.NONE; await write(late!); }
+    };
+    await hide();
+    await run(300);
+    expect(sim().auto).toBe(AutoAction.HOLD);
+  });
+
+  it("background: silence after the HOLD, then the failsafe set in the drone", async () => {
+    await fly("outdoor");
+    await hide();
+    await run(200);
+    writes = [];
+    await run(2000);
+    expect(writes).toEqual([]);
+    expect(sim().auto).toBe(AutoAction.HOLD);
     await run(1500);
+    expect(sim().auto).not.toBe(AutoAction.HOLD);            // fsAppLong
+    expect(sim().auto).not.toBe(AutoAction.NONE);
+  });
+
+  it("covered and back: it hovers until a stick moves, no button to press", async () => {
+    await fly("outdoor");
+    await fire(window, "blur");
+    await run(1500);
+    await fire(window, "focus");
+    await run(500);
+    expect(sim().auto).toBe(AutoAction.HOLD);
+    expect(button("Resume control")).toBeUndefined();
+    await pushStick();
+    expect(sim().auto).toBe(AutoAction.NONE);
+  });
+
+  it.each(cases)("%s during an RTH: it goes on", async (_name, go) => {
+    await fly("outdoor");
+    await send(drone.rth(), 300);
+    writes = [];
+    await go();
+    await run(300);
+    expect(orders()).toEqual([]);
+    expect(sim().auto).toBe(AutoAction.RTH);
+  });
+
+  it.each(cases)("%s on the ground, armed: no order", async (_name, go) => {
+    await connect("outdoor");
+    await send(drone.arm(), 200);
+    writes = [];
+    await go();
+    await run(500);
     expect(orders()).toEqual([]);
   });
+});
+
+describe("not its business", () => {
 
   it.each([["background", hide], ["inactive", () => fire(window, "blur")]] as const)("ELRS radio in control, %s: no order", async (_name, go) => {
     await fly("indoor");
