@@ -25,6 +25,9 @@ with the app decoders (`02 - Tools/02 - App/src/protocol`), parse it with the
 app's `StreamParser` and `decodeFrame()` and re-encode each frame with the
 matching `encode*()`: the bytes must be identical.
 
+`dshot_test` covers the DShot outputs: frames, timer ticks, DMA words, and the arming, test, command and KILL rules
+against a model of an ESC.
+
 `bridge_test` covers the link between the flight MCU and the BLE bridge (ADR 0016): both ends, with two clocks, on a
 simulated wire that loses, corrupts and cuts frames; KILL, age limits, telemetry window, supervision.
 
