@@ -176,6 +176,9 @@ clears reaches `fc_service()` at the next service.
   falls: a CPU that has failed cannot fly it. The next start sends EVENT 52 `FC_RESTARTED` at every connection until
   the first ARM. The same event tells a watchdog reset, and a reset while armed (supply dip). With a debugger attached
   the core halts at the place instead of the reset, with the motors already off.
+
+  Bench check (props off), in Live Expressions: `g_dbg_fault = 1` makes a real fault in the ImuTask, `g_dbg_app_stop = 1`
+  stops the AppTask.
 - **IMU watch** (`app/imu_watch.c`, FW 0.16.9, #106). No gyro sample for 50 ms means the IMU is lost. On the bench
   the sensor once stopped for good after I²C errors, and nothing noticed. When the IMU is lost:
   - EVENT 45 `IMU_LOST` (ERROR); CHECKS item IMU goes FAIL;

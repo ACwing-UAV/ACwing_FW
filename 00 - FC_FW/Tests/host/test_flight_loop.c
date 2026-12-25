@@ -569,6 +569,7 @@ void log_task_start(const log_task_cfg_t *c);
 void log_task_start(const log_task_cfg_t *c) { (void)c; }
 void motor_pwm_cut(void) { }
 void fault_boot(void) { }
+void fault_bench(void) { }
 void fault_note_armed(uint8_t armed) { (void)armed; }
 uint32_t fault_restart_arg(void) { return 0u; }
 void fault_stop(rst_reason_t r) { printf("fault_stop %d\n", (int)r); abort(); }

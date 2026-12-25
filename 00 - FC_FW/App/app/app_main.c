@@ -162,7 +162,11 @@ static void iwdg_start(void)
 /* ================================================================== */
 /* bindings of the flight loop (floop_board_t), ImuTask context */
 /* the AppTask has stopped and the drone is disarmed: the reset is the only way back */
-static void     wdg_feed(void)   { if (!fc_app_stuck(osKernelGetTickCount())) IWDG->KR = 0xAAAAu; }
+static void     wdg_feed(void)
+{
+    fault_bench();
+    if (!fc_app_stuck(osKernelGetTickCount())) IWDG->KR = 0xAAAAu;
+}
 static uint32_t cycles(void)     { return DWT->CYCCNT; }
 
 static uint8_t wait_samples(uint32_t timeout_ms, uint32_t *edge_cyc)

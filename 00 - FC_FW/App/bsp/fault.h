@@ -21,6 +21,9 @@ void     fault_note_armed(uint8_t armed);
 void     fault_stop(rst_reason_t reason) __attribute__((noreturn));
 /** from the fault vectors */
 void     fault_exception(void) __attribute__((noreturn));
+/** bench (Live Expressions, props off): g_dbg_fault = 1 makes a real fault in the calling task */
+extern volatile uint8_t g_dbg_fault;
+void     fault_bench(void);
 /** configASSERT (FreeRTOSConfig.h) */
 void     fault_assert(void) __attribute__((noreturn));
 

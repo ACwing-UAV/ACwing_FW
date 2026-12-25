@@ -1059,10 +1059,12 @@ void app_step(uint32_t now)
 #ifndef HOST_TEST
 #include "cmsis_os2.h"
 
+volatile uint8_t g_dbg_app_stop;             /* bench (Live Expressions, props off): 1 = this task stops */
 static void AppTask(void *arg)
 {
     (void)arg;
     for (;;) {
+        while (g_dbg_app_stop) osDelay(5u);
         app_step(osKernelGetTickCount());
         osDelay(5);
     }

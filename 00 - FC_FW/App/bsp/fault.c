@@ -20,6 +20,9 @@ void fault_boot(void)
 
 uint32_t fault_restart_arg(void) { return s_arg; }
 
+volatile uint8_t g_dbg_fault;
+void fault_bench(void) { if (g_dbg_fault) __ASM volatile ("udf #0"); }
+
 void fault_note_armed(uint8_t armed)
 {
     s_rec.armed = armed;
