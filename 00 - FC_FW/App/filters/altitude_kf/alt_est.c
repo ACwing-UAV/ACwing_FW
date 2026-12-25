@@ -105,6 +105,12 @@ void alt_est_predict(alt_est_t *e, float a, float dt)
     freshness(e, dt);
 }
 
+void alt_est_saturated(alt_est_t *e, float a_up)
+{
+    const float p = ALT_IMPACT_SV * ALT_IMPACT_SV;
+    if (fabsf(a_up) > ALT_IMPACT_A && e->P[1][1] < p) e->P[1][1] = p;
+}
+
 /* scalar update with H = [h0 0 h2 0]; returns 0 if applied, -1 if gated */
 static int update(alt_est_t *e, float h0, float h2, float z, float r, float gate)
 {

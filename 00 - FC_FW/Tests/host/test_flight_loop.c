@@ -657,6 +657,13 @@ void __wrap_alt_est_predict(alt_est_t *e, float a, float dt)
     s_alt_dt = dt;
     __real_alt_est_predict(e, a, dt);
 }
+#ifndef FLOOP_OLD
+/* not in the reference: the loop it was taken from does not have it */
+static uint32_t s_sat_calls;
+void __real_alt_est_saturated(alt_est_t *e, float a);
+void __wrap_alt_est_saturated(alt_est_t *e, float a);
+void __wrap_alt_est_saturated(alt_est_t *e, float a) { s_sat_calls++; __real_alt_est_saturated(e, a); }
+#endif
 void __real_alt_est_baro(alt_est_t *e, float pa);
 void __wrap_alt_est_baro(alt_est_t *e, float pa);
 void __wrap_alt_est_baro(alt_est_t *e, float pa) { REC_F(alt_baro, &pa, 1, 0); __real_alt_est_baro(e, pa); }
@@ -791,6 +798,9 @@ static void check_rates(uint32_t step_hz)
 /* what the scenario must have reached, whatever the reference says */
 static void check_scenario(void)
 {
+#ifndef FLOOP_OLD
+    CHECK(s_sat_calls >= 3u && s_sat_calls <= 6u, "the 4 ms with a saturated accelerometer reach the altitude filter (%u windows)", (unsigned)s_sat_calls);
+#endif
     for (int k = 0; k < K_COUNT; ++k) CHECK(s_total[k] > 0u, "no %s in the whole run", s_kind[k]);
     CHECK(abs((int)s_total[K_rate_step] - 4 * (int)s_total[K_att_step]) <= 16,
           "4 rate steps per attitude step (%u, %u)", (unsigned)s_total[K_rate_step], (unsigned)s_total[K_att_step]);
