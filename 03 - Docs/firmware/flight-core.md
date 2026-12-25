@@ -239,7 +239,7 @@ and the app centres the stick when it switches to ACRO / ANGLE in the air.
 | no altitude estimate, HOLD / failsafe hover | learned hover, open loop |
 | no altitude estimate, LAND / RTH | ramp to 0.85 × hover in 1 s (indoors a hover corrected with the accelerometer), then LANDED and motors off after 20 s (8 s indoors) |
 | no altitude estimate, ALT_HOLD / POS_HOLD, pilot | hover × (1 ± 0.15 · stick) |
-| height lost in TAKEOFF before the lift-off | aborted, EVENT 8, idle |
+| height lost in TAKEOFF before the lift-off (less than 0.15 m up) | aborted, EVENT 8, idle: from a few cm up the drone drops (simulated: at most 0.18 m, 1.6 m/s). Idle until the stick has been at the bottom, also in ACRO / ANGLE (firmware 0.23.1) |
 
 Without an altitude estimate, *in air* comes from the collective (> 0.8 ×
 hover for 0.3 s) and *touchdown* from the stick at the bottom for 1 s (20 s in the

@@ -117,6 +117,40 @@ static void test_loss_consumers(void)
         fc_state_t st; fc_snapshot(&st);
         CHECK(s.n_aborted == 1 && !st.in_air && s.thrust < 0.01f && s.pl.p[2] < 0.05f, "TAKEOFF, height lost before the lift-off: aborted (%d, in air %u, thrust %.3f)", s.n_aborted, st.in_air, s.thrust);
     }
+    /* the same in ANGLE with the stick at the centre, which is the hover thrust there: the motors stay at idle until the
+     * stick has been at the bottom. 0: the heights are lost on the floor, 1: too heavy to lift (6 s) */
+    for (int heavy = 0; heavy < 2; ++heavy) {
+        const uint8_t angle = PV2_MODE_ANGLE;
+        sim_t s; sim_init(&s, 0.195f, 0.2f, BARO | TOF);
+        s.thr = -1000; run(&s, 200); cmd(PV2_OP_SET_MODE, &angle, 1); arm(&s);
+        if (heavy) s.pl.mass *= 3.0f;
+        takeoff(&s, 100); run(&s, 200); s.thr = 0; run(&s, 200);
+        if (!heavy) s.src = 0u;
+        for (int k = 0; k < 7000 && !s.n_aborted; ++k) step_1ms(&s);
+        run(&s, 8);
+        float hi = 0.0f;
+        for (int k = 0; k < 3000; ++k) { step_1ms(&s); if (s.thrust > hi) hi = s.thrust; }
+        fc_state_t st; fc_snapshot(&st);
+        CHECK(s.n_aborted == 1 && !st.in_air && st.armed && hi < 0.01f && s.pl.p[2] < 0.01f, "TAKEOFF aborted in ANGLE, stick centred, %s: idle (thrust %.3f, h %.2f, in air %u)",
+              heavy ? "too heavy" : "heights lost", hi, s.pl.p[2], st.in_air);
+        s.thr = -1000; run(&s, 100); s.thr = 100; run(&s, 100);
+        CHECK(s.thrust > 0.15f, "after the stick at the bottom: flight by hand again (thrust %.3f)", s.thrust);
+    }
+    /* the heights lost while the drone leaves the floor. Under FC_LIFTOFF_DH when that is noticed: aborted, it drops these
+     * few cm. Above: the open-loop hover, as in flight */
+    int drops = 0;
+    for (int k0 = 0; k0 < 12; ++k0) {
+        sim_t s; sim_init(&s, 0.195f, 0.2f, BARO | TOF);
+        arm(&s); takeoff(&s, 150);
+        for (int k = 0; k < 6000 && s.pl.v[2] < 0.01f + 0.02f * (float)k0; ++k) step_1ms(&s);
+        s.src = 0u; s.contact = 0u;
+        for (int k = 0; k < 1000 && !s.n_aborted; ++k) step_1ms(&s);
+        if (!s.n_aborted) continue;
+        s.h_max = 0.0f; run(&s, 1500);
+        drops += s.h_max > 0.03f;
+        CHECK(s.h_max < 0.25f && s.pl.p[2] < 0.01f && s.v_contact < 2.0f && s.thrust < 0.01f, "heights lost at the lift-off: down from %.2f m at %.1f m/s, idle (%.3f)", s.h_max, s.v_contact, s.thrust);
+    }
+    CHECK(drops > 0, "aborted a few cm above the floor at least once");
     /* the height comes back in ALT_HOLD: hold where the drone is now, not a jump to the old height */
     {
         sim_t s; sim_init(&s, 0.195f, 0.195f, BARO | TOF);

@@ -777,11 +777,13 @@ static void battery(uint32_t now)
     if (s_batt_lock) s_auto = PV2_AUTO_LAND;          /* nothing but KILL overrides it */
 }
 
-/* no lift-off: back on the ground, motors at idle */
+/* no lift-off: back on the ground, motors at idle, as after a touchdown: in ACRO / ANGLE a stick at the centre is the
+ * hover thrust, and the drone would take off by itself */
 static void takeoff_abort(uint32_t now)
 {
     s_auto = PV2_AUTO_NONE;
     s_in_air = 0u;
+    s_land_idle = 1u;
     s_took_off = 0u;
     s_arm_ms = now;                              /* the no-take-off auto-disarm counts again */
     event(PV2_EV_WARN, PV2_E_TAKEOFF_ABORTED, 0);
@@ -799,7 +801,7 @@ static void takeoff_abort(uint32_t now)
 static void air_ground_no_alt(uint32_t now, uint32_t dt)
 {
     if (s_auto == PV2_AUTO_TAKEOFF) {                    /* lost the estimate */
-        if (s_in_air && !s_to_lifted) { takeoff_abort(now); return; }      /* still on the floor: no open-loop hover there */
+        if (s_in_air && !s_to_lifted) { takeoff_abort(now); return; }      /* on the floor or a few cm above it: down, no open-loop hover */
         s_auto = s_in_air ? PV2_AUTO_HOLD : PV2_AUTO_NONE;
     }
     if (!s_in_air) {

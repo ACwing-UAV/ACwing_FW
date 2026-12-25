@@ -963,7 +963,7 @@ calibrated).
 | 5 | INFO | MODE_CHANGED | mode | |
 | 6 | INFO | RTH_STARTED | – | command or failsafe |
 | 7 | INFO | HOME_SET | – | |
-| 8 | WARN | TAKEOFF_ABORTED | – | no lift-off within 6 s, back on the ground — firmware 0.5.0 |
+| 8 | WARN | TAKEOFF_ABORTED | – | no lift-off within 6 s, or the height lost before it: back on the ground, motors at idle until the stick has been at the bottom (firmware 0.23.1; before, a centred stick in ACRO / ANGLE gave the hover thrust) — firmware 0.5.0 |
 | 9 | WARN | RADIO_REFUSED | op << 8 \| reason | a radio-switch command refused (§6 radio switches) — firmware 0.8.0 |
 | 10 | INFO | LAUNCH_READY | launchDrop | LAUNCH accepted: armed, motors stopped (§7.7) — firmware 0.11 |
 | 11 | INFO | LAUNCH_RELEASED | ms | the motors started, ms from the release |
