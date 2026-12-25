@@ -106,6 +106,7 @@ A background Bluetooth mode is **not** the answer: it would keep a link that nob
   - **Done** (firmware 0.21.0), from ARM to DISARM with the indoor rules of the arming. The heading then runs on the gyro and drifts, some degrees in 5 to 10 minutes. The position hold and the sticks do not need a right heading, only one that does not swing. ARM with the drone at rest for at least 1 s: the gyro bias is measured there.
 - **F11 – Indoor rules** (`flightArea`, firmware 0.18.0, done). Indoors the drone refuses ACRO, hand launch and flip, and arms only when the ToF answers. Automatic setting: indoor when no GNSS board is found. The rules of the arming stay until the disarm.
 - **F10 – Record** for each flight: longest app gap, number of gaps above 0.25 s, bridge resets, reason of the last landing.
+  - **Done** (`control/flight_rec.c`, firmware 0.24.0): EVENT 48 `FLIGHT_RECORD` at every disarm, in the app and in the flight log. The bridge resets are 0 until there is a bridge (F4). Test 1 can be read from it.
 
 Event codes: `CRASH_STOP` = 47 (CRITICAL, rule and value). To assign (free number, firmware owner): `BRIDGE_RESET` (ERROR, count).
 

@@ -217,7 +217,7 @@ const it: Translation = {
     1: "Armato", 2: "Disarmato", 3: "Decollo", 4: "Atterrato", 5: "Modalità di volo cambiata", 6: "Ritorno a casa", 7: "Home impostata",
     20: "Link app perso: failsafe", 21: "Link radio perso: failsafe", 22: "Failsafe batteria", 23: "Geofence raggiunto",
     24: "GPS perso", 25: "Flusso ottico perso", 30: "Batteria bassa", 31: "Batteria critica", 32: "Batteria scarica: atterraggio",
-    40: "Interferenza bussola", 41: "Vibrazioni elevate", 42: "Motore o ESC caldo", 43: "La radio ELRS ha il controllo", 44: "Spinta di hover anomala", 45: "IMU persa: riavvio del sensore", 46: "IMU di nuovo attiva", 47: "Urto o presa rilevati: motori fermati",
+    40: "Interferenza bussola", 41: "Vibrazioni elevate", 42: "Motore o ESC caldo", 43: "La radio ELRS ha il controllo", 44: "Spinta di hover anomala", 45: "IMU persa: riavvio del sensore", 46: "IMU di nuovo attiva", 47: "Urto o presa rilevati: motori fermati", 48: "Volo: silenzio più lungo dell’app {s} s, {n} oltre 0,25 s. {why}",
     50: "Calibrazione salvata", 51: "Calibrazione fallita", 60: "Impostazioni salvate", 70: "Motori fermati",
   },
   reasons: {
@@ -388,6 +388,8 @@ const it: Translation = {
     },
     say: { alt: "Quota {v} metri", batt: "Batteria {v} per cento", timer: "{v} minuti" },
     radioOp: { arm: "armo", disarm: "disarmo", mode: "cambio modo", kill: "arresto" },
+    landReason: { 0: "Nessun atterraggio", 1: "Posato con lo stick", 2: "Atterraggio comandato", 3: "Atterraggio: collegamento con l’app perso", 4: "Atterraggio: radio persa", 5: "Atterraggio: batteria", 6: "Atterraggio: flusso ottico perso", 7: "Atterraggio: lancio o flip non riuscito" },
+    bridgeResets: ". Riavvii del bridge Bluetooth: {n}",
     disarmCause: { 1: "Disarmato: nessun decollo entro 10 s", 2: "Disarmato: atterrato", 3: "Disarmato: collegamento con l’app perso", 4: "Disarmato: collegamento radio perso", 5: "Disarmato: motori arrestati", 6: "Disarmato: lancio a mano annullato", 7: "Disarmato: IMU persa", 8: "Disarmato: urto rilevato" },
     launchAbort: { 1: "10 s in mano", 2: "collegamento perso", 3: "non recuperato, atterraggio", 4: "stima d’assetto persa", 5: "lancio troppo debole, motori fermi", 6: "cavo USB verso un PC" },
     flipAbort: { 1: "rotazione troppo lenta", 2: "stick mosso", 3: "collegamento perso", 4: "giroscopio saturato", 5: "non in piano in tempo, atterraggio", 6: "stima d’assetto persa, atterraggio" },
