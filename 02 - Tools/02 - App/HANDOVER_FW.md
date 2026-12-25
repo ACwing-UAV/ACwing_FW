@@ -460,8 +460,12 @@ arrives. Silence measured on the drone:
 | silence | in air | on ground |
 |---|---|---|
 | > 1 s | `failsafe |= APP_LINK`; action **fsAppShort** (`0` hover/HOLD, `1` land) | nothing (armed on ground: disarm after 3 s) |
-| > 3 s | action **fsAppLong** (`0` hover, `1` land, `2` RTH; RTH without GNSS or home → land); EVENT 20 ERROR | – |
+| > **fsHoverTime** (5 s; fixed 3 s before firmware 0.22.0) | action **fsAppLong** (`1` land, `2` RTH; RTH without GNSS or home → land); EVENT 20 ERROR | – |
 | link back (< 0.5 s) | clear APP_LINK; if the short action was HOLD and the long one never triggered, give control back. If the long action triggered, **keep it** until the pilot changes mode/cancels | – |
+
+**A failsafe hover is temporary** (firmware 0.22.0): it always ends with a landing or an RTH, `fsHoverTime` after the last
+frame. `fsRadio` = 0 too: hover, then land. `fsAppLong` = 0 (hover without end) no longer exists: `INVALID`, and a saved 0
+becomes the default. A LAND that runs is not replaced by any failsafe action. A HOLD ordered by a connected pilot has no limit.
 
 **Indoors** (`flightArea`, firmware 0.20.0): > 1 s in the air → LAND, whatever fsAppShort and fsAppLong say; EVENT 20
 at 3 s as above. This LAND, and one ordered by the app, goes on when the link is back: only SET_MODE, TAKEOFF (on the
@@ -611,7 +615,7 @@ available) — firmware 0.6.1, simulator alike:
 
 | trigger | action | event |
 |---|---|---|
-| ELRS lost (receiver fitted and was linked) | **fsRadio** (`0` hover, `1` land, `2` RTH) | 21 ERROR |
+| ELRS lost (receiver fitted and was linked) | **fsRadio** (`0` hover, then land after fsHoverTime, `1` land, `2` RTH) | 21 ERROR |
 | battery < battCrit per cell (sagged, filtered ≥ 2 s) | RTH if GNSS+home and enough margin, else land | 31 ERROR, then 22 |
 | battery < battEmerg | land now, no override except KILL | 32 CRITICAL |
 | geofence: alt > gfMaxAlt, ToF height > gfCeiling (indoor), dist > gfMaxDist (GNSS) | **gfAction** (`0` stop and move back inside, `1` hover, `2` RTH) | 23 WARN |
@@ -744,8 +748,9 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 7 | maxHSpeed | 8 | 1 | 15 | m/s | indoor (`flightArea`) capped at 2 |
 | 8 | beginner | 0 | 0 | 1 | bool | |
 | 10 | fsAppShort | 0 | 0 | 1 | enum | 0 hover, 1 land. Outdoors only: indoors always land (firmware 0.20.0) |
-| 11 | fsAppLong | 2 | 0 | 2 | enum | 0 hover, 1 land, 2 RTH. Outdoors only, as fsAppShort |
-| 12 | fsRadio | 2 | 0 | 2 | enum | 0 hover, 1 land, 2 RTH |
+| 11 | fsAppLong | 2 | 1 | 2 | enum | after the hover: 1 land, 2 RTH (0 hover until firmware 0.21). Outdoors only, as fsAppShort |
+| 12 | fsRadio | 2 | 0 | 2 | enum | 0 hover, then land after fsHoverTime, 1 land, 2 RTH |
+| 15 | fsHoverTime | 5 | 2 | 30 | s | longest failsafe hover, counted from the last frame (firmware 0.22.0). The app uses it too when it is covered |
 | 13 | fsGpsLost | 0 | 0 | 2 | enum | 0 use flow, 1 ALT_HOLD, 2 land (GNSS models) |
 | 14 | fsFlowLost | 0 | 0 | 1 | enum | 0 ALT_HOLD + warn, 1 land (FLOW models) |
 | 20 | battWarn | 3.6 | 3.3 | 3.9 | V/cell | |
@@ -1097,7 +1102,7 @@ simulator (Connect › Simulator).
 4. Settings: change takeoff altitude → PARAM echo, "not saved" bar; Save →
    EVENT 60, bar disappears; power-cycle → value kept.
 5. App link: arm and take off (or simulate in-air flag), close the app → after
-   1 s fsAppShort, after 3 s fsAppLong + EVENT 20.
+   1 s fsAppShort, after fsHoverTime (5 s) fsAppLong + EVENT 20.
 6. ARM rules: throttle stick up in ANGLE → `THROTTLE_NOT_LOW`; a FAIL check
    with armRequireChecks=1 → `CHECKS_FAILING`.
 7. Takeoff to 1.0 m, hold, land, auto-disarm after 2 s; events 3, 4, 2.
@@ -1111,7 +1116,7 @@ simulator (Connect › Simulator).
     in the app (Settings › Connection).
 12. Watchdog independence (§6): stall the BLE thread on the drone with a debug
     flag while in flight state (props off) → fsAppShort after 1 s, fsAppLong
-    and EVENT 20 after 3 s, exactly as when the phone is switched off.
+    and EVENT 20 after fsHoverTime, exactly as when the phone is switched off.
 
 ## 17. Out of scope and open points
 

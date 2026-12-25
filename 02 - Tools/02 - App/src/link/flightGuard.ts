@@ -15,6 +15,9 @@
  * Each HOLD is a new order: one that overtakes the neutral RC in the write queue is cancelled by the drone, because the
  * sticks it knows are still moved. On the ground nothing: the drone disarms by itself when the app is silent.
  *
+ * The hover is temporary (decision of the owner, 2026-12-25): covered for longer than fsHoverTime, indoors or outdoors,
+ * the app orders LAND. In the background outdoors the drone does it by itself, after the same time of silence.
+ *
  * It does nothing with the ELRS radio in control (the firmware would execute a LAND or HOLD of the app even then), and
  * nothing while a KILL is under way. HOLD is sent only if the drone reports no automatic action: it would end a landing.
  */
@@ -32,6 +35,8 @@ export interface GuardedDrone {
   takeAway(): void;
   /** how long the app was covered, for the cockpit */
   awayFor(ms: number): void;
+  /** longest hover without the pilot, s */
+  readonly hoverTimeS: number;
   holdOnce(): void;
   /** takes back the orders that `op` makes pointless; returns the function that writes it, always with the same seq */
   order(op: typeof OP.LAND | typeof OP.DISARM): () => void;
@@ -42,6 +47,7 @@ export interface GuardedDrone {
 export class FlightGuard {
   private state: AppState = "active";
   private since = 0;
+  private landTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private drone: GuardedDrone, private now: () => number = () => Date.now()) {}
 
@@ -50,6 +56,7 @@ export class FlightGuard {
     if (next === this.state || (this.state === "background" && next === "inactive")) return;
     if (this.state === "active") this.since = this.now();
     this.state = next;
+    clearTimeout(this.landTimer);
     if (next === "active") return this.back();
     const { flight, indoor, killing } = this.drone.view();
     if (!flight || flight.arm !== ArmState.ARMED || killing || flight.input === InputSource.ELRS) return;
@@ -73,6 +80,16 @@ export class FlightGuard {
       const wanted = indoor ? this.state === "inactive" : this.state !== "active";   // indoors the background lands: no HOLD after LAND
       if (wanted && !killing && (flight?.auto === AutoAction.NONE || flight?.auto === AutoAction.HOLD)) this.drone.holdOnce();
     });
+    if (this.state === "inactive") this.landTimer = setTimeout(() => this.landAfterHover(), this.drone.hoverTimeS * 1000);
+  }
+
+  /** Still covered: LAND, unless the drone already lands, returns or is down, or the radio has control */
+  private landAfterHover() {
+    const { flight, killing } = this.drone.view();
+    if (!flight || killing || flight.arm !== ArmState.ARMED || !(flight.flags & FF.IN_AIR) || flight.input === InputSource.ELRS) return;
+    if (flight.auto !== AutoAction.NONE && flight.auto !== AutoAction.HOLD) return;
+    const land = this.drone.order(OP.LAND);
+    this.repeat(() => { if (this.state !== "active" && !this.drone.view().killing) land(); });
   }
 
   private leave(inAir: boolean) {

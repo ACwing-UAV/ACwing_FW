@@ -176,6 +176,7 @@ export function Safety() {
             <ParamSelect k="fsAppShort" hint={appHint} />
             <ParamSelect k="fsAppLong" hint={appHint} />
             <ParamSelect k="fsRadio" />
+            <ParamSlider k="fsHoverTime" hint={t("safety.hoverTimeHint")} />
             <ParamSelect k="fsGpsLost" />
             <ParamSelect k="fsFlowLost" />
           </section>

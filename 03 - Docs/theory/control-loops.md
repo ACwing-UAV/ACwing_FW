@@ -324,8 +324,8 @@ stateDiagram-v2
 | Trigger | Condition | Action |
 |---|---|---|
 | app link short | no app frame for 1 s (app in control) | `fsAppShort`: hover (default) or land. Indoors always land (firmware 0.20.0) |
-| app link long | 3 s | `fsAppLong`: hover, land, RTH (default; land without GNSS); EVENT 20. Indoors the landing goes on |
-| radio link | no valid radio frame for 1 s (radio in control) | `fsRadio` (same choices), EVENT 21; on the ground disarm after 3 s |
+| app link long | `fsHoverTime` (5 s, firmware 0.22.0) | `fsAppLong`: land, RTH (default; land without GNSS); EVENT 20. Indoors the landing goes on |
+| radio link | no valid radio frame for 1 s (radio in control) | `fsRadio`: hover (then land after `fsHoverTime`), land, RTH; EVENT 21; on the ground disarm after 3 s |
 | battery | low / critical / emergency (BattTask) | warn / RTH or land / forced land, no override except KILL ([Battery and failsafes](../firmware/battery.md)) |
 | flow lost | quality < 30 for 0.5 s above 0.15 m | `fsFlowLost`: ALT_HOLD with a warning, or land |
 | geofence | ceiling or maximum height | climb limited, EVENT 23 |

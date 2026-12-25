@@ -99,11 +99,38 @@ describe("link closed, firmware 0.19, indoor drone: the plan is that of the para
 
   it.each([[0, 1, "hovers after 1 s and lands after 3 s", AutoAction.HOLD], [0, 0, "the drone hovers after 1 s.", AutoAction.HOLD], [1, 1, "the drone lands by itself. The", AutoAction.LAND]])("fsAppShort %i, fsAppLong %i", async (short, long, says, auto) => {
     await send(drone.setParam("fsAppShort", short), 200);
-    await send(drone.setParam("fsAppLong", long), 200);
+    // 0 = hover without end: only firmware up to 0.21 has it
+    const d = link.drone as unknown as { params: Map<number, number>; emitParam(id: number): void };
+    d.params.set(11, long);
+    d.emitParam(11);
+    await run(200);
     await outage(60_000, 2300);
     expect(text()).toContain(says);
     expect(text()).not.toContain("goes on landing");
     expect(sim().auto).toBe(auto);
+  });
+});
+
+describe("link closed, outdoors, firmware 0.22", () => {
+  it("fsHoverTime ends the hover, with GPS by RTH", async () => {
+    await fly("outdoor");
+    await send(drone.setParam("fsHoverTime", 4), 200);
+    expect(drone.hoverTimeS).toBe(4);
+    await outage(60_000, 3500);
+    expect(sim().auto).toBe(AutoAction.HOLD);
+    await run(1000);      // the simulator stops when the app gives up after 5 s
+    expect(sim().auto).toBe(AutoAction.RTH);
+  });
+
+  it("without GPS: LAND", async () => {
+    await fly("indoor");
+    await send(drone.setParam("flightArea", 2), 200);
+    (link.drone as unknown as { areaIndoor: boolean }).areaIndoor = false;      // as if armed with it
+    await send(drone.setParam("fsHoverTime", 3), 200);
+    await outage(60_000, 2300);
+    expect(sim().auto).toBe(AutoAction.HOLD);
+    await run(1500);
+    expect(sim().auto).toBe(AutoAction.LAND);
   });
 });
 
