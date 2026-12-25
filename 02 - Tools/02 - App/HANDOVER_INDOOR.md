@@ -89,7 +89,7 @@ A background Bluetooth mode is **not** the answer: it would keep a link that nob
 - **F1 – Silence timers**, H7 control loop, hardware time base: 0.25 s neutral sticks, 1 s `fsAppShort`, `fsHoverTime` (5 s, was 3 s) `fsAppLong`. Only frames that come **from the phone** restart them.
   - **Done, indoors** (`control/land_lock.c`, firmware 0.20.0): in the air, after 1 s without a command frame the drone lands, whatever `fsAppShort` and `fsAppLong` say and whatever it was doing. These two parameters count outdoors only. A Bluetooth disconnection counts as 1 s, as before. With an ELRS radio in control the app link does not count: `fsRadio` decides, as before.
 - **F2 – Defaults for `model` = INDOOR.** `fsAppShort` = 1 (land), `fsAppLong` = 1 (land), `gfCeiling` = 2.0 m. `fsAppShort` = 0 is refused until the flow hold is proven in flight.
-  - The two failsafe parameters are not needed indoors any more (F1). The 2 m/s and `gfCeiling` limits follow `flightArea` (0.20.0). The default of `gfCeiling` is 2.0 m since firmware 0.23.3; a board with saved settings keeps its own value (2.5 m if it was never changed): set it once in the app. The pre-flight page (A7) asks for them only with an older firmware, because changing them there changed the outdoor hover (`src/link/landsAlone.ts`, version from CAPS).
+  - The two failsafe parameters are not needed indoors any more (F1). The 2 m/s and `gfCeiling` limits follow `flightArea` (0.20.0). The default of `gfCeiling` is 2.0 m since firmware 0.24.1; a board with saved settings keeps its own value (2.5 m if it was never changed): set it once in the app. The pre-flight page (A7) asks for them only with an older firmware, because changing them there changed the outdoor hover (`src/link/landsAlone.ts`, version from CAPS).
 - **F3 – Bridge STM32WB5MMG ↔ H7** (USART3).
   - The bridge never creates or repeats RC or HEARTBEAT.
   - RC is not queued: a new frame replaces the old one, and a frame older than 100 ms is dropped.
@@ -106,6 +106,7 @@ A background Bluetooth mode is **not** the answer: it would keep a link that nob
   - **Done** (firmware 0.21.0), from ARM to DISARM with the indoor rules of the arming. The heading then runs on the gyro and drifts, some degrees in 5 to 10 minutes. The position hold and the sticks do not need a right heading, only one that does not swing. ARM with the drone at rest for at least 1 s: the gyro bias is measured there.
 - **F11 – Indoor rules** (`flightArea`, firmware 0.18.0, done). Indoors the drone refuses ACRO, hand launch and flip, and arms only when the ToF answers. Automatic setting: indoor when no GNSS board is found. The rules of the arming stay until the disarm.
 - **F10 – Record** for each flight: longest app gap, number of gaps above 0.25 s, bridge resets, reason of the last landing.
+  - **Done** (`control/flight_rec.c`, firmware 0.24.0): EVENT 48 `FLIGHT_RECORD` at every disarm, in the app and in the flight log. The bridge resets are 0 until there is a bridge (F4). Test 1 can be read from it.
 
 Event codes: `CRASH_STOP` = 47 (CRITICAL, rule and value). To assign (free number, firmware owner): `BRIDGE_RESET` (ERROR, count).
 

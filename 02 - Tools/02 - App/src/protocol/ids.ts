@@ -285,6 +285,7 @@ export enum EventCode {
   IMU_LOST = 45, // firmware 0.16.9 (ERROR): no gyro for 50 ms, the sensor is being restarted; arg = outages since boot
   IMU_RECOVERED = 46, // firmware 0.16.9 (INFO): arg = outage ms
   CRASH_STOP = 47, // firmware 0.19 (CRITICAL): crash or grab, motors off; arg = rule << 8 | value (1 tilt deg, 2 blocked torque %, 3 spin rad/s)
+  FLIGHT_RECORD = 48, // firmware 0.24 (INFO): at every disarm; arg: link/flightRecord.ts
   CALIB_DONE = 50,
   CALIB_FAILED = 51,
   PARAMS_SAVED = 60,

@@ -3,6 +3,7 @@
  * simulation of vert_sim.h, and what stays as it was outdoors. land_test -v prints the landings without a height.
  */
 #include "vert_sim.h"
+#include "flight_rec.h"
 #include "land_lock.h"
 
 #define HOVER 0.195f        /* Mech B1 */
@@ -318,6 +319,38 @@ static void test_no_jump(void)
     }
 }
 
+/* ------------------------------------------------------------ F10: the record of the flight */
+static uint32_t s_record; static int s_records;
+static void on_record(const fc_event_t *e) { if (e->code == PV2_E_FLIGHT_RECORD) { s_record = (uint32_t)e->arg; s_records++; } }
+static void check_record(sim_t *s, const char *what, uint32_t lo, uint32_t hi, uint32_t gaps, uint32_t reason)
+{
+    const uint8_t kill[4] = { 0x4B, 0x49, 0x4C, 0x4C };
+    s->app = 1u; run(s, 100); s_records = 0; cmd(PV2_OP_KILL, kill, 4); run(s, 100);
+    const uint32_t ms = s_record & 0xFFFFu, g = (s_record >> 16) & 0xFFu, w = (s_record >> 24) & 0xFu;
+    CHECK(s_records == 1 && ms >= lo && ms <= hi && g == gaps && w == reason && !(s_record >> 28), "%s: %d record, longest %u ms, %u gaps, reason %u", what, s_records, (unsigned)ms, (unsigned)g, (unsigned)w);
+    cmd(PV2_OP_KILL, kill, 4); run(s, 100);
+    CHECK(s_records == 1, "%s: one record for a flight, none for a KILL on the ground", what);
+}
+static void test_record(void)
+{
+    fr_t r; fr_arm(&r); r.longest_ms = 1234; r.gaps = 3; r.reason = FR_APP_LINK;
+    CHECK(fr_pack(&r, 2u) == 0x230304D2, "as the app reads it (%08x)", (unsigned)fr_pack(&r, 2u));
+    fr_silence(&r, 1u, 0xFFFFFFFFu); r.gaps = 255u; r.in_gap = 0u; fr_silence(&r, 1u, 300u);
+    CHECK(r.longest_ms == 0xFFFFu && r.gaps == 255u && fr_pack(&r, 99u) > 0, "saturates");
+    fr_arm(&r); fr_silence(&r, 0u, 5000u); CHECK(!r.longest_ms && !r.gaps, "the radio in control: the phone does not count");
+
+    s_on_event = on_record;
+    sim_t s;
+    fly(&s, 1u, 0, 0, 150); check_record(&s, "no gap", 36, 60, 0, FR_NONE);
+    fly(&s, 1u, 0, 0, 150); for (int k = 0; k < 3; ++k) { s.app = 0u; run(&s, 300u + 100u * (uint32_t)k); s.app = 1u; run(&s, 500); }
+    check_record(&s, "three gaps", 500, 580, 3, FR_NONE);
+    fly(&s, 1u, 0, 0, 150); s.app = 0u; run(&s, 1500); check_record(&s, "app silent, indoors", 1400, 1650, 1, FR_APP_LINK);
+    fly(&s, 1u, 0, 0, 150); cmd(PV2_OP_LAND, NULL, 0); run(&s, 200); s.app = 0u; run(&s, 1500);
+    check_record(&s, "LAND, then silent: the order came first", 1400, 1650, 1, FR_COMMAND);
+    fly(&s, 1u, 0, 0, 100); s.thr = -1000; run(&s, 5000); CHECK(!state().in_air, "down"); check_record(&s, "stick down", 36, 60, 0, FR_PILOT);
+    s_on_event = on_event;
+}
+
 /* the ToF says "floor" in the air (no return after a short reading): the stick full down does not stop the motors */
 static void test_false_floor(void)
 {
@@ -370,6 +403,7 @@ int main(int argc, char **argv)
     test_blind();
     test_hard_contact();
     test_no_jump();
+    test_record();
     test_false_floor();
     test_outdoors();
     printf("land: %d passed, %d failed\n", s_pass, s_fail);

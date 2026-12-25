@@ -22,8 +22,8 @@
 #include "calib_mgr.h"
 
 #define APP_FW_MAJOR  0u
-#define APP_FW_MINOR  23u
-#define APP_FW_PATCH  3u
+#define APP_FW_MINOR  24u
+#define APP_FW_PATCH  1u
 
 typedef struct {
     char     hw_rev;              /**< CAPS hwRev: 'N' Nucleo bench, 'A' ACwing FC rev A */
