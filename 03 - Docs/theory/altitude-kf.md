@@ -146,6 +146,24 @@ step is taken as real and the floor is re-anchored, $g \leftarrow h - z_t$.
 The height above the new floor is then right at once, while $h$ (and with it
 `altRel`) stays continuous.
 
+## Impacts
+
+At a contact with the floor the accelerometer saturates (16 g): a contact at 2 m/s in 1 ms is 200 g. The filter
+measures only a part of the speed that was lost and goes on with the rest, "still sinking at 1.9 m/s", for seconds.
+Since firmware 0.23.2 `alt_est_saturated()` sets the variance of $v$ to at least (2 m/s)² when an accelerometer
+sample was saturated and the mean of $a$ is above 12 m/s². Vibration that saturates has a mean near zero and changes
+nothing. The next ToF samples then give the climb rate.
+
+Simulated on the two frames, contact at 1, 2 and 3 m/s, then stick to the centre, LAND or HOLD after 20 to 600 ms;
+largest jump:
+
+| Sensors | before | now |
+|---|---|---|
+| ToF, with or without baro | 1.5, 5.4, 7.4 m | at most 0.01 m |
+| baro only | 0.8, 1.7, 2.6 m | 0.27, 0.19, 0.19 m |
+
+With the baro only the climb rate is still wrong by up to 2.4 m/s for a moment: its noise (0.3 m) does not allow more.
+
 ## Observability
 
 | Sensors | What is observable | What the filter does |

@@ -336,7 +336,10 @@ details are in [Battery and failsafes](battery.md#failsafes).
   0.7 s: a contact at 1 m/s or more can saturate the accelerometer (16 g), and
   the estimated speed is then wrong for seconds (landed 5.9 s after a contact at
   2 m/s in simulation, now 1.3 s). In the air that thrust for that time is a
-  fall at 3.4 m/s. Without ToF
+  fall at 3.4 m/s. Since 0.23.2 the altitude filter corrects that speed at once
+  ([impacts](../theory/altitude-kf.md#impacts)). Before, a stick put back to the
+  centre, LAND or HOLD just after the contact braked a descent that was over, and
+  the drone jumped: 3.5 m after 2 m/s in simulation. Without ToF
   there is no height above the floor, so for 1 s the drone must also stay put
   with the collective below 0.706 × the hover thrust, after having sunk
   (vz < −0.2 m/s for 0.2 s) since the descent was commanded, or after 5 s of

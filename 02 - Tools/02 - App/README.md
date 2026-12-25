@@ -172,8 +172,10 @@ npm run cap:ios        # build, sync, open Xcode (Mac)
 npm run cap:android    # build, sync, open Android Studio
 ```
 
-Every change of the app is built on GitHub (`.github/workflows/app-native.yml`): an Android APK that can be
-installed, and an iOS build for the simulator that only proves that the project compiles.
+Every change of the app, but not of its documents, is built on GitHub (`.github/workflows/app-native.yml`): an Android
+APK that can be installed. An iOS build for the simulator (`app-ios.yml`) only proves that the project compiles: it runs
+when `ios/`, the packages or the Capacitor configuration change. GitHub has few Macs: the job is cancelled when none is
+free in 15 minutes ("not acquired by Runner"). That is no error of the app: **Re-run failed jobs**.
 
 ### Android: install the APK
 

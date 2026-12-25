@@ -300,6 +300,25 @@ static void test_hard_contact(void)
     }
 }
 
+/* after the contact the stick goes to the centre, or LAND or HOLD: no jump (up to 0.23.1: 3.5 m after 2 m/s) */
+static void test_no_jump(void)
+{
+    static const float frame[] = { HOVER, 0.51f };
+    for (int f = 0; f < 2; ++f) for (int c = 1; c < 4; ++c) for (int src = 1; src <= 3; ++src)
+    for (int what = 0; what < 3; ++what) for (uint32_t d = 20; d < 700; d = d * 3 / 2) {
+        sim_t s; sim_init(&s, frame[f], frame[f], (uint8_t)src);
+        (void)set(6, (float)c); (void)set(3, 10.0f);
+        arm(&s); takeoff(&s, 200); run(&s, 6000);
+        s.contact = 0u; s.thr = -1000;
+        while (!s.contact && s.t < 30000u) step_1ms(&s);
+        CHECK(s.contact && state().in_air, "a contact, not landed yet");
+        run(&s, d); s.h_max = 0.0f; s.thr = 0;
+        if (what) cmd(what == 1 ? PV2_OP_LAND : PV2_OP_HOLD, NULL, 0);
+        run(&s, 3000);
+        CHECK(s.h_max < ((src & TOF) ? 0.05f : 0.35f), "hover %.3f, sensors %d, contact at %d m/s, action %d after %u ms: up to %.2f m", frame[f], src, c, what, (unsigned)d, s.h_max);
+    }
+}
+
 /* ------------------------------------------------------------ F10: the record of the flight */
 static uint32_t s_record; static int s_records;
 static void on_record(const fc_event_t *e) { if (e->code == PV2_E_FLIGHT_RECORD) { s_record = (uint32_t)e->arg; s_records++; } }
@@ -383,6 +402,7 @@ int main(int argc, char **argv)
     test_battery();
     test_blind();
     test_hard_contact();
+    test_no_jump();
     test_record();
     test_false_floor();
     test_outdoors();
