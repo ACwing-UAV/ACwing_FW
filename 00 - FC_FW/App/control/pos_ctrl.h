@@ -11,7 +11,7 @@
  *   frame (x forward, y left); the tilt atan(|a| / g) <= tilt_max, split along the direction of a
  *   tilt:  pitch = tilt a_x / |a|  (+ nose down, forward),   roll = -tilt a_y / |a|  (+ right wing down, -y)
  *
- * The velocity comes from the optical flow (app_main.c: flow rate minus the body rotation, times the ToF height) in
+ * The velocity comes from the optical flow (flow_tof.c: flow rate minus the body rotation, times the ToF height) in
  * body axes; for the tilts of a hold (< 30 deg) it is taken as the velocity in the heading frame. The position is
  * relative and drifts slowly with the flow scale error: it is only used to come back to a point held a few seconds
  * or minutes ago. Design (control-loops.md): velocity loop crossover kp_vel 1.8 rad/s, a third of the tilt loop
