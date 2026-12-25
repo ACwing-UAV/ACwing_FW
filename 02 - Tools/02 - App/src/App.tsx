@@ -9,8 +9,24 @@ import { HelpScreen } from "./screens/HelpScreen";
 import { LogsScreen } from "./screens/LogsScreen";
 import { CalibRoute } from "./calib/wizards";
 import { LinkWatcher } from "./link/LinkWatcher";
+import { drone } from "./link/drone";
+
+/** Tells the link that the page draws. With the page hidden or frozen, or the app gone after an error, it stops, and
+ *  with it RC and HEARTBEAT (rcGate.ts). */
+function useDrawPulse() {
+  useEffect(() => {
+    let raf = 0;
+    const frame = () => {
+      drone.gate?.drawn();
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+}
 
 export function App() {
+  useDrawPulse();
   const [page, arg, arg2] = useRoute();
   const st = useSettings();
   useEffect(() => {

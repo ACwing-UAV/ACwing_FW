@@ -37,6 +37,8 @@ const de: Translation = {
     dir: { n: "N", e: "O", s: "S", w: "W" }, mag: "MAG",
     armed: "Scharf", disarmed: "Gesichert", slideToDisarm: "Scharf · wischen zum Sichern", slideToDisarmAria: "Wischen zum Sichern (nur am Boden)",
     flightMode: "Flugmodus", flight: "Flug", autoTakeoff: "Auto‑Start", launch: "Wurfstart", launchHold: "gedrückt halten zum Starten", launchReady: "Mit flacher Hand nach oben werfen · Hand unter der Drohne, nie über den Propellern", flip: "Flip", flipHold: "gedrückt halten für den Flip", flipFwd: "vorwärts", flipBack: "rückwärts", flipLeft: "links", flipRight: "rechts", autoLand: "Auto‑Landung", rth: "RTH", rthLong: "Rückkehr zum Startpunkt",
+    rotateHint: "Smartphone quer halten, um zu fliegen. Bis dahin bleiben die Touch‑Sticks zentriert.",
+    centreSticks: "Steuerung pausiert: Sticks zentrieren, um weiterzufliegen",
     pause: "Pause / Schweben", kill: "Motor‑Stopp", killHold: "2 s halten", killConfirm: "Motoren im Flug stoppen? Die Drohne fällt herunter.",
     killYes: "Motoren stoppen", relAlt: "Relative Höhe", vSpeed: "Vertikalgeschwindigkeit", gSpeed: "Geschwindigkeit über Grund", home: "Home",
     homeDetail: "Peilung {brg}° · RTH ≈ {eta}", motorsRpm: "Motoren (U/min)", motorsOut: "Motoren (Ausgang)", avgCell: "Ø Zelle", used: "Verbraucht",

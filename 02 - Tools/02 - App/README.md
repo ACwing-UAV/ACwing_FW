@@ -17,8 +17,8 @@ What the firmware added since (battery failsafes, flight log, USB log
 download) and what the app still has to build for it are in
 **[HANDOVER_APP.md](HANDOVER_APP.md)**.
 Indoor flight without a radio receiver (screen lock, calls, app switch, kill
-path, failsafes) is in **[HANDOVER_INDOOR.md](HANDOVER_INDOOR.md)**: not
-implemented yet, on either side.
+path, failsafes) is in **[HANDOVER_INDOOR.md](HANDOVER_INDOOR.md)**. In the app
+only A4 (no blind RC, below) is done: not ready for free indoor flight.
 
 UI languages: English (default), Italiano, Français, Deutsch, Español
 (Settings › General).
@@ -44,6 +44,19 @@ centre, so merging by magnitude would let the touch stick win. On the keyboard
 W/S move a collective that stays where it is left (ANGLE / ACRO), or climb and
 descend while held (ALT / POS HOLD).
 
+**No blind control** (`src/link/rcGate.ts`). RC and HEARTBEAT are sent only while
+the page draws, RC also only while the inputs are being read (limit 200 ms for
+both). With the page hidden or frozen the app is silent and the drone runs its
+failsafe. After a stall up to 1 s control resumes by itself; after a longer one
+RC stays neutral, and the cockpit says so, until the sticks are centred. The
+gate comes after touch, gamepad and keyboard are merged, so it covers all three.
+A stick goes to neutral whenever the grip is lost (`src/input/gripLoss.ts`:
+window without focus, page hidden, phone turned; pointer cancelled or captured
+elsewhere; stick no longer on screen), and the finger has to press again. The
+same events cancel a hold button. In ANGLE / ACRO the neutral throttle is the
+centre in the air and the bottom on the ground. The page that asks to turn the
+phone keeps the motor stop while the drone is armed.
+
 Indoor models (no GPS) are detected from the drone's CAPS frame: every
 GPS-only item (RTH, home, distance geofence, GPS failsafe, GPS compass)
 disappears and "Return to home" becomes "Land".
@@ -56,12 +69,14 @@ Requirements: **Node.js 24 LTS** (recommended, pinned in `.nvmrc`) or 26 LTS. Mi
 cd "02 - Tools/02 - App"
 npm install
 npm run dev        # http://localhost:5173 – open in Chrome/Edge
-npm test           # protocol, simulator and translation tests
+npm test           # protocol, simulator, translation and cockpit tests
 npm run build      # type-check + production build in dist/
 ```
 
 No drone at hand: **Connect › Simulator › Outdoor drone (GPS)** or
-**Indoor drone (no GPS)**. The simulator (`src/sim/`) speaks the real byte
+**Indoor drone (no GPS)**. Tests named `*.dom.test.ts` render the real app on the
+simulator with a DOM (`happy-dom`, development only): what the drone receives
+when the screen changes under the pilot's hands. The simulator (`src/sim/`) speaks the real byte
 protocol, in 20-byte BLE-sized chunks, and is the behavioural reference for the
 firmware.
 
