@@ -144,6 +144,9 @@ static void apply_frame(const rc_frame_t *f, uint32_t now)
     static const uint8_t k_taer[4] = { 0, 3, 2, 1 };
     const uint8_t *m = (s_map == RC_MAP_TAER) ? k_taer : k_aetr;
     if (f->n < 4u) return;
+    /* no transmitter: the channels are the presets of the receiver, not the pilot. The last real ones stay, with their
+     * age: stale after RC_STALE_MS, then the radio failsafe */
+    if (f->failsafe || (s_proto == RC_PROTO_CRSF && s_link.lq == 0u)) { s_w.valid = 0u; return; }
     for (int i = 0; i < 4; ++i) s_w.stick_us[i] = f->us[m[i]];
     const uint16_t *u = s_w.stick_us;
     if (s_cal_ok) {
@@ -158,8 +161,7 @@ static void apply_frame(const rc_frame_t *f, uint32_t now)
         s_w.roll  = rc_stick_from_us(u[3]);
     }
     for (uint8_t i = 0; i < RC_N_AUX; ++i) s_w.aux_us[i] = (uint16_t)((4u + i < f->n) ? f->us[4u + i] : 0u);
-    s_w.valid = (uint8_t)!f->failsafe;
-    if (s_w.valid) { s_w.t_ms = now; s_w.ever = 1u; s_w.frames++; s_win_frames++; }
+    s_w.valid = 1u; s_w.t_ms = now; s_w.ever = 1u; s_w.frames++; s_win_frames++;
 }
 
 /* SBUS: link quality from the share of frames the receiver did not get (last ~100) */

@@ -116,6 +116,13 @@ static void cmd(uint8_t op, uint8_t seq, const void *p, uint8_t n)
     appl_on_cmd_write(b, (uint16_t)(2 + n), now);
 }
 static void heartbeat(void) { cmd(PV2_OP_HEARTBEAT, 0, NULL, 0); }
+/* the app with the cockpit open: centred sticks in the air */
+static void cockpit(void)
+{
+    static const uint8_t centred[9];
+    fc_state_t s; fc_snapshot(&s);
+    if (s.in_air) cmd(PV2_OP_RC, 0, centred, sizeof centred); else heartbeat();
+}
 
 /* ------------------------------------------------------------ vertical plant */
 typedef struct { float h, vz, hover, a; } plant_t;
@@ -297,7 +304,7 @@ static void test_takeoff_land(void)
     float maxh = 0; uint32_t t_done = 0; float vmax = 0;
     for (int k = 0; k < 15000 / 4; ++k) {
         now += 4;
-        if (k % 25 == 0) heartbeat();
+        if (k % 25 == 0) cockpit();
         fc_setpoint_t sp; fc_setpoint(&sp);
         plant_step(&pl, sp.thrust, sp.armed, 0.004f);
         v.h = pl.h; v.vz = pl.vz; v.a_up = pl.a;
@@ -320,7 +327,7 @@ static void test_takeoff_land(void)
     int landed = 0, disarmed = 0;
     for (int k = 0; k < 15000 / 4; ++k) {
         now += 4;
-        if (k % 25 == 0) heartbeat();
+        if (k % 25 == 0) cockpit();
         fc_setpoint_t sp; fc_setpoint(&sp);
         plant_step(&pl, sp.thrust, sp.armed, 0.004f);
         v.h = pl.h; v.vz = pl.vz; v.a_up = pl.a;
@@ -576,7 +583,7 @@ static void test_takeoff_tof(void)
     CHECK(r.result == PV2_ACK_OK, "takeoff indoor");
     fc_state_t s;
     for (int k = 0; k < 12000 / 4; ++k) {
-        now += 4; if (k % 25 == 0) heartbeat();
+        now += 4; if (k % 25 == 0) cockpit();
         fc_setpoint_t sp; fc_setpoint(&sp);
         plant_step(&pl, sp.thrust, sp.armed, 0.004f);
         v.h = pl.h; v.vz = pl.vz; v.a_up = pl.a;
@@ -595,7 +602,7 @@ static void test_takeoff_tof(void)
     float vmin_low = 0, vmin_high = 0;
     int landed = 0, flow_lost_land = 0, pos_hold_low = 0;
     for (int k = 0; k < 15000 / 4; ++k) {
-        now += 4; if (k % 25 == 0) heartbeat();
+        now += 4; if (k % 25 == 0) cockpit();
         fc_setpoint_t sp; fc_setpoint(&sp);
         plant_step(&pl, sp.thrust, sp.armed, 0.004f);
         v.h = pl.h; v.vz = pl.vz; v.a_up = pl.a;
@@ -621,7 +628,7 @@ static void test_takeoff_tof(void)
     (void)post(PV2_OP_TAKEOFF, 5, NULL, 0, &v);
     int lost = 0;
     for (int k = 0; k < 12000 / 4; ++k) {
-        now += 4; if (k % 25 == 0) heartbeat();
+        now += 4; if (k % 25 == 0) cockpit();
         fc_setpoint_t sp; fc_setpoint(&sp);
         plant_step(&pl, sp.thrust, sp.armed, 0.004f);
         v.h = pl.h; v.vz = pl.vz; v.a_up = pl.a; v.tof_h = pl.h; v.tof_ground = pl.h < 0.03f; v.tof_valid = !v.tof_ground; v.flow_usable = pl.h >= 0.08f; v.flow_usable = pl.h >= 0.08f;
@@ -642,7 +649,7 @@ static void test_takeoff_tof(void)
     (void)post(PV2_OP_TAKEOFF, 7, &alt, 2, &v);
     float hmax = 0;
     for (int k = 0; k < 12000 / 4; ++k) {
-        now += 4; if (k % 25 == 0) heartbeat();
+        now += 4; if (k % 25 == 0) cockpit();
         fc_setpoint_t sp; fc_setpoint(&sp);
         plant_step(&pl, sp.thrust, sp.armed, 0.004f);
         v.h = pl.h; v.vz = pl.vz; v.a_up = pl.a; v.tof_h = pl.h;
@@ -651,11 +658,11 @@ static void test_takeoff_tof(void)
         fc_event_t e; while (fc_take_event(&e)) {}
     }
     CHECK(hmax < 1.05f, "below the ceiling (max %.2f)", hmax);
-    /* the ToF dies: no floor to measure from, gfMaxAlt is the only limit left */
+    /* the ToF dies: gfCeiling is measured from the floor that it saw last, and the drone lands */
     v.tof_valid = 0; v.tof_ground = 0; v.tof_h = 1.2f;       /* a stale reading */
     const int16_t up = 1000;
     { uint8_t why; (void)params_set(30, 5.0f, &why); }
-    int32_t limit = -1;
+    int32_t limit = -1; int tof_lost = 0;
     for (int k = 0; k < 9000 / 4; ++k) {
         now += 4; if (k % 10 == 0) { uint8_t b[9] = { 0 }; memcpy(b, &up, 2); cmd(PV2_OP_RC, 0, b, sizeof b); }
         fc_setpoint_t sp; fc_setpoint(&sp);
@@ -663,9 +670,10 @@ static void test_takeoff_tof(void)
         v.h = pl.h; v.vz = pl.vz; v.a_up = pl.a;
         fc_service(now, 1, &v);
         if (pl.h > hmax) hmax = pl.h;
-        fc_event_t e; while (fc_take_event(&e)) if (e.code == PV2_E_GEOFENCE_BREACH) limit = e.arg;
+        fc_event_t e; while (fc_take_event(&e)) { if (e.code == PV2_E_GEOFENCE_BREACH) limit = e.arg; tof_lost += e.code == PV2_E_TOF_LOST; }
     }
-    CHECK(hmax > 4.5f && hmax < 5.5f && limit == 0, "ToF lost: up to gfMaxAlt (%.2f m, EVENT 23 arg %d)", hmax, (int)limit);
+    CHECK(hmax < 1.4f && limit == 1, "ToF lost, stick up: the ceiling stops it (%.2f m, EVENT 23 arg %d)", hmax, (int)limit);
+    CHECK(pl.h < 0.05f && tof_lost == 1, "and landed (%.2f m, EVENT 54 %d times)", pl.h, tof_lost);
     /* the same drone outdoors: gfCeiling does not count, also with a ToF */
     fc_setup(PV2_S_IMU | PV2_S_BARO | PV2_S_TOF);
     { uint8_t why; (void)params_set(31, 1.0f, &why); }
@@ -673,7 +681,7 @@ static void test_takeoff_tof(void)
     (void)post(PV2_OP_ARM, 8, arm, 2, &v);
     (void)post(PV2_OP_TAKEOFF, 9, &alt, 2, &v);
     for (int k = 0; k < 8000 / 4; ++k) {
-        now += 4; if (k % 25 == 0) heartbeat();
+        now += 4; if (k % 25 == 0) cockpit();
         fc_setpoint_t sp; fc_setpoint(&sp);
         plant_step(&pl, sp.thrust, sp.armed, 0.004f);
         v.h = v.tof_h = pl.h; v.vz = pl.vz; v.a_up = pl.a;
@@ -1654,7 +1662,7 @@ static void test_ctl_api(void)
 /* ------------------------------------------------------------ autonomous flip through the flight core (ADR 0012) */
 static void fv_run(fc_vert_t *v, uint32_t ms)
 {
-    for (uint32_t k = 0; k < ms / 4; ++k) { now += 4; if (k % 25 == 0) heartbeat(); fc_service(now, 1, v); }
+    for (uint32_t k = 0; k < ms / 4; ++k) { now += 4; if (k % 25 == 24) cockpit(); fc_service(now, 1, v); }
 }
 
 static int take_event(uint16_t code, int32_t *arg)

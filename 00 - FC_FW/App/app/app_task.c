@@ -158,6 +158,8 @@ static const char *ev_text(uint16_t code)
     case PV2_E_IMU_LOST:           return "IMU lost: restarting the sensor";
     case PV2_E_IMU_RECOVERED:      return "IMU back";
     case PV2_E_CRASH_STOP:         return "Crash or grab: motors stopped";
+    case PV2_E_NO_STICKS:          return "No sticks from the app";
+    case PV2_E_TOF_LOST:           return "Height sensor lost: landing";
     case PV2_E_BRIDGE_RESET:       return "Bluetooth module restarted";
     case PV2_E_CALIB_DONE:         return "Calibration saved";
     case PV2_E_CALIB_FAILED:       return "Calibration failed";

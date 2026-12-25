@@ -218,6 +218,7 @@ const fr: Translation = {
     20: "Liaison app perdue : failsafe", 21: "Liaison radio perdue : failsafe", 22: "Failsafe batterie", 23: "Géobarrière atteinte",
     24: "GPS perdu", 25: "Flux optique perdu", 30: "Batterie faible", 31: "Batterie critique", 32: "Batterie vide : atterrissage",
     40: "Interférence boussole", 41: "Vibrations élevées", 42: "Moteur ou ESC chaud", 43: "La radio ELRS a la main", 44: "Poussée de stationnaire anormale", 45: "IMU perdue : redémarrage du capteur", 46: "IMU de nouveau active", 47: "Choc ou saisie détectés : moteurs arrêtés", 48: "Vol : plus long silence de l’app {s} s, {n} au‑delà de 0,25 s. {why}", 49: "Module Bluetooth du drone redémarré ({n})",
+    53: "Aucune commande de l’app : vol stationnaire", 54: "Capteur de hauteur perdu : atterrissage",
     50: "Calibration enregistrée", 51: "Échec de la calibration", 60: "Réglages enregistrés", 70: "Moteurs arrêtés",
   },
   reasons: {
@@ -388,7 +389,8 @@ const fr: Translation = {
     },
     say: { alt: "Altitude {v} mètres", batt: "Batterie {v} pour cent", timer: "{v} minutes" },
     radioOp: { arm: "armement", disarm: "désarmement", mode: "changement de mode", kill: "arrêt" },
-    landReason: { 0: "Aucun atterrissage", 1: "Posé au manche", 2: "Atterrissage commandé", 3: "Atterrissage : liaison avec l’app perdue", 4: "Atterrissage : radio perdue", 5: "Atterrissage : batterie", 6: "Atterrissage : flux optique perdu", 7: "Atterrissage : lancer ou flip non rétabli" },
+    landReason: { 0: "Aucun atterrissage", 1: "Posé au manche", 2: "Atterrissage commandé", 3: "Atterrissage : liaison avec l’app perdue", 4: "Atterrissage : radio perdue", 5: "Atterrissage : batterie", 6: "Atterrissage : flux optique perdu", 7: "Atterrissage : lancer ou flip non rétabli", 8: "Atterrissage : capteur de hauteur perdu", 9: "Atterrissage : aucune commande de l’app" },
+    noSticksLand: "Aucune commande de l’app : atterrissage",
     bridgeResets: ". Redémarrages du pont Bluetooth : {n}",
     disarmCause: { 1: "Désarmé : pas de décollage en 10 s", 2: "Désarmé : atterri", 3: "Désarmé : liaison avec l’app perdue", 4: "Désarmé : liaison radio perdue", 5: "Désarmé : moteurs coupés", 6: "Désarmé : lancer à la main annulé", 7: "Désarmé : IMU perdue", 8: "Désarmé : choc détecté" },
     launchAbort: { 1: "10 s dans la main", 2: "liaison perdue", 3: "non rétabli, atterrissage", 4: "estimation d’attitude perdue", 5: "lancer trop faible, moteurs arrêtés", 6: "câble USB vers un PC" },

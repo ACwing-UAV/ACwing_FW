@@ -25,6 +25,7 @@
 #include <stdint.h>
 
 /* ---- timing of the app-link supervision (§6) ---- */
+#define FC_GROUND_SETTLE_MS  2000u   /**< after a touchdown, motors at idle: the ground is the present height   */
 #define FC_RC_STALE_MS       250u    /**< stop using the last RC values          */
 #define FC_FS_SHORT_MS       1000u   /**< fsAppShort                             */
 #define FC_FS_LONG_MS        3000u   /**< EVENT 20 indoors, where the landing already runs; outdoors fsHoverTime */

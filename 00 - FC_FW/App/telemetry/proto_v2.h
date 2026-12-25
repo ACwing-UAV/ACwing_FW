@@ -168,6 +168,8 @@ enum {
     PV2_E_CRASH_STOP = 47,           /**< firmware 0.19 (CRITICAL): crash or grab, motors off; arg = rule << 8 | value (crash_detect.h) */
     PV2_E_FLIGHT_RECORD = 48,        /**< firmware 0.24 (INFO): at every disarm, before DISARMED; arg = flight_rec.h fr_pack() */
     PV2_E_BRIDGE_RESET = 49,         /**< firmware 0.25 (ERROR): the Bluetooth bridge did not answer and was reset; arg = resets since the start */
+    PV2_E_NO_STICKS = 53,            /**< firmware 0.28 (ERROR): the app sends no RC but its link works; arg = PV2_AUTO_* started (HOLD, then LAND) */
+    PV2_E_TOF_LOST = 54,             /**< firmware 0.28 (ERROR): indoors, no height from the ToF for 2 s: landing     */
     PV2_E_CALIB_DONE = 50, PV2_E_CALIB_FAILED = 51,
     PV2_E_PARAMS_SAVED = 60, PV2_E_MOTOR_KILLED = 70
 };
