@@ -18,8 +18,8 @@ download) and what the app still has to build for it are in
 **[HANDOVER_APP.md](HANDOVER_APP.md)**.
 Indoor flight without a radio receiver (screen lock, calls, app switch, kill
 path, failsafes) is in **[HANDOVER_INDOOR.md](HANDOVER_INDOOR.md)**. In the app
-only A4 (no blind RC), A5 (motor stop path) and A6 (its buttons) are done: not ready for
-free indoor flight.
+only A3 (control given back by the pilot), A4 (no blind RC), A5 (motor stop path) and A6
+(its buttons) are done: not ready for free indoor flight.
 
 UI languages: English (default), Italiano, Français, Deutsch, Español
 (Settings › General).
@@ -57,6 +57,20 @@ elsewhere; stick no longer on screen), and the finger has to press again. The
 same events cancel a hold button. In ANGLE / ACRO the neutral throttle is the
 centre in the air and the bottom on the ground. The page that asks to turn the
 phone keeps the motor stop and Land; while armed it cannot be skipped.
+
+**Control is not given back by itself** (`src/link/controlLease.ts`, indoors only).
+After a silence of more than 1 s in flight, a reconnection, or when the drone
+reports the app-link failsafe, RC stops and only HEARTBEAT goes out. The cockpit
+(`src/ui/ResumePanel.tsx`) shows what the drone reports to be doing, the sticks
+have a padlock, and **Resume control** sends `SET_MODE` with the mode the drone
+reports. That ends a LAND or a HOLD, whatever started it. Its ACK gives RC back,
+neutral until the sticks are centred. Resume needs free sticks (gamepad and
+keyboard too) and a drone that hears the app again; Space and the mode buttons do
+not work meanwhile. If the drone reports no automatic action while it waits, the
+app sends HOLD: the firmware ends the HOLD of its short failsafe by itself when
+the link is back, and in ANGLE the last collective would stay. HOLD is never sent
+over a LAND, an RTH or a take-off. With the ELRS radio in control there is nothing
+to take back. Outdoors nothing has changed: RC is back with the link.
 
 **One write at a time** (`src/link/writeLane.ts`). Every write to the drone goes
 through one lane: KILL, then LAND / DISARM, then the other commands, then the

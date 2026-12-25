@@ -361,6 +361,19 @@ label.choice.sel { border-color: var(--accent); }
 .act:disabled { color: var(--muted); border-color: var(--line-2); cursor: not-allowed; }
 .act.primary { background: var(--select); border-color: var(--select); color: var(--select-ink); }
 .act.stop { background: var(--crit); border-color: var(--crit); color: var(--crit-ink); }
+/* no control after an interruption (ResumePanel): what the drone does, the button, sticks with a padlock */
+.act.resume { flex: 1 1 60%; font-size: 17px; }
+.act.resume:disabled { background: var(--surface); border-color: var(--line-3); color: var(--muted); }
+.act.narrow { flex: 1 1 34%; max-width: 120px; }
+.ck-paused { display: flex; gap: 8px; }
+.lease-banner { width: 100%; max-width: 640px; padding: 9px 14px; border-radius: 12px; border: 1.5px solid var(--warn); background: var(--warn-bg); color: var(--text); }
+.lease-banner.crit { border-color: var(--crit); background: var(--crit-bg); }
+.lease-banner b { display: block; font-size: 17px; line-height: 1.2; }
+.lease-banner span { display: block; margin-top: 3px; font-size: 14px; line-height: 1.3; color: var(--text-2); }
+/* the KILL has the place while it is held or asked for */
+:root:has(.kill-slot) .lease-banner { visibility: hidden; }
+.stick.locked { border-style: dashed; opacity: 0.6; }
+.stick.locked .knob { background: var(--surface); color: var(--text); border: 2px solid var(--muted); box-shadow: none; display: flex; align-items: center; justify-content: center; }
 .ck-rotate { align-items: center; justify-content: center; padding: 24px; text-align: center; gap: 16px; }
 .ck-rotate h2 { margin: 0; font-size: 24px; line-height: 1.2; }
 .ck-rotate p { margin: 0; max-width: 300px; font-size: 16px; color: var(--text-2); }
