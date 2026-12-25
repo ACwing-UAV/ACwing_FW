@@ -323,6 +323,35 @@ static uint32_t kill_time(uint32_t limit)
     while (!bfc_kill_pending(&H) && T_us - t0 < limit * 1000u) tick(&ST);
     return (T_us - t0) / 1000u;
 }
+/* KILL_ACK lost: the repetitions of a KILL already taken must not stop a drone armed again */
+static void test_kill_repeated(void)
+{
+    const uint8_t arm[4] = { PV2_OP_ARM, 7u, 0xA5u, 0x5Au };
+    reset_all();
+    s_hold_down = 1;
+    (void)kill_time(100u);
+    run(20u, &ST);
+    CHECK(bfc_kill_take(&H) == 1u, "taken");
+    const uint32_t n = H.kills, cmds = s_op_count[PV2_OP_KILL];
+    app(arm, 4u);
+    run(300u, &ST);
+    CHECK(H.kills > n + 50u && s_op_count[PV2_OP_ARM] == 1u, "repeated, with an ARM on the way");
+    CHECK(!bfc_kill_pending(&H) && s_op_count[PV2_OP_KILL] == cmds, "a repetition is not a new KILL");
+    s_hold_down = 0;
+    run(8u, &ST);
+    CHECK(!bwb_kill_pending(&B), "acknowledged all the same");
+    CHECK(kill_time(100u) <= 1u && bfc_kill_pending(&H), "a new KILL latches at once");
+    (void)bfc_kill_take(&H);
+
+    /* bridge restarted: its first KILL has a generation already seen */
+    reset_all();
+    (void)kill_time(100u);
+    run(3u, &ST);
+    (void)bfc_kill_take(&H);
+    bwb_init(&B);
+    run(BFC_KILL_SAME_MS, &ST);
+    CHECK(kill_time(100u) <= 1u && H.ack_gen == 1u, "same generation from a new bridge: a new KILL");
+}
 static void test_kill(void)
 {
     reset_all();
@@ -397,6 +426,7 @@ static void test_kill(void)
     CHECK(bwb_kill_pending(&B), "pending in spite of the old ACK");
     run(2u, &ST);
     CHECK(bfc_kill_pending(&H), "delivered");
+    test_kill_repeated();
 }
 
 /* ------------------------------------------------------------------ age, two clocks, F1 */

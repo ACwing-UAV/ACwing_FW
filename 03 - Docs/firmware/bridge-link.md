@@ -56,7 +56,9 @@ its own STATUS and CREDIT. It never creates or repeats an RC or a HEARTBEAT.
 **KILL.** Sent at once, then every 5 ms until the flight MCU acknowledges it, however long it takes. It is never
 dropped for its age and does not depend on the queue or on the window. On the flight MCU the receive interrupt sets a
 latch (`bfc_kill_pending()`), which the motor output must read before every frame to the ESCs. The flight core then
-takes the latch and disarms.
+takes the latch and disarms. If the KILL_ACK is lost, the repetitions of a KILL already taken are acknowledged but do
+not latch again: they could stop a drone armed again meanwhile. The same generation after 100 ms without a KILL is a
+new one, because a bridge that restarted counts from the start.
 
 A KILL overtakes the command queue. So the bridge **drops the ARM, TAKEOFF, LAUNCH, FLIP and MOTOR_TEST written before
 it**: otherwise they would reach the flight MCU after the KILL and start the motors again. The flight MCU must do the

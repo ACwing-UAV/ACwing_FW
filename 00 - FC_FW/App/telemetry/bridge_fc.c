@@ -27,18 +27,27 @@ static void to_sink(bfc_t *h, const uint8_t *c, uint8_t len, uint16_t age, uint3
     if (h->cfg.on_cmd) h->cfg.on_cmd(c, len, app_time(h, now, age));
 }
 
+/* a repetition of the KILL that the flight core has already taken (its ACK was lost) */
+static int kill_repeated(const bfc_t *h, uint16_t gen, uint32_t now)
+{
+    return h->kill_set != 0u && h->kill_set == h->kill_taken && gen == h->ack_gen && (now - h->kill_ms) < BFC_KILL_SAME_MS;
+}
+
 static void on_kill(bfc_t *h, const bl_frame_t *f, uint32_t now)
 {
     if (f->len < 2u || f->len > 2u + BL_CMD_MAX || !bl_is_kill(&f->payload[2], (uint16_t)(f->len - 2u))) {
         h->bad_len++;
         return;
     }
-    h->kill_set++;                                      /* the motors first */
+    const uint16_t gen = bl_rd16(f->payload);
+    const int again = kill_repeated(h, gen, now);
+    if (!again) h->kill_set++;                          /* the motors first */
     h->kills++;
-    h->ack_gen = bl_rd16(f->payload);
+    h->kill_ms = now;
+    h->ack_gen = gen;
     BL_BARRIER();
     h->ack_seq++;
-    to_sink(h, &f->payload[2], (uint8_t)(f->len - 2u), f->age_ms, now);
+    if (!again) to_sink(h, &f->payload[2], (uint8_t)(f->len - 2u), f->age_ms, now);
 }
 
 static void on_app(bfc_t *h, const bl_frame_t *f, uint32_t now)
