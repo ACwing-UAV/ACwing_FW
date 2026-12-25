@@ -10,7 +10,7 @@ import { drone } from "../link/drone";
 import { AutoAction } from "../protocol/ids";
 import { appSettings } from "../settings/appSettings";
 import { SimTransport } from "../sim/simTransport";
-import type { SimModel } from "../sim/simDrone";
+import type { SimDrone, SimModel } from "../sim/simDrone";
 
 let root: Root, host: HTMLElement, link: SimTransport, lock: "ok" | "refused";
 /** the battery is one for the whole file: phoneBattery.ts asks for it once */
@@ -34,8 +34,9 @@ const fly = async () => { await page("cockpit"); await send(drone.arm(), 200); a
 /** no frame for ms, with the link up */
 const quiet = async (ms: number) => { const d = link.drone, drain = d.drain; d.drain = () => []; await run(ms); d.drain = drain; };
 
-async function open(model: SimModel) {
+async function open(model: SimModel, fw?: SimDrone["fw"]) {
   link = new SimTransport(model);
+  if (fw) link.drone.fw = fw;
   await act(async () => { await drone.connect(link); });
   await run(300);
 }
@@ -69,8 +70,8 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-describe("before arming, indoor drone", () => {
-  beforeEach(() => open("indoor"));
+describe("before arming, indoor drone, firmware 0.19", () => {
+  beforeEach(() => open("indoor", [0, 19, 0]));
 
   it("the connect page leads to the pre-flight page and has no slide", async () => {
     await page("connect");
@@ -138,9 +139,31 @@ describe("before arming, indoor drone", () => {
     await act(async () => { await drone.disconnect(); });
     await run(200);
     expect(location.hash).toBe("#/connect");
-    await open("indoor");
+    await open("indoor", [0, 19, 0]);
     await page("preflight");
     expect(text()).toContain("This is a browser tab, not the app");
+  });
+});
+
+describe("before arming, indoor drone, firmware 0.20.0: it lands by itself", () => {
+  beforeEach(() => open("indoor"));
+
+  it("the failsafe is not asked for and not changed; 5 s of good link open the slide", async () => {
+    await throughBrowser();
+    expect(text()).not.toContain("If the link is lost");
+    expect(button("Set to land")).toBeUndefined();
+    expect(q(".slide.blocked")).not.toBeNull();
+    await run(6000);
+    expect(text()).toContain("5 of 5 ready");
+    expect(q(".slide.blocked")).toBeNull();
+    expect([drone.param("fsAppShort"), drone.param("fsAppLong")]).toEqual([0, 2]);
+  });
+
+  it.each([["0.20.0", undefined, 2], ["0.19.0", [0, 19, 0] as SimDrone["fw"], 0]])("the settings say that both failsafes count outdoors only: firmware %s", async (_v, fw, n) => {
+    if (fw) await open("indoor", fw);
+    await page("settings/safety");
+    expect(text()).toContain("App link lost for 1 s");
+    expect(text().split("Outdoors only.").length - 1).toBe(n);
   });
 });
 

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ACwing Pilot</string>
+    <string name="title_activity_main">ACwing Pilot</string>
+    <string name="package_name">com.acwing.pilot</string>
+    <string name="custom_url_scheme">com.acwing.pilot</string>
+</resources>

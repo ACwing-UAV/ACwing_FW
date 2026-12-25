@@ -410,9 +410,9 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
     if ((c->op == PV2_OP_HOLD || c->op == PV2_OP_RTH) && ll_keeps(&s_ll, s_auto == PV2_AUTO_LAND)) { REJ(PV2_R_NONE); return; }
 
     /* a cable to a PC: no arming, no take-off, no spinning motors (ADR 0009) */
-    if ((c->op == PV2_OP_ARM || c->op == PV2_OP_TAKEOFF || c->op == PV2_OP_MOTOR_TEST) &&
+    if ((c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH || c->op == PV2_OP_TAKEOFF || c->op == PV2_OP_MOTOR_TEST) &&
         s_cfg.usb_host && s_cfg.usb_host()) {
-        if (c->op == PV2_OP_ARM && s_armed) { REJ(PV2_R_ARMED); return; }
+        if ((c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH) && s_armed) { REJ(PV2_R_ARMED); return; }
         REJ(PV2_R_USB_CONNECTED); return;
     }
 
@@ -1108,6 +1108,8 @@ static void launch_service(uint8_t est_running, uint32_t dt_ms)
         if (s_ln.phase) { ln_cancel(&s_ln); memset(&s_lno, 0, sizeof s_lno); }
         return;
     }
+    /* a cable to a PC while the drone waits in the hand, motors stopped (ADR 0011); after the release nothing is cut */
+    if (s_ln.phase == LN_READY && s_cfg.usb_host && s_cfg.usb_host()) { ln_cancel(&s_ln); launch_abort(LN_AB_USB); return; }
     const ln_in_t in = { s_v.f_g, { s_v.a_w[0], s_v.a_w[1], s_v.a_w[2] }, s_v.w, s_v.cos_tilt, s_v.gyro_sat,
                          s_v.vz, (uint8_t)(est_running && s_have_v), pilot_link_ok(), s_hover };
     ln_step(&s_ln, &in, dt_ms, &s_lno);

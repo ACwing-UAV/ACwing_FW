@@ -36,6 +36,7 @@ export function usePreflight() {
   const items = preflight({
     battery: useSyncExternalStore(phoneBattery.subscribe, phoneBattery.getSnapshot),
     screen: useSyncExternalStore(screenKeeper.subscribe, screenKeeper.getSnapshot),
+    landsAlone: drone.landsAlone,
     fsShort: s.params[FS_SHORT]?.value ?? null, fsLong: s.params[FS_LONG]?.value ?? null,
     native: Capacitor.isNativePlatform(), checks: s.checks, link, linkUp: s.link === "connected",
     accepted: useSyncExternalStore(acceptance.subscribe, acceptance.getSnapshot),

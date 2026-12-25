@@ -201,7 +201,7 @@ flowchart LR
   log commands and SET_TIME. Every flight command is answered
   `REJECTED / NOT_OVER_USB` (18) and USB never feeds the app-link failsafe.
 - **No arming with a computer attached:** while a USB host has the device
-  configured, the flight core refuses ARM, TAKEOFF and MOTOR_TEST from any
+  configured, the flight core refuses ARM, LAUNCH, TAKEOFF and MOTOR_TEST from any
   link with `REJECTED / USB_CONNECTED` (17), and CHECKS item 12 "USB" is in
   FAIL. A charger does not enumerate and does not block. DISARM, LAND and KILL
   always work.

@@ -89,6 +89,7 @@ ACwing_FW/
 ├── 04 - FC_H7_FW/                  firmware of the next flight board (STM32H743): start-up only, does not fly yet;
 │                                   Makefile, compiles the shared App/ of 00 - FC_FW; see its README
 ├── .github/workflows/docs.yml      CI: Doxygen + mkdocs build --strict, publish to GitHub Pages
+├── .github/workflows/app-native.yml  CI: Android APK (artifact) and iOS simulator build of the app
 ├── mkdocs.yml                      site configuration (navigation, math, Mermaid, link checking)
 ├── Doxyfile.fc, Doxyfile.flow      API reference of the two firmwares (Doxygen + Graphviz)
 ├── .gitignore                      build outputs (Debug/, Release/, site/, api/fc, api/flow) are not versioned

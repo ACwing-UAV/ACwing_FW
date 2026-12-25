@@ -21,10 +21,10 @@ flight commands next to the pilot's phone is a second pilot.
   `REJECTED / NOT_OVER_USB` (reason 18) and never reaches the flight core. USB
   never feeds the app-link failsafe.
 - **No arming while a USB host is connected.** The flight core refuses ARM,
-  TAKEOFF and MOTOR_TEST with `REJECTED / USB_CONNECTED` (reason 17) whatever
+  LAUNCH (since firmware 0.20.1), TAKEOFF and MOTOR_TEST with `REJECTED / USB_CONNECTED` (reason 17) whatever
   link sends them, as long as a host has configured the device; CHECKS item
   12 "USB" is in FAIL, so the app shows a pre-flight blocker. A USB charger
-  does not enumerate and does not block. Plugged in while armed, nothing is
+  does not enumerate and does not block. Plugged in while armed (except a hand launch still in the hand, ADR 0011), nothing is
   cut (DISARM, LAND, KILL still work).
 - **The first link opened has control of the configuration.** With BLE
   (subscribed, and a command in the last 3 s: the app's heartbeat; FW
