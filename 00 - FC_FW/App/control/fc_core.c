@@ -400,9 +400,9 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
                         c->op == PV2_OP_TAKEOFF)) { REJ(PV2_R_BATTERY_LOW); return; }
 
     /* a cable to a PC: no arming, no take-off, no spinning motors (ADR 0009) */
-    if ((c->op == PV2_OP_ARM || c->op == PV2_OP_TAKEOFF || c->op == PV2_OP_MOTOR_TEST) &&
+    if ((c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH || c->op == PV2_OP_TAKEOFF || c->op == PV2_OP_MOTOR_TEST) &&
         s_cfg.usb_host && s_cfg.usb_host()) {
-        if (c->op == PV2_OP_ARM && s_armed) { REJ(PV2_R_ARMED); return; }
+        if ((c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH) && s_armed) { REJ(PV2_R_ARMED); return; }
         REJ(PV2_R_USB_CONNECTED); return;
     }
 

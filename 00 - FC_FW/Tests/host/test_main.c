@@ -1266,6 +1266,38 @@ static void lv_run(fc_vert_t *v, uint32_t ms, float f_g, float a_up)
     }
 }
 
+/* a computer on the USB cable: no LAUNCH either, also with armRequireChecks = 0 */
+static uint8_t s_pc;
+static uint8_t pc_connected(void) { return s_pc; }
+static void test_launch_usb(void)
+{
+    const uint8_t mg[2] = { 0xA5, 0x5A };
+    fc_vert_t v = { 1, 1.2f, 0, 0, 0, 0, 1.0f, 0xFF, 0, 0, { 0, 0 }, 0, 1.0f, { 0, 0, 0 }, 0, 0, 4.1f, { 0, 0, 0 } };
+    fc_state_t s; fc_res_t r;
+    for (int checks = 0; checks < 2; ++checks) {
+        fc_setup(PV2_S_IMU | PV2_S_BARO);
+        const fc_config_t c = { PV2_S_IMU | PV2_S_BARO, 4, 0, NULL, NULL, NULL, 0, pc_connected };
+        fc_init(&c);
+        fc_set_ground_info(1, 0, 0);
+        { uint8_t why; (void)params_set(50, (float)checks, &why); }
+        now += 1000; heartbeat();
+        lv_run(&v, 200, 1.0f, 0.0f);
+        s_pc = 1u;
+        r = post(PV2_OP_LAUNCH, 1, mg, 2, &v); fc_snapshot(&s);
+        CHECK(r.result == PV2_ACK_REJECTED && r.reason == PV2_R_USB_CONNECTED && !s.armed, "LAUNCH with a PC, checks %d: refused (%u/%u)", checks, r.result, r.reason);
+        s_pc = 0u;
+        r = post(PV2_OP_LAUNCH, 2, mg, 2, &v); fc_snapshot(&s);
+        CHECK(r.result == PV2_ACK_OK && s.armed && s.autom == PV2_AUTO_LAUNCH, "cable removed, checks %d: accepted (%u/%u)", checks, r.result, r.reason);
+        s_pc = 1u;
+        r = post(PV2_OP_LAUNCH, 3, mg, 2, &v);
+        CHECK(r.reason == PV2_R_ARMED, "already armed: ARMED, as ARM (%u)", r.reason);
+        r = post(PV2_OP_KILL, 4, "KILL", 4, &v); fc_snapshot(&s);
+        CHECK(r.result == PV2_ACK_OK && !s.armed, "KILL with a PC: executed");
+        s_pc = 0u;
+    }
+    fc_setup(0);
+}
+
 static void test_launch_core(void)
 {
     const uint8_t mg[2] = { 0xA5, 0x5A };
@@ -1885,6 +1917,7 @@ int main(void)
     test_radio_switches();
     test_pos_hold_flags();
     test_launch_core();
+    test_launch_usb();
     test_ctl_api();
     test_flip_core();
     test_alt_est();

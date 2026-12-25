@@ -294,7 +294,7 @@ running; optional).
 `4` NO_GPS, `5` BATTERY_LOW, `6` NO_HOME, `7` RADIO_OVERRIDE, `8` ARMED,
 `9` PROPS_CONFIRM_MISSING, `10` NOT_ARMED, `11` CALIBRATING, `12`
 NOT_CALIBRATING, `13` NOT_STILL, `14` OUT_OF_RANGE, `15` UNKNOWN_PARAM,
-`16` SENSOR_MISSING, `17` USB_CONNECTED (ARM, TAKEOFF, MOTOR_TEST while a
+`16` SENSOR_MISSING, `17` USB_CONNECTED (ARM, LAUNCH, TAKEOFF, MOTOR_TEST while a
 USB host is connected), `18` NOT_OVER_USB (a flight command received over
 USB), `19` OTHER_LINK (a configuration change from the link that does not
 have control) — 17…19 from firmware 0.6.0, §5.2; `20` THRUST_LOW (not enough
@@ -439,7 +439,7 @@ in CMD frames `0x20`), but it **never flies the drone** (ADR 0009):
   command. A program on the port also gets the PC telemetry (STATE, INIT,
   STATUS): skip frame types you do not know.
 - **No arming with a computer attached.** While a USB host has the device
-  configured, ARM, TAKEOFF and MOTOR_TEST are refused with
+  configured, ARM, LAUNCH (firmware 0.20.1), TAKEOFF and MOTOR_TEST are refused with
   `REJECTED / USB_CONNECTED` (17) from any link, and CHECKS item 12 is FAIL.
   The app shows "unplug the USB cable" as a pre-flight blocker. Plugged in
   while armed: nothing is cut, DISARM, LAND and KILL still work.
