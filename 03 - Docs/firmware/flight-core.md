@@ -84,6 +84,36 @@ does not arm until `flightArea` is 2.** The 2 m/s and `gfCeiling` limits follow 
 0.20.0. Before, they applied to every drone with a ToF and no GNSS: such a drone set to outdoor has now only `gfMaxAlt`
 and `maxHSpeed`. `gfCeiling` is measured from the floor that the ToF sees; without a reading only `gfMaxAlt` is left.
 
+### Heading indoors
+
+Firmware 0.21.0, requirement F9. From ARM to DISARM with the indoor rules the estimator does not use the magnetometer
+(`fc_mag_hold()`, `est_mag_hold()`): steel in floors and furniture turns the field, and a heading that swings in flight
+moves the drone. Outdoors nothing changes.
+
+| Moment | What happens |
+|---|---|
+| ARM, after 1 s or more at rest | the gyro bias is set to the mean gyro at rest. A drone set down on a steel table a short time before has up to 2.8 °/s of wrong bias from the compass, and in flight nothing would correct it |
+| ARM, not at rest (held in the hand) | the bias of the filter is kept |
+| armed | the heading runs on the gyro; its covariance grows |
+| DISARM | the magnetometer counts again. No reset: with the grown covariance the first samples set the heading, tilt unchanged |
+
+Simulated with the production configuration (`heading_test`, **assumed** noise, field turned by 75° by iron):
+
+| Case | Heading |
+|---|---|
+| 10 min of manoeuvres without the magnetometer | 11° off (1 σ of the filter 8°), tilt within 0.12° |
+| 1 min after a bias change of 0.05 °/s (temperature) | 3° off |
+| 1 s after DISARM | the compass again within 1°, tilt error below 0.5° all the time |
+| 75° wrong at ARM | constant within 1.1° for 60 s |
+| before 0.21.0, 1 min above the iron | follows the iron to 75° |
+
+- **A wrong heading does not matter to the position hold.** The flow measures in body axes, and the heading only turns
+  the held point into them, so a constant error cancels: the same flight within 2 cm at 75°, 150° and 225°, also with
+  0.1 °/s of drift. A heading that swings by 75° in 2 s moves the drone by 2.1 m in the same test.
+- The compass rose of the app shows the drifting heading. There is no heading hold, so the drone does not turn.
+- The heading uncertainty in CHECKS (item EKF) grows while armed; above 3° it is a warning only.
+- The value of the magnetic disturbance keeps its last value from ARM to DISARM.
+
 ## Crash and grab detection
 
 `App/control/crash_detect.c`, firmware 0.19.0, requirement F5 of `HANDOVER_INDOOR.md`. When one rule holds without a
@@ -133,23 +163,37 @@ gantt
   tickInterval 1second
   section RC
   last RC values used        :done, 0, 250
-  neutral sticks (RC stale)  :active, 250, 6000
+  neutral sticks (RC stale)  :active, 250, 8000
   section Action
   flying normally            :done, 0, 1000
-  HOLD (short failsafe)      :crit, 1000, 3000
-  LAND + EVENT 20 (long)     :crit, 3000, 6000
+  HOLD (short failsafe)      :crit, 1000, 5000
+  LAND + EVENT 20 (long)     :crit, 5000, 8000
 ```
 
 | Silence | Effect |
 |---|---|
 | > 0.25 s | RC stale: neutral sticks (level, no yaw rate, hold the height in the hold modes; ACRO / ANGLE keep the last collective in the air and go to idle on the ground) |
 | > 1 s | **short** failsafe (`fsAppShort`): HOLD (0) or LAND (1); FLIGHT.failsafe bit APP_LINK |
-| > 3 s | **long** failsafe (`fsAppLong`): RTH (only with GNSS and home, else LAND), LAND or HOLD; EVENT 20, ERROR |
+| > `fsHoverTime` (5 s) | **long** failsafe (`fsAppLong`): RTH (only with GNSS and home, else LAND) or LAND; EVENT 20, ERROR |
 | < 0.5 s again | link back: the failsafe bit clears; a short HOLD gives control back, a long action is kept until the pilot changes mode |
 | > 3 s on the ground, armed | disarm |
 
 The table is the one of the outdoors. A long action was given only once until a SET_MODE or a disarm: after a second
 loss of the link the drone hovered until the battery was low. Since firmware 0.20.0 every new loss has its long action.
+
+### A failsafe hover is temporary
+
+`App/control/hover_timeout.c`, firmware 0.22.0. The hover gives the link time to come back; after `fsHoverTime` (2 to 30 s,
+counted from the last frame) the drone lands by itself, or returns if `fsAppLong` says so and it can.
+
+| Hover because of | Ends with |
+|---|---|
+| app silent, outdoors (`fsAppShort` = 0) | `fsAppLong`: LAND or RTH |
+| radio lost (`fsRadio` = 0), indoors too | LAND |
+| app covered, link up | LAND ordered by the app (`flightGuard.ts`) |
+| pilot (HOLD) or geofence (`gfAction` = 1), link up | no limit: the pilot has the controls |
+
+A LAND that runs is not replaced: before, outdoors, 1 s of silence turned a LAND of the pilot into a hover.
 
 ### Indoors: the landing is not given back
 
@@ -206,7 +250,7 @@ the drone is on the floor, so the core disarms instead of idling on. The time
 is 20 s outdoors, where the drone may be high above a field, and 8 s with the
 indoor rules (firmware 0.20.0).
 
-Indoors the hover thrust of this descent is corrected with the accelerometer (firmware 0.22.0,
+Indoors the hover thrust of this descent is corrected with the accelerometer (firmware 0.23.0,
 `hover_track_descent()`): the collective over the specific force it gives is the true hover thrust, low-passed with
 0.25 s. The value starts at the estimate, never goes above it and never below 0.65 × of it. So the drone never gets more
 thrust than before, and a hover estimate that is too high does not make it climb. Against the ceiling the measured
@@ -268,7 +312,7 @@ details are in [Battery and failsafes](battery.md#failsafes).
 - **LAND** descends at `landSpeed`, slowing to 0.3 m/s below 1 m when the ToF
   is valid. Touchdown is detected when a descent is commanded and the vertical
   speed stays below 0.12 m/s for 0.7 s close to the floor (ToF). Since firmware
-  0.22.0 it is also detected, whatever the vertical speed, when the ToF says
+  0.23.0 it is also detected, whatever the vertical speed, when the ToF says
   "on the floor" and the collective stays below 0.5 × the hover thrust for
   0.7 s: a contact at 1 m/s or more can saturate the accelerometer (16 g), and
   the estimated speed is then wrong for seconds (landed 5.9 s after a contact at

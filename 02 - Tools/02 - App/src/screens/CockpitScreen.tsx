@@ -1,3 +1,4 @@
+import { ceilingShown } from "../link/indoorRules";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { drone } from "../link/drone";
@@ -179,7 +180,7 @@ export function CockpitScreen() {
     : { left: `calc(50% + ${hudW / 2 - cmpSize}px)`, top: `calc(46% + ${hudH / 2 - (cmpSize * 134) / 120}px)` };
   const p = s.power;
   const tof = s.nav?.tofM ?? null;
-  const ceiling = drone.param("gfCeiling");
+  const ceiling = ceilingShown(indoor, drone.param("gfCeiling"), drone.param("gfMaxAlt"));
 
   const advice = useLinkAdvice(indoor && armed);
   const statusLine = () => {
@@ -403,7 +404,7 @@ export function CockpitScreen() {
                 </div>
               </div>
             ) : (
-              <div className="ck-card"><span className="k">{t("cockpit.ceiling")}</span><span className="big">{fmt.altNum(ceiling).toFixed(1)}<small>{fmt.altUnit()}</small></span><span className="small muted">{t("cockpit.indoorStatus")}</span></div>
+              <div className="ck-card"><span className="k">{t("cockpit.ceiling")}</span><span className="big">{fmt.altNum(ceiling).toFixed(1)}<small>{fmt.altUnit()}</small></span>{indoor && <span className="small muted">{t("cockpit.indoorStatus")}</span>}</div>
             )}
             {s.motors && (
               <div className="ck-card ck-motors">

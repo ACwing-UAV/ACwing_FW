@@ -13,5 +13,10 @@ export function indoorRules(area: number, sensors: number): boolean {
   return !(sensors & SENSOR.GNSS);
 }
 
-/** Most that the sticks may ask for indoors, whatever the parameters say (indr_limit(), firmware >= 0.19): deg, deg/s */
-export const ROOM_LIMIT = { maxTilt: 30, maxYawRate: 120 } as const;
+/** Most that the sticks may ask for indoors, whatever the parameters say (indr_limit(), firmware >= 0.19, and
+ *  FC_INDOOR_HSPEED, which follows flightArea since 0.20.0): deg, deg/s, m/s */
+export const ROOM_LIMIT = { maxTilt: 30, maxYawRate: 120, maxHSpeed: 2 } as const;
+
+/** Height limit for the cockpit, m: gfCeiling counts only indoors (ceiling_h_kind(), firmware >= 0.20) */
+export const ceilingShown = (indoor: boolean, gfCeiling: number, gfMaxAlt: number) =>
+  indoor ? Math.min(gfCeiling, gfMaxAlt) : gfMaxAlt;

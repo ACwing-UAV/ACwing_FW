@@ -361,6 +361,7 @@ static void flight_service(void)
     vertical_state(&v, est_ok, q, ct);
     fc_service(now, est_ok, &v);
     s_est.vector_hold = fc_vector_hold();            /* flip: gyro only until level again (ADR 0012) */
+    est_mag_hold(&s_est, fc_mag_hold());             /* indoors: heading on the gyro while armed (F9) */
     (void)ctrl_service(now);                         /* rate loop stalled while armed: motors off */
 
     fc_setpoint_t sp;

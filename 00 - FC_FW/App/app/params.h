@@ -36,6 +36,7 @@ enum {
     P_CTL_LAW,                 /* control law (ADR 0013): index of ctl_register(), 0 = cascade PID */
     P_FLIP_RATE, P_FLIP_MIN_H, P_FLIP_MIN_TW, /* autonomous flip (ADR 0012) */
     P_FLIGHT_AREA,             /* indoor rules (control/indoor_rules.h): 0 auto, 1 indoor, 2 outdoor */
+    P_FS_HOVER_TIME,           /* longest failsafe hover (control/hover_timeout.h), s */
     PARAM_COUNT
 };
 

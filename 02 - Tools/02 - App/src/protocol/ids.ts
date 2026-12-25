@@ -362,7 +362,7 @@ export const PARAMS: ParamDef[] = [
   { id: 7, key: "maxHSpeed", def: 8, min: 1, max: 15, step: 1, unit: "m/s" },
   { id: 8, key: "beginner", def: 0, min: 0, max: 1, step: 1 },
   { id: 10, key: "fsAppShort", def: 0, min: 0, max: 1, step: 1, options: [0, 1] },
-  { id: 11, key: "fsAppLong", def: 2, min: 0, max: 2, step: 1, options: [2, 1, 0] },
+  { id: 11, key: "fsAppLong", def: 2, min: 1, max: 2, step: 1, options: [2, 1] },
   { id: 12, key: "fsRadio", def: 2, min: 0, max: 2, step: 1, options: [2, 1, 0] },
   { id: 13, key: "fsGpsLost", def: 0, min: 0, max: 2, step: 1, options: [0, 1, 2], needs: SENSOR.GNSS },
   { id: 14, key: "fsFlowLost", def: 0, min: 0, max: 1, step: 1, options: [0, 1], needs: SENSOR.FLOW },
@@ -411,6 +411,8 @@ export const PARAMS: ParamDef[] = [
   { id: 108, key: "flipMinTw", def: 1.6, min: 1.3, max: 2.5, step: 0.05 },
   // indoor rules (firmware 0.18, control/indoor_rules.h): 0 auto = indoor without a GNSS board
   { id: 34, key: "flightArea", def: 0, min: 0, max: 2, step: 1, options: [0, 1, 2] },
+  // longest failsafe hover (firmware 0.22, control/hover_timeout.h): seconds without the link, then the drone lands
+  { id: 15, key: "fsHoverTime", def: 5, min: 2, max: 30, step: 1, unit: "s" },
 ];
 
 export const PARAM_BY_KEY: Record<string, ParamDef> = Object.fromEntries(PARAMS.map((p) => [p.key, p]));

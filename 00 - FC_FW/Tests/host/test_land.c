@@ -316,7 +316,7 @@ static void test_false_floor(void)
     }
 }
 
-/* ------------------------------------------------------------ outdoors: as before, and the long action after a second loss */
+/* ------------------------------------------------------------ outdoors: hover for fsHoverTime (5 s), then the long action, also after a second loss */
 static void test_outdoors(void)
 {
     sim_t s;
@@ -326,16 +326,17 @@ static void test_outdoors(void)
     CHECK(autom() == PV2_AUTO_NONE, "the sticks end HOLD");
     s.app = 0u; run(&s, 1100); CHECK(autom() == PV2_AUTO_HOLD, "1 s: fsAppShort 0 = HOLD");
     s.app = 1u; run(&s, 100);  CHECK(autom() == PV2_AUTO_NONE, "back: control given back");
-    s.app = 0u; run(&s, 3100); CHECK(autom() == PV2_AUTO_LAND && s_ev20 == 1, "3 s: fsAppLong 1 = LAND");
+    s.app = 0u; run(&s, 4900); CHECK(autom() == PV2_AUTO_HOLD && !s_ev20, "still a hover before fsHoverTime");
+    run(&s, 200); CHECK(autom() == PV2_AUTO_LAND && s_ev20 == 1, "5 s: fsAppLong 1 = LAND");
     s.app = 1u; run(&s, 100);  CHECK(autom() == PV2_AUTO_LAND, "back: the long action is kept");
     /* ended with HOLD and a stick, then the link is lost again. Before 0.20.0: HOLD until the battery is empty */
     CHECK(ask(&s, PV2_OP_HOLD, NULL, 0) == OK_NONE, "HOLD"); s.thr = 500; run(&s, 120); s.thr = 0; run(&s, 80);
     CHECK(autom() == PV2_AUTO_NONE && state().in_air, "the pilot flies");
     s.app = 0u; run(&s, 1100); CHECK(autom() == PV2_AUTO_HOLD, "second loss, 1 s: HOLD");
-    run(&s, 2100); CHECK(autom() == PV2_AUTO_LAND && s_ev20 == 2, "second loss, 3 s: LAND (auto %d, EVENT 20 %d)", autom(), s_ev20);
+    run(&s, 4100); CHECK(autom() == PV2_AUTO_LAND && s_ev20 == 2, "second loss, 5 s: LAND (auto %d, EVENT 20 %d)", autom(), s_ev20);
     /* lost again while the LAND is kept */
-    s.app = 1u; run(&s, 100); s.app = 0u; run(&s, 1100); CHECK(autom() == PV2_AUTO_HOLD, "lost a third time: HOLD at 1 s, as before");
-    run(&s, 2100); CHECK(autom() == PV2_AUTO_LAND, "and LAND at 3 s (auto %d)", autom());
+    s.app = 1u; run(&s, 100); s.app = 0u; run(&s, 1100); CHECK(autom() == PV2_AUTO_LAND, "lost a third time: the LAND goes on at 1 s, no hover");
+    run(&s, 4100); CHECK(autom() == PV2_AUTO_LAND, "and after 5 s (auto %d)", autom());
 }
 
 int main(int argc, char **argv)

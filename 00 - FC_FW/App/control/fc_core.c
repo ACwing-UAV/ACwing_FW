@@ -17,6 +17,7 @@
 #include "flip.h"
 #include "indoor_rules.h"
 #include "land_lock.h"
+#include "hover_timeout.h"
 #include "crash_detect.h"
 #include <string.h>
 #include <math.h>
@@ -156,6 +157,7 @@ void fc_batt_heartbeat(uint32_t now)       { s_batt_hb_ms = now; SPSC_BARRIER();
 
 void fc_set_sensors(uint16_t sensors) { s_sensors = sensors; }
 void fc_setpoint(fc_setpoint_t *out)  { *out = s_sp; }
+uint8_t fc_mag_hold(void)             { return (uint8_t)(s_armed && s_area_indoor); }
 uint8_t fc_vector_hold(void)          { return (uint8_t)(s_auto == PV2_AUTO_FLIP && s_flo.vector_hold); }
 
 uint8_t fc_is_core_op(uint8_t op)
@@ -308,6 +310,14 @@ static uint8_t fs_action(int p_idx)
     return PV2_AUTO_HOLD;
 }
 
+/* a failsafe action begins; a landing that runs goes on */
+static void fs_start(uint8_t action)
+{
+    const uint8_t next = ht_keep(s_auto, action);
+    if (next == PV2_AUTO_LAND && s_auto != PV2_AUTO_LAND) s_touch_ms = 0u;
+    s_auto = next;
+}
+
 /* the rules of the room (indoor_rules.h): the present setting on the ground, the one of the arming while armed */
 static uint8_t area_indoor(void)
 {
@@ -410,9 +420,9 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
     if ((c->op == PV2_OP_HOLD || c->op == PV2_OP_RTH) && ll_keeps(&s_ll, s_auto == PV2_AUTO_LAND)) { REJ(PV2_R_NONE); return; }
 
     /* a cable to a PC: no arming, no take-off, no spinning motors (ADR 0009) */
-    if ((c->op == PV2_OP_ARM || c->op == PV2_OP_TAKEOFF || c->op == PV2_OP_MOTOR_TEST) &&
+    if ((c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH || c->op == PV2_OP_TAKEOFF || c->op == PV2_OP_MOTOR_TEST) &&
         s_cfg.usb_host && s_cfg.usb_host()) {
-        if (c->op == PV2_OP_ARM && s_armed) { REJ(PV2_R_ARMED); return; }
+        if ((c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH) && s_armed) { REJ(PV2_R_ARMED); return; }
         REJ(PV2_R_USB_CONNECTED); return;
     }
 
@@ -668,14 +678,14 @@ static void app_link_failsafe(uint32_t now)
         else if (sil < FC_LINK_BACK_MS) s_failsafe &= (uint8_t)~PV2_FS_APP_LINK;
         return;
     }
-    if (sil > FC_FS_LONG_MS && !s_fs_long) {
-        if (!s_area_indoor) s_auto = fs_action(P_FS_APP_LONG);
+    if (ht_over(sil, s_area_indoor ? 1e-3f * (float)FC_FS_LONG_MS : PARAM(P_FS_HOVER_TIME)) && !s_fs_long) {
+        if (!s_area_indoor) fs_start(ht_then(fs_action(P_FS_APP_LONG)));
         s_failsafe |= PV2_FS_APP_LINK;
         s_fs_long = 1u;
         s_fs_short_hold = 0u;
         event(PV2_EV_ERROR, PV2_E_FAILSAFE_APP_LINK, s_auto);
     } else if (sil > FC_FS_SHORT_MS && !(s_failsafe & PV2_FS_APP_LINK)) {
-        if (!s_area_indoor) s_auto = (PARAM(P_FS_APP_SHORT) > 0.5f) ? PV2_AUTO_LAND : PV2_AUTO_HOLD;
+        if (!s_area_indoor) fs_start((PARAM(P_FS_APP_SHORT) > 0.5f) ? PV2_AUTO_LAND : PV2_AUTO_HOLD);
         s_failsafe |= PV2_FS_APP_LINK;
         s_fs_long = 0u;                      /* a new loss of the link: its long action still has to come */
         s_fs_short_hold = (uint8_t)(s_auto == PV2_AUTO_HOLD);
@@ -694,7 +704,7 @@ static void radio_failsafe(void)
     switch (rfs_step(s_radio_ctrl, s_radio_sil, s_armed, s_in_air)) {
     case RFS_TRIGGER:
         s_failsafe |= PV2_FS_RADIO;
-        if (!batt_owns_auto() && !ll_keeps(&s_ll, s_auto == PV2_AUTO_LAND)) s_auto = fs_action(P_FS_RADIO);    /* RTH without GNSS + home -> land */
+        if (!batt_owns_auto() && !ll_keeps(&s_ll, s_auto == PV2_AUTO_LAND)) fs_start(fs_action(P_FS_RADIO));    /* RTH without GNSS + home -> land */
         s_rfs_hold = (uint8_t)(s_auto == PV2_AUTO_HOLD);
         event(PV2_EV_ERROR, PV2_E_FAILSAFE_RADIO, s_auto);
         break;
@@ -707,7 +717,11 @@ static void radio_failsafe(void)
         disarm(PV2_DISARM_RADIO_LINK);
         break;
     default:
-        if (!rfs_active()) s_failsafe &= (uint8_t)~PV2_FS_RADIO;
+        if (!rfs_active()) { s_failsafe &= (uint8_t)~PV2_FS_RADIO; s_rfs_hold = 0u; }
+        else if (s_rfs_hold && s_auto == PV2_AUTO_HOLD && ht_over(s_radio_sil, PARAM(P_FS_HOVER_TIME))) {
+            fs_start(PV2_AUTO_LAND);                                        /* fsRadio = hover: only for a while */
+            s_rfs_hold = 0u;
+        }
         break;
     }
 }
@@ -1115,6 +1129,8 @@ static void launch_service(uint8_t est_running, uint32_t dt_ms)
         if (s_ln.phase) { ln_cancel(&s_ln); memset(&s_lno, 0, sizeof s_lno); }
         return;
     }
+    /* a cable to a PC while the drone waits in the hand, motors stopped (ADR 0011); after the release nothing is cut */
+    if (s_ln.phase == LN_READY && s_cfg.usb_host && s_cfg.usb_host()) { ln_cancel(&s_ln); launch_abort(LN_AB_USB); return; }
     const ln_in_t in = { s_v.f_g, { s_v.a_w[0], s_v.a_w[1], s_v.a_w[2] }, s_v.w, s_v.cos_tilt, s_v.gyro_sat,
                          s_v.vz, (uint8_t)(est_running && s_have_v), pilot_link_ok(), s_hover };
     ln_step(&s_ln, &in, dt_ms, &s_lno);

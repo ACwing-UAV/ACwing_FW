@@ -1,4 +1,5 @@
 import { ROOM_LIMIT } from "../../link/indoorRules";
+import { landsAloneIndoors } from "../../link/landsAlone";
 import { useState } from "react";
 import { LANGS, translate, useT, type Lang } from "../../i18n";
 import { drone } from "../../link/drone";
@@ -120,7 +121,7 @@ export function Controls() {
           <ParamSlider k="maxTilt" hint={t("controls.roomCap", { v: `${ROOM_LIMIT.maxTilt}°` })} />
           <ParamSlider k="maxYawRate" hint={t("controls.roomCap", { v: `${ROOM_LIMIT.maxYawRate}°/s` })} />
           <ParamSlider k="maxClimb" />
-          <ParamSlider k="maxHSpeed" hint={t("controls.indoorCap")} />
+          <ParamSlider k="maxHSpeed" hint={t("controls.roomCap", { v: `${ROOM_LIMIT.maxHSpeed} m/s` })} />
           <ParamSwitch k="beginner" hint={t("controls.beginnerHint")} />
         </section>
         <section className="card tight">
@@ -164,6 +165,7 @@ export function Safety() {
   const visible = useVisible();
   const gps = drone.hasGps || !s.caps;
   const cells = s.power?.cells ?? s.caps?.cells ?? 0;
+  const appHint = landsAloneIndoors(s.caps?.fw) ? t("safety.outdoorsOnly") : undefined;
   return (
     <>
       <div className="banner"><GpsBadge /><span>{t("safety.banner")}</span></div>
@@ -171,9 +173,10 @@ export function Safety() {
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <section className="card tight">
             <div className="row first" style={{ minHeight: 48 }}><h2>{t("safety.failsafe")}</h2></div>
-            <ParamSelect k="fsAppShort" />
-            <ParamSelect k="fsAppLong" />
+            <ParamSelect k="fsAppShort" hint={appHint} />
+            <ParamSelect k="fsAppLong" hint={appHint} />
             <ParamSelect k="fsRadio" />
+            <ParamSlider k="fsHoverTime" hint={t("safety.hoverTimeHint")} />
             <ParamSelect k="fsGpsLost" />
             <ParamSelect k="fsFlowLost" />
           </section>

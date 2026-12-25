@@ -27,7 +27,7 @@
 /* ---- timing of the app-link supervision (§6) ---- */
 #define FC_RC_STALE_MS       250u    /**< stop using the last RC values          */
 #define FC_FS_SHORT_MS       1000u   /**< fsAppShort                             */
-#define FC_FS_LONG_MS        3000u   /**< fsAppLong + EVENT 20                   */
+#define FC_FS_LONG_MS        3000u   /**< EVENT 20 indoors, where the landing already runs; outdoors fsHoverTime */
 #define FC_LINK_BACK_MS      500u    /**< link considered back                   */
 #define FC_GROUND_DISARM_MS  3000u   /**< armed on the ground, app silent        */
 #define FC_ARM_RC_FRESH_MS   500u    /**< throttle rule applies to RC this recent */
@@ -187,6 +187,8 @@ void    fc_service(uint32_t now_ms, uint8_t est_running, const fc_vert_t *v);
 void    fc_setpoint(fc_setpoint_t *out);         /**< last setpoints, same context */
 /** 1 during a flip: the estimator must skip its accelerometer and magnetometer updates (same context) */
 uint8_t fc_vector_hold(void);
+/** 1 from ARM to DISARM with the indoor rules of the arming: no magnetometer updates (same context) */
+uint8_t fc_mag_hold(void);
 
 /* ---- BattTask ---- */
 int     fc_batt_signal(const fc_batt_sig_t *s);   /**< 0 = queued, -1 = full   */

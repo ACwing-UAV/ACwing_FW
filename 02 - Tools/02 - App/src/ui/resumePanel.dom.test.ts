@@ -8,7 +8,7 @@ import { drone } from "../link/drone";
 import { AutoAction, FlightMode } from "../protocol/ids";
 import { appSettings } from "../settings/appSettings";
 import { SimTransport } from "../sim/simTransport";
-import type { SimModel } from "../sim/simDrone";
+import type { SimDrone, SimModel } from "../sim/simDrone";
 
 type Peek = { t: number; rcT: number; armed: boolean; inAir: boolean; auto: number; mode: number; landKept: boolean; rc: { throttle: number; pitch: number; roll: number } };
 let root: Root, host: HTMLElement, link: SimTransport;
@@ -24,9 +24,10 @@ const click = (b: HTMLButtonElement) => act(async () => { b.click(); });
 const send = (p: Promise<unknown>, ms: number) => act(async () => { await Promise.all([p, vi.advanceTimersByTimeAsync(ms)]); });
 const outage = async (ms: number, thenRun: number) => { await act(async () => link.outage(ms)); await run(thenRun); };
 
-async function fly(model: SimModel, w = 844, h = 390) {
+async function fly(model: SimModel, w = 844, h = 390, fw?: SimDrone["fw"]) {
   await viewport(w, h);
   link = new SimTransport(model);
+  if (fw) link.drone.fw = fw;
   await act(async () => { await drone.connect(link); });
   await run(300);
   location.hash = "#/cockpit";
@@ -58,7 +59,8 @@ describe.each([["phone", 844, 390], ["tablet", 1180, 820]] as const)("%s, indoor
   it("link closed: sticks locked, the plan of the drone, the age of the data, both KILL buttons", async () => {
     await outage(60_000, 2300);
     expect(text()).toContain("Link lost. Reconnecting");
-    expect(text()).toContain("lands after 3 s");
+    expect(text()).toContain("After 1 s without link the drone lands by itself, and it goes on landing when the link is back.");
+    expect(sim().auto).toBe(AutoAction.LAND);
     expect(text()).toContain("Data 2 s old");
     expect(host.querySelectorAll(".stick.locked")).toHaveLength(2);
     expect(button("Resume control")).toBeUndefined();
@@ -89,6 +91,46 @@ describe.each([["phone", 844, 390], ["tablet", 1180, 820]] as const)("%s, indoor
     expect(sim().auto).toBe(AutoAction.HOLD);
     expect(text()).toContain("The drone is hovering");
     expect(button("Resume control")!.disabled).toBe(false);
+  });
+});
+
+describe("link closed, firmware 0.19, indoor drone: the plan is that of the parameters", () => {
+  beforeEach(() => fly("indoor", 844, 390, [0, 19, 0]));
+
+  it.each([[0, 1, "hovers after 1 s and lands after 3 s", AutoAction.HOLD], [0, 0, "the drone hovers after 1 s.", AutoAction.HOLD], [1, 1, "the drone lands by itself. The", AutoAction.LAND]])("fsAppShort %i, fsAppLong %i", async (short, long, says, auto) => {
+    await send(drone.setParam("fsAppShort", short), 200);
+    // 0 = hover without end: only firmware up to 0.21 has it
+    const d = link.drone as unknown as { params: Map<number, number>; emitParam(id: number): void };
+    d.params.set(11, long);
+    d.emitParam(11);
+    await run(200);
+    await outage(60_000, 2300);
+    expect(text()).toContain(says);
+    expect(text()).not.toContain("goes on landing");
+    expect(sim().auto).toBe(auto);
+  });
+});
+
+describe("link closed, outdoors, firmware 0.22", () => {
+  it("fsHoverTime ends the hover, with GPS by RTH", async () => {
+    await fly("outdoor");
+    await send(drone.setParam("fsHoverTime", 4), 200);
+    expect(drone.hoverTimeS).toBe(4);
+    await outage(60_000, 3500);
+    expect(sim().auto).toBe(AutoAction.HOLD);
+    await run(1000);      // the simulator stops when the app gives up after 5 s
+    expect(sim().auto).toBe(AutoAction.RTH);
+  });
+
+  it("without GPS: LAND", async () => {
+    await fly("indoor");
+    await send(drone.setParam("flightArea", 2), 200);
+    (link.drone as unknown as { areaIndoor: boolean }).areaIndoor = false;      // as if armed with it
+    await send(drone.setParam("fsHoverTime", 3), 200);
+    await outage(60_000, 2300);
+    expect(sim().auto).toBe(AutoAction.HOLD);
+    await run(1500);
+    expect(sim().auto).toBe(AutoAction.LAND);
   });
 });
 

@@ -8,13 +8,15 @@
  * first-order responses – enough for the UI, not for control design.
  */
 import { indoorRules, ROOM_LIMIT } from "../link/indoorRules";
+import { fwAtLeast } from "../link/fwVersion";
+import { landsAloneIndoors } from "../link/landsAlone";
 import { encodeFrame, Reader } from "../protocol/frame";
 import * as M from "../protocol/messages";
 import { parseCommand } from "../protocol/commands";
 import { LogWriter, LR } from "../log/format";
 import {
   FT, OP, AckResult, Reason, FlightMode, ArmState, AutoAction, FS, FF, InputSource, SENSOR, Model, FrameType,
-  BattWarn, EventLevel, EventCode, CalType, CalState, CheckId, CheckState, PARAMS, PARAM_BY_ID, ARM_MAGIC, KILL_MAGIC,
+  BattWarn, EventLevel, EventCode, CalType, CalState, CheckId, CheckState, PARAMS, PARAM_BY_ID, PARAM_BY_KEY, ARM_MAGIC, KILL_MAGIC,
   PROPS_OFF_MAGIC, WIPE_MAGIC, DisarmCause,
 } from "../protocol/ids";
 
@@ -238,6 +240,17 @@ export class SimDrone {
   private stickMax(key: keyof typeof ROOM_LIMIT) {
     return this.indoor() ? Math.min(this.p(key), ROOM_LIMIT[key]) : this.p(key);
   }
+  /** the speed at full stick: beginner halves the parameter, then the cap of the room (fc_core.c) */
+  private hSpeed(beginner: number) {
+    const v = this.p("maxHSpeed") * beginner;
+    return this.indoor() ? Math.min(v, ROOM_LIMIT.maxHSpeed) : v;
+  }
+  /** top of the allowed space: gfMaxAlt, and with the indoor rules gfCeiling too if a ToF sees the floor (ceiling_h_kind()) */
+  private ceiling() {
+    const max = this.p("gfMaxAlt"), top = this.p("gfCeiling");
+    const room = this.indoor() && !!(this.sensors & SENSOR.TOF) && top < max;
+    return { m: room ? top : max, room };
+  }
 
   private exec(op: number, r: Reader): [number, number] {
     const ok: [number, number] = [AckResult.OK, Reason.NONE];
@@ -460,11 +473,15 @@ export class SimDrone {
   private flipAxis = 0;
   private fsLong = false;
   /** Firmware 0.20.0 (control/land_lock.c, F1 and F8), indoors: 1 s of silence is a LAND whatever fsAppShort and fsAppLong
-   *  say, and that LAND or one of the app ends only with SET_MODE, TAKEOFF or KILL. null: indoors as the firmware;
-   *  true / false: tests, with or without the rule (false = firmware up to 0.19). */
+   *  say, and that LAND or one of the app ends only with SET_MODE, TAKEOFF or KILL. null: as the version in `fw`;
+   *  true / false: tests, with or without the rule. */
   landKept: boolean | null = null;
+  /** the version in CAPS; tests set an older one, without that rule */
+  fw: [number, number, number] = [0, 22, 0];
   private landLocked = false;
-  private keepsLand() { return this.landKept ?? this.indoor(); }
+  /** firmware 0.22.0: a failsafe hover ends after fsHoverTime and never replaces a landing (control/hover_timeout.c) */
+  private hoverEnds() { return fwAtLeast(this.fw, [0, 22, 0]); }
+  private keepsLand() { return this.landKept ?? (landsAloneIndoors(this.fw) && this.indoor()); }
   private collectiveThr = 0; // ACRO / ANGLE: collective 0..1 from the throttle stick
   private gfCeilEv = false;  // EVENT 23 sent for the current ceiling breach
   private holdThr = 0;       // throttle stick when HOLD began (cancel reference)
@@ -512,10 +529,10 @@ export class SimDrone {
     this.vN += aN * dt;
     this.vE += aE * dt;
     this.vz += aZ * dt;
-    const ceiling = this.outdoor ? this.p("gfMaxAlt") : Math.min(this.p("gfMaxAlt"), this.p("gfCeiling"));
+    const { m: ceiling, room } = this.ceiling();
     if (this.alt >= ceiling && this.vz > 0) {
       this.vz = 0;                         // no climb above the ceiling (gfMaxAlt / gfCeiling)
-      if (!this.gfCeilEv) this.event(EventLevel.WARN, EventCode.GEOFENCE_BREACH, "Geofence reached", this.outdoor ? 0 : 1);
+      if (!this.gfCeilEv) this.event(EventLevel.WARN, EventCode.GEOFENCE_BREACH, "Geofence reached", room ? 1 : 0);
       this.gfCeilEv = true;
     } else if (this.alt < ceiling - 0.2) this.gfCeilEv = false;
     this.posN += this.vN * dt;
@@ -799,14 +816,15 @@ export class SimDrone {
     const keep = this.keepsLand();
     if (this.armed && this.inAir && !this.elrsActive && keep && silent > 1) { this.auto = AutoAction.LAND; this.landLocked = true; }
     if (this.armed && this.inAir && !this.elrsActive && !battOwns) {
-      if (silent > 3 && !this.fsLong) {
+      const landing = this.hoverEnds() && this.auto === AutoAction.LAND;
+      if (silent > (keep || !this.hoverEnds() ? 3 : this.p("fsHoverTime")) && !this.fsLong) {
         const a = this.p("fsAppLong");
-        if (!keep) this.auto = a === 2 && this.sensors & SENSOR.GNSS ? AutoAction.RTH : a === 0 ? AutoAction.HOLD : AutoAction.LAND;
+        if (!keep && !landing) this.auto = a === 2 && this.sensors & SENSOR.GNSS ? AutoAction.RTH : a === 0 ? AutoAction.HOLD : AutoAction.LAND;   // 0: up to 0.21
         this.failsafe |= FS.APP_LINK;
         this.fsLong = true;
         this.event(EventLevel.ERROR, EventCode.FAILSAFE_APP_LINK, "App link lost");
       } else if (silent > 1 && !(this.failsafe & FS.APP_LINK)) {
-        if (!keep) this.auto = this.p("fsAppShort") === 1 ? AutoAction.LAND : AutoAction.HOLD;
+        if (!keep && !landing) this.auto = this.p("fsAppShort") === 1 ? AutoAction.LAND : AutoAction.HOLD;
         this.failsafe |= FS.APP_LINK;
       } else if (silent < 0.5 && this.failsafe & FS.APP_LINK) {
         this.failsafe &= ~FS.APP_LINK;
@@ -864,8 +882,8 @@ export class SimDrone {
     // there is no altitude or velocity loop: the pilot flies thrust and attitude directly
     const collective = (this.mode === FlightMode.ANGLE || this.mode === FlightMode.ACRO) &&
       this.armed && !this.killedFall && this.auto === AutoAction.NONE;
-    const maxH = this.outdoor ? this.p("maxHSpeed") : Math.min(2, this.p("maxHSpeed"));
     const beginner = this.p("beginner") ? 0.5 : 1;
+    const maxH = this.hSpeed(beginner);
     let tgtVN = 0, tgtVE = 0, tgtVz = 0;
     const h = this.heading * D2R;
 
@@ -919,7 +937,7 @@ export class SimDrone {
       } else if (collective) {
         this.stepCollective(dt, thr, yawIn, pIn, rIn, beginner);
       } else if (manual) {
-        const fwd = pIn * maxH * beginner, right = rIn * maxH * beginner;
+        const fwd = pIn * maxH, right = rIn * maxH;
         tgtVN = fwd * Math.cos(h) - right * Math.sin(h);
         tgtVE = fwd * Math.sin(h) + right * Math.cos(h);
         tgtVz = Math.abs(thr) < 0.05 ? 0 : thr * this.p("maxClimb") * beginner;
@@ -937,8 +955,7 @@ export class SimDrone {
         if (!(this.failsafe & FS.GEOFENCE)) this.event(EventLevel.WARN, EventCode.GEOFENCE_BREACH, "Geofence reached");
         this.failsafe |= FS.GEOFENCE;
       } else this.failsafe &= ~FS.GEOFENCE;
-      const ceiling = this.outdoor ? this.p("gfMaxAlt") : Math.min(this.p("gfMaxAlt"), this.p("gfCeiling"));
-      if (this.alt >= ceiling && tgtVz > 0) tgtVz = 0;
+      if (this.alt >= this.ceiling().m && tgtVz > 0) tgtVz = 0;
     }
 
     if (!this.killedFall && !collective) {
@@ -1025,12 +1042,13 @@ export class SimDrone {
 
   private emitCaps() {
     this.emit(FT.CAPS, M.encodeCaps({
-      proto: 2, fw: [0, 7, 0], hwRev: "H", model: this.outdoor ? Model.OUTDOOR : Model.INDOOR, sensors: this.sensors,
+      proto: 2, fw: this.fw, hwRev: "H", model: this.outdoor ? Model.OUTDOOR : Model.INDOOR, sensors: this.sensors,
       nMotors: this.nMotors, frame: FrameType.QUAD_X, cells: this.cells, name: this.name, serial: this.outdoor ? "ACW-0001" : "ACW-0002",
     }));
   }
 
   private emitParam(id: number) {
+    if (id === PARAM_BY_KEY.fsHoverTime.id && !this.hoverEnds()) return;
     const idx = PARAMS.findIndex((p) => p.id === id);
     const v = this.params.get(id)!;
     this.emit(FT.PARAM, M.encodeParam({ id, value: v, flags: Math.abs(v - (this.saved.get(id) ?? v)) > 1e-6 ? 1 : 0, index: idx, count: PARAMS.length }));

@@ -30,6 +30,8 @@ export interface Item {
 export interface PreflightInput {
   battery: PhoneBattery | null;
   screen: ScreenState;
+  /** the drone lands by itself without the link, whatever fsAppShort and fsAppLong say: they are not asked for */
+  landsAlone: boolean;
   /** null = not received yet */
   fsShort: number | null;
   fsLong: number | null;
@@ -79,7 +81,7 @@ function link(r: LinkReading | null, up: boolean): Found {
 
 export function preflight(i: PreflightInput): Item[] {
   const found: Found[] = [
-    battery(i.battery), screen(i.screen), { id: "dnd", state: "note", say: "dnd" }, failsafe(i.fsShort, i.fsLong),
+    battery(i.battery), screen(i.screen), { id: "dnd", state: "note", say: "dnd" }, ...(i.landsAlone ? [] : [failsafe(i.fsShort, i.fsLong)]),
     i.native ? { id: "app", state: "ok", say: "appOk" } : { id: "app", state: "warn", say: "appBrowser" },
     droneChecks(i.checks), link(i.link, i.linkUp),
   ];

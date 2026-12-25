@@ -170,7 +170,7 @@ is merely supported: the app hides every feature whose sensor bit is 0.
 | 9 | i32 | altRel | cm above takeoff point, + up |
 | 13 | i16 | vz | cm/s, + up |
 | 15 | u16 | groundSpeed | cm/s |
-| 17 | u16 | heading | cdeg 0…35999, 0 = north, clockwise (compass heading) |
+| 17 | u16 | heading | cdeg 0…35999, 0 = north, clockwise (compass heading). Indoors, from ARM to DISARM, from the gyro alone: it drifts (firmware 0.21.0) |
 | 19 | u16 | homeDist | m, `0xFFFF` = n/a (no GNSS or no home) |
 | 21 | u16 | homeBearing | cdeg, direction **from the drone to home**, clockwise from north |
 | 23 | u16 | rthEta | s, `0xFFFF` = n/a |
@@ -294,7 +294,7 @@ running; optional).
 `4` NO_GPS, `5` BATTERY_LOW, `6` NO_HOME, `7` RADIO_OVERRIDE, `8` ARMED,
 `9` PROPS_CONFIRM_MISSING, `10` NOT_ARMED, `11` CALIBRATING, `12`
 NOT_CALIBRATING, `13` NOT_STILL, `14` OUT_OF_RANGE, `15` UNKNOWN_PARAM,
-`16` SENSOR_MISSING, `17` USB_CONNECTED (ARM, TAKEOFF, MOTOR_TEST while a
+`16` SENSOR_MISSING, `17` USB_CONNECTED (ARM, LAUNCH, TAKEOFF, MOTOR_TEST while a
 USB host is connected), `18` NOT_OVER_USB (a flight command received over
 USB), `19` OTHER_LINK (a configuration change from the link that does not
 have control) — 17…19 from firmware 0.6.0, §5.2; `20` THRUST_LOW (not enough
@@ -439,7 +439,7 @@ in CMD frames `0x20`), but it **never flies the drone** (ADR 0009):
   command. A program on the port also gets the PC telemetry (STATE, INIT,
   STATUS): skip frame types you do not know.
 - **No arming with a computer attached.** While a USB host has the device
-  configured, ARM, TAKEOFF and MOTOR_TEST are refused with
+  configured, ARM, LAUNCH (firmware 0.20.1), TAKEOFF and MOTOR_TEST are refused with
   `REJECTED / USB_CONNECTED` (17) from any link, and CHECKS item 12 is FAIL.
   The app shows "unplug the USB cable" as a pre-flight blocker. Plugged in
   while armed: nothing is cut, DISARM, LAND and KILL still work.
@@ -460,8 +460,12 @@ arrives. Silence measured on the drone:
 | silence | in air | on ground |
 |---|---|---|
 | > 1 s | `failsafe |= APP_LINK`; action **fsAppShort** (`0` hover/HOLD, `1` land) | nothing (armed on ground: disarm after 3 s) |
-| > 3 s | action **fsAppLong** (`0` hover, `1` land, `2` RTH; RTH without GNSS or home → land); EVENT 20 ERROR | – |
+| > **fsHoverTime** (5 s; fixed 3 s before firmware 0.22.0) | action **fsAppLong** (`1` land, `2` RTH; RTH without GNSS or home → land); EVENT 20 ERROR | – |
 | link back (< 0.5 s) | clear APP_LINK; if the short action was HOLD and the long one never triggered, give control back. If the long action triggered, **keep it** until the pilot changes mode/cancels | – |
+
+**A failsafe hover is temporary** (firmware 0.22.0): it always ends with a landing or an RTH, `fsHoverTime` after the last
+frame. `fsRadio` = 0 too: hover, then land. `fsAppLong` = 0 (hover without end) no longer exists: `INVALID`, and a saved 0
+becomes the default. A LAND that runs is not replaced by any failsafe action. A HOLD ordered by a connected pilot has no limit.
 
 **Indoors** (`flightArea`, firmware 0.20.0): > 1 s in the air → LAND, whatever fsAppShort and fsAppLong say; EVENT 20
 at 3 s as above. This LAND, and one ordered by the app, goes on when the link is back: only SET_MODE, TAKEOFF (on the
@@ -562,13 +566,14 @@ deadband/expo/sensitivity):
 | POS_HOLD | climb rate, centre = hold | rate | horizontal velocity (maxHSpeed), centre = hold position |
 
 Beginner mode (`beginner`=1) halves maxTilt, maxYawRate, maxClimb, maxHSpeed
-and forbids ACRO. Indoors (`flightArea`) ACRO is refused. Indoor models cap horizontal speed at 2 m/s.
+and forbids ACRO. Indoors (`flightArea`) ACRO is refused and the horizontal
+speed is at most 2 m/s (since 0.20.0 by `flightArea`, before on the models without GNSS).
 
 **Horizontal position hold** — firmware 0.9.0 (`control/pos_ctrl.c`, `03 - Docs/theory/control-loops.md`). With the
 optical flow usable (ToF ≥ 80 mm, flow quality, no flow failsafe) and the altitude loop on, the angles come from a
 position loop in **POS_HOLD and in every automatic action** (TAKEOFF, LAND, RTH, HOLD, failsafe hover):
 
-- POS_HOLD, pilot: pitch/roll sticks → horizontal velocity (`maxHSpeed`, 2 m/s indoor), along the heading; released
+- POS_HOLD, pilot: pitch/roll sticks → horizontal velocity (`maxHSpeed`, at most 2 m/s indoors), along the heading; released
   (±5 %), the drone brakes and holds the point where it stopped (no flying back the braking distance);
 - automatic actions: the sticks are ignored, the drone holds the point;
 - flow not usable (below 80 mm, lost): angles from the sticks, level when centred, height still held;
@@ -604,7 +609,7 @@ available) — firmware 0.6.1, simulator alike:
     collective ramps in 1 s from its value to 0.85 × hover and is kept for at
     most 20 s (8 s indoors, firmware 0.20.0), then LANDED and motors off.
     Indoors the hover value of this descent is corrected with the
-    accelerometer, only downwards (firmware 0.22.0): the drone comes down also
+    accelerometer, only downwards (firmware 0.23.0): the drone comes down also
     when the learned hover is up to 30 % too high.
   - TAKEOFF stays refused (`SENSOR_MISSING`); a TAKEOFF that loses the
     estimate becomes HOLD.
@@ -613,7 +618,7 @@ available) — firmware 0.6.1, simulator alike:
 
 | trigger | action | event |
 |---|---|---|
-| ELRS lost (receiver fitted and was linked) | **fsRadio** (`0` hover, `1` land, `2` RTH) | 21 ERROR |
+| ELRS lost (receiver fitted and was linked) | **fsRadio** (`0` hover, then land after fsHoverTime, `1` land, `2` RTH) | 21 ERROR |
 | battery < battCrit per cell (sagged, filtered ≥ 2 s) | RTH if GNSS+home and enough margin, else land | 31 ERROR, then 22 |
 | battery < battEmerg | land now, no override except KILL | 32 CRITICAL |
 | geofence: alt > gfMaxAlt, ToF height > gfCeiling (indoor), dist > gfMaxDist (GNSS) | **gfAction** (`0` stop and move back inside, `1` hover, `2` RTH) | 23 WARN |
@@ -646,7 +651,7 @@ takeoff; pitch/roll/yaw are honoured.
 ### 7.3 LAND
 
 Descend at `landSpeed` (default 0.7 m/s; slow to 0.3 m/s below 1 m when ToF is
-available), detect touchdown (after a hard contact in about 1.3 s, firmware 0.22.0; it was 6 s), EVENT 4, `flags.LANDED`, then **auto-disarm
+available), detect touchdown (after a hard contact in about 1.3 s, firmware 0.23.0; it was 6 s), EVENT 4, `flags.LANDED`, then **auto-disarm
 after `autoDisarm` s** (default 2) → EVENT 2. Any stick input does not cancel
 LAND (only KILL, a mode change or a new TAKEOFF).
 
@@ -692,7 +697,8 @@ holds the height reached, in POS_HOLD with the flow or ALT_HOLD (EVENT 5).
 - EVENT 12 WARN (arg): `1` 10 s in the hand, `2` link lost for 1 s, `5` toss
   too weak (it rose less than 4 cm: it would fall back onto the hand) → disarm,
   motors never started; `3` not level within 1.5 s → LAND; `4` attitude
-  estimate lost → motors off.
+  estimate lost → motors off; `6` a USB cable to a PC while still in the hand
+  (firmware 0.20.1) → disarm. After the release USB cuts nothing.
 - `launchDrop` (104) = 1 also accepts a drop without the push (T/W ≥ 1.7);
   it costs 0.4–1.3 m of height.
 - DISARM and KILL work as usual while in the hand.
@@ -745,8 +751,9 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 7 | maxHSpeed | 8 | 1 | 15 | m/s | indoor (`flightArea`) capped at 2 |
 | 8 | beginner | 0 | 0 | 1 | bool | |
 | 10 | fsAppShort | 0 | 0 | 1 | enum | 0 hover, 1 land. Outdoors only: indoors always land (firmware 0.20.0) |
-| 11 | fsAppLong | 2 | 0 | 2 | enum | 0 hover, 1 land, 2 RTH. Outdoors only, as fsAppShort |
-| 12 | fsRadio | 2 | 0 | 2 | enum | 0 hover, 1 land, 2 RTH |
+| 11 | fsAppLong | 2 | 1 | 2 | enum | after the hover: 1 land, 2 RTH (0 hover until firmware 0.21). Outdoors only, as fsAppShort |
+| 12 | fsRadio | 2 | 0 | 2 | enum | 0 hover, then land after fsHoverTime, 1 land, 2 RTH |
+| 15 | fsHoverTime | 5 | 2 | 30 | s | longest failsafe hover, counted from the last frame (firmware 0.22.0). The app uses it too when it is covered |
 | 13 | fsGpsLost | 0 | 0 | 2 | enum | 0 use flow, 1 ALT_HOLD, 2 land (GNSS models) |
 | 14 | fsFlowLost | 0 | 0 | 1 | enum | 0 ALT_HOLD + warn, 1 land (FLOW models) |
 | 20 | battWarn | 3.6 | 3.3 | 3.9 | V/cell | |
@@ -758,7 +765,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 31 | gfCeiling | 2.5 | 1 | 4 | m | ToF models, indoors only (`flightArea`, firmware 0.20.0). Without a ToF reading only gfMaxAlt is left |
 | 32 | gfMaxDist | 150 | 20 | 500 | m | GNSS models |
 | 33 | gfAction | 0 | 0 | 2 | enum | 0 stop and move back, 1 hover, 2 RTH |
-| 34 | flightArea | 0 | 0 | 2 | enum | 0 auto (indoor when no GNSS board is found), 1 indoor, 2 outdoor. Indoor: ACRO, LAUNCH and FLIP refused, ARM only with a ToF that answers, whatever `armRequireChecks` says. Kept from ARM to DISARM — firmware 0.18.0 |
+| 34 | flightArea | 0 | 0 | 2 | enum | 0 auto (indoor when no GNSS board is found), 1 indoor, 2 outdoor. Indoor: ACRO, LAUNCH and FLIP refused, ARM only with a ToF that answers, whatever `armRequireChecks` says. Kept from ARM to DISARM — firmware 0.18.0. Magnetometer not used while armed — firmware 0.21.0 |
 | 40 | rthAlt | 30 | 5 | 60 | m | GNSS models |
 | 41 | rthStickCancel | 1 | 0 | 1 | bool | GNSS models |
 | 50 | armRequireChecks | 1 | 0 | 1 | bool | |
@@ -1098,7 +1105,7 @@ simulator (Connect › Simulator).
 4. Settings: change takeoff altitude → PARAM echo, "not saved" bar; Save →
    EVENT 60, bar disappears; power-cycle → value kept.
 5. App link: arm and take off (or simulate in-air flag), close the app → after
-   1 s fsAppShort, after 3 s fsAppLong + EVENT 20.
+   1 s fsAppShort, after fsHoverTime (5 s) fsAppLong + EVENT 20.
 6. ARM rules: throttle stick up in ANGLE → `THROTTLE_NOT_LOW`; a FAIL check
    with armRequireChecks=1 → `CHECKS_FAILING`.
 7. Takeoff to 1.0 m, hold, land, auto-disarm after 2 s; events 3, 4, 2.
@@ -1112,7 +1119,7 @@ simulator (Connect › Simulator).
     in the app (Settings › Connection).
 12. Watchdog independence (§6): stall the BLE thread on the drone with a debug
     flag while in flight state (props off) → fsAppShort after 1 s, fsAppLong
-    and EVENT 20 after 3 s, exactly as when the phone is switched off.
+    and EVENT 20 after fsHoverTime, exactly as when the phone is switched off.
 
 ## 17. Out of scope and open points
 

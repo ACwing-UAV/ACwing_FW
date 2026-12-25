@@ -23,8 +23,9 @@ const DOING: Partial<Record<number, string>> = {
 };
 const seconds = (ms: number) => Math.max(1, Math.round(ms / 1000));
 
-/** what the drone does without the link: fsAppShort after 1 s, fsAppLong after 3 s */
+/** what the drone does without the link: a landing that goes on (landsAlone.ts), or fsAppShort after 1 s, fsAppLong after fsHoverTime */
 function failsafePlan() {
+  if (drone.landsAlone) return "resume.planLandKept";
   if (drone.param("fsAppShort") > 0.5) return "resume.planLand";
   return drone.param("fsAppLong") > 0.5 ? "resume.planHoverLand" : "resume.planHover";
 }
@@ -34,7 +35,7 @@ export function PausedBanner({ s, paused }: { s: DroneState; paused: NonNullable
   if (paused.kind === "offline") {
     return (
       <div className="lease-banner crit" role="alert">
-        <b>{t("resume.offline")}</b><span>{t(failsafePlan())} {t("kill.stillWorks")}</span>
+        <b>{t("resume.offline")}</b><span>{t(failsafePlan(), { s: drone.hoverTimeS })} {t("kill.stillWorks")}</span>
       </div>
     );
   }
