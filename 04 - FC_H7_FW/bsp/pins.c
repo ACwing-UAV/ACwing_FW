@@ -63,3 +63,35 @@ void pin_write(pin_t p, uint8_t high)
 {
     s_pin[p].port->BSRR = high ? (1u << s_pin[p].pin) : (1u << (s_pin[p].pin + 16u));
 }
+
+void pin_pull(pin_t p, pin_pull_t pull) { field2(&s_pin[p].port->PUPDR, s_pin[p].pin, (uint32_t)pull); }
+
+unsigned pin_irq_rising(pin_t p)
+{
+    const pin_def_t *d = &s_pin[p];
+    const uint32_t bit = 1u << d->pin, port = ((uint32_t)d->port - GPIOA_BASE) / (GPIOB_BASE - GPIOA_BASE);
+    const unsigned sh = 4u * (d->pin & 3u);
+    RCC->APB4ENR |= RCC_APB4ENR_SYSCFGEN;
+    (void)RCC->APB4ENR;
+    field2(&d->port->MODER, d->pin, MODE_IN);
+    SYSCFG->EXTICR[d->pin >> 2] = (SYSCFG->EXTICR[d->pin >> 2] & ~(0xFu << sh)) | (port << sh);
+    EXTI->RTSR1 |= bit;
+    EXTI->FTSR1 &= ~bit;
+    EXTI_D1->PR1 = bit;
+    EXTI_D1->IMR1 |= bit;
+    return d->pin;
+}
+
+static uint8_t motor_off(const pin_def_t *d)
+{
+    const uint32_t mode = (d->port->MODER >> (2u * d->pin)) & 3u;
+    if (d->safe == PIN_SAFE_PULLDOWN) return (uint8_t)(mode == MODE_IN);
+    return (uint8_t)(mode == MODE_OUT && (d->port->ODR & (1u << d->pin)) == 0u);
+}
+
+uint8_t pins_motors_off(void)
+{
+    static const uint8_t m[] = { PIN_M1_MCU, PIN_M2_MCU, PIN_M3_MCU, PIN_M4_MCU, PIN_M5_MCU, PIN_M6_MCU, PIN_M7_MCU, PIN_M8_MCU };
+    for (unsigned i = 0; i < sizeof m; ++i) if (!motor_off(&s_pin[m[i]])) return 0u;
+    return 1u;
+}

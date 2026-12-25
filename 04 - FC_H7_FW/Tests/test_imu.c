@@ -1,0 +1,395 @@
+/**
+ * @file  test_imu.c
+ * @brief The code of the H7 that is not hardware, on a simulated IMU: SPI framing -> driver of App/ -> flight loop ->
+ *        attitude, with the faults of a cable and of a sensor; and the flight core that must not arm.
+ */
+#include "imu_app.h"
+#include "imu_model.h"
+#include "app_link.h"
+#include "ext_sens.h"
+#include "no_arm.h"
+#include "calib_mgr.h"
+#include "fc_core.h"
+#include "fc_shared.h"
+#include "params.h"
+#include "proto_v2.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+static int s_checks, s_fail;
+#define CHECK(c, ...) do { s_checks++; if (!(c)) { s_fail++; printf("FAIL %s:%d ", __func__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+/* ================================================================ board */
+static uint32_t s_feeds, s_resets, s_seen, s_lost, s_back;
+static double   s_fed_us, s_gap_us;            /* longest time without a report to the watchdog */
+
+/* no expansion board, as on the H7 today */
+uint16_t ext_sensors(void) { return 0u; }
+int      ext_take(ext_sample_t *s) { (void)s; return 0; }
+
+static uint32_t now_ms(void) { return (uint32_t)(g_m.us / 1000.0); }
+static uint32_t cycles(void) { return (uint32_t)(uint64_t)(g_m.us * 400.0); }
+static void feed(void)
+{
+    s_feeds++;
+    if (g_m.us - s_fed_us > s_gap_us) s_gap_us = g_m.us - s_fed_us;
+    s_fed_us = g_m.us;
+}
+static void delay_ms(uint32_t ms)
+{
+    for (; ms > 50u; ms -= 50u) { feed(); imu_model_run(50000.0); }
+    feed();
+    imu_model_run(ms * 1000.0);
+}
+/* inside a recovery the loop feeds the watchdog, not the delay: this one only passes the time */
+static uint8_t s_in_loop;
+static void delay_any(uint32_t ms) { if (s_in_loop) imu_model_run(ms * 1000.0); else delay_ms(ms); }
+static void bus_reset(void) { s_resets++; }
+
+static uint8_t wait_samples(uint32_t ms, uint32_t *edge)
+{
+    const double end = g_m.us + ms * 1000.0;
+    while (g_m.edges == s_seen && g_m.us < end) imu_model_run(5.0);
+    const uint8_t came = (uint8_t)(g_m.edges != s_seen);
+    s_seen = g_m.edges;
+    *edge = (uint32_t)(uint64_t)(g_m.edge_us * 400.0);
+    return came;
+}
+
+static void set_up(void)
+{
+    static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_any, now_ms, cycles, wait_samples, feed, 400000000u };
+    static const float none[3];
+    cal_set_t c;
+    memset(&g_m, 0, sizeof g_m);
+    g_m.odr_hz = IMU_ODR * 0.985;
+    g_m.acc_g[2] = 1.0f;
+    s_feeds = s_resets = s_seen = s_lost = s_back = 0u;
+    s_fed_us = s_gap_us = 0.0;
+    s_in_loop = 0u;
+    imu_model_power_on();
+    imu_model_run(50000.0);
+    params_defaults();
+    fsh_reset();
+    cal_set_defaults(&c, none);
+    (void)fsh_apply_post(PV2_CAL_GYRO, &c);
+    (void)fsh_apply_post(PV2_CAL_ACCEL, &c);
+    no_arm_init();
+    imu_app_init(&b);
+}
+
+static void loop_begin(void)
+{
+    CHECK(imu_app_start() == IMU_LINK_OK, "start");
+    imu_app_loop_init();
+    s_in_loop = 1u;
+    floop_start();
+    s_fed_us = g_m.us; s_gap_us = 0.0;
+}
+
+static void loop_for(double s)
+{
+    const double end = g_m.us + s * 1e6;
+    fc_event_t e;
+    while (g_m.us < end) {
+        floop_step();
+        CHECK(no_arm_ok(), "armed");
+        while (fc_take_event(&e)) { s_lost += (e.code == PV2_E_IMU_LOST); s_back += (e.code == PV2_E_IMU_RECOVERED); }
+    }
+}
+
+/* ================================================================ start */
+static void test_framing(void)
+{
+    set_up();
+    uint8_t d[4] = { 0 };
+    CHECK(imu_app_start() == IMU_LINK_OK, "start");
+    CHECK(imu_spi_read(0x0Fu, d, 1u) == 0 && d[0] == 0x70u, "WHO_AM_I %x", d[0]);
+    CHECK(imu_spi_read(0x0Fu, d, 0u) != 0 && imu_spi_read(0x78u, d, IMU_SPI_MAX + 1u) != 0, "length limits");
+    CHECK(g_m.bad_bytes == 0u, "%u commands with the wrong direction", (unsigned)g_m.bad_bytes);
+    CHECK(imu_model_reg(LSM6DSV16X_IF_CFG) & 1u, "I2C of the sensor off");
+    CHECK(imu_app_id() == 0x70u && s_resets == 1u, "id %x", imu_app_id());
+}
+
+static void test_start_faults(void)
+{
+    static const struct { imu_model_fault_t f; imu_link_t want; uint8_t id; const char *n; } t[] = {
+        { M_UNPLUGGED, IMU_LINK_ABSENT, 0xFFu, "nothing connected" }, { M_WRONG_ID, IMU_LINK_ABSENT, 0x6Cu, "another sensor" },
+        { M_BUS_ERROR, IMU_LINK_ABSENT, 0x00u, "SPI dead" },          { M_SILENT, IMU_LINK_SILENT, 0x70u, "no samples" },
+    };
+    for (unsigned i = 0; i < sizeof t / sizeof t[0]; ++i) {
+        set_up();
+        g_m.fault = t[i].f;
+        for (unsigned k = 0; k < 50u; ++k) {                         /* 10 s: the watchdog must stay fed */
+            const imu_link_t l = imu_app_start();
+            CHECK(l == t[i].want && imu_app_id() == t[i].id, "%s: link %d id %x", t[i].n, l, imu_app_id());
+            delay_any(200u);
+        }
+        CHECK(s_gap_us < 60000.0, "%s: %.0f us without a report", t[i].n, s_gap_us);
+        g_m.fault = M_OK;                                            /* connected later */
+        CHECK(imu_app_start() == IMU_LINK_OK, "%s: then right", t[i].n);
+    }
+    set_up();
+    g_m.fail_every = 7u;
+    CHECK(imu_app_start() == IMU_LINK_ERROR, "a failed write is not a start");
+}
+
+/* ================================================================ flight loop */
+static void euler(float *roll, float *pitch, float *yaw)
+{
+    fsh_est_t e;
+    fsh_est_read(&e);
+    const float *q = e.q, k = 57.29578f;
+    *roll = k * atan2f(2.0f * (q[0]*q[1] + q[2]*q[3]), 1.0f - 2.0f * (q[1]*q[1] + q[2]*q[2]));
+    *pitch = k * asinf(2.0f * (q[0]*q[2] - q[3]*q[1]));
+    *yaw = k * atan2f(2.0f * (q[0]*q[3] + q[1]*q[2]), 1.0f - 2.0f * (q[2]*q[2] + q[3]*q[3]));
+}
+
+static void tilt(float roll_deg, float pitch_deg)      /* gravity seen by a board at rest, FLU */
+{
+    const float r = roll_deg / 57.29578f, p = pitch_deg / 57.29578f;
+    g_m.acc_g[0] = -sinf(p); g_m.acc_g[1] = sinf(r) * cosf(p); g_m.acc_g[2] = cosf(r) * cosf(p);
+}
+
+static void check_attitude(float r, float p, const char *when)
+{
+    float roll, pitch, yaw;
+    fsh_est_t e;
+    fsh_est_read(&e);
+    euler(&roll, &pitch, &yaw);
+    CHECK(e.running && e.imu_ok, "%s: estimator running %u imu %u", when, e.running, e.imu_ok);
+    CHECK(fabsf(roll - r) < 0.3f && fabsf(pitch - p) < 0.3f, "%s: roll %.2f pitch %.2f, want %.0f %.0f", when,
+          (double)roll, (double)pitch, (double)r, (double)p);
+}
+
+static void test_loop(void)
+{
+    set_up();
+    tilt(20.0f, -10.0f);
+    loop_begin();
+    loop_for(4.0);
+    check_attitude(20.0f, -10.0f, "at rest");
+    const volatile floop_diag_t *d = floop_diag();
+    const uint32_t g0 = d->n_gyro, err0 = d->bus_err, ovr0 = d->fifo_ovr;
+    loop_for(5.0);
+    fsh_est_t e;
+    fsh_est_read(&e);
+    CHECK(fabs((d->n_gyro - g0) / 5.0 - g_m.odr_hz) < 2.0, "gyro samples %.1f per s", (d->n_gyro - g0) / 5.0);
+    CHECK(fabsf(d->odr_hz - (float)g_m.odr_hz) < 1.0f, "rate measured %.1f", (double)d->odr_hz);
+    CHECK(fabsf(e.loop_hz - 240.0f * 0.985f) < 1.5f, "attitude loop %.1f Hz", (double)e.loop_hz);
+    CHECK(d->bus_err == err0 && d->fifo_ovr == ovr0 && s_lost == 0u, "no errors");
+    CHECK(s_gap_us < 10000.0, "%.0f us without a report", s_gap_us);
+}
+
+/* 90 deg/s for 1 s about the vertical: the rate loop step and the units of the whole chain */
+static void test_turn(void)
+{
+    float roll, pitch, y0, y1;
+    set_up();
+    loop_begin();
+    loop_for(4.0);
+    euler(&roll, &pitch, &y0);
+    CHECK(fabsf(y0) < 0.5f, "the start direction is the zero of the heading, %.2f", (double)y0);
+    g_m.gyro_dps[2] = 90.0f;
+    loop_for(1.0);
+    g_m.gyro_dps[2] = 0.0f;
+    loop_for(0.2);
+    euler(&roll, &pitch, &y1);
+    CHECK(fabsf(y1 - y0 - 90.0f) < 1.5f, "turned by %.2f deg", (double)(y1 - y0));
+    CHECK(fabsf(roll) < 0.5f && fabsf(pitch) < 0.5f, "level: %.2f %.2f", (double)roll, (double)pitch);
+}
+
+/* moving during the static calibration: no start */
+static void test_moving_start(void)
+{
+    fsh_est_t e;
+    set_up();
+    g_m.gyro_dps[0] = 20.0f;
+    loop_begin();
+    loop_for(5.0);
+    fsh_est_read(&e);
+    CHECK(!e.running, "it must wait until the board is still");
+    g_m.gyro_dps[0] = 0.0f;
+    loop_for(4.0);
+    check_attitude(0.0f, 0.0f, "then still");
+}
+
+static void test_unplugged(void)
+{
+    fsh_est_t e;
+    set_up();
+    tilt(5.0f, 15.0f);
+    loop_begin();
+    loop_for(4.0);
+    g_m.fault = M_UNPLUGGED;
+    const uint32_t n0 = g_m.transactions, b0 = floop_diag()->bus_err;
+    loop_for(2.0);
+    CHECK(floop_diag()->bus_err > b0 && g_m.transactions - n0 < 2000u, "no pause without the sensor: %u transactions",
+          (unsigned)(g_m.transactions - n0));
+    fsh_est_read(&e);
+    CHECK(!e.imu_ok && s_lost == 1u && s_back == 0u && s_resets > 3u, "lost %u, restarts %u", (unsigned)s_lost, (unsigned)s_resets);
+    CHECK(s_gap_us < 60000.0, "%.0f us without a report while it tries", s_gap_us);
+    g_m.fault = M_OK;
+    imu_model_power_on();
+    loop_for(4.0);
+    CHECK(s_back == 1u, "recovered %u", (unsigned)s_back);
+    CHECK(imu_model_reg(LSM6DSV16X_IF_CFG) & 1u, "I2C off again");
+    check_attitude(5.0f, 15.0f, "after the recovery");
+}
+
+/* the cable touches again between two restarts, with the sensor still configured, and the board has been turned meanwhile */
+static void cable_back(double gone_s)
+{
+    set_up();
+    loop_begin();
+    loop_for(4.0);
+    g_m.fault = M_UNPLUGGED;
+    loop_for(gone_s);
+    tilt(30.0f, 0.0f);
+    g_m.fault = M_OK;
+    loop_for(4.0);
+    CHECK(s_lost == 1u && s_back == 1u, "lost %u back %u", (unsigned)s_lost, (unsigned)s_back);
+    check_attitude(30.0f, 0.0f, "cable back");
+}
+static void test_cable_back(void) { for (unsigned i = 0; i < 6u; ++i) cable_back(1.0 + 0.05 * i); }   /* a restart every 0.25 s */
+
+/* the sensor loses its supply for a moment: it answers, with empty registers */
+static void test_brownout(void)
+{
+    set_up();
+    loop_begin();
+    loop_for(4.0);
+    imu_model_power_on();
+    loop_for(4.0);
+    CHECK(s_lost == 1u && s_back == 1u, "lost %u back %u", (unsigned)s_lost, (unsigned)s_back);
+    check_attitude(0.0f, 0.0f, "after the brown-out");
+}
+
+/* lost for good: the loop stops feeding after 5 s, the board resets, and the start of the new run waits for ever */
+static void lost_for_good(imu_model_fault_t fault)
+{
+    set_up();
+    loop_begin();
+    loop_for(3.0);
+    g_m.fault = fault;
+    loop_for(4.5);
+    const uint32_t f = s_feeds;
+    loop_for(0.2);
+    CHECK(s_feeds > f, "still fed after 4.7 s");
+    loop_for(1.0);
+    const uint32_t f1 = s_feeds;
+    loop_for(2.0);
+    CHECK(s_feeds == f1, "not fed any more after 5 s, not even by the restart");
+}
+/* silent: it answers and can be configured, so the delays of the restart run too */
+static void test_lost_for_good(void) { lost_for_good(M_UNPLUGGED); lost_for_good(M_SILENT); }
+
+static void test_bus_errors(void)
+{
+    set_up();
+    loop_begin();
+    loop_for(3.0);
+    const uint32_t err0 = floop_diag()->bus_err;
+    g_m.fail_every = 50u;
+    loop_for(5.0);
+    CHECK(floop_diag()->bus_err - err0 > 20u, "errors counted: %u", (unsigned)(floop_diag()->bus_err - err0));
+    CHECK(s_lost == 0u, "single errors do not stop the loop");
+    check_attitude(0.0f, 0.0f, "with bus errors");
+}
+
+static void test_no_int1(void)
+{
+    set_up();
+    g_m.no_int1 = 1u;
+    loop_begin();
+    const uint32_t g0 = floop_diag()->n_gyro;
+    loop_for(5.0);
+    CHECK(fabs((floop_diag()->n_gyro - g0) / 5.0 - g_m.odr_hz) < 5.0, "all samples read without INT1");
+    CHECK(s_lost == 0u, "lost %u", (unsigned)s_lost);
+    check_attitude(0.0f, 0.0f, "without INT1");
+}
+
+/* ================================================================ no arming */
+static uint8_t s_arm_calls;
+static void motors_arm_cb(uint8_t on) { s_arm_calls = (uint8_t)(s_arm_calls + on); }
+
+static void core_normal(uint8_t ready, uint8_t batt, uint8_t cal)
+{
+    fc_config_t c;
+    memset(&c, 0, sizeof c);
+    c.n_motors = 4u; c.motors_built = 1u; c.motors_arm = motors_arm_cb;
+    c.sensors = 0xFFFFu;
+    fc_init(&c);
+    fc_set_ground_info(ready, batt, cal);
+}
+
+/* all the commands that can start the motors, in the best conditions; 1 = it armed */
+static uint8_t try_to_arm(uint8_t locked, float area)
+{
+    static uint32_t t = 1000u;
+    static const uint8_t op[] = { PV2_OP_ARM, PV2_OP_TAKEOFF, PV2_OP_LAUNCH, PV2_OP_MOTOR_TEST, PV2_OP_ARM };
+    uint8_t armed = 0u;
+    fc_setpoint_t sp;
+    fc_vert_t v;
+    memset(&v, 0, sizeof v);
+    v.valid = v.tof_valid = v.tof_ground = v.flow_usable = 1u;
+    v.flow_q = 100u; v.cos_tilt = 1.0f; v.f_g = 1.0f; v.v_cell = 4.1f;
+    uint8_t why;
+    CHECK(params_set(g_param_def[P_FLIGHT_AREA].id, area, &why) == PV2_ACK_OK, "flight area");
+    for (unsigned i = 0; i < sizeof op; ++i) {
+        fc_cmd_t c;
+        memset(&c, 0, sizeof c);
+        fc_set_sensors(0xFFFFu);                                     /* nothing refused for a missing sensor */
+        const uint8_t beat[2] = { PV2_OP_HEARTBEAT, 0u };
+        appl_on_cmd_write(beat, sizeof beat, t);                     /* a silent app disarms on the ground */
+        c.op = op[i]; c.len = 2u; c.p[0] = PV2_ARM_MAGIC0; c.p[1] = PV2_ARM_MAGIC1;
+        (void)fc_post(&c);
+        for (unsigned k = 0; k < 50u; ++k) {
+            fc_res_t r;
+            t += 4u;
+            fc_service(t, 1u, &v);
+            while (fc_take_result(&r)) { }
+            fc_setpoint(&sp);
+            armed |= sp.armed;
+            if (locked) CHECK(no_arm_ok(), "no_arm_ok");
+        }
+    }
+    return armed;
+}
+
+static void test_no_arm(void)
+{
+    for (unsigned a = 0; a < 3u; ++a) {                              /* auto, indoor, outdoor */
+        params_defaults();
+        no_arm_init();
+        CHECK(!try_to_arm(1u, (float)a), "armed with the lock, area %u", a);
+    }
+    /* the same commands arm a normal flight core: the test above looks at something */
+    params_defaults();
+    s_arm_calls = 0u;
+    core_normal(1u, 0u, 0u);
+    CHECK(try_to_arm(0u, 2.0f) && s_arm_calls > 0u, "a normal core must arm");
+    CHECK(!no_arm_ok(), "no_arm_ok sees it");
+    /* each of the two reasons is enough alone */
+    params_defaults(); core_normal(1u, 1u, 0u); CHECK(!try_to_arm(0u, 2.0f), "battery alone");
+    params_defaults(); core_normal(1u, 0u, 1u); CHECK(!try_to_arm(0u, 2.0f), "calibration alone");
+}
+
+int main(void)
+{
+    test_framing();
+    test_start_faults();
+    test_loop();
+    test_turn();
+    test_moving_start();
+    test_unplugged();
+    test_cable_back();
+    test_brownout();
+    test_lost_for_good();
+    test_bus_errors();
+    test_no_int1();
+    test_no_arm();
+    printf("imu, %u Hz: %d checks, %d failed\n", (unsigned)IMU_ODR, s_checks, s_fail);
+    return s_fail ? 1 : 0;
+}

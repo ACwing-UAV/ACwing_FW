@@ -40,4 +40,12 @@ static void number(uint32_t v, uint32_t base)
 
 static void name_eq(const char *n) { put(' '); console_str(n); put('='); }
 void console_kv(const char *n, uint32_t v) { name_eq(n); number(v, 10u); }
+void console_kd(const char *n, float v)
+{
+    if (!(v > -2e8f && v < 2e8f)) { name_eq(n); console_str("nan"); return; }
+    const uint32_t t = (uint32_t)((v < 0.0f ? -v : v) * 10.0f + 0.5f);
+    name_eq(n);
+    if (v < 0.0f && t) put('-');
+    number(t / 10u, 10u); put('.'); number(t % 10u, 10u);
+}
 void console_kx(const char *n, uint32_t v) { name_eq(n); console_str("0x"); number(v, 16u); }

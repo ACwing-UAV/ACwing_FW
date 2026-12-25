@@ -1,0 +1,5 @@
+using "platforms/boards/nucleo_h753zi.repl"
+
+// Renode 1.17.1 has the SPI of the STM32H7, but not SPI1 on this chip. Request line 37 of DMAMUX1: SPI1_RX
+spi1: SPI.STM32H7_SPI @ sysbus 0x40013000
+    DMARecieve -> dmamux1@37

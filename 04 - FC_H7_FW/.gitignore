@@ -1,2 +1,3 @@
 build/
 Tests/watch_test
+Tests/imu_test_*

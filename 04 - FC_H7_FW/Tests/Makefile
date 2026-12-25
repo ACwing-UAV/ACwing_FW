@@ -1,9 +1,30 @@
 # Host tests of the parts without hardware:  make
 CFLAGS = -std=c11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined
-run: watch_test
+# the shared code, through a link: make cannot handle the spaces of the folder name
+FC     = build/fc
+APP    = $(FC)/App
+$(shell mkdir -p build && ln -sfn "../../../00 - FC_FW" $(FC))
+
+# the flight loop and all that it calls, as in the image, with a simulated IMU
+IMU_DIR = app control filters filters/iekf filters/altitude_kf filters/hover_est telemetry log bsp drivers/common \
+          drivers/imu_lsm6dsv16x drivers/rc drivers/vl53l1x drivers/flow_bridge drivers/ublox drivers/iis2mdc third_party/st_lsm6dsv16x
+IMU_APP = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c est_pipeline.c est_config.c imu_watch.c \
+            ctrl_loop.c params.c fc_shared.c batt_task.c) \
+          $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
+          $(wildcard $(APP)/filters/*/*.c $(APP)/drivers/rc/*.c) $(APP)/log/log_queue.c $(APP)/log/log_feed.c \
+          $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c \
+          $(APP)/drivers/imu_lsm6dsv16x/imu_lsm6dsv16x.c $(APP)/third_party/st_lsm6dsv16x/lsm6dsv16x_reg.c
+IMU     = test_imu.c imu_model.c ../app/imu_spi.c ../app/imu_app.c ../app/no_arm.c $(IMU_APP)
+
+run: watch_test imu_test_960 imu_test_1920
 	./watch_test
+	./imu_test_960
+	./imu_test_1920
 watch_test: test_watch.c ../app/watch.c ../app/watch.h
 	$(CC) $(CFLAGS) -I../app test_watch.c ../app/watch.c -o $@
+imu_test_%: $(IMU) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
+	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DMOTORS_ENABLE=0 -DIMU_ODR=$* -I. -I../app -I$(FC)/Tests/host/stubs $(addprefix -I$(APP)/,$(IMU_DIR)) $(IMU) -lm -o $@
 clean:
-	rm -f watch_test
+	rm -rf build
+	rm -f watch_test imu_test_960 imu_test_1920
 .PHONY: run clean

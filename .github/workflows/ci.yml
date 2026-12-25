@@ -7,7 +7,7 @@
 #             (.cproject include paths, defines and sources), Debug and Release on the bench board (90 % of RAM or
 #             FLASH), and the rev A flight board (80 % of RAM); the portable App/ sources compiled for the
 #             Cortex-M7 of the next board (ADR 0016)
-#   firmware-h7  04 - FC_H7_FW (STM32H743): pin table against the hardware pin map, host test, NUCLEO and flight board
+#   firmware-h7  04 - FC_H7_FW (STM32H743): pin table against the hardware pin map, host tests, NUCLEO and flight board
 #             built with the shared App/, FLASH and RAM report
 #   app       ACwing Pilot: typecheck, unit tests (protocol, simulator, log decoder), production build
 #   python    acwing_tools: log decoder (the reference of the app's), telemetry, filters

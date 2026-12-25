@@ -78,7 +78,8 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
 
 - **Done:** the portable code of the [link between the two MCUs](../firmware/bridge-link.md), host-tested; the
   portable sources of `App/` compiled for the Cortex-M7 in the CI; the
-  [flight loop](../firmware/architecture.md#the-flight-loop) without HAL and RTOS.
+  [flight loop](../firmware/architecture.md#the-flight-loop) without HAL and RTOS; the H7 runs that loop on
+  one IMU over SPI, without motors (simulated only, no board yet).
 - `05 - BRIDGE_FW`: the bridge firmware on the WB5MMG.
 - `04 - FC_H7_FW`: start-up, clocks, RTOS and `bsp/` on a NUCLEO-H743, then on the flight board, with the pin map of
   the hardware repository.
