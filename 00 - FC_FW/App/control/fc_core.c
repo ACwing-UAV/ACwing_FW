@@ -155,6 +155,7 @@ void fc_batt_heartbeat(uint32_t now)       { s_batt_hb_ms = now; SPSC_BARRIER();
 
 void fc_set_sensors(uint16_t sensors) { s_sensors = sensors; }
 void fc_setpoint(fc_setpoint_t *out)  { *out = s_sp; }
+uint8_t fc_mag_hold(void)             { return (uint8_t)(s_armed && s_area_indoor); }
 uint8_t fc_vector_hold(void)          { return (uint8_t)(s_auto == PV2_AUTO_FLIP && s_flo.vector_hold); }
 
 uint8_t fc_is_core_op(uint8_t op)

@@ -16,6 +16,7 @@ the tests that run without a board, and what each one proves.
 | DShot outputs | same `make` (`dshot_test`) | 88 | frames against published values, timer ticks, DMA words read back as an ESC does, ARM after 1.5 s of stops, one-shot frames, KILL, motor test, commands ([page](dshot.md)) |
 | Flight loop | same `make` (`flight_loop_test`) | 141 | the ImuTask of `app_main.c` on a simulated board, down to the PWM values: 43 s with take-off, position hold, landing, bus errors, a FIFO overrun, the IMU lost and found. Order, times and rates of every call against a reference taken from the loop before it was moved ([below](#flight-loop)); the loop alone at 960 and 1920 gyro steps/s |
 | Attitude IEKF, cold start | same `make` (`iekf_test`) | 32 | the production estimator pipeline (`app_est_config()`) re-initialised 30°–179° off, static and moving, with and without the tangential innovation ([Cold start](../theory/iekf-embedded.md#cold-start-and-re-initialisation)) |
+| Heading without the magnetometer | same `make` (`heading_test`) | 34 | the production estimator pipeline with the indoor hold: 10 min of flight with a disturbed field, DISARM, a wrong heading and gyro bias at ARM, ARM at rest or in the hand; position hold with a heading that is wrong, drifts or swings ([Heading indoors](flight-core.md#heading-indoors)) |
 | Vertical loop, two frames | same `make` (`vert_test`) | 267 | flight core, cascade law, mixer, hover estimate and altitude filter with noisy sensors, at a hover of 0.09 … 0.30 (Mech B1, **assumed** plant) and 0.51 (bench vehicle); ToF + baro, baro only, no height, the height dying in flight, in TAKEOFF and in LAND: after the app falls silent the drone descends and disarms. Expiry of the altitude validity, range of `hoverThr`. `./vert_test -v` prints every run |
 | Crash detection | same `make` (`crash_test`) | 1858 | flight core, cascade law and mixer on a 6-DOF plant with a floor, for the bench vehicle and Mech B1 (**assumed**), indoors and outdoors: gusts, off-centre battery, vibration, stick reversals with a low battery, hard landings, hits, ACRO and flip must not stop the motors, and use at most 70 % of each time; a drone held by hand, upside down, tipped over or without a propeller must be stopped. The attitude is the true one: errors of the estimator are not covered. `./crash_test -v` prints the margins |
 | Landing that is not given back | same `make` (`land_test`) | 491 | same simulation, indoor rules: 1 s of silence in every mode, action and setting of `fsAppShort` / `fsAppLong` is a LAND to the floor; who ends it and who does not, in the air and on the floor; LAND of the battery; the 8 s without a height on two frames; outdoors as before, and the long action after a second loss. `./land_test -v` prints the landings without a height |
@@ -136,7 +137,9 @@ answer of the crash detection.
 `flight_loop_ref.txt` has one line per half second: the number of calls of each kind, a hash of their order, times and
 integer arguments (compared exactly), and 52 values such as estimate, setpoint and PWM (small tolerance for the C
 library). It comes from the `app_main.c` of commit 135510f, the last one that contained the loop,
-with one correction made by the Makefile: the loop rate after a restart of the estimator, 0 and not 4.28e9 (firmware 0.20.0).
+with two changes made by the Makefile: the loop rate after a restart of the estimator, 0 and not 4.28e9 (firmware
+0.20.0), and the magnetometer not used indoors while armed (0.21.0). The simulated board has no GNSS, so the reference
+flight is an indoor flight.
 
 When a change of the flight core, a filter or a parameter alters the flight on purpose, the test fails and the
 reference must be written again:

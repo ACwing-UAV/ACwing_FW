@@ -69,6 +69,7 @@ BOOT_CFLAGS = -std=gnu11 -O1 -g -Wall -Wno-unused-function -DHOST_TEST -fsanitiz
 
 IEKF_SRC = $(APP)/filters/iekf/iekf.c $(APP)/filters/iekf/so3.c $(APP)/filters/iekf/calib.c $(APP)/filters/iekf/accwin.c \
            $(APP)/app/est_pipeline.c $(APP)/app/est_config.c $(APP)/control/control_hooks.c test_iekf.c
+HEAD_SRC = $(filter-out test_iekf.c,$(IEKF_SRC)) $(APP)/control/pos_ctrl.c test_heading.c
 IEKF_INC = -Istubs -I$(APP)/app -I$(APP)/filters/iekf -I$(APP)/control -I$(APP)/drivers/imu_lsm6dsv16x \
            -I$(APP)/drivers/common -I$(APP)/third_party/st_lsm6dsv16x
 IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -fsanitize=address,undefined
@@ -76,7 +77,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test flight_loop_test vert_test crash_test land_test dshot_test
+run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test flight_loop_test vert_test crash_test heading_test land_test dshot_test
 	./host_test
 	./ext_test
 	./gnss_test
@@ -93,14 +94,16 @@ run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_t
 	./hover_test
 	./vert_test
 	./crash_test
+	./heading_test
 	./land_test
 	./rc_test
 	./bridge_test
 	./flight_loop_test
 # The flight loop as the board runs it: app_main.c (built without HOST_TEST) on the board stubs, every module behind it.
 # FLOOP_REF: commit whose app_main.c still holds the loop; `make flight_loop_ref` runs that file with the modules of
-# this tree, writes flight_loop_ref.txt and checks that both give the same record, bit by bit. The loop rate after a
-# restart of the estimator is corrected in it as in flight_loop.c (firmware 0.20.0).
+# this tree, writes flight_loop_ref.txt and checks that both give the same record, bit by bit. Two changes are made in it
+# as in flight_loop.c: the loop rate after a restart of the estimator (firmware 0.20.0) and the hold of the magnetometer
+# indoors (0.21.0).
 FLOOP_REF  = 135510f
 FLOOP_SRC  = $(filter-out test_main.c,$(SRC)) $(filter-out $(APP)/control/control_hooks.c test_iekf.c,$(IEKF_SRC)) \
              $(FLOOP_NEW) $(APP)/app/tlm_build.c $(APP)/log/log_flash_ram.c $(APP)/drivers/imu_lsm6dsv16x/imu_lsm6dsv16x.c \
@@ -118,6 +121,8 @@ flight_loop_test: $(FLOOP_SRC) $(APP)/app/app_main.c $(wildcard $(APP)/*/*.h stu
 	$(FLOOP_CC) $(FLOOP_SRC) flight_loop_main.o $(FLOOP_LD) -o $@
 flight_loop_ref: flight_loop_test
 	git show $(FLOOP_REF):./$(APP)/app/app_main.c > flight_loop_old.c
+	sed -i 's/s_est.vector_hold = fc_vector_hold();/& est_mag_hold(\&s_est, fc_mag_hold());/' flight_loop_old.c
+	grep -q 'est_mag_hold' flight_loop_old.c
 	sed -i 's/(s_est.win_count - winN)/(s_est.win_count < winN ? s_est.win_count : s_est.win_count - winN)/' flight_loop_old.c
 	grep -q 'win_count < winN' flight_loop_old.c
 	$(FLOOP_CC) -UHOST_TEST -c flight_loop_old.c -o flight_loop_main.o
@@ -160,6 +165,8 @@ link_test: $(LINK_SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(LINK_SRC) -lm -o $@
 power_test: $(PWR_SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(PWR_SRC) -lm -o $@
+heading_test: $(HEAD_SRC) $(wildcard $(APP)/app/est_*.h $(APP)/app/app_config.h $(APP)/filters/iekf/*.h $(APP)/control/pos_ctrl.h)
+	$(CC) $(IEKF_CFLAGS) $(IEKF_INC) $(HEAD_SRC) -lm -o $@
 iekf_test: $(sort $(IEKF_SRC)) $(wildcard $(APP)/*/*.h $(APP)/filters/iekf/*.h)
 	$(CC) $(IEKF_CFLAGS) $(IEKF_INC) $(sort $(IEKF_SRC)) -lm -o $@
 ext_test:
@@ -170,5 +177,5 @@ boot_test: $(BOOT_SRC) $(BOOT)/port/acwing_flash_layout.h make_boot_images.sh
 gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/iis2mdc/*.h $(APP)/app/ext_sens.h $(APP)/app/gnss_nav.h)
 	$(CC) $(CFLAGS) $(INC) $(GNSS_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test land_test dshot_test frames.bin power_frames.bin log_sample.bin
+	rm -rf boot_img; rm -f host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test land_test dshot_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test flight_loop_ref
