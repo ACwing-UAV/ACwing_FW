@@ -12,7 +12,7 @@ real timing: see [what was seen](#what-was-seen-in-the-emulator).
 `arm-none-eabi-gcc` 13 and Python 3.9 or later.
 
 ```
-make BOARD=nucleo_h743     # NUCLEO-H743ZI2
+make BOARD=nucleo_h743     # NUCLEO-H753ZI or NUCLEO-H743ZI2
 make BOARD=fc_b            # the flight board (default)
 make check                 # pin table, host test, both boards
 make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
@@ -45,7 +45,11 @@ code for this chip.
 The kernel in `00 - FC_FW` is FreeRTOS 10.6.2 too. ST's HAL is not here: the start-up needs few registers. It can be added
 with the first driver that is worth it.
 
-## First start on a NUCLEO-H743ZI2
+## First start on a NUCLEO
+
+The development board is the **NUCLEO-H753ZI** (owner, 2026-12-25). The STM32H753 is the STM32H743 of the flight board
+plus a cryptographic unit, which this firmware does not use: same memories, same pins, and the same NUCLEO board as the
+H743ZI2. The build for the H743 runs on it unchanged; do not use the cryptographic unit, the flight board has none.
 
 1. Open the serial port of the ST-LINK at 115200 baud, then flash.
 2. The yellow LED blinks at 1 Hz. At 5 Hz something is wrong: read the first line of the console.

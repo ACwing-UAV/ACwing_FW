@@ -1,6 +1,6 @@
 /**
  * @file  board_pins.h
- * @brief Pins used on the NUCLEO-H743ZI2 (first start of the code, before the flight board exists).
+ * @brief Pins used on the NUCLEO-H753ZI and NUCLEO-H743ZI2, the same board (first start of the code, before the flight board exists).
  *
  * The Ethernet PHY of the NUCLEO drives PA1 and PA7, which are motor outputs on the FC: here every motor pin is an
  * input with a pull-down, never an output.
@@ -8,7 +8,7 @@
 #ifndef BOARD_PINS_H
 #define BOARD_PINS_H
 
-#define BOARD_NAME          "NUCLEO-H743ZI2"
+#define BOARD_NAME          "NUCLEO-H753ZI/H743ZI2"
 #define BOARD_HSE_HZ        8000000u       /**< clock from the ST-LINK */
 #define BOARD_HSE_BYPASS    1
 #define BOARD_CONSOLE       1              /**< USART3 on the ST-LINK serial port, 115200 baud */
