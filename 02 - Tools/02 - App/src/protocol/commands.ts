@@ -1,7 +1,8 @@
 /**
  * Commands app → drone, written on the CMD characteristic (≤ 20 bytes).
  * Format: [op u8][seq u8][payload…]. Legacy ops 0x01/0x02 keep their phase-2 format.
- * Every command with a sequence number is answered by an ACK frame, except RC and HEARTBEAT.
+ * Every command with a sequence number is answered by an ACK frame. RC and HEARTBEAT have none: that byte is the
+ * time of the app (link/appClock.ts), 0 = no time.
  */
 import { OP, FT, ARM_MAGIC, KILL_MAGIC, PROPS_OFF_MAGIC, WIPE_MAGIC, BLE } from "./ids";
 import { Reader, Writer, encodeFrame } from "./frame";
@@ -25,9 +26,9 @@ const cmd = (op: number, seq: number, fill?: (w: Writer) => void) => {
 export const Cmd = {
   sendInit: () => Uint8Array.of(OP.SEND_INIT),
   stateDecim: (n: number) => Uint8Array.of(OP.STATE_DECIM, Math.max(1, Math.min(240, n))),
-  heartbeat: (seq: number) => cmd(OP.HEARTBEAT, seq),
-  rc: (seq: number, rc: RcInput) =>
-    cmd(OP.RC, seq, (w) => w.i16(rc.throttle).i16(rc.yaw).i16(rc.pitch).i16(rc.roll).u8(rc.buttons)),
+  heartbeat: (time: number) => cmd(OP.HEARTBEAT, time),
+  rc: (time: number, rc: RcInput) =>
+    cmd(OP.RC, time, (w) => w.i16(rc.throttle).i16(rc.yaw).i16(rc.pitch).i16(rc.roll).u8(rc.buttons)),
   arm: (seq: number) => cmd(OP.ARM, seq, (w) => w.raw(ARM_MAGIC)),
   launch: (seq: number) => cmd(OP.LAUNCH, seq, (w) => w.raw(ARM_MAGIC)),
   /** axis: 0 roll right, 1 roll left, 2 pitch forward, 3 pitch back */

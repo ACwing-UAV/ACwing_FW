@@ -28,6 +28,8 @@ matching `encode*()`: the bytes must be identical.
 `dshot_test` covers the DShot outputs: frames, timer ticks, DMA words, and the arming, test, command and KILL rules
 against a model of an ESC.
 
+`app_time_test` covers the time of the app in RC and HEARTBEAT: delays, bursts, drift and jumps of the phone clock.
+
 `bridge_test` covers the link between the flight MCU and the BLE bridge (ADR 0016): both ends, with two clocks, on a
 simulated wire that loses, corrupts and cuts frames; KILL, age limits, telemetry window, supervision.
 

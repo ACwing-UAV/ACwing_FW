@@ -93,8 +93,9 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
 - DShot to the brushless ESCs, with the KILL latch read before every frame.
 - The flash map and the configuration storage of the H7 are written and host-tested
   ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)); to be run on the NUCLEO-H753ZI.
-- To be decided: the time of the app in the RC frame (ADR 0016 §5), without which acceptance test 10 does not fully
-  pass; the updates of the two MCUs (ADR 0015 covers the WB55 only; the H7 has room for MCUboot).
+- The time of the app in RC and HEARTBEAT is done (ADR 0016 §5, firmware 0.26.0): old frames held in the phone or in the
+  radio are found. Acceptance test 10 is still to be run on the boards.
+- To be decided: the updates of the two MCUs (ADR 0015 covers the WB55 only; the H7 has room for MCUboot).
 
 ## Phase 3: control
 

@@ -10,6 +10,9 @@
  *     the reader in the flight core never waits, it retries or keeps the
  *     previous values;
  *   - HEARTBEAT (0x10) only refreshes the time;
+ *   - both carry the time of the app (app_time.h): the arrival time is moved
+ *     back by the delay of the frame, and a frame more than 250 ms late is
+ *     dropped, so frames held on the way do not hide a lost link;
  *   - every other v2 opcode (>= 0x10) is copied (<= 20 bytes) into a
  *     single-producer single-consumer queue drained by the AppTask.
  * Legacy 0x01/0x02 are still handled inline by tlm_ble_on_command().
@@ -47,7 +50,7 @@ void     appl_reset(void);
 /* ---- BLE context (one producer) ----
  * now_ms: the flight core's clock (osKernelGetTickCount on the target). */
 void     appl_on_cmd_write(const uint8_t *data, uint16_t len, uint32_t now_ms);
-void     appl_on_connect(void);
+void     appl_on_connect(void);                /**< any context: the time of the app starts again */
 void     appl_on_disconnect(void);
 
 /* ---- AppTask (one consumer) ---- */
@@ -56,14 +59,17 @@ uint32_t appl_queue_dropped(void);
 
 /* ---- flight core (any reader, never blocks) ---- */
 uint8_t  appl_ever(void);                      /**< 1 once any CMD frame arrived */
-uint32_t appl_last_ms(void);                   /**< time of the last CMD frame   */
+uint32_t appl_last_ms(void);                   /**< time of the last CMD frame, less its delay */
 uint8_t  appl_link_down(void);                 /**< GAP disconnected since then  */
 /** Silence seen by the failsafe: now - last CMD frame, at least 'down_floor_ms'
  * while the link is reported down; UINT32_MAX if nothing ever arrived, or if the
  * stamp is more than APPL_AHEAD_MAX_MS newer than now_ms: then the two times come
  * from different clocks, and a silence of 0 would hide a lost link. */
 uint32_t appl_silence_ms(uint32_t now_ms, uint32_t down_floor_ms);
-/** Latest RC values and their arrival time. Returns 1 with a consistent copy,
+/** Called at every step with the state of the arming: in flight a jump of the app's clock is never forgiven. */
+void     appl_armed(uint8_t armed);
+uint32_t appl_old(void);                       /**< frames dropped because too late */
+/** Latest RC values and their arrival time, less the delay. Returns 1 with a consistent copy,
  * 0 if no RC ever arrived (out untouched). */
 int      appl_rc_read(appl_rc_t *out, uint32_t *t_ms);
 

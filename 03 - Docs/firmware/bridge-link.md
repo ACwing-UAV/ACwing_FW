@@ -79,13 +79,11 @@ given to `appl_on_cmd_write()`, which restarts the [silence timers](flight-core.
 
 Both ends apply the limits. STATUS and CREDIT never restart the silence timers.
 
-!!! warning "What the age does not see"
+!!! note "What the age does not see"
     The age starts when the bridge can take the time of arrival. Frames held **before** that point (in the phone, in
-    the radio core, or behind a blocked interrupt) look fresh when they are released. So acceptance test 10 of
-    `HANDOVER_INDOOR.md` ("old RC frames held in the bridge for 1 s, then released: dropped") passes only for frames
-    held after the time stamp. It **does not fully pass** without a time put in the frame by the app, which is
-    proposed in [ADR 0016 §5](../decisions/0016-h7-and-ble-bridge.md#5-time-of-the-app-in-the-rc-frame-proposed-not-accepted).
-    `bridge_test` has a check that documents this limit.
+    the radio core, or behind a blocked interrupt) look fresh to the link. The flight MCU finds them from the
+    [time of the app](flight-core.md#time-of-the-app) in RC and HEARTBEAT (firmware 0.26.0). `bridge_test` checks both cases of
+    acceptance test 10 of `HANDOVER_INDOOR.md`. An app without that time leaves the gap open.
 
     The bridge firmware must take the time in the interrupt of the radio core (IPCC), not in the BLE thread.
 

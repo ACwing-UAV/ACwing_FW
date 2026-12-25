@@ -12,7 +12,7 @@ IMU_APP = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c est_pi
             ctrl_loop.c params.c fc_shared.c batt_task.c) \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/*/*.c $(APP)/drivers/rc/*.c) $(APP)/log/log_queue.c $(APP)/log/log_feed.c \
-          $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c \
+          $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c \
           $(APP)/drivers/imu_lsm6dsv16x/imu_lsm6dsv16x.c $(APP)/third_party/st_lsm6dsv16x/lsm6dsv16x_reg.c
 IMU     = test_imu.c imu_model.c ../app/imu_spi.c ../app/imu_app.c ../app/no_arm.c ../app/drone_tlm.c $(APP)/app/tlm_build.c $(APP)/telemetry/tlm_ble.c $(IMU_APP)
 
@@ -22,7 +22,7 @@ JRN    = test_journal.c flash_model.c ../app/journal.c ../app/cfg_flash.c \
 # the link to the BLE bridge, both ends, with the protocol task and the flight core
 LINK    = test_link.c ../app/bridge_app.c ../app/no_arm.c \
           $(addprefix $(APP)/telemetry/,bridge_link.c bridge_fc.c bridge_sup.c bridge_tx.c bridge_wb.c tlm_ble.c telemetry.c proto_v2.c \
-            app_link.c ack_cache.c usb_link.c) \
+            app_link.c app_time.c ack_cache.c usb_link.c) \
           $(addprefix $(APP)/app/,app_task.c params.c cfg_store.c fc_shared.c batt_task.c ctrl_loop.c imu_watch.c gnss_nav.c boot_confirm.c log_task.c) \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c

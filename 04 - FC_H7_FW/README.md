@@ -145,6 +145,7 @@ One line per second on the console:
 | `frames`, `sent` | grow: received, sent |
 | `bad`, `lost`, `stuck`, `uart_err` | 0, or a few after a reset of the bridge |
 | `stale` | 0: app frames too old |
+| `app_old` | 0, or a few when the phone stalls: frames that waited more than 0.25 s before the bridge |
 | `kills` | +1 or more for every KILL of the app |
 
 In the line of the stacks, `app` is 0 until a phone is connected.

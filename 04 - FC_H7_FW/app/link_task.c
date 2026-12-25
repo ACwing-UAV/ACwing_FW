@@ -2,6 +2,7 @@
  * @file  link_task.c
  */
 #include "link_task.h"
+#include "app_link.h"
 #include "bridge_app.h"
 #include "console.h"
 #include "fault.h"
@@ -52,6 +53,7 @@ void link_report(void)
     console_kv("bad", i.bad);
     console_kv("lost", i.lost);
     console_kv("stale", i.stale);
+    console_kv("app_old", appl_old());
     console_kv("kills", i.kills);
     console_kv("sent", i.sent);
     console_kv("stuck", i.stuck);

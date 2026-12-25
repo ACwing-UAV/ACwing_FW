@@ -40,7 +40,8 @@ ACwing_FW/
 │   │   │                           injected group), usb_cdc + usb/ (USB CDC device: usbd_conf, descriptors)
 │   │   ├── telemetry/              frame format and CRC (telemetry.h), UART + DMA transport;
 │   │   │                           tlm_ble: BLE queues HI/LO + link state; proto_v2 (app protocol ids and
-│   │   │                           layouts), app_link (CMD receive side), ack_cache, usb_link (USB byte
+│   │   │                           layouts), app_link (CMD receive side), app_time (delay of the
+│   │   │                           frames of the app), ack_cache, usb_link (USB byte
 │   │   │                           stream), bridge_* (link H7 <-> BLE bridge, ADR 0016), spsc
 │   │   │                           (all host-testable)
 │   │   └── third_party/            ST lsm6dsv16x-pid driver (BSD-3), CMSIS-DSP headers and library,

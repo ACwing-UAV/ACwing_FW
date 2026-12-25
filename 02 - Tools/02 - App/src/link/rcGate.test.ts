@@ -157,7 +157,8 @@ describe("link timer behind the gate", () => {
     await d.connect(r);
     for (let i = 0; i < 50; i++) { gate.drawn(); d.setRc(DEFLECTED); await vi.advanceTimersByTimeAsync(20); }
     expect(stream(r).length).toBeGreaterThanOrEqual(24);
-    expect(r.last).toEqual(Cmd.rc(0, DEFLECTED));
+    expect(r.last).toEqual(Cmd.rc(r.last![1], DEFLECTED));
+    expect(r.last![1]).toBeGreaterThan(0);                        // with the time of the app
     r.ops = [];
     await vi.advanceTimersByTimeAsync(3000);
     expect(stream(r).length).toBeLessThanOrEqual(GATE_MAX_AGE_MS / 40);

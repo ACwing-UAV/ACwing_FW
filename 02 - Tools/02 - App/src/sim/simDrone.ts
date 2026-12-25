@@ -7,6 +7,7 @@
  * Frames: NWU world, FLU body (as the firmware). Flight model: kinematic, with
  * first-order responses – enough for the UI, not for control design.
  */
+import { APP_OLD_MS, AppTime } from "./appTime";
 import { packFlightRecord } from "../link/flightRecord";
 import { indoorRules, ROOM_LIMIT } from "../link/indoorRules";
 import { fwAtLeast } from "../link/fwVersion";
@@ -97,6 +98,7 @@ export class SimDrone {
 
   // ---- inputs ----
   private rc = { throttle: -1000, yaw: 0, pitch: 0, roll: 0 };
+  private appTime = new AppTime();
   private lastAppMsg = 0; // s, last RC or heartbeat
   private rcT = -1e9;      // s, last RC frame (RC older than 0.25 s is stale, HANDOVER §6)
   private appInput = false;
@@ -163,6 +165,7 @@ export class SimDrone {
 
   /** Called when a client subscribes: CAPS + INIT immediately, as the firmware does. */
   onSubscribe() {
+    this.appTime = new AppTime(); // maybe another phone
     this.ackCache.clear();       // as the firmware: a new session starts without the answers of the old one
     this.emitCaps();
     this.emit(FT.INIT, new Uint8Array(137));
@@ -209,15 +212,19 @@ export class SimDrone {
     }
     if (!("seq" in c)) return;
     const { op, seq, r } = c;
+    // held on the way: moved back by its delay, dropped above 0.25 s (firmware 0.26.0, HANDOVER §6)
+    const late = op === OP.RC || op === OP.HEARTBEAT ? this.appTime.late(seq, this.t * 1000, !this.armed) : 0;
+    if (late > APP_OLD_MS) return;
+    const sent = Math.max(this.lastAppMsg, this.t - late / 1000);
     if (op === OP.RC) {
       this.rc = { throttle: r.i16(), yaw: r.i16(), pitch: r.i16(), roll: r.i16() };
-      this.lastAppMsg = this.t;
-      this.rcT = this.t;
+      this.lastAppMsg = sent;
+      this.rcT = this.t - late / 1000;
       this.appInput = true;
       return;
     }
     if (op === OP.HEARTBEAT) {
-      this.lastAppMsg = this.t;
+      this.lastAppMsg = sent;
       return;
     }
     if (op === OP.LOG_LIST || op === OP.LOG_READ || op === OP.LOG_ERASE) return this.logCommand("ble", op, seq, r);
