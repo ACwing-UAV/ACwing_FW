@@ -7,13 +7,15 @@
  *  - a command without ACK after 600 ms is re-sent with the SAME sequence
  *    number (max 2 retries): the firmware answers again without executing twice;
  *  - while connected the app always sends either RC (25 Hz, cockpit open) or
- *    HEARTBEAT (5 Hz): silence for > 1 s is the app-link failsafe.
+ *    HEARTBEAT (5 Hz): silence for > 1 s is the app-link failsafe;
+ *  - both stop when the page does not draw (rcGate.ts): the failsafe must see that nobody is watching.
  */
 import { StreamParser } from "../protocol/frame";
 import { decodeFrame, quatToEuler, type AckMsg, type CapsMsg, type FlightMsg, type PowerMsg, type NavMsg, type MotorsMsg, type SystemMsg, type StatusMsg, type ChecksMsg, type CalibMsg, type EventMsg } from "../protocol/messages";
 import { Cmd, type RcInput } from "../protocol/commands";
 import { FT, OP, AckResult, SENSOR, PARAM_BY_ID, EventCode, Reason } from "../protocol/ids";
 import type { Transport } from "./transport";
+import { neutral, RcGate } from "./rcGate";
 import { appSettings } from "../settings/appSettings";
 
 /** connected; lost = silence on an open link (it comes back by itself); reconnecting = the link closed, tried again
@@ -103,6 +105,10 @@ export class Drone {
   private eventId = 0;
   private eventListeners = new Set<(e: EventEntry) => void>();
   private frameListeners = new Set<(type: number, payload: Uint8Array) => void>();
+
+  /** gate: RC and HEARTBEAT only while the page draws. Without it (null) nothing is held back: a session without a
+   *  page, as in the tests of the protocol. The app always has one (`drone` below). */
+  constructor(readonly gate: RcGate | null = null) {}
 
   /* ---- store (useSyncExternalStore) ---- */
   subscribe = (fn: () => void) => {
@@ -336,8 +342,10 @@ export class Drone {
   private keepAlive() {
     if (!this.transport || this.s.link === "idle" || this.s.link === "reconnecting") return;
     this.tick++;
-    if (this.rc) this.fire(Cmd.rc(0, this.rc), false); // every 40 ms = 25 Hz
-    else if (this.tick % 5 === 0) this.fire(Cmd.heartbeat(0), false); // 5 Hz
+    if (this.rc) {
+      const rc = this.gate ? this.gate.rc() : this.rc;
+      if (rc) this.fire(Cmd.rc(0, rc), false); // every 40 ms = 25 Hz; held back: silence, not a HEARTBEAT
+    } else if (this.tick % 5 === 0 && (!this.gate || this.gate.open)) this.fire(Cmd.heartbeat(0), false); // 5 Hz
   }
 
   /** STATE (attitude) rate over BLE, through the phase-2 decimation command (no ACK). */
@@ -345,9 +353,17 @@ export class Drone {
     this.fire(Cmd.stateDecim(Math.round(240 / Math.max(1, hz))));
   }
 
-  /** Cockpit open: stream the sticks. null = stop (heartbeat only). */
-  setRc(rc: RcInput | null) {
+  /** Cockpit open: the sticks as just read, at every drawn frame. null = stop (heartbeat only).
+   *  neutralThr: see RcGate.read(). */
+  setRc(rc: RcInput | null, neutralThr = 0) {
     this.rc = rc;
+    this.gate?.read(rc, neutralThr);
+  }
+
+  /** The pilot lost the grip (onGripLoss): neutral from the next RC frame on, without waiting for a drawn frame. */
+  restRc(neutralThr: number) {
+    if (this.rc) this.rc = neutral(neutralThr);
+    this.gate?.rest(neutralThr);
   }
 
   /** Writes a command without waiting for its ACK (the caller listens with onFrame). Returns the seq used. */
@@ -427,4 +443,4 @@ export class Drone {
   }
 }
 
-export const drone = new Drone();
+export const drone = new Drone(new RcGate());

@@ -28,6 +28,9 @@ matching `encode*()`: the bytes must be identical.
 `dshot_test` covers the DShot outputs: frames, timer ticks, DMA words, and the arming, test, command and KILL rules
 against a model of an ESC.
 
+`bridge_test` covers the link between the flight MCU and the BLE bridge (ADR 0016): both ends, with two clocks, on a
+simulated wire that loses, corrupts and cuts frames; KILL, age limits, telemetry window, supervision.
+
 `power_test` covers the battery chain: estimator (`control/battery.c`),
 BattTask signals and heartbeat, battery failsafes in the flight core, the
 BATTERY calibration, CHECKS item 1, the POWER frame and the migration of the

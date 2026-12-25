@@ -103,8 +103,12 @@ uint8_t  appl_link_down(void) { return s_down; }
 uint32_t appl_silence_ms(uint32_t now_ms, uint32_t down_floor_ms)
 {
     if (!s_ever) return UINT32_MAX;
-    uint32_t s = now_ms - s_last_ms;
-    if (s > 0x80000000u) s = 0u;              /* stamp newer than 'now': just arrived */
+    const uint32_t last = s_last_ms;          /* one read: the BLE thread may write it */
+    uint32_t s = now_ms - last;
+    if (s > 0x80000000u) {                    /* stamp newer than 'now' */
+        if (last - now_ms > APPL_AHEAD_MAX_MS) return UINT32_MAX;   /* another clock: fail safe */
+        s = 0u;                               /* arrived after the caller read 'now' */
+    }
     if (s_down && s < down_floor_ms) s = down_floor_ms;
     return s;
 }

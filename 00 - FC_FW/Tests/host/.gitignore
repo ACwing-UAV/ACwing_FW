@@ -17,4 +17,5 @@ launch_test
 flip_test
 boot_test
 boot_img/
+bridge_test
 dshot_test
