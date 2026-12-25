@@ -200,7 +200,7 @@ STM32CubeProgrammer:
    2. Connect and enable notifications on `7E4A0002-…`: the data starts with
       `A5 5A`.
    3. The USB viewer now shows `BLE: streaming`, the MTU and `drop 0`.
-3. **960 Hz loop.** `s_irqCount` (~480/s) and `s_procCycMax` in *Live
+3. **960 Hz loop.** `s_irqCount` (~480/s) and `s_diag.proc_cyc_max` in *Live
    Expressions* must behave as without BLE.
 4. **Disconnect the phone**, then connect from the PC ([PC tools over BLE](#pc-tools-over-ble)). A peripheral
    accepts one central at a time.

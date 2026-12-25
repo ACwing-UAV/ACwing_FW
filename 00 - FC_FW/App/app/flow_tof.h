@@ -1,0 +1,31 @@
+/**
+ * @file  flow_tof.h
+ * @brief ToF and optical-flow samples of the ExtTask (ext_take) in the flight loop: the height goes to the altitude
+ *        filter, the flow becomes a ground speed in body axes.
+ *
+ * The flow is usable above the PMW3901 minimum height only, and the height above the floor comes from the ToF: no
+ * valid ToF = no height = flow not usable. Silence of more than FTOF_SILENT_MS clears the values. No HAL, no RTOS.
+ */
+#ifndef FLOW_TOF_H
+#define FLOW_TOF_H
+
+#include <stdint.h>
+#include "alt_est.h"
+
+#define FTOF_SILENT_MS 200u
+
+typedef struct {
+    float    v[2];           /**< m/s, x forward, y left, low-pass; 0 when not usable */
+    uint32_t flow_ms;        /**< last frame from the bridge                          */
+    uint32_t tof_ms;
+    uint16_t tof_mm;         /**< raw, 0xFFFF n/a                                     */
+    uint8_t  flow_q;         /**< 0..100, 0xFF n/a (no flow sensor)                   */
+    uint8_t  flow_ok;        /**< bridge alive and PMW3901 OK                         */
+    uint8_t  flow_usable;    /**< above the PMW3901 minimum height                    */
+} flow_tof_t;
+
+void ftof_init(flow_tof_t *f);
+/** takes every queued sample; omega: body rates (rad/s), cos_tilt: R33 of the attitude */
+void ftof_step(flow_tof_t *f, alt_est_t *alt, uint32_t now_ms, float cos_tilt, const float omega[3]);
+
+#endif /* FLOW_TOF_H */

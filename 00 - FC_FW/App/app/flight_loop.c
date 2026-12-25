@@ -1,0 +1,524 @@
+/**
+ * @file  flight_loop.c
+ * @brief See flight_loop.h. Everything here runs in the ImuTask.
+ */
+#include "flight_loop.h"
+#include "alt_est.h"
+#include "batt_task.h"
+#include "control_hooks.h"
+#include "fc_core.h"
+#include "fc_shared.h"
+#include "flow_tof.h"
+#include "imu_watch.h"
+#include "log_feed.h"
+#include "log_queue.h"
+#include "proto_v2.h"
+#include "sample_clock.h"
+#include <math.h>
+#include <string.h>
+
+#define RAD2DEG     57.29578f
+#define G0          9.80665f
+#define WAIT_MS     5u                       /* longest wait for an interrupt; also after an empty FIFO */
+#define PUBLISH_MS  20u                      /* 50 Hz */
+
+volatile uint8_t g_dbg_imu_off;
+
+static floop_board_t s_board;
+static floop_cfg_t   s_cfg;
+static est_t          s_est;
+static est_config_t   s_ec;                  /* estimator config (restart after a calibration) */
+static alt_est_t      s_alt;
+static flow_tof_t     s_ft;
+static sample_clock_t s_clk;
+static imw_t          s_imw;                 /* IMU stall watch (#106) */
+static cal_set_t      s_calset;              /* calibration in effect, applied at event level */
+static uint8_t        s_fifo[IMU_FIFO_MAX_WORDS * IMU_FIFO_WORD_BYTES];
+static imu_event_t    s_ev[IMU_FIFO_MAX_WORDS];
+static volatile floop_diag_t s_diag;
+
+/* state of the loop, cleared by floop_init */
+static struct {
+    uint32_t wait_ms;                        /* next wait for the interrupt, 0 = read again at once */
+    uint32_t svc_ms;                         /* last flight_service */
+    uint32_t gyro_ms;                        /* last FIFO read with gyro samples */
+    float    acc_win_s;                      /* s per accelerometer window */
+    uint8_t  feed;                           /* the watchdog may be fed (imw_feed_wdg) */
+    uint8_t  imu_up, imu_ok;                 /* imu_init done; imw_ok() */
+    uint16_t sensors;                        /* PV2_S_* found by the IMU init */
+    /* from the accelerometer windows */
+    float    vib2;                           /* EMA of (|a| - 1 g)^2, g^2 */
+    float    a_up_lp;                        /* vertical acceleration, ~10 Hz low-pass (hover estimate) */
+    float    f_g;                            /* specific force of the last window, g */
+    float    a_w[3];                         /* world acceleration without gravity, m/s^2 */
+    uint8_t  cal_div;
+    /* from the events */
+    uint16_t acc_clip;                       /* SYSTEM.accClip: since arm */
+    uint8_t  gyro_sat;                       /* a gyro axis saturated since the last fc_service (launch) */
+    float    baro_temp;
+    uint8_t  was_armed;
+    /* statistics, 1 s windows */
+    uint32_t cpu_cyc, stat_ms, stat_win;
+    float    loop_hz, cpu_pct;
+    uint32_t pub_ms, log50_ms, log10_ms;
+} s;
+
+const volatile floop_diag_t *floop_diag(void) { return &s_diag; }
+const est_t *floop_est(void)               { return &s_est; }
+
+void floop_wdg_feed(void)
+{
+    if (s.feed) s_board.wdg_feed();
+}
+
+/* ================================================================ accelerometer windows (est_process, FLOOP_ACC_HZ) */
+/* specific force magnitude (g) and world acceleration without gravity (m/s^2, NWU) of an acc window */
+static void world_accel(const float q[4], const float f[3], float nom)
+{
+    const float w = q[0], x = q[1], y = q[2], z = q[3];
+    const float fw[3] = {
+        (1.0f - 2.0f * (y*y + z*z)) * f[0] + 2.0f * (x*y - w*z) * f[1] + 2.0f * (x*z + w*y) * f[2],
+        2.0f * (x*y + w*z) * f[0] + (1.0f - 2.0f * (x*x + z*z)) * f[1] + 2.0f * (y*z - w*x) * f[2],
+        2.0f * (x*z - w*y) * f[0] + 2.0f * (y*z + w*x) * f[1] + (1.0f - 2.0f * (x*x + y*y)) * f[2] };
+    s.f_g = sqrtf(f[0]*f[0] + f[1]*f[1] + f[2]*f[2]) / nom;
+    s.a_w[0] = fw[0] / nom * G0;
+    s.a_w[1] = fw[1] / nom * G0;
+    s.a_w[2] = (fw[2] / nom - 1.0f) * G0;
+}
+
+static void vibration(const float a[3], float nom)
+{
+    const float am = sqrtf(a[0]*a[0] + a[1]*a[1] + a[2]*a[2]);
+    const float d = am - nom;
+    s.vib2 += 0.004f * (d*d - s.vib2);            /* ~1 s at 240 Hz */
+}
+
+static float scale_or_1(float k) { return (k > 0.0f) ? k : 1.0f; }
+
+/* raw samples (calibration in effect removed) for a calibration in progress, ~48 Hz */
+static void cal_sample(const est_t *e, const float q[4])
+{
+    if (!g_fsh_cal_want || (++s.cal_div % 5u) != 0u) return;
+    cal_sample_t c;
+    for (int i = 0; i < 3; ++i) {
+        c.acc[i]  = e->acc_mean[i] / scale_or_1(s_calset.accel.scale[i]) + s_calset.accel.off[i];
+        c.gyro[i] = e->gyro_mean[i] + s_calset.gyro.bias[i];
+        c.mag[i]  = e->mag[i] / scale_or_1(s_calset.compass.scale[i]) + s_calset.compass.hi[i];
+    }
+    memcpy(c.q, q, sizeof c.q);
+    c.mag_new = (uint8_t)((e->flags & EST_F_MAG_NEW) != 0u);
+    c.running = e->running;
+    (void)fsh_cal_push(&c);
+}
+
+static void on_state(const est_t *e, void *user)
+{
+    (void)user;
+    float q[4];
+    iekf_get_quat(&e->f, q);
+    const float a_up = alt_est_accel_up(q, e->acc_mean, e->f.nom_acc);
+    alt_est_predict(&s_alt, a_up, s.acc_win_s);
+    s.a_up_lp += 0.207f * (a_up - s.a_up_lp);     /* 240 Hz, fc ~ 10 Hz: alpha = dt / (1/(2 pi 10) + dt) */
+    const float nom = (e->f.nom_acc > 0.5f ? e->f.nom_acc : 1.0f);
+    vibration(e->acc_mean, nom);
+    world_accel(q, e->acc_mean, nom);             /* specific force and world acceleration (hand launch) */
+    cal_sample(e, q);
+    if (s_board.on_state) s_board.on_state(e);
+}
+
+static void on_init(const est_t *e, void *user)
+{
+    (void)user;
+    if (s_board.on_init) s_board.on_init(e);
+}
+
+static void est_restart(void)
+{
+    est_init(&s_est, &s_ec, on_state, on_init, NULL);
+    s_est.trace_enable = s_cfg.trace;
+}
+
+/* ================================================================ calibrations */
+static void correct_gyro(float v[3])
+{
+    for (int i = 0; i < 3; ++i) {
+        if (fabsf(v[i]) > IMU_GYRO_SAT_RADS) s.gyro_sat = 1u;
+        v[i] -= s_calset.gyro.bias[i];
+    }
+}
+
+static void correct_acc(float v[3])
+{
+    if (fabsf(v[0]) > 15.9f || fabsf(v[1]) > 15.9f || fabsf(v[2]) > 15.9f) {
+        if (s.acc_clip < 0xFFFFu) s.acc_clip++;
+    }
+    for (int i = 0; i < 3; ++i) v[i] = scale_or_1(s_calset.accel.scale[i]) * (v[i] - s_calset.accel.off[i]);
+}
+
+/* Calibration in effect, applied to the raw events before the estimator: gyro bias, accelerometer offset/scale (the
+ * compass is applied by the estimator: hard iron + scale). Also counts accelerometer clipping and takes the baro. */
+static void correct_events(imu_event_t *ev, size_t n)
+{
+    for (size_t j = 0; j < n; ++j) {
+        switch (ev[j].type) {
+        case IMU_EV_GYRO: correct_gyro(ev[j].v); break;
+        case IMU_EV_ACC:  correct_acc(ev[j].v);  break;
+        case IMU_EV_BARO: alt_est_baro(&s_alt, ev[j].v[0]); s.baro_temp = ev[j].v[1]; break;
+        default: break;
+        }
+    }
+}
+
+static void compass_to_est(void)
+{
+    memcpy(s_ec.mag_hard_iron, s_calset.compass.hi, sizeof s_ec.mag_hard_iron);
+    memcpy(s_ec.mag_scale, s_calset.compass.scale, sizeof s_ec.mag_scale);
+}
+
+/* one calibration takes effect; returns 1 if the estimator must start again */
+static uint8_t apply_calibration(const fsh_apply_t *a)
+{
+    switch (a->type) {
+    case PV2_CAL_GYRO:
+        /* the corrected gyro changes by -delta: move the IEKF bias with it */
+        for (int i = 0; i < 3; ++i) s_est.f.b[i] -= a->set.gyro.bias[i] - s_calset.gyro.bias[i];
+        s_calset.gyro = a->set.gyro;
+        return 0u;
+    case PV2_CAL_ACCEL:
+        s_calset.accel = a->set.accel;
+        return 1u;                               /* gravity reference changes */
+    case PV2_CAL_COMPASS:
+        s_calset.compass = a->set.compass;
+        compass_to_est();
+        return 1u;                               /* magnetic reference changes */
+    case PV2_CAL_LEVEL:
+        s_calset.level = a->set.level;
+        ctrl_set_level_trim(a->set.level.roll_deg, a->set.level.pitch_deg);
+        return 0u;
+    default:
+        cal_copy_type(&s_calset, &a->set, a->type);
+        return 0u;
+    }
+}
+
+/* A calibration from the AppTask (DONE or RESTORE): takes effect here. The estimator restart is only reachable while
+ * disarmed (calibrations are refused when armed). */
+static void take_calibrations(void)
+{
+    uint8_t restart = 0u;
+    fsh_apply_t a;
+    while (fsh_apply_take(&a)) restart |= apply_calibration(&a);
+    if (restart) est_restart();
+}
+
+static void saved_calibrations(void)
+{
+    fsh_apply_t a;
+    while (fsh_apply_take(&a)) cal_copy_type(&s_calset, &a.set, a.type);
+    ctrl_set_level_trim(s_calset.level.roll_deg, s_calset.level.pitch_deg);
+    compass_to_est();
+}
+
+/* ================================================================ published estimate and flight log */
+static float att_unc_deg(void)                   /* 1 sigma, largest axis */
+{
+    const float *P = s_est.f.P;
+    float m = P[0];
+    if (P[IEKF_NX + 1] > m) m = P[IEKF_NX + 1];
+    if (P[2 * IEKF_NX + 2] > m) m = P[2 * IEKF_NX + 2];
+    return sqrtf(m > 0.0f ? m : 0.0f) * RAD2DEG;
+}
+
+static float    vib_mg(void)         { return sqrtf(s.vib2) * 1000.0f; }
+static float    mag_interf_pct(void) { return fabsf(s_est.f.last_mag_dev) * 100.0f; }
+static uint32_t baro_pa(void)        { return s_alt.baro_ok ? (uint32_t)(s_alt.pressure + 0.5f) : 0u; }
+
+/* loop rate and CPU over 1 s windows */
+static void statistics(uint32_t now)
+{
+    if ((now - s.stat_ms) < 1000u) return;
+    const uint32_t dtw = now - s.stat_ms;
+    s.loop_hz = (float)(s_est.win_count - s.stat_win) * 1000.0f / (float)dtw;
+    s.cpu_pct = (float)s.cpu_cyc * 100.0f / ((float)s_cfg.cycles_hz * (float)dtw * 1e-3f);
+    s.stat_win = s_est.win_count; s.stat_ms = now; s.cpu_cyc = 0u;
+}
+
+static void publish_attitude(fsh_est_t *o)
+{
+    o->imu_ok = (uint8_t)(s.imu_up && s.imu_ok);     /* CHECKS item IMU: also a stalled sensor (#106) */
+    o->running = s_est.running;
+    o->acc_gated = (uint8_t)(s_est.f.acc_infl > 2.0f);
+    o->mag_gated = (uint8_t)(s_est.f.mag_infl > 2.0f);
+    iekf_get_quat(&s_est.f, o->q);
+    o->att_unc_deg = s_est.running ? att_unc_deg() : 180.0f;
+    o->mag_interf_pct = mag_interf_pct();
+    o->vib_mg = vib_mg();
+    o->acc_clip = s.acc_clip;
+    o->loop_hz = s.loop_hz;
+    o->jitter_us = s_clk.jitter_us;
+    o->cpu_pct = s.cpu_pct;
+    o->imu_temp_c = s.baro_temp;                     /* the board temperature next to the IMU */
+}
+
+static void publish_vertical(fsh_est_t *o)
+{
+    o->alt_valid = s_alt.valid;
+    o->tof_valid = s_alt.tof_valid;
+    o->tof_ground = s_alt.tof_ground;
+    o->h = alt_est_h(&s_alt);
+    o->vz = alt_est_vz(&s_alt);
+    o->tof_h = s_alt.tof_h;
+    o->tof_mm = s_ft.tof_mm;
+    o->flow_q = s_ft.flow_q;
+    o->flow_ok = s_ft.flow_ok;
+    o->flow_usable = s_ft.flow_usable;
+    o->vel_body[0] = s_ft.v[0]; o->vel_body[1] = s_ft.v[1];
+    o->baro_pa = baro_pa();
+}
+
+static void publish_est(uint32_t now)
+{
+    if ((now - s.pub_ms) < PUBLISH_MS) return;
+    s.pub_ms = now;
+    statistics(now);
+    fsh_est_t o;
+    memset(&o, 0, sizeof o);
+    publish_attitude(&o);
+    publish_vertical(&o);
+    o.sensors = s.sensors;
+    fsh_est_write(&o);
+}
+
+/* flight log: 50 Hz attitude and vertical, 10 Hz flight state and estimator (records are queued only while a log is
+ * open, see log_feed.h) */
+static void log_records(uint32_t now, const float q[4], const fc_vert_t *v, const fc_setpoint_t *sp)
+{
+    if (!log_q_active()) return;
+    if (logf_due(&s.log50_ms, now, 20u)) {
+        logf_att(now, q, s_est.omega, s_est.acc_mean);
+        logf_vert(now, v, sp, s_ft.tof_mm, baro_pa());
+    }
+    if (logf_due(&s.log10_ms, now, 100u)) {
+        fc_state_t f;
+        memset(&f, 0, sizeof f);
+        fc_snapshot(&f);
+        logf_flight(now, &f);
+        logf_est(now, s_est.f.b, att_unc_deg(), vib_mg(), s.loop_hz, s_clk.jitter_us, s.cpu_pct, mag_interf_pct());
+    }
+}
+
+/* ================================================================ flight core, ~250 Hz */
+static float cell_voltage(void)                  /* sagged, V; 0 = unknown */
+{
+    batt_state_t b;
+    memset(&b, 0, sizeof b);
+    batt_read(&b);
+    return (b.present && b.cells) ? b.cell_v : 0.0f;
+}
+
+/* the state the flight core works on; the validity flags are read here, at every service */
+static void vertical_state(fc_vert_t *v, uint8_t est_ok, const float q[4], float cos_tilt)
+{
+    const float *w = s_est.omega;
+    memset(v, 0, sizeof *v);
+    v->valid = s_alt.valid && est_ok;
+    v->h = alt_est_h(&s_alt);
+    v->vz = alt_est_vz(&s_alt);
+    v->tof_valid = s_alt.tof_valid;
+    v->tof_ground = s_alt.tof_ground;
+    v->tof_h = s_alt.tof_h;
+    v->cos_tilt = cos_tilt;
+    v->flow_q = s_ft.flow_q;
+    v->flow_usable = s_ft.flow_usable;
+    v->a_up = s.a_up_lp - s_alt.x[3];                /* accelerometer bias of the altitude filter removed */
+    v->vel_b[0] = s_ft.v[0]; v->vel_b[1] = s_ft.v[1];    /* flow ground speed, body axes (0 when not usable) */
+    v->yaw = atan2f(2.0f * (q[0]*q[3] + q[1]*q[2]), 1.0f - 2.0f * (q[2]*q[2] + q[3]*q[3]));
+    v->f_g = s.f_g;
+    v->a_w[0] = s.a_w[0]; v->a_w[1] = s.a_w[1]; v->a_w[2] = s.a_w[2];
+    v->w = sqrtf(w[0]*w[0] + w[1]*w[1] + w[2]*w[2]);
+    v->gyro_sat = s.gyro_sat; s.gyro_sat = 0u;
+    memcpy(v->w_b, w, sizeof v->w_b);
+    v->v_cell = cell_voltage();
+}
+
+static void flight_service(void)
+{
+    const uint32_t now = s_board.now_ms();
+    if ((now - s.svc_ms) < s_cfg.service_ms) return;
+    s.svc_ms = now;
+
+    take_calibrations();
+
+    float q[4];
+    iekf_get_quat(&s_est.f, q);
+    const float ct = 1.0f - 2.0f * (q[1]*q[1] + q[2]*q[2]);         /* R33 */
+    ftof_step(&s_ft, &s_alt, now, ct, s_est.omega);
+
+    /* a stalled IMU (bus error, sensor reset) makes the estimate unusable at once */
+    const uint8_t est_ok = (uint8_t)(s_est.running && (now - s.gyro_ms) < FLOOP_IMU_STALE_MS);
+    fc_vert_t v;
+    vertical_state(&v, est_ok, q, ct);
+    fc_service(now, est_ok, &v);
+    s_est.vector_hold = fc_vector_hold();            /* flip: gyro only until level again (ADR 0012) */
+    (void)ctrl_service(now);                         /* rate loop stalled while armed: motors off */
+
+    fc_setpoint_t sp;
+    fc_setpoint(&sp);
+    if (sp.armed && !s.was_armed) s.acc_clip = 0u;   /* SYSTEM.accClip counts since arm */
+    s.was_armed = sp.armed;
+    log_records(now, q, &v, &sp);                    /* the attitude / rate loops read sp in ctrl_loop.c */
+    publish_est(now);
+}
+
+/* ================================================================ IMU stall watch and watchdog */
+/* The control loop is alive. Not when the IMU has been lost for IMW_RESET_MS while disarmed: then the watchdog resets
+ * the MCU as a last resort (#106) */
+static void watchdog(void)
+{
+    fc_setpoint_t sp;
+    fc_setpoint(&sp);
+    s.feed = imw_feed_wdg(&s_imw, s_board.now_ms(), sp.armed);
+    floop_wdg_feed();
+}
+
+static void bench_imu_off(void)
+{
+    if (!g_dbg_imu_off) return;
+    g_dbg_imu_off = 0u;
+    (void)lsm6dsv16x_xl_data_rate_set(&s_cfg.imu->ctx, LSM6DSV16X_ODR_OFF);
+    (void)lsm6dsv16x_gy_data_rate_set(&s_cfg.imu->ctx, LSM6DSV16X_ODR_OFF);
+}
+
+/* On success the estimator restarts: the attitude across the gap is unknown, and it needs its static start (~2 s
+ * still). */
+static void imu_recover(void)
+{
+    s.imu_up = (uint8_t)(s_board.imu_restart() == IMU_OK);
+    if (s.imu_up) est_restart();
+    sclk_restart(&s_clk);
+    s.wait_ms = 0u;                                  /* read the FIFO at once */
+}
+
+/* no gyro for IMW_STALL_MS -> event, disarm if armed, bus recovery + re-init (#106). 1 = a recovery ran */
+static uint8_t imu_watch(void)
+{
+    imw_out_t wo;
+    imw_step(&s_imw, s_board.now_ms(), &wo);
+    s.imu_ok = imw_ok(&s_imw);
+    if (wo.event) {
+        fc_raise_event(wo.level, wo.code, wo.arg);
+        if (wo.code == PV2_E_IMU_LOST) fc_imu_lost();
+    }
+    if (wo.recover) imu_recover();
+    return wo.recover;
+}
+
+/* ================================================================ samples */
+/* INT1 is a LEVEL ("FIFO level >= watermark") while the EXTI fires on its RISING EDGE. If one read falls behind
+ * (start-up of the BLE stack, a bus retry, ...), the FIFO stays above the watermark after the read, INT1 never goes low
+ * again and no further edge arrives: the task would live on the 5 ms timeout, read big chunks, hit the DMA timeout and
+ * lose samples (seen with BLE: 0 IRQ/s, ~39 % of the gyro samples, ~50 bus errors/s).
+ * Hence: after a read that found much more than the watermark, or after a wake-up by timeout, read again at once; the
+ * FIFO drops below the watermark, INT1 goes low and the next sample produces an edge again. */
+static void next_wait(uint16_t words, uint8_t by_irq)
+{
+    if (words >= 2u * s_cfg.watermark_words || (!by_irq && s.wait_ms != 0u)) {
+        s.wait_ms = 0u;                              /* drain now: let INT1 fall */
+        s_diag.drain_reads++;
+    } else {
+        s.wait_ms = WAIT_MS;
+    }
+}
+
+/* FIFO -> s_fifo; returns the words read, 0 = none */
+static uint16_t read_fifo(uint8_t by_irq)
+{
+    uint16_t words = 0;
+    if (imu_fifo_level(s_cfg.imu, &words) != IMU_OK) { s_diag.bus_err++; s.wait_ms = WAIT_MS; return 0u; }
+    if (words == 0u) { s.wait_ms = WAIT_MS; return 0u; }
+    if (words > IMU_FIFO_MAX_WORDS) { words = IMU_FIFO_MAX_WORDS; s_diag.fifo_ovr++; }
+    if (s_board.fifo_read(s_fifo, (uint16_t)(words * IMU_FIFO_WORD_BYTES)) != 0) {
+        s_diag.bus_err++; s.wait_ms = 1u;
+        return 0u;
+    }
+    next_wait(words, by_irq);
+    return words;
+}
+
+static void count_words(const imu_parse_stats_t *ps)
+{
+    s_diag.n_gyro += ps->gyro;  s_diag.n_acc += ps->acc;  s_diag.n_mag += ps->mag;
+    s_diag.n_mag_dup += ps->mag_dup;  s_diag.n_sh_nack += ps->sh_nack;
+}
+
+/* s_fifo -> s_ev, corrected; returns the events */
+static size_t decode(uint16_t words, uint32_t edge_cyc)
+{
+    imu_parse_stats_t ps = { 0 };
+    const size_t n = imu_fifo_parse(s_cfg.imu, s_fifo, words, s_ev, IMU_FIFO_MAX_WORDS, &ps);
+    correct_events(s_ev, n);
+    if (ps.gyro) { s.gyro_ms = s_board.now_ms(); imw_sample(&s_imw, s.gyro_ms); }
+    count_words(&ps);
+    sclk_read(&s_clk, edge_cyc, ps.gyro);
+    s_diag.odr_hz = s_clk.odr_hz;
+    return n;
+}
+
+/* propagation, control and motors (see on_state and ctrl_loop.c) */
+static void estimate(size_t n, uint16_t words)
+{
+    const uint32_t c0 = s_board.cycles();
+    est_process(&s_est, s_ev, n, s_clk.period);
+    const uint32_t cyc = s_board.cycles() - c0;
+    s_diag.proc_cyc_last = cyc;
+    s.cpu_cyc += cyc;
+    if (cyc > s_diag.proc_cyc_max) s_diag.proc_cyc_max = cyc;
+    if (words > s_diag.words_max) s_diag.words_max = words;
+}
+
+/* ================================================================ */
+void floop_init(const floop_board_t *board, const floop_cfg_t *cfg)
+{
+    s_board = *board;
+    s_cfg = *cfg;
+    s_ec = *cfg->est;
+    memset(&s, 0, sizeof s);
+    memset(&s_calset, 0, sizeof s_calset);
+    s.wait_ms = WAIT_MS;
+    s.feed = 1u; s.imu_up = 1u; s.imu_ok = 1u;
+    s.f_g = 1.0f;
+    s.acc_win_s = (float)s_ec.steps_per_acc / (float)cfg->step_hz;
+    s.sensors = (uint16_t)(PV2_S_IMU | (cfg->imu->mag_enabled ? PV2_S_MAG_FC : 0u) |
+                           (cfg->imu->baro_enabled ? PV2_S_BARO : 0u));
+    alt_est_cfg_t ac;
+    alt_est_default_cfg(&ac);
+    alt_est_init(&s_alt, &ac);
+    ftof_init(&s_ft);
+    saved_calibrations();
+    est_restart();
+    ctrl_init();
+    sclk_init(&s_clk, cfg->imu->odr_hz, cfg->cycles_hz, cfg->watermark_words / 2u);
+    s_diag.odr_hz = s_clk.odr_hz;
+}
+
+void floop_start(void)
+{
+    s.svc_ms = s_board.now_ms();
+    imw_init(&s_imw, s.svc_ms);
+    s.gyro_ms = s.svc_ms;
+}
+
+void floop_step(void)
+{
+    watchdog();
+    flight_service();
+    bench_imu_off();
+    if (imu_watch()) return;
+
+    uint32_t edge_cyc = 0u;
+    const uint8_t by_irq = s_board.wait_samples(s.wait_ms, &edge_cyc);
+    const uint16_t words = read_fifo(by_irq);
+    if (words == 0u) return;
+    const size_t n = decode(words, edge_cyc);
+    estimate(n, words);
+}

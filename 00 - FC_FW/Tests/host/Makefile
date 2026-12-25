@@ -63,7 +63,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test
+run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test flight_loop_test
 	./host_test
 	./ext_test
 	./gnss_test
@@ -79,6 +79,34 @@ run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_t
 	./hover_test
 	./rc_test
 	./bridge_test
+	./flight_loop_test
+# The flight loop as the board runs it: app_main.c (built without HOST_TEST) on the board stubs, every module behind it.
+# FLOOP_REF: commit whose app_main.c still holds the loop; `make flight_loop_ref` runs that file with the modules of
+# this tree, writes flight_loop_ref.txt and checks that both give the same record, bit by bit.
+FLOOP_REF  = 135510f
+FLOOP_SRC  = $(filter-out test_main.c,$(SRC)) $(filter-out $(APP)/control/control_hooks.c test_iekf.c,$(IEKF_SRC)) \
+             $(FLOOP_NEW) $(APP)/app/tlm_build.c $(APP)/log/log_flash_ram.c $(APP)/drivers/imu_lsm6dsv16x/imu_lsm6dsv16x.c \
+             $(APP)/third_party/st_lsm6dsv16x/lsm6dsv16x_reg.c test_flight_loop.c
+FLOOP_INC  = -Istubs_board $(INC) $(IEKF_INC)
+FLOOP_WRAP = imu_init imu_fifo_level lsm6dsv16x_xl_data_rate_set lsm6dsv16x_gy_data_rate_set est_init est_process \
+             ctrl_attitude_step ctrl_rate_step alt_est_predict alt_est_baro alt_est_tof fc_service fc_vector_hold ctrl_service \
+             fc_raise_event fc_imu_lost fsh_est_write fsh_cal_push batt_read log_q_put
+FLOOP_CC   = $(CC) $(CFLAGS) -DMOTORS_ENABLE=1 $(FLOOP_INC)
+FLOOP_LD   = $(addprefix -Wl$(comma)--wrap=,$(FLOOP_WRAP)) -lm
+comma      = ,
+FLOOP_NEW  = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c)
+flight_loop_test: $(FLOOP_SRC) $(APP)/app/app_main.c $(wildcard $(APP)/*/*.h stubs_board/*.h)
+	$(FLOOP_CC) -UHOST_TEST -c $(APP)/app/app_main.c -o flight_loop_main.o
+	$(FLOOP_CC) $(FLOOP_SRC) flight_loop_main.o $(FLOOP_LD) -o $@
+flight_loop_ref: flight_loop_test
+	git show $(FLOOP_REF):./$(APP)/app/app_main.c > flight_loop_old.c
+	$(FLOOP_CC) -UHOST_TEST -c flight_loop_old.c -o flight_loop_main.o
+	$(FLOOP_CC) -DFLOOP_OLD $(filter-out $(FLOOP_NEW),$(FLOOP_SRC)) flight_loop_main.o $(FLOOP_LD) -o flight_loop_old
+	./flight_loop_old --ref flight_loop_ref.txt
+	./flight_loop_old --trace flight_loop_old.trace
+	./flight_loop_test --trace flight_loop_new.trace
+	cmp flight_loop_old.trace flight_loop_new.trace && wc -l flight_loop_new.trace
+	./flight_loop_test
 BRIDGE_SRC = $(addprefix $(APP)/telemetry/,bridge_link.c bridge_wb.c bridge_fc.c bridge_sup.c app_link.c proto_v2.c telemetry.c) test_bridge.c
 bridge_test: $(BRIDGE_SRC) $(wildcard $(APP)/telemetry/*.h)
 	$(CC) $(CFLAGS) -I$(APP)/telemetry $(BRIDGE_SRC) -o $@
@@ -113,5 +141,5 @@ boot_test: $(BOOT_SRC) $(BOOT)/port/acwing_flash_layout.h make_boot_images.sh
 gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/iis2mdc/*.h $(APP)/app/ext_sens.h $(APP)/app/gnss_nav.h)
 	$(CC) $(CFLAGS) $(INC) $(GNSS_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test frames.bin power_frames.bin log_sample.bin
-.PHONY: all run clean ext_test
+	rm -rf boot_img; rm -f host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o frames.bin power_frames.bin log_sample.bin
+.PHONY: all run clean ext_test flight_loop_ref
