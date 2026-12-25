@@ -14,23 +14,24 @@ real timing: see [what was seen](#what-was-seen-in-the-emulator).
 ```
 make BOARD=nucleo_h743     # NUCLEO-H753ZI or NUCLEO-H743ZI2
 make BOARD=fc_b            # the flight board (default)
-make check                 # pin table, host test, both boards
+make check                 # pin table, flash map, host tests, both boards
+make BOARD=nucleo_h743 FLASH_TEST=1    # with the test of the configuration flash: IT ERASES THE CONFIGURATION
 make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 ```
 
 | Folder | Content |
 |---|---|
-| `app/` | `main.c` (three tasks), self-test, who may feed the watchdog |
-| `bsp/` | pins, clock, MPU and DMA memories, watchdog, fault record, text console |
+| `app/` | `main.c` (three tasks), self-test, who may feed the watchdog, flash map, configuration journal |
+| `bsp/` | pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
 | `board/` | one pin table for each board; for the flight board also the copy of the hardware pin map |
 | `rtos/` | `FreeRTOSConfig.h` |
 | `vendor/` | files of ST and FreeRTOS, unchanged |
-| `Tests/` | pin check, check of the missing bindings, host test |
+| `Tests/` | pin check, flash map check, check of the missing bindings, host tests |
 
 The shared code is compiled from `../00 - FC_FW/App`, and the FreeRTOS kernel, CMSIS-RTOS2 and CMSIS-Core from
 `../00 - FC_FW`: there is no second copy. Two files of `App/` are left out because they include the HAL of the STM32WB55:
-`app_main.c` and `tlm_uart.c`. The final image contains only the parts of `App/` that the self-test uses. All the rest is
-compiled and linked together as one object, to find what is missing: `unbound.txt` lists the 4 functions that still need
+`app_main.c` and `tlm_uart.c`. The final image contains only the parts of `App/` that the self-test and the configuration use. All the rest is
+compiled and linked together as one object, to find what is missing: `unbound.txt` lists the 2 functions that still need
 code for this chip.
 
 ## Vendored files
@@ -59,7 +60,23 @@ H743ZI2. The build for the H743 runs on it unchanged; do not use the cryptograph
 |---|---|
 | `clock` | 0 = external clock. 1 = it did not start, internal one in use. 2 = no PLL, 64 MHz |
 | `selftest` | 7 = CRC (1) + attitude filter (2) + DMA copy with the caches on (4) |
+| `cfg` | number of the last saved configuration; 0 on a new chip |
 | `last_fault` | 0. Otherwise `fault_reason_t` of `bsp/fault.h`, with the program counter in `pc` |
+
+### Test of the configuration flash
+
+Build with `FLASH_TEST=1` (folder `build/nucleo_h743_flashtest`) and flash it. It erases the saved configuration, saves
+70 times and prints one line:
+
+| Field | Good value |
+|---|---|
+| `saves`, `failed` | 70, 0 |
+| `ecc_seen` | 1: a word damaged on purpose was reported, and the board did not reset |
+| `save_us`, `erase_save_us` | longest save without and with an erase: write them down |
+| `ticks_lost` | 0 or 1: the code ran during the erase |
+
+Then remove the power many times, at different moments of the test. At each start `cfg` must not be 0, except when the power
+was removed before the first save: the test erases everything when it starts.
 
 On the flight board there is no console, because USART3 goes to the BLE bridge: read `g_boot` with the debugger.
 
@@ -72,13 +89,15 @@ On the flight board there is no console, because USART3 goes to the BLE bridge: 
 | execution from the DMA memory | MemManage fault |
 | a task stops reporting | watchdog reset |
 | start with a record left by a fault | shown on the console |
+| 70 saves of the configuration, three sector erases | all read back, the other tasks run |
+| reset in the middle of the saves | last configuration read; with one word of it damaged, the one before |
 | flight board image | the eight motor pins are outputs at 0 |
 
-**Not tested anywhere:** the real clock and supply, the caches, the time of the watchdog, the fault record after a real
+**Not tested anywhere:** the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
 reset, the start on the internal clock.
 
 ## Next
 
-1. The flash configuration for 128 KB sectors, the Qwiic ports.
+1. The Qwiic ports.
 2. A portable flight loop out of `app_main.c`.
 3. Drivers: IMU over SPI, link to the BLE bridge (with its reset at every start, not done yet), DShot, barometer and compass, microSD, USB, bootloader.

@@ -3,14 +3,19 @@
  * @brief First firmware of the STM32H743: it starts, checks itself and reports. IT DOES NOT FLY: no sensor, no radio
  *        link, no motor output (the motor pins are held low, or are inputs on the NUCLEO).
  *
+ * With FLASH_TEST=1 it also exercises the configuration flash (flash_test.h) and erases what is saved there.
+ *
  * Tasks: sup (feeds the watchdog when the others are alive), led (1 Hz: all good; 5 Hz: read g_boot), report (figures of
  * tick, stacks and heap once per second, in g_boot and on the console of the NUCLEO).
  */
+#include "cfg_store.h"
 #include "clock.h"
 #include "console.h"
 #include "fault.h"
+#include "flash_test.h"
 #include "iwdg.h"
 #include "mem.h"
+#include "nvm.h"
 #include "pins.h"
 #include "selftest.h"
 #include "watch.h"
@@ -25,6 +30,8 @@ typedef struct {
     uint32_t       reset_flags;       /**< RCC_RSR of this start                */
     fault_record_t last_fault;        /**< of the previous run                  */
     selftest_t     selftest;
+    uint32_t       cfg_seq;           /**< saves of the configuration, 0 = none valid */
+    uint32_t       cfg_cycles;        /**< time to read it at the start */
     uint32_t       uptime_s;
     uint32_t       tick;
     uint32_t       heap_free, heap_min;
@@ -72,6 +79,8 @@ static void report_boot(void)
     console_kx("reset", g_boot.reset_flags);
     console_kv("selftest", g_boot.selftest.passed);
     console_kv("iekf_cycles", g_boot.selftest.iekf_cycles);
+    console_kv("cfg", g_boot.cfg_seq);
+    console_kv("cfg_cycles", g_boot.cfg_cycles);
     console_kv("last_fault", g_boot.last_fault.reason);
     console_kv("faults", g_boot.last_fault.count);
     console_kx("pc", g_boot.last_fault.pc);
@@ -111,7 +120,42 @@ static void report_task(void *arg)
     }
 }
 
+/* an erase takes 1 s or more: the other tasks run meanwhile */
+static void flash_wait(void) { osDelay(1u); }
+
+#if FLASH_TEST
+static void report_flash_test(const flash_test_t *t)
+{
+    console_str("FLASH TEST");
+    console_kv("saves", t->saves);
+    console_kv("failed", t->failed);
+    console_kv("ecc_seen", t->ecc_seen);
+    console_kv("save_us", t->save_us);
+    console_kv("erase_save_us", t->erase_save_us);
+    console_kv("ticks_lost", t->ticks_lost);
+    console_str("\r\n");
+}
+
+static void flash_test_task(void *arg)
+{
+    (void)arg;
+    flash_test_t t;
+    osDelay(100u);                                  /* after the first lines of the console */
+    flash_test_run(&t);
+    report_flash_test(&t);
+    osThreadExit();
+}
+#endif
+
 /* ------------------------------------------------------------ start */
+static void config_read(void)
+{
+    static cfg_image_t img;
+    const uint32_t t0 = DWT->CYCCNT;
+    if (cfg_load(&img) == 0) g_boot.cfg_seq = img.seq;
+    g_boot.cfg_cycles = DWT->CYCCNT - t0;
+}
+
 static void start_task(unsigned i, osThreadFunc_t f, const char *name, uint32_t stack, osPriority_t prio)
 {
     const osThreadAttr_t a = { .name = name, .stack_size = stack, .priority = prio };
@@ -140,6 +184,8 @@ int main(void)
     selftest_run(&st);
     g_boot.selftest = st;
     iwdg_feed();
+    config_read();
+    iwdg_feed();
 
     osKernelInitialize();
     watch_init(&s_watch);
@@ -148,6 +194,11 @@ int main(void)
     start_task(0u, sup_task, "sup", 512u, osPriorityHigh);
     start_task(1u, led_task, "led", 512u, osPriorityNormal);
     start_task(2u, report_task, "report", 1024u, osPriorityLow);
+#if FLASH_TEST
+    const osThreadAttr_t ft = { .name = "flash", .stack_size = 4096u, .priority = osPriorityBelowNormal };
+    if (!osThreadNew(flash_test_task, NULL, &ft)) fault_stop(FAULT_HEAP);
+#endif
+    nvm_on_wait(flash_wait);
     osKernelStart();
     fault_stop(FAULT_HEAP);                         /* the scheduler returns only without memory */
 }
