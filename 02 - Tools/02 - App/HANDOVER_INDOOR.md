@@ -62,6 +62,9 @@ On iOS a suspended app can keep its Bluetooth connection open. The drone must no
   - `inactive`: sticks to neutral, then HOLD.
   - `hidden` or `background`, in air: sticks to neutral, then LAND, sent first in the queue, 3 times, 40 ms apart, without waiting for the ACK. RC and HEARTBEAT then **stop**: silence is the back-up.
   - on the ground and armed: DISARM.
+  - **Done for page events** (`src/link/flightGuard.ts`, `appLife.ts`), indoors only; outdoors not decided, as before. LAND goes out before the neutral RC, because the phone may stop the page right after the event. Nothing is sent with the ELRS radio in control: the firmware executes LAND, HOLD and DISARM of the app even then.
+  - **Missing:** the native `inactive` state (`@capacitor/app`, event `appStateChange`). Until then cases 3 and 6 depend on a `blur` event of the web view, to be checked on the phones.
+  - **Needs F8 or `fsAppShort` = 1 (F2) in the firmware:** with `fsAppShort` = 0 the short failsafe replaces the LAND of the app with a HOLD after 1 s of silence; the drone lands again at 3 s. Until then test 5 cannot pass.
 - **A3 – Return.** RC does not restart by itself. The cockpit shows what the drone is doing and a **Resume control** button; the first RC frame after it has centred sticks. The same applies after a reconnection.
   - **Done** (`src/link/controlLease.ts`, `src/ui/ResumePanel.tsx`), indoors only. Resume = SET_MODE with the mode in FLIGHT, then RC after its ACK. It works with the firmware of today and with F8 (the simulator tests both, `SimDrone.landKept`). Outdoors: not decided, as before.
 - **A4 – No blind RC.** An RC frame is sent only if the page has drawn within the last 200 ms and the stick values are younger than 100 ms. Never send RC from a background task.

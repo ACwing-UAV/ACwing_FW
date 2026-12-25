@@ -413,6 +413,9 @@ label.choice.sel { border-color: var(--accent); }
 :root[data-bottom="bar"] .modal-back { padding-bottom: calc(var(--bar-h) + 12px); }
 /* cockpit: one message at a time, on the status line, and it takes no touches */
 :root[data-bottom="sticks"] .toasts { width: min(520px, calc(100% - 380px)); bottom: calc(max(14px, var(--safe-b)) + 76px); }
+/* the banner after an interruption is read before any message: messages go above it */
+:root[data-bottom="sticks"]:has(.lease-banner) .toasts { bottom: calc(max(14px, var(--safe-b)) + 180px); }
+@media (min-height: 600px) { :root[data-bottom="sticks"]:has(.lease-banner) .toasts { bottom: calc(max(14px, var(--safe-b)) + 214px); } }
 :root[data-bottom="sticks"] .toast { pointer-events: none; padding: 7px 12px; }
 :root[data-bottom="sticks"] .toast:not(:last-child) { display: none; }
 

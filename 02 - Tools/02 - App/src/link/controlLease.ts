@@ -91,9 +91,9 @@ export class ControlLease {
     this.to({ phase: "waiting", why, lostMs });
   }
 
-  /** the interruption is over and lasted this long */
+  /** the app is back after this long */
   lasted(ms: number) {
-    if (this.state.phase === "waiting") this.to({ ...this.state, lostMs: ms });
+    if (this.state.phase === "waiting" && this.state.why === "app") this.to({ ...this.state, lostMs: ms });
   }
 
   /** Called before each RC or HEARTBEAT: a gap that the drone has taken for a silent app. */

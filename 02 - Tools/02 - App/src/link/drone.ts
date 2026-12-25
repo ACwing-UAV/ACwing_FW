@@ -20,6 +20,7 @@ import { Cmd, type RcInput } from "../protocol/commands";
 import { FT, OP, AckResult, SENSOR, PARAM_BY_ID, EventCode, Reason, ArmState } from "../protocol/ids";
 import type { Transport } from "./transport";
 import { neutral, RcGate } from "./rcGate";
+import type { GuardedDrone } from "./flightGuard";
 import { WriteLane } from "./writeLane";
 import { ControlLease, type LeaseState } from "./controlLease";
 import { KillSwitch, type KillEnd, type KillState } from "./killSwitch";
@@ -117,7 +118,7 @@ export class CommandError extends Error {
 
 type Waiter = { resolve: (a: AckMsg) => void; reject: (e: CommandError) => void };
 
-export class Drone {
+export class Drone implements GuardedDrone {
   private s: DroneState = initial();
   private listeners = new Set<() => void>();
   private notifyQueued = false;
@@ -154,7 +155,7 @@ export class Drone {
   private killedAt = -Infinity;
   private lease = new ControlLease({
     indoor: () => (this.areaKnown() ? this.indoorRules : null),
-    hold: () => this.fire(Cmd.hold(this.nextSeq())),       // once: it is asked again while the drone needs it
+    hold: () => { if (!this.muted) this.holdOnce(); },     // once: it is asked again while the drone needs it
     changed: (lease) => this.set({ lease }),
     landed: () => { if (!this.killSwitch.active && Date.now() - this.killedAt > 5000) this.landedListeners.forEach((l) => l()); },
   });
@@ -455,9 +456,31 @@ export class Drone {
     }
   }
 
+  /* ---- the app is covered or left (flightGuard.ts) ---- */
+  private muted = false;
+  view = () => ({ flight: this.s.flight, indoor: this.indoorRules, killing: this.killSwitch.active });
+  mute(on: boolean) {
+    this.muted = on;
+  }
+  takeAway() {
+    this.lease.interrupt("app", null);
+    this.fire(Cmd.rc(0, neutral(0)));                            // in the air the centre is neutral in every mode
+  }
+  awayFor(ms: number) {
+    this.lease.lasted(ms);
+  }
+  holdOnce() {
+    this.fire(Cmd.hold(this.nextSeq()));
+  }
+  order(op: typeof OP.LAND | typeof OP.DISARM) {
+    this.supersede(UNDONE_BY[op]);
+    const seq = this.nextSeq(), bytes = op === OP.LAND ? Cmd.land(seq) : Cmd.disarm(seq);
+    return () => this.fire(bytes);
+  }
+
   private tick = 0;
   private keepAlive() {
-    if (!this.transport || this.s.link === "idle" || this.s.link === "reconnecting") return;
+    if (this.muted || !this.transport || this.s.link === "idle" || this.s.link === "reconnecting") return;
     this.tick++;
     if (this.rc) {
       const rc = this.gate ? this.gate.rc() : this.rc;

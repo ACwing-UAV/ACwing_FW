@@ -452,7 +452,8 @@ export class SimDrone {
   private flipT = 0; // s since FLIP
   private flipAxis = 0;
   private fsLong = false;
-  /** Development and tests, firmware requirement F8: a LAND is ended only by SET_MODE, TAKEOFF or KILL. */
+  /** Development and tests, firmware requirement F8: a LAND is ended only by SET_MODE, TAKEOFF or KILL.
+   *  The firmware of today also replaces it with the HOLD of the short failsafe (fsAppShort = 0) after 1 s of silence. */
   landKept = false;
   private collectiveThr = 0; // ACRO / ANGLE: collective 0..1 from the throttle stick
   private gfCeilEv = false;  // EVENT 23 sent for the current ceiling breach
@@ -792,7 +793,7 @@ export class SimDrone {
         this.fsLong = true;
         this.event(EventLevel.ERROR, EventCode.FAILSAFE_APP_LINK, "App link lost");
       } else if (silent > 1 && !(this.failsafe & FS.APP_LINK)) {
-        this.auto = this.p("fsAppShort") === 1 ? AutoAction.LAND : AutoAction.HOLD;
+        if (!(this.landKept && this.auto === AutoAction.LAND)) this.auto = this.p("fsAppShort") === 1 ? AutoAction.LAND : AutoAction.HOLD;
         this.failsafe |= FS.APP_LINK;
       } else if (silent < 0.5 && this.failsafe & FS.APP_LINK) {
         this.failsafe &= ~FS.APP_LINK;

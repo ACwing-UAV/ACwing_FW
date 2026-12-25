@@ -18,7 +18,7 @@ download) and what the app still has to build for it are in
 **[HANDOVER_APP.md](HANDOVER_APP.md)**.
 Indoor flight without a radio receiver (screen lock, calls, app switch, kill
 path, failsafes) is in **[HANDOVER_INDOOR.md](HANDOVER_INDOOR.md)**. In the app
-only A3 (control given back by the pilot), A4 (no blind RC), A5 (motor stop path) and A6
+only A2 (app covered or left), A3 (control given back by the pilot), A4 (no blind RC), A5 (motor stop path) and A6
 (its buttons) are done: not ready for free indoor flight.
 
 UI languages: English (default), Italiano, Français, Deutsch, Español
@@ -71,6 +71,18 @@ app sends HOLD: the firmware ends the HOLD of its short failsafe by itself when
 the link is back, and in ANGLE the last collective would stay. HOLD is never sent
 over a LAND, an RTH or a take-off. With the ELRS radio in control there is nothing
 to take back. Outdoors nothing has changed: RC is back with the link.
+
+**App covered or left** (`src/link/flightGuard.ts`, indoors only). In the
+background with the drone in the air: LAND at once and twice more, 40 ms apart,
+then neither RC nor HEARTBEAT, so that the failsafe of the drone is the back-up.
+Only covered (window without focus): neutral sticks and HOLD, unless the drone
+already does something by itself. Armed on the ground: DISARM. Nothing with the
+ELRS radio in control, because the firmware executes a LAND or a HOLD of the app
+even then, and nothing while a motor stop is under way. Outdoors the page only
+goes silent, as before. The state comes from `src/link/appLife.ts`: page events,
+plus the `pause` / `resume` events of the iOS shell. A call banner or the control
+centre may cause no `blur` in the native apps: that needs `@capacitor/app`, which
+is not installed.
 
 **One write at a time** (`src/link/writeLane.ts`). Every write to the drone goes
 through one lane: KILL, then LAND / DISARM, then the other commands, then the
