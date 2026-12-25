@@ -92,7 +92,7 @@ $\theta$ is `thrCurve` (1 for the brushed 8520 motors until the thrust stand say
 ## Hover thrust
 
 The collective of the vertical loop and of the manual modes is built around the **hover thrust** $\hat t_h$
-(ADR 0010): the stick centre in ACRO/ANGLE, the base of `alt_ctrl` (its integrator only covers ±0.15 of model
+(ADR 0010): the stick centre in ACRO/ANGLE, the base of `alt_ctrl` (its integrator only covers ±29 % of model
 error), the airborne test and the open-loop LAND.
 
 - At every arm it starts from the parameter `hoverThr` (80), or from the estimate of an earlier flight of at least
@@ -101,7 +101,7 @@ error), the airborne test and the open-loop LAND.
   (accelerometer bias removed, 10 Hz low-pass) and the collective of 36 ms earlier (motor lag), only while the model
   holds: airborne past the spool-up, ≥ 0.15 m above the floor, tilt < 30°, $\lvert v_z\rvert$ < 0.5 m/s, collective
   not saturated, below the ceiling. Impacts are rejected by an innovation gate.
-- Outside 0.35…0.75 it sends EVENT 44 once; CHECKS item 13 warns when hovering needs more than 80 % of the thrust at
+- Outside 0.69…1.47 × `hoverThr`, or above 0.75, it sends EVENT 44 once; CHECKS item 13 warns when hovering needs more than 80 % of the thrust at
   the present voltage.
 
 `make hover_test`: a ±30 % seed converges within 3 % in 0.6–0.7 s; a +15 g step in 2.0 s; a 4.2 → 3.5 V sag moves it
