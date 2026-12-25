@@ -175,8 +175,21 @@ auto-calibration of every tunable parameter).
 | thrust curve $\theta$ | 1 (quadratic) | mixer |
 | roll/pitch acceleration per unit torque | $4\ell T_{max}/J_{xx}$ ≈ 1100 rad/s² | rate P |
 | yaw acceleration per unit torque | $4\kappa T_{max}/J_{zz}$ ≈ 270 rad/s² | yaw P |
-| vertical acceleration per unit collective | $g/t_h$ ≈ 19 m/s² | vertical-loop gains |
+| vertical acceleration per unit collective | $g/t_h$ ≈ 19 m/s² at 0.51 | vertical-loop gains, fractions of $\hat t_h$ |
 | hover thrust $t_h$ | 0.51 (T400), 0.58 (T800), 0.65 (T1200), +0.04 with GPS | `hoverThr` seed |
+
+**Next frame, Mech B1** (4S, 3 inch brushless), used by `test_vert.c` (`plant_init_b1()` in `plant6.h`). Nothing here is
+measured; the values marked assumed are estimates to be replaced on the bench.
+
+| Quantity | Value | Origin |
+|---|---|---|
+| mass $m$ | 240 g | project document |
+| maximum thrust per motor $T_{max}$ | 2.88 N | calculated |
+| hover thrust $t_h$ | ≈ 0.20 (tested 0.09 … 0.30) | from the two above |
+| lever per axis $\ell$ | 55 mm | calculated |
+| inertia $J_{xx}, J_{yy}, J_{zz}$ | 2.8e-4, 2.8e-4, 4.5e-4 kg m² | assumed (2e-4 … 4e-4 on x, y) |
+| yaw torque ratio $\kappa$ | 7 mm | assumed |
+| motor lag $\tau_m$ | 30 ms | assumed (20 … 40 ms) |
 
 **Simplifications made in the controllers** (kept in the plant of the tests
 where noted):

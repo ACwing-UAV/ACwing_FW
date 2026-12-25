@@ -42,6 +42,20 @@ static inline void plant_init(plant_t *pl, float mass, float vcell)
     pl->arm = 0.028f; pl->kappa = 0.012f; pl->tmax = 0.343f; pl->tau = 0.035f; pl->mass = mass; pl->vcell = vcell;
 }
 
+/* The next frame, Mech B1 (4S, 3 inch brushless). No measured value yet: the mass comes from the project document, the
+ * thrust and the arm are calculated, everything else is ASSUMED (estimate) until the first bench measurements. */
+static inline void plant_init_b1(plant_t *pl, float mass, float vcell)
+{
+    plant_init(pl, mass, vcell);
+    pl->J[0] = pl->J[1] = 2.8e-4f;         /* ASSUMED, plausible 2e-4 .. 4e-4 kg m^2 */
+    pl->J[2] = 4.5e-4f;                    /* ASSUMED                                */
+    pl->arm = 0.055f;                      /* calculated from the layout             */
+    pl->kappa = 0.007f;                    /* ASSUMED, m                             */
+    pl->tmax = 2.88f;                      /* calculated, N per motor at 4.2 V per cell */
+    pl->tau = 0.030f;                      /* ASSUMED, plausible 20 .. 40 ms         */
+}
+#define PLANT_B1_MASS 0.240f               /* kg, project document                   */
+
 /* duty per motor -> rotor thrust (quadratic in the applied voltage, lag), rigid body */
 static inline void plant_step(plant_t *pl, const float duty[4], float dt)
 {

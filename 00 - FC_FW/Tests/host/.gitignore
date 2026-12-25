@@ -18,6 +18,7 @@ flip_test
 boot_test
 boot_img/
 bridge_test
+vert_test
 flight_loop_test
 flight_loop_old
 flight_loop_old.c
