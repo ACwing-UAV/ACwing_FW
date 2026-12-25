@@ -244,6 +244,7 @@ export class SimDrone {
     const rej = (why: number): [number, number] => [AckResult.REJECTED, why];
     // battery EMERGENCY (firmware 0.5.0): the landing cannot be changed, only KILL
     if (this.battLock && (op === OP.SET_MODE || op === OP.HOLD || op === OP.RTH || op === OP.TAKEOFF)) return rej(Reason.BATTERY_LOW);
+    if (this.landKept && this.auto === AutoAction.LAND && (op === OP.HOLD || op === OP.RTH)) return rej(Reason.NONE);
     switch (op) {
       case OP.ARM: {
         if (r.u8_() !== ARM_MAGIC[0] || r.u8_() !== ARM_MAGIC[1]) return [AckResult.INVALID, Reason.NONE];
@@ -345,6 +346,8 @@ export class SimDrone {
         if (m === FlightMode.ACRO && this.p("beginner")) return rej(Reason.NONE);
         if (m === FlightMode.ACRO && this.indoor()) return rej(Reason.INDOOR);
         this.mode = m;
+        // it ends an automatic action, also one kept by a failsafe (fc_core.c)
+        if (this.auto !== AutoAction.NONE && this.auto !== AutoAction.TAKEOFF) { this.auto = AutoAction.NONE; this.fsLong = false; }
         this.event(EventLevel.INFO, EventCode.MODE_CHANGED, `Mode ${m}`, m);
         return ok;
       }
@@ -453,6 +456,9 @@ export class SimDrone {
   private flipT = 0; // s since FLIP
   private flipAxis = 0;
   private fsLong = false;
+  /** Development and tests, firmware requirement F8: a LAND is ended only by SET_MODE, TAKEOFF or KILL.
+   *  The firmware of today also replaces it with the HOLD of the short failsafe (fsAppShort = 0) after 1 s of silence. */
+  landKept = false;
   private collectiveThr = 0; // ACRO / ANGLE: collective 0..1 from the throttle stick
   private gfCeilEv = false;  // EVENT 23 sent for the current ceiling breach
   private holdThr = 0;       // throttle stick when HOLD began (cancel reference)
@@ -791,7 +797,7 @@ export class SimDrone {
         this.fsLong = true;
         this.event(EventLevel.ERROR, EventCode.FAILSAFE_APP_LINK, "App link lost");
       } else if (silent > 1 && !(this.failsafe & FS.APP_LINK)) {
-        this.auto = this.p("fsAppShort") === 1 ? AutoAction.LAND : AutoAction.HOLD;
+        if (!(this.landKept && this.auto === AutoAction.LAND)) this.auto = this.p("fsAppShort") === 1 ? AutoAction.LAND : AutoAction.HOLD;
         this.failsafe |= FS.APP_LINK;
       } else if (silent < 0.5 && this.failsafe & FS.APP_LINK) {
         this.failsafe &= ~FS.APP_LINK;

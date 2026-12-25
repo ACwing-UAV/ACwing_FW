@@ -5,6 +5,7 @@ const P: Record<string, string> = {
   down: "M6 9l6 6 6-6",
   close: "M6 6l12 12M18 6L6 18",
   up: "M12 19V5M5 12l7-7 7 7",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
   land: "M12 5v14M5 12l7 7 7-7",
   home: "M3 11l9-7 9 7M5 10v10h14V10",
   pause: "M7 5h3v14H7zM14 5h3v14h-3z",

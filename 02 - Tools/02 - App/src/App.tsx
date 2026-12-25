@@ -10,6 +10,8 @@ import { LogsScreen } from "./screens/LogsScreen";
 import { CalibRoute } from "./calib/wizards";
 import { KillOverlay } from "./ui/KillOverlay";
 import { LinkWatcher } from "./link/LinkWatcher";
+import { webLife } from "./link/appLife";
+import { guardFlight } from "./link/flightGuard";
 import { drone } from "./link/drone";
 
 /** Tells the link that the page draws. With the page hidden or frozen, or the app gone after an error, it stops, and
@@ -28,6 +30,7 @@ function useDrawPulse() {
 
 export function App() {
   useDrawPulse();
+  useEffect(() => guardFlight(drone, webLife), []);
   const [page, arg, arg2] = useRoute();
   const st = useSettings();
   useEffect(() => {
