@@ -70,16 +70,19 @@ not work meanwhile. If the drone reports no automatic action while it waits, the
 app sends HOLD: the firmware ends the HOLD of its short failsafe by itself when
 the link is back, and in ANGLE the last collective would stay. HOLD is never sent
 over a LAND, an RTH or a take-off. With the ELRS radio in control there is nothing
-to take back. Outdoors nothing has changed: RC is back with the link.
+to take back. Outdoors RC is back with the link.
 
-**App covered or left** (`src/link/flightGuard.ts`, indoors only). In the
+**App covered or left** (`src/link/flightGuard.ts`). Indoors, in the
 background with the drone in the air: LAND at once and twice more, 40 ms apart,
 then neither RC nor HEARTBEAT, so that the failsafe of the drone is the back-up.
 Only covered (window without focus): neutral sticks and HOLD, unless the drone
 already does something by itself. Armed on the ground: DISARM. Nothing with the
 ELRS radio in control, because the firmware executes a LAND or a HOLD of the app
-even then, and nothing while a motor stop is under way. Outdoors the page only
-goes silent, as before. The state comes from `src/link/appLife.ts`: page events,
+even then, and nothing while a motor stop is under way. **Outdoors**, in the
+air, covered or left: neutral sticks and HOLD at once (three times), then, in the
+background, silence and the failsafe set in the drone (`fsAppShort`, `fsAppLong`);
+moving a stick ends the hover, without a button. Without a position from the
+optical flow the hover keeps the height and drifts with the wind. The state comes from `src/link/appLife.ts`: page events,
 plus the `pause` / `resume` events of the iOS shell. A call banner or the control
 centre may cause no `blur` in the native apps: that needs `@capacitor/app`, which
 is not installed.

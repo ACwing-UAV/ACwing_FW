@@ -1,7 +1,7 @@
 /**
- * What the app does with the drone when the pilot can no longer see or touch it (HANDOVER_INDOOR.md, A2). Indoors only.
+ * What the app does with the drone when the pilot can no longer see or touch it (HANDOVER_INDOOR.md, A2).
  *
- *              in the air                                            armed on the ground
+ *   indoors    in the air                                            armed on the ground
  *  inactive    sticks to neutral, HOLD                               DISARM
  *  background  LAND, sticks to neutral, LAND twice more,             DISARM three times
  *              then no RC and no HEARTBEAT: silence is the back-up
@@ -10,9 +10,13 @@
  * 0.25 s anyway. Its three copies have the same seq: the drone executes one. Coming back gives no control: the pilot
  * takes it (controlLease.ts).
  *
- * It does nothing outdoors (not decided by the owner: RC stops with the drawing and the failsafe of the drone acts),
- * nothing with the ELRS radio in control (the firmware would execute a LAND or HOLD of the app even then), and nothing
- * while a KILL is under way. HOLD is sent only if the drone reports no automatic action: it would end a landing.
+ * Outdoors, in the air, in both cases: sticks to neutral and HOLD at once (decision of the owner, 2026-12-25). In the
+ * background silence follows, and with it the failsafe set in the drone. The sticks give control back, without a button.
+ * Each HOLD is a new order: one that overtakes the neutral RC in the write queue is cancelled by the drone, because the
+ * sticks it knows are still moved. On the ground nothing: the drone disarms by itself when the app is silent.
+ *
+ * It does nothing with the ELRS radio in control (the firmware would execute a LAND or HOLD of the app even then), and
+ * nothing while a KILL is under way. HOLD is sent only if the drone reports no automatic action: it would end a landing.
  */
 import { ArmState, AutoAction, FF, InputSource, OP } from "../protocol/ids";
 import type { FlightMsg } from "../protocol/messages";
@@ -48,9 +52,11 @@ export class FlightGuard {
     this.state = next;
     if (next === "active") return this.back();
     const { flight, indoor, killing } = this.drone.view();
-    if (!flight || flight.arm !== ArmState.ARMED || !indoor || killing || flight.input === InputSource.ELRS) return;
+    if (!flight || flight.arm !== ArmState.ARMED || killing || flight.input === InputSource.ELRS) return;
     const inAir = !!(flight.flags & FF.IN_AIR);
-    if (next === "background") this.leave(inAir);
+    if (!indoor) {
+      if (inAir) this.hover();
+    } else if (next === "background") this.leave(inAir);
     else if (inAir) this.pause(flight.auto);
     else this.drone.order(OP.DISARM)();
   }
@@ -65,13 +71,25 @@ export class FlightGuard {
     if (auto === AutoAction.NONE) this.drone.holdOnce();
   }
 
+  private hover() {
+    this.drone.takeAway();
+    this.repeat(() => {
+      const { flight, killing } = this.drone.view();
+      if (this.state !== "active" && !killing && (flight?.auto === AutoAction.NONE || flight?.auto === AutoAction.HOLD)) this.drone.holdOnce();
+    });
+  }
+
   private leave(inAir: boolean) {
     // On the ground LAND too: a take-off may have begun after the last FLIGHT frame. The one that does not apply is
     // refused by the drone.
     const orders = inAir ? [this.drone.order(OP.LAND)] : [this.drone.order(OP.DISARM), this.drone.order(OP.LAND)];
-    const write = () => { if (!this.drone.view().killing) orders.forEach((o) => o()); };
-    write();
+    this.repeat(() => { if (!this.drone.view().killing) orders.forEach((o) => o()); });
     if (inAir) this.drone.takeAway();
+  }
+
+  /** now and twice more; in the background silence after the last one */
+  private repeat(write: () => void) {
+    write();
     for (let i = 1; i < REPEATS; i++) setTimeout(write, i * REPEAT_MS);
     setTimeout(() => { if (this.state === "background") this.drone.mute(true); }, (REPEATS - 1) * REPEAT_MS);
   }
