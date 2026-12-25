@@ -329,6 +329,10 @@ INIT) and `0x02 N` (STATE decimation) keep their phase-2 format without seq.
   `(op, seq) → ACK` pairs and, on a repeat, **re-send the cached ACK without
   executing again** (a repeated ARM, TAKEOFF or MOTOR_TEST must not happen
   twice). Reference: `SimDrone.command()`.
+- **KILL** is the exception: every 40 ms, same seq, until its ACK or a FLIGHT
+  frame with DISARMED, for 5 s at most. After a reconnection it is the first
+  write, possibly before the app subscribes to TLM, with a new seq. An ACK that
+  is not OK makes the app take a new seq.
 - Send the ACK **after** validating, before or while starting the action. The
   result of a long action is visible in FLIGHT/CALIB, not in the ACK.
 - Unknown opcode → `UNSUPPORTED`. Payload too short / bad magic → `INVALID`.
@@ -661,8 +665,8 @@ would cancel HOLD at once) — firmware 0.6.1.
 
 ### 7.6 KILL
 
-Immediate motor stop (also in flight: the app asks for a 2 s hold and a
-confirmation). Disarm, EVENT 70 CRITICAL.
+Immediate motor stop, also in flight. The app asks for a 0.5 s hold
+indoors (`flightArea`, §8); outdoors for 2 s and, in the air, a confirmation. Disarm, EVENT 70 CRITICAL.
 
 ### 7.7 LAUNCH (hand launch) — firmware 0.11, ADR 0011
 

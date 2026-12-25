@@ -46,15 +46,20 @@ export async function pickBleDrone(): Promise<BleTransport> {
 
 export class BleTransport implements Transport {
   readonly kind = "ble" as const;
+  /** CMD takes writes without response (every ACwing firmware does, HANDOVER_FW.md §2) */
+  private noResponse = true;
+  private propertiesRead = false;
   constructor(private dev: BleDevice) {}
 
   get deviceName() {
     return this.dev.name ?? this.dev.deviceId;
   }
 
-  async open(onData: (chunk: Uint8Array) => void, onClose: (reason: string) => void) {
+  async open(onData: (chunk: Uint8Array) => void, onClose: (reason: string) => void, onWritable?: () => void) {
     try {
       await BleClient.connect(this.dev.deviceId, () => onClose("disconnected"));
+      await this.readProperties();
+      onWritable?.();
       await BleClient.startNotifications(this.dev.deviceId, BLE.service, BLE.tlm, (dv) =>
         onData(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength).slice()),
       );
@@ -63,10 +68,26 @@ export class BleTransport implements Transport {
     }
   }
 
-  async write(bytes: Uint8Array, withResponse: boolean) {
+  /** What the CMD characteristic really allows. An error here keeps the default: the writes themselves will tell. */
+  private async readProperties() {
+    if (this.propertiesRead) return;             // a reconnection has no time to lose: a KILL may be waiting
+    try {
+      const services = await BleClient.getServices(this.dev.deviceId);
+      const cmd = services.find((s) => s.uuid === BLE.service)?.characteristics.find((c) => c.uuid === BLE.cmd);
+      if (cmd) this.noResponse = cmd.properties.writeWithoutResponse;
+      this.propertiesRead = !!cmd;
+    } catch {
+      /* not listed */
+    }
+  }
+
+  /** The plugin runs one operation at a time and holds the next ones until this one ends: with `timeout` a write that
+   *  gets no answer on iOS and Android frees the queue. In a browser the plugin ignores it. */
+  async write(bytes: Uint8Array, timeoutMs?: number) {
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    if (withResponse) await BleClient.write(this.dev.deviceId, BLE.service, BLE.cmd, dv);
-    else await BleClient.writeWithoutResponse(this.dev.deviceId, BLE.service, BLE.cmd, dv);
+    const options = timeoutMs ? { timeout: timeoutMs } : undefined;
+    if (this.noResponse) await BleClient.writeWithoutResponse(this.dev.deviceId, BLE.service, BLE.cmd, dv, options);
+    else await BleClient.write(this.dev.deviceId, BLE.service, BLE.cmd, dv, options);
   }
 
   async close() {

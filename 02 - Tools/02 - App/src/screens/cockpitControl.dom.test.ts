@@ -20,7 +20,6 @@ const viewport = (w: number, h: number) => act(() => { Object.assign(window, { i
 const pointer = (el: Element, type: string, x = 0, y = 0, id = 1) =>
   act(() => { el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, clientX: x, clientY: y })); });
 const stick = (side: "l" | "r") => host.querySelector(`.stick-wrap.${side} .stick`)!;
-const button = (label: string) => host.querySelector<HTMLElement>(`button[aria-label^="${label}"]`);
 /** right stick forward and right, held (the layout is 0 in happy-dom: the coordinates are offsets from the centre) */
 const deflect = async () => {
   await pointer(stick("r"), "pointerdown");
@@ -163,23 +162,6 @@ describe("no RC keeps an old deflection", () => {
     }
     expect(drone.getSnapshot().flight?.arm).toBe(ArmState.ARMED);
     expect(sim().rc.throttle).toBe(0);
-  });
-});
-
-describe("motor stop on the 'turn the phone' page", () => {
-  it("only while armed; held 2 s (and confirmed in the air) it stops the motors", async () => {
-    await viewport(390, 844);
-    await run(100);
-    expect(button("Motor kill")).toBeNull();
-    await act(async () => { await Promise.all([drone.arm(), vi.advanceTimersByTimeAsync(200)]); });
-    await act(async () => { await Promise.all([drone.takeoff(1), vi.advanceTimersByTimeAsync(3000)]); });
-    await pointer(button("Motor kill")!, "pointerdown");
-    await run(2100);
-    expect(sim().armed).toBe(true);
-    const yes = [...host.querySelectorAll("button")].find((b) => b.textContent === "Stop motors")!;
-    await act(async () => { yes.click(); });
-    await run(200);
-    expect(sim().armed).toBe(false);
   });
 });
 

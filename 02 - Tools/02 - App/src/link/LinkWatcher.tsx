@@ -2,9 +2,11 @@
  * The link closed and did not come back (Drone.dropped, after RECONNECT_MS): say it once and go back to the connect
  * screen, where "Reconnect to <name>" is waiting. The log screen (it also works over USB without a session) and the
  * help stay where they are. While the drone is being reconnected the screens stay too: the cockpit says so.
+ * It also says when a motor stop did not reach the drone, or was not confirmed.
  */
 import { useEffect, useRef } from "react";
 import { useT } from "../i18n";
+import { drone } from "./drone";
 import { go, useDrone, useRoute } from "../ui/hooks";
 import { toast } from "../ui/kit";
 
@@ -23,5 +25,9 @@ export function LinkWatcher() {
     toast(t("link.dropped", { name: d.name }), "error");
     if (!STAY_ON_DROP.has(page || "connect")) go("connect");
   }, [s.dropped, page, t]);
+  useEffect(() => drone.onKillEnd((how) => {
+    if (how === "notSent") toast(t("kill.notSent"), "critical");
+    if (how === "noAnswer") toast(t("kill.noAnswer"), "critical");
+  }), [t]);
   return null;
 }

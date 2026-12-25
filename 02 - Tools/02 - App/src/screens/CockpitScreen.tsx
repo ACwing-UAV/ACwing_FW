@@ -5,10 +5,11 @@ import { ArmState, AutoAction, FlightMode, InputSource, SENSOR, BattWarn, FS, FF
 import { attachKeyboard, gamepad, keyboardAxes, sticksToAxes, ThrottleArbiter, toRc } from "../input/controls";
 import { go, useDrone, useSettings, useViewport } from "../ui/hooks";
 import { Icon, Mark } from "../ui/icons";
-import { Confirm, HoldButton, SlideToConfirm, useCommand } from "../ui/kit";
+import { HoldButton, SlideToConfirm, useCommand } from "../ui/kit";
 import { onGripLoss } from "../input/gripLoss";
 import { BatteryIcon, HeadingTape, HorizonBackdrop, Hud, MiniCompass, Stick } from "../ui/flightWidgets";
 import { fmt } from "../ui/format";
+import { geometry, stickSize as stickSizeOf, upright } from "../ui/cockpitGeometry";
 import { ValueTape } from "../ui/tape";
 
 type XY = { x: number; y: number };
@@ -21,7 +22,6 @@ export function CockpitScreen() {
   const run = useCommand();
   const [left, setLeft] = useState<XY>({ x: 0, y: 0 });
   const [right, setRight] = useState<XY>({ x: 0, y: 0 });
-  const [killAsk, setKillAsk] = useState(false);
   const [modePick, setModePick] = useState(false);
   const [portraitOk, setPortraitOk] = useState(false);
   const [rcHeld, setRcHeld] = useState(false);
@@ -139,7 +139,6 @@ export function CockpitScreen() {
   const appMode = () => settingsRef.current.stickMode;
   const currentSettings = () => settingsRef.current;
 
-  const kill = () => (inAir && st.killConfirm ? setKillAsk(true) : run(drone.kill()));
   const setMode = (m: number) => {
     setModePick(false);
     run(drone.setMode(m));
@@ -176,7 +175,7 @@ export function CockpitScreen() {
   };
   const statusDot = s.link === "lost" || (f && f.failsafe) ? "var(--crit)" : s.system && s.system.estFlags & 8 ? "var(--warn)" : "var(--ok)";
 
-  const stickSize = compact ? 140 : 180;
+  const stickSize = stickSizeOf(vp);
   const throttleTags = { top: t("cockpit.up"), bottom: t("cockpit.down") };
   const leftStick = (
     <Stick size={stickSize} value={left} onChange={setLeft} label={st.stickMode === 2 ? t("cockpit.leftStick") : t("cockpit.leftStickM1")}
@@ -221,39 +220,38 @@ export function CockpitScreen() {
   // hand launch (ADR 0011): in the hand with the motors stopped; the gesture and the one rule that protects the hand
   const launchReady = !!f && f.auto === AutoAction.LAUNCH && !inAir;
 
-  const killDialog = killAsk && (
-    <Confirm danger title={t("cockpit.kill")} body={t("cockpit.killConfirm")} yes={t("cockpit.killYes")}
-      onYes={() => { setKillAsk(false); run(drone.kill()); }} onNo={() => setKillAsk(false)} />
-  );
-  // the motor stop with its text: control bar, and the "turn the phone" page while armed
-  const killButton = (
-    <HoldButton ms={2000} onHold={kill} className="btn danger ck-kill" label={`${t("cockpit.kill")}, ${t("cockpit.killHold")}`}>
-      <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 0 }}>
-        <span className="display">{t("cockpit.kill")}</span>
-        <span className="small" style={{ fontWeight: 500 }}>{t("cockpit.killHold")}</span>
-      </span>
-    </HoldButton>
-  );
-
-  if (vp.phone && vp.h > vp.w && !portraitOk) {
+  // the motor stop is not here: KillOverlay (App.tsx) puts it beside the sticks, or in the bar at the bottom
+  if (upright(vp) && (armed || !portraitOk)) {
     return (
-      <div className="page" style={{ alignItems: "center", justifyContent: "center", padding: 24, textAlign: "center", gap: 16 }}>
+      <div className="page ck-rotate">
         <Mark />
-        <p style={{ maxWidth: 300 }}>{t("cockpit.rotateHint")}</p>
-        {armed && killButton}
-        <div className="btn-row" style={{ justifyContent: "center" }}>
-          <a className="btn" href="#/connect">{t("common.back")}</a>
-          <button className="btn primary" onClick={() => setPortraitOk(true)}>{t("common.continue")}</button>
-        </div>
-        {killDialog}
+        {armed && inAir && <h2>{t("flight.rotate")}</h2>}
+        <p>{t(armed && inAir && holdMode ? "flight.rotateBody" : "cockpit.rotateHint")}</p>
+        {!armed && (
+          <div className="btn-row" style={{ justifyContent: "center" }}>
+            <a className="btn" href="#/connect">{t("common.back")}</a>
+            <button className="btn primary" onClick={() => setPortraitOk(true)}>{t("common.continue")}</button>
+          </div>
+        )}
       </div>
     );
   }
 
+  const takeoff = () => run(drone.takeoff(drone.param("takeoffAlt")));
+  // phone: between the two KILL buttons only what the pilot needs now
+  const centreActions = !armed || !inAir ? <div className="ck-arm">{armControl}</div> : (
+    <>
+      <button className="act" onClick={() => run(drone.land())}><Icon name="land" size={22} stroke={2.2} />{t("cockpit.land")}</button>
+      {gps && <button className="act" aria-label={t("cockpit.rthLong")} disabled={battLock} title={lockTitle} onClick={() => run(drone.rth())}><Icon name="home" size={22} />{t("cockpit.rthShort")}</button>}
+      <button className="act" disabled={battLock} title={lockTitle} onClick={() => run(drone.hold())}><Icon name="pause" size={22} />{t("cockpit.hover")}</button>
+    </>
+  );
+
   return (
-    <div className={`cockpit${compact ? " compact" : ""}`}>
+    <div className={`cockpit${compact ? " compact" : ""}`} style={geometry(vp)}>
       <header className="ck-top">
-        <a href="#/connect" aria-label={t("common.back")} style={{ display: "flex" }}><Mark /></a>
+        {!compact ? <a href="#/connect" aria-label={t("common.back")} style={{ display: "flex" }}><Mark /></a>
+          : !armed && <a className="btn icon" href="#/connect" aria-label={t("common.back")}><Icon name="back" /></a>}
         <div className="name">
           <b>{caps?.name ?? s.deviceName ?? "ACwing"}</b>
           <span className="small muted">{caps ? `FC rev ${caps.hwRev} · ${cells || "?"}S · ${t(`about.frames.${caps.frame}`)}` : ""}</span>
@@ -273,7 +271,7 @@ export function CockpitScreen() {
         ) : (
           <div className="ck-stat full"><span className="k">{t("cockpit.flow")}</span><span className="v">{s.nav?.flowQ != null ? `${s.nav.flowQ}%` : "–"}</span></div>
         )}
-        {compact && <span className="num small">{gps ? `GNSS ${s.nav?.sats ?? "–"}` : `${t("cockpit.flow")} ${s.nav?.flowQ ?? "–"}%`}</span>}
+        {compact && (armed || vp.w >= 740) && <span className="num small">{gps ? `GNSS ${s.nav?.sats ?? "–"}` : `${t("cockpit.flow")} ${s.nav?.flowQ ?? "–"}%`}</span>}
         <div className="ck-stat"><span className="k full">{t("cockpit.flightTime")}</span><span className="v">{fmt.mmss(f?.flightTimeS ?? 0)}</span></div>
         <div className="batt">
           <BatteryIcon pct={p?.pct ?? 0} warn={p?.warn ?? 0} />
@@ -282,8 +280,8 @@ export function CockpitScreen() {
             {!compact && <span className="small muted">{p ? `${p.vbatV.toFixed(2)} V · ${p.currentA.toFixed(1)} A` : ""}</span>}
           </div>
         </div>
-        {!compact && <a className="btn icon" href="#/telemetry" aria-label={t("icons.telemetry")}><Icon name="pulse" /></a>}
-        <a className="btn icon" href="#/settings" aria-label={t("icons.settings")}><Icon name="gear" /></a>
+        {(!compact || (!armed && vp.w >= 740)) && <a className="btn icon" href="#/telemetry" aria-label={t("icons.telemetry")}><Icon name="pulse" /></a>}
+        {(!compact || !armed) && <a className="btn icon" href="#/settings" aria-label={t("icons.settings")}><Icon name="gear" /></a>}
       </header>
 
       {modePick && (
@@ -322,18 +320,20 @@ export function CockpitScreen() {
         <div className="override banner warn" role="alert" style={{ top: compact ? 100 : 130, zIndex: 4 }}>{t("cockpit.centreSticks")}</div>
       )}
       {(s.link === "lost" || s.link === "reconnecting") && (
-        <div className="override banner crit" role="alert" style={{ top: compact ? 52 : 70, zIndex: 4 }}>
-          {t(s.link === "reconnecting" ? "link.reconnecting" : "link.lost")}
+        <div className="override banner crit" role="alert" style={{ top: compact ? 54 : 70, zIndex: 4 }}>
+          <span>{t(s.link === "reconnecting" ? "link.reconnecting" : "link.lost")}{armed && s.kill.phase === "idle" && <span style={{ display: "block" }}>{t("kill.stillWorks")}</span>}</span>
         </div>
       )}
 
       <div className={`hud horizon${stale}`}><HorizonBackdrop rollRight={att.rollRight} pitchUp={att.pitchUp} width={hudW} /></div>
       {!compact && <div className="tape"><HeadingTape heading={heading} width={hudW} /></div>}
       <div className={`hud${stale}`}><Hud rollRight={att.rollRight} pitchUp={att.pitchUp} width={hudW} /></div>
-      <div className="ck-compass" style={cmpPos}>
-        <MiniCompass heading={heading} homeBearing={homeBearing} magBad={magBad} size={cmpSize}
-          labels={{ n: t("cockpit.dir.n"), e: t("cockpit.dir.e"), s: t("cockpit.dir.s"), w: t("cockpit.dir.w"), mag: t("cockpit.mag") }} />
-      </div>
+      {(!compact || gps) && (
+        <div className="ck-compass" style={cmpPos}>
+          <MiniCompass heading={heading} homeBearing={homeBearing} magBad={magBad} size={cmpSize}
+            labels={{ n: t("cockpit.dir.n"), e: t("cockpit.dir.e"), s: t("cockpit.dir.s"), w: t("cockpit.dir.w"), mag: t("cockpit.mag") }} />
+        </div>
+      )}
 
       {compact ? (
         <>
@@ -342,29 +342,20 @@ export function CockpitScreen() {
             {gps ? <div><div className="k">{t("cockpit.short.home")}</div><div className="v">{fmt.dist(f?.homeDistM)}</div></div>
               : <div><div className="k">{t("cockpit.ceiling")}</div><div className="v">{fmt.alt(ceiling)}</div></div>}
           </div>
-          {/* phone landscape: narrow altitude and climb tapes beside the side buttons (design canvas) */}
+          {/* phone landscape: narrow altitude and climb tapes at the side margins (design notes) */}
           <div className="ck-ctape l">
-            <ValueTape width={64} height={140} value={f ? fmt.altNum(gps ? f.altRelM : tof ?? f.altRelM) : null} min={0} label={t("cockpit.short.alt")} unit={fmt.altUnit()}
+            <ValueTape width={64} height={154} value={f ? fmt.altNum(gps ? f.altRelM : tof ?? f.altRelM) : null} min={0} label={t("cockpit.short.alt")} unit={fmt.altUnit()}
               {...(fmt.altUnit() === "ft" ? { step: 1, majorEvery: 5, pxPerUnit: 10 } : { step: 0.5, majorEvery: 2, pxPerUnit: 40 })} />
           </div>
           <div className="ck-ctape r">
-            <ValueTape width={64} height={140} value={f ? fmt.speedNum(f.vzMs) : null} signed label={t("cockpit.short.climb")} unit={fmt.speedUnit()}
+            <ValueTape width={64} height={154} value={f ? fmt.speedNum(f.vzMs) : null} signed label={t("cockpit.short.climb")} unit={fmt.speedUnit()}
               {...(fmt.speedUnit() === "mph" ? { step: 1, majorEvery: 2, pxPerUnit: 16 } : { step: 0.5, majorEvery: 2, pxPerUnit: 40 })} />
           </div>
-          <div className="ck-side l">
-            <HoldButton ms={2000} onHold={kill} className="btn icon danger" label={`${t("cockpit.kill")}, ${t("cockpit.killHold")}`}><Icon name="power" size={22} stroke={2} /></HoldButton>
-            <a className="btn icon" href="#/telemetry" aria-label={t("icons.telemetry")}><Icon name="pulse" size={22} /></a>
+          <div className="ck-slot">
+            {armed && !inAir && <button className="btn primary" disabled={battLock} title={lockTitle} onClick={takeoff}><Icon name="up" size={18} />{t("cockpit.autoTakeoff")}</button>}
+            <div className="ck-status" role="status"><span className="dot" style={{ background: statusDot }} /><span className="txt">{statusLine()}</span></div>
           </div>
-          <div className="ck-side r">
-            <button className="btn icon" aria-label={t("cockpit.autoTakeoff")} disabled={!armed || inAir || battLock} onClick={() => run(drone.takeoff(drone.param("takeoffAlt")))}><Icon name="up" size={22} /></button>
-            {gps && <button className="btn icon warn" aria-label={t("cockpit.rthLong")} disabled={!inAir || battLock} onClick={() => run(drone.rth())}><Icon name="home" size={22} /></button>}
-            <button className="btn icon" aria-label={t("cockpit.autoLand")} disabled={!inAir} onClick={() => run(drone.land())}><Icon name="land" size={22} /></button>
-            <button className="btn icon" aria-label={t("cockpit.pause")} disabled={!inAir || battLock} onClick={() => run(drone.hold())}><Icon name="pause" size={22} /></button>
-          </div>
-          <div className="ck-bottom">
-            {armControl}
-            <div className="ck-status" role="status"><span className="dot" style={{ background: statusDot }} />{statusLine()}</div>
-          </div>
+          <div className="ck-mid">{centreActions}</div>
         </>
       ) : (
         <>
@@ -418,7 +409,7 @@ export function CockpitScreen() {
             </div>
           </section>
 
-          {/* control bar between the sticks (design canvas): mode, arm, stop; the status line above it */}
+          {/* control bar between the sticks (design canvas): mode, arm; the status line above it */}
           <div className="ck-bottom">
             <div className="ck-status" role="status">
               <span className="dot" style={{ background: statusDot }} />
@@ -433,7 +424,6 @@ export function CockpitScreen() {
                 ))}
               </div>
               <div className="ck-arm">{armControl}</div>
-              {killButton}
             </div>
           </div>
         </>
@@ -442,7 +432,6 @@ export function CockpitScreen() {
       <div className="stick-wrap l">{leftStick}<span className="stick-caption">{st.stickMode === 2 ? t("cockpit.throttleYaw") : t("cockpit.pitchYaw")}</span></div>
       <div className="stick-wrap r">{rightStick}<span className="stick-caption">{st.stickMode === 2 ? t("cockpit.pitchRoll") : t("cockpit.throttleRoll")}</span></div>
 
-      {killDialog}
       {!connected && (
         <div className="modal-back" style={{ background: "rgba(0,0,0,.55)" }}>
           <div className="modal">

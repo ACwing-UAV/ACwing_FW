@@ -44,7 +44,8 @@ typedef struct {
     uint8_t   app_ever;
     uint32_t  stale;             /**< app frames dropped for their age    */
     uint32_t  bad_len;           /**< good CRC, impossible content        */
-    uint32_t  kills;
+    uint32_t  kills;             /**< KILL frames received, repetitions too */
+    uint32_t  kill_ms;           /**< the last one */
     /* receiver -> others */
     volatile uint32_t kill_set;
     volatile uint32_t ack_seq;   /**< +1 per KILL received */
@@ -66,6 +67,11 @@ typedef struct {
 
 void     bfc_init(bfc_t *h, const bfc_cfg_t *cfg);
 void     bfc_rx(bfc_t *h, const uint8_t *data, uint32_t n, uint32_t now_ms);
+
+/** The bridge repeats a KILL every 5 ms until its ACK. The same generation again within this time, once taken, is such
+ * a repetition: acknowledged, but no new latch (it could stop motors armed again meanwhile). After a longer silence it
+ * counts as new: a bridge that restarted counts its generations from the start again. */
+#define BFC_KILL_SAME_MS 100u
 
 /** 1 from the reception of a KILL until the flight core has taken it. Read before every motor output. */
 uint8_t  bfc_kill_pending(const bfc_t *h);

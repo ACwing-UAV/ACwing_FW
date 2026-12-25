@@ -160,6 +160,7 @@ export class SimDrone {
 
   /** Called when a client subscribes: CAPS + INIT immediately, as the firmware does. */
   onSubscribe() {
+    this.ackCache.clear();       // as the firmware: a new session starts without the answers of the old one
     this.emitCaps();
     this.emit(FT.INIT, new Uint8Array(137));
   }

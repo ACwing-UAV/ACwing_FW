@@ -77,7 +77,7 @@ export class UsbLogPort implements LogPort {
 
   send(op: number, args: Uint8Array) {
     this.seq = (this.seq % 255) + 1;
-    this.transport.write(encodeCmdFrame(cmdBytes(op, this.seq, args)), true).catch(() => undefined);
+    this.transport.write(encodeCmdFrame(cmdBytes(op, this.seq, args))).catch(() => undefined);
     return this.seq;
   }
 

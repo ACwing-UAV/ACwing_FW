@@ -8,6 +8,7 @@ import { SettingsScreen } from "./screens/settings/SettingsScreen";
 import { HelpScreen } from "./screens/HelpScreen";
 import { LogsScreen } from "./screens/LogsScreen";
 import { CalibRoute } from "./calib/wizards";
+import { KillOverlay } from "./ui/KillOverlay";
 import { LinkWatcher } from "./link/LinkWatcher";
 import { drone } from "./link/drone";
 
@@ -50,6 +51,7 @@ export function App() {
       {screen}
       <LinkWatcher />
       <Toasts />
+      <KillOverlay />
     </>
   );
 }
