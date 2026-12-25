@@ -58,13 +58,14 @@ On iOS a suspended app can keep its Bluetooth connection open. The drone must no
 ## 4. Requirements for the app
 
 - **A1 – Wake lock.** Held from the pre-flight page until disarm, and requested again when the page returns. Native plugin on iOS and Android, Screen Wake Lock API in the browser. **If it cannot be obtained, ARM is disabled** and the reason is shown.
+  - **Done** (`src/preflight/screenKeeper.ts`), to be tested on phones. ARM is disabled indoors only; the lock is asked for with every drone. Bluefy has no Wake Lock API: no indoor arming there.
 - **A2 – Life cycle.** One module (`src/link/flightGuard.ts`) listens to the native app state and to `visibilitychange` / `pagehide`.
   - `inactive`: sticks to neutral, then HOLD.
   - `hidden` or `background`, in air: sticks to neutral, then LAND, sent first in the queue, 3 times, 40 ms apart, without waiting for the ACK. RC and HEARTBEAT then **stop**: silence is the back-up.
   - on the ground and armed: DISARM.
   - **Done for page events** (`src/link/flightGuard.ts`, `appLife.ts`), indoors. **Outdoors** (owner, 2026-12-25): in both states neutral sticks and HOLD at once, then the failsafe set in the drone; the sticks give control back. LAND goes out before the neutral RC, because the phone may stop the page right after the event. Nothing is sent with the ELRS radio in control: the firmware executes LAND, HOLD and DISARM of the app even then.
   - **Missing:** the native `inactive` state (`@capacitor/app`, event `appStateChange`). Until then cases 3 and 6 depend on a `blur` event of the web view, to be checked on the phones.
-  - **Needs F8 or `fsAppShort` = 1 (F2) in the firmware:** with `fsAppShort` = 0 the short failsafe replaces the LAND of the app with a HOLD after 1 s of silence; the drone lands again at 3 s. Until then test 5 cannot pass.
+  - **Needs firmware 0.20.0 (F8).** Up to 0.19, with `fsAppShort` = 0, the short failsafe replaces the LAND of the app with a HOLD after 1 s of silence and the drone lands again at 3 s: test 5 cannot pass.
 - **A3 – Return.** RC does not restart by itself. The cockpit shows what the drone is doing and a **Resume control** button; the first RC frame after it has centred sticks. The same applies after a reconnection.
   - **Done** (`src/link/controlLease.ts`, `src/ui/ResumePanel.tsx`), indoors only. Resume = SET_MODE with the mode in FLIGHT, then RC after its ACK. It works with the firmware of today and with F8 (the simulator tests both, `SimDrone.landKept`). Outdoors RC is back with the link.
 - **A4 – No blind RC.** An RC frame is sent only if the page has drawn within the last 200 ms and the stick values are younger than 100 ms. Never send RC from a background task.
@@ -74,15 +75,20 @@ On iOS a suspended app can keep its Bluetooth connection open. The drone must no
 - **A6 – KILL button.** Always visible in flight, at least 64 × 64 px, reachable with the left and the right thumb, never under a dialog: two buttons, one beside each stick. Indoors (`flightArea`, F11): 0.5 s hold, no confirmation. Outdoors today's rule.
   - **Done** (`src/ui/KillOverlay.tsx`, `KillButton.tsx`; rule in `src/link/killRule.ts`): in a bar at the bottom on the other pages and with the phone upright.
 - **A7 – Pre-flight page, indoor.** Phone battery above 20 % (ARM refused below 10 %, LAND at 5 %); 5 s link test with no gap above 0.25 s; reminder to switch on Do Not Disturb; `fsAppShort` and `fsAppLong` equal to *land*.
+  - **Done** (`src/preflight/`). Below 20 % the pilot may accept a short flight. Where the phone does not tell its battery (Safari, iOS app) the pilot confirms it, and there is no LAND at 5 %. LAND at 5 % is not sent while charging, with the ELRS radio in control or during a KILL.
 - **A8 – Link quality in flight.** Longest gap between FLIGHT frames in the last 5 s. Orange (the warning colour of the palette) above 0.25 s, red above 0.5 s with sound and vibration.
+  - **Done** (`src/link/linkQuality.ts`, `src/ui/LinkBadge.tsx`), indoor drones only. A state ends 2 s after its gap has left the 5 s window.
 - **A9 – Browser.** A browser tab gives fewer guarantees than the native app. Indoor flight with propellers is for the native app; in the browser the page says so and asks for a confirmation.
+  - **Done** as a confirmation, once for each connection. **Open, for the owner:** confirmation or block.
 
 A background Bluetooth mode is **not** the answer: it would keep a link that nobody is watching.
 
 ## 5. Requirements for the firmware
 
 - **F1 – Silence timers**, H7 control loop, hardware time base: 0.25 s neutral sticks, 1 s `fsAppShort`, 3 s `fsAppLong`. Only frames that come **from the phone** restart them.
+  - **Done, indoors** (`control/land_lock.c`, firmware 0.20.0): in the air, after 1 s without a command frame the drone lands, whatever `fsAppShort` and `fsAppLong` say and whatever it was doing. These two parameters count outdoors only. A Bluetooth disconnection counts as 1 s, as before. With an ELRS radio in control the app link does not count: `fsRadio` decides, as before.
 - **F2 – Defaults for `model` = INDOOR.** `fsAppShort` = 1 (land), `fsAppLong` = 1 (land), `gfCeiling` = 2.0 m. `fsAppShort` = 0 is refused until the flow hold is proven in flight.
+  - The two failsafe parameters are not needed indoors any more (F1). The 2 m/s and `gfCeiling` limits follow `flightArea` (0.20.0). The default of `gfCeiling` is still 2.5 m.
 - **F3 – Bridge STM32WB5MMG ↔ H7** (USART3).
   - The bridge never creates or repeats RC or HEARTBEAT.
   - RC is not queued: a new frame replaces the old one, and a frame older than 100 ms is dropped.
@@ -92,7 +98,9 @@ A background Bluetooth mode is **not** the answer: it would keep a link that nob
 - **F5 – Crash and grab detection** (firmware 0.19.0, done; thresholds from simulation, to be tuned from logs). Motors off and disarm when one of these holds without a break: tilt above 70° for 0.4 s; the drone does not turn back although the control pushes, 15° or more from the wanted attitude, for 0.5 s; yaw rate above 15 rad/s for 0.5 s. Outdoors 1.5 s for each. Off during ACRO, LAUNCH and FLIP. A drone held level by hand is not detected: use KILL.
 - **F6 – Motors.** The ESC must stop when DShot frames stop. Measure the time on the bench; required: 0.5 s at most, the time-out of the stock AM32 firmware (it was 0.3 s; changed by the owner on 2026-12-25).
 - **F7 – LAND without height sensor.** Open-loop descent as today; limit it to 8 s indoors, then motors off.
+  - **Done** (0.20.0). In simulation, from 2.5 m, the drone is on the floor after 2.5 s with the right hover thrust and after 7.8 s with a true hover 12 % below the estimate. At 14 % and more below it climbs instead of descending: the motors stop at 3.5 m (14 %) or 5.5 m (15 %) without a ceiling. In a room it is then against the ceiling and falls from there: 2.5 m is 7 m/s.
 - **F8 – Control given back.** After a LAND caused by silence or by the app, only SET_MODE, TAKEOFF or KILL change the state. RC alone does not.
+  - **Done, indoors** (0.20.0). HOLD and RTH get `REJECTED / NONE`, the sticks do nothing. DISARM as before: refused in the air, accepted on the floor. The rule holds after the touchdown too: the sticks do not start the motors again.
 - **F9 – Heading.** Indoors the magnetometer is not fused in flight.
 - **F11 – Indoor rules** (`flightArea`, firmware 0.18.0, done). Indoors the drone refuses ACRO, hand launch and flip, and arms only when the ToF answers. Automatic setting: indoor when no GNSS board is found. The rules of the arming stay until the disarm.
 - **F10 – Record** for each flight: longest app gap, number of gaps above 0.25 s, bridge resets, reason of the last landing.

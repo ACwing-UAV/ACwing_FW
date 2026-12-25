@@ -11,6 +11,7 @@
 #include <string.h>
 
 #define SAVES 70u                                  /* 32 per sector: three erases */
+#define PAUSE_MS 10u                               /* 70 saves in a row would starve the report task, and the watchdog resets */
 
 static cfg_image_t s_out, s_in;
 
@@ -53,5 +54,8 @@ void flash_test_run(flash_test_t *t)
     memset(t, 0, sizeof *t);
     t->ecc_seen = ecc_seen();
     if (nvm_erase(0u) != 0 || nvm_erase(1u) != 0) t->failed++;
-    for (uint32_t i = 0; i < SAVES; ++i) save_timed(t, i);
+    for (uint32_t i = 0; i < SAVES; ++i) {
+        save_timed(t, i);
+        osDelay(PAUSE_MS);
+    }
 }

@@ -612,7 +612,7 @@ static void test_takeoff_tof(void)
 
     /* ceiling (gfCeiling 1 m indoor): takeoff to 1.5 m stops below 1 m, EVENT 23 arg 1 */
     fc_setup(PV2_S_IMU | PV2_S_BARO | PV2_S_TOF);
-    { uint8_t why; (void)params_set(31, 1.0f, &why); }
+    { uint8_t why; (void)params_set(31, 1.0f, &why); (void)params_set(34, 1.0f, &why); }   /* gfCeiling counts with the indoor rules only */
     now = 1000; heartbeat();
     pl.h = 0; pl.vz = 0;
     v.flow_q = 0xFF; v.h = 0; v.vz = 0; v.tof_ground = 0; v.tof_valid = 1; v.tof_h = 0;
@@ -629,6 +629,35 @@ static void test_takeoff_tof(void)
         fc_event_t e; while (fc_take_event(&e)) {}
     }
     CHECK(hmax < 1.05f, "below the ceiling (max %.2f)", hmax);
+    /* the ToF dies: no floor to measure from, gfMaxAlt is the only limit left */
+    v.tof_valid = 0; v.tof_ground = 0; v.tof_h = 1.2f;       /* a stale reading */
+    const int16_t up = 1000;
+    { uint8_t why; (void)params_set(30, 5.0f, &why); }
+    int32_t limit = -1;
+    for (int k = 0; k < 9000 / 4; ++k) {
+        now += 4; if (k % 10 == 0) { uint8_t b[9] = { 0 }; memcpy(b, &up, 2); cmd(PV2_OP_RC, 0, b, sizeof b); }
+        fc_setpoint_t sp; fc_setpoint(&sp);
+        plant_step(&pl, sp.thrust, sp.armed, 0.004f);
+        v.h = pl.h; v.vz = pl.vz; v.a_up = pl.a;
+        fc_service(now, 1, &v);
+        if (pl.h > hmax) hmax = pl.h;
+        fc_event_t e; while (fc_take_event(&e)) if (e.code == PV2_E_GEOFENCE_BREACH) limit = e.arg;
+    }
+    CHECK(hmax > 4.5f && hmax < 5.5f && limit == 0, "ToF lost: up to gfMaxAlt (%.2f m, EVENT 23 arg %d)", hmax, (int)limit);
+    /* the same drone outdoors: gfCeiling does not count, also with a ToF */
+    fc_setup(PV2_S_IMU | PV2_S_BARO | PV2_S_TOF);
+    { uint8_t why; (void)params_set(31, 1.0f, &why); }
+    heartbeat(); pl.h = 0; pl.vz = 0; v.h = v.vz = v.tof_h = 0; v.tof_valid = 1;
+    (void)post(PV2_OP_ARM, 8, arm, 2, &v);
+    (void)post(PV2_OP_TAKEOFF, 9, &alt, 2, &v);
+    for (int k = 0; k < 8000 / 4; ++k) {
+        now += 4; if (k % 25 == 0) heartbeat();
+        fc_setpoint_t sp; fc_setpoint(&sp);
+        plant_step(&pl, sp.thrust, sp.armed, 0.004f);
+        v.h = v.tof_h = pl.h; v.vz = pl.vz; v.a_up = pl.a;
+        fc_service(now, 1, &v);
+    }
+    CHECK(pl.h > 1.3f, "outdoors: the takeoff height, not gfCeiling (%.2f m)", pl.h);
     params_defaults();
 }
 
@@ -781,6 +810,27 @@ static void run_plant(plant_t *pl, fc_vert_t *v, uint32_t ms, int16_t thr)
         if (pl) { plant_step(pl, sp.thrust, sp.armed, 0.004f); v->h = pl->h; v->vz = pl->vz; v->a_up = pl->a; }
         fc_service(now, 1, v);
     }
+}
+
+/* maxHSpeed: 2 m/s at most with the indoor rules, whatever sensors are fitted */
+static void test_speed_cap(void)
+{
+    const uint8_t arm[2] = { 0xA5, 0x5A }, pos = PV2_MODE_POS_HOLD;
+    for (int area = 1; area <= 2; ++area) {
+        fc_setup(PV2_S_IMU | PV2_S_BARO | PV2_S_TOF | PV2_S_FLOW);
+        uint8_t why; (void)params_set(34, (float)area, &why); (void)params_set(7, 8.0f, &why);
+        now += 1000; heartbeat();
+        fc_vert_t v; memset(&v, 0, sizeof v);
+        v.valid = 1; v.cos_tilt = 1; v.v_cell = 4.0f; v.flow_q = 80; v.flow_usable = 1; v.tof_valid = 1; v.h = v.tof_h = 1.0f;
+        (void)post(PV2_OP_ARM, 1, arm, 2, &v);
+        g_fc_dbg_in_air = 1;
+        (void)post(PV2_OP_SET_MODE, 2, &pos, 1, &v);
+        for (int k = 0; k < 20; ++k) { now += 4; rc(0, 0, 1000, 0); fc_service(now, 1, &v); }
+        ctl_ref_t r; ctl_get_ref(&r);
+        CHECK(r.horiz == CTL_H_VELOCITY && fabsf(r.vel_sp[0] - (area == 1 ? 2.0f : 8.0f)) < 0.01f, "flightArea %d: full stick asks %.1f m/s", area, r.vel_sp[0]);
+        g_fc_dbg_in_air = 0;
+    }
+    fc_setup(0);
 }
 
 /* ------------------------------------------------------------ horizontal position hold: the two flags */
@@ -1181,6 +1231,45 @@ static void test_radio(void)
     (void)v;
 }
 
+/* indoors with the radio in control: the 1 s landing of the app link does not act, fsRadio does, as outdoors; a LAND
+ * ordered by the app is not replaced by the radio failsafe either */
+static void test_radio_indoor(void)
+{
+    const uint8_t arm[2] = { 0xA5, 0x5A }, angle = PV2_MODE_ANGLE;
+    fc_state_t s; fc_res_t r; uint8_t why;
+    for (int land = 0; land < 2; ++land) {
+        fc_setup(PV2_S_IMU | PV2_S_BARO | PV2_S_TOF);
+        (void)params_set(34, 1.0f, &why); (void)params_set(12, 0.0f, &why);       /* indoors, fsRadio = hover */
+        rc_input_init(); (void)rc_input_configure(RC_PROTO_CRSF, RC_MAP_AETR);
+        now += 1000;
+        fc_vert_t v; memset(&v, 0, sizeof v);
+        v.valid = 1; v.cos_tilt = 1; v.v_cell = 4.0f; v.flow_q = 0xFF; v.tof_valid = 1; v.h = v.tof_h = 1.0f;
+        radio_run(500, -1000, 0, 1000, 1, &v);
+        r = post(PV2_OP_ARM, 1, arm, 2, &v);
+        CHECK(r.result == PV2_ACK_OK, "indoors: ARM %d/%d", r.result, r.reason);
+        g_fc_dbg_in_air = 1;
+        radio_run(300, 0, 500, 1000, 1, &v);
+        radio_run(4000, 0, 0, 1000, 0, &v);                                       /* the app is silent, the radio flies */
+        fc_snapshot(&s);
+        CHECK(s.input == PV2_INPUT_ELRS && s.autom == PV2_AUTO_NONE && !(s.failsafe & PV2_FS_APP_LINK), "radio in control: 4 s without the app, nothing happens (auto %u)", s.autom);
+        if (land) {
+            r = post(PV2_OP_LAND, 2, NULL, 0, &v); CHECK(r.result == PV2_ACK_OK, "LAND of the app");
+            radio_run(300, 0, 500, 1000, 1, &v);
+            fc_snapshot(&s); CHECK(s.autom == PV2_AUTO_LAND, "the radio sticks do not end it (auto %u)", s.autom);
+        }
+        radio_run(1500, 0, 0, 0, 0, &v);
+        fc_snapshot(&s);
+        CHECK((s.failsafe & PV2_FS_RADIO) && s.autom == (land ? PV2_AUTO_LAND : PV2_AUTO_HOLD), "radio lost: %s (auto %u)", land ? "the LAND goes on" : "fsRadio = hover", s.autom);
+        radio_run(300, 0, 0, 1000, 1, &v);
+        r = post(PV2_OP_SET_MODE, 3, &angle, 1, &v); fc_snapshot(&s);
+        CHECK(r.result == PV2_ACK_OK && s.autom == PV2_AUTO_NONE, "SET_MODE ends it (auto %u)", s.autom);
+        g_fc_dbg_in_air = 0;
+    }
+    (void)params_set(12, 2.0f, &why);
+    rc_input_init();
+    fc_setup(0);
+}
+
 /* the radio switches: arm, disarm, kill, modes; no ACK, a refusal is EVENT 9 */
 static int count_event_arg(uint16_t code, int32_t *arg)
 {
@@ -1288,12 +1377,17 @@ static void test_launch_usb(void)
         s_pc = 0u;
         r = post(PV2_OP_LAUNCH, 2, mg, 2, &v); fc_snapshot(&s);
         CHECK(r.result == PV2_ACK_OK && s.armed && s.autom == PV2_AUTO_LAUNCH, "cable removed, checks %d: accepted (%u/%u)", checks, r.result, r.reason);
+        (void)drain_events(0);
         s_pc = 1u;
         r = post(PV2_OP_LAUNCH, 3, mg, 2, &v);
         CHECK(r.reason == PV2_R_ARMED, "already armed: ARMED, as ARM (%u)", r.reason);
-        r = post(PV2_OP_KILL, 4, "KILL", 4, &v); fc_snapshot(&s);
-        CHECK(r.result == PV2_ACK_OK && !s.armed, "KILL with a PC: executed");
+        lv_run(&v, 8, 1.0f, 0.0f); fc_snapshot(&s);
+        int n12 = 0; int32_t arg = -1;
+        for (fc_event_t e; fc_take_event(&e); ) if (e.code == PV2_E_LAUNCH_ABORTED) { n12++; arg = e.arg; }
+        CHECK(!s.armed && n12 == 1 && arg == LN_AB_USB, "cable in the hand, ready: disarmed, EVENT 12 USB (%d, %d)", n12, (int)arg);
         s_pc = 0u;
+        lv_run(&v, 1000, 1.0f, 0.0f); fc_snapshot(&s);
+        CHECK(!s.armed, "cable removed: still disarmed");
     }
     fc_setup(0);
 }
@@ -1303,6 +1397,9 @@ static void test_launch_core(void)
     const uint8_t mg[2] = { 0xA5, 0x5A };
     fc_state_t s; fc_setpoint_t sp; fc_res_t r;
     fc_setup(PV2_S_IMU | PV2_S_BARO);
+    const fc_config_t usb = { PV2_S_IMU | PV2_S_BARO, 4, 0, NULL, NULL, NULL, 0, pc_connected };
+    fc_init(&usb);
+    fc_set_ground_info(1, 0, 0);
     now = 1000;
     fc_vert_t v = { 1, 1.2f, 0, 0, 0, 0, 1.0f, 0xFF, 0, 0, { 0, 0 }, 0, 1.0f, { 0, 0, 0 }, 0, 0, 4.1f, { 0, 0, 0 } };
     lv_run(&v, 200, 1.0f, 0.0f);
@@ -1350,6 +1447,10 @@ static void test_launch_core(void)
     }
     CHECK(s.in_air && !sp.motors_off && sp.thrust > 0.5f && fabsf(sp.roll) < 1e-6f && fabsf(sp.pitch) < 1e-6f,
           "recover: in the air, thrust %.2f, level", sp.thrust);
+    s_pc = 1u;
+    lv_run(&v, 8, 1.0f, 0.0f); fc_snapshot(&s);
+    s_pc = 0u;
+    CHECK(s.armed && s.autom == PV2_AUTO_LAUNCH, "USB seen after the release: nothing is cut");
     /* stable: hold the height reached, mode from the sensors */
     v.vz = 0.0f; v.h = 1.9f;
     lv_run(&v, 300, 1.0f, 0.0f);
@@ -1914,8 +2015,10 @@ int main(void)
     test_dbg_no_alt();
     test_ctrl_loop();
     test_radio();
+    test_radio_indoor();
     test_radio_switches();
     test_pos_hold_flags();
+    test_speed_cap();
     test_launch_core();
     test_launch_usb();
     test_ctl_api();

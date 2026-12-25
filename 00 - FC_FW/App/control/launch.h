@@ -42,7 +42,8 @@
 enum { LN_IDLE = 0, LN_READY = 1, LN_RELEASED = 2, LN_RECOVER = 3, LN_DONE = 4, LN_ABORT = 5 };
 /** abort reasons (EVENT 12 arg) */
 enum { LN_AB_NONE = 0, LN_AB_TIMEOUT = 1, LN_AB_LINK = 2, LN_AB_NOT_RECOVERED = 3, LN_AB_ESTIMATE = 4,
-       LN_AB_WEAK_TOSS = 5 /**< the toss rose less than LN_APEX_MIN_M: motors kept off (no launchDrop) */ };
+       LN_AB_WEAK_TOSS = 5 /**< the toss rose less than LN_APEX_MIN_M: motors kept off (no launchDrop) */,
+       LN_AB_USB = 6       /**< a cable to a PC while READY (fc_core, firmware 0.20.1) */ };
 
 typedef struct {
     float   f_g;            /**< specific force magnitude, g                                  */

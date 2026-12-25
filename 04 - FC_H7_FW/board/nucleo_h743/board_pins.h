@@ -3,7 +3,7 @@
  * @brief Pins used on the NUCLEO-H753ZI and NUCLEO-H743ZI2, the same board (first start of the code, before the flight board exists).
  *
  * The Ethernet PHY of the NUCLEO drives PA1 and PA7, which are motor outputs on the FC: here every motor pin is an
- * input with a pull-down, never an output.
+ * input with a pull-down, never an output. IMU1 is on the pins of the flight board, for a breakout board.
  */
 #ifndef BOARD_PINS_H
 #define BOARD_PINS_H
@@ -25,6 +25,11 @@
     X(M8_MCU,       A, 3,  GPIO,                NO_AF, PULLDOWN) \
     X(BLE_TX,       D, 8,  USART3_TX,           7,     KEEP) \
     X(BLE_RX,       D, 9,  USART3_RX,           7,     KEEP) \
+    X(IMU1_MOSI,    D, 7,  SPI1_MOSI,           5,     KEEP) \
+    X(IMU1_SCK,     B, 3,  SPI1_SCK,            5,     KEEP) \
+    X(IMU1_MISO,    B, 4,  SPI1_MISO,           5,     KEEP) \
+    X(IMU1_CS,      B, 5,  GPIO,                NO_AF, HIGH) \
+    X(IMU1_INT1,    E, 0,  GPIO,                NO_AF, KEEP) \
     X(LED_STAT,     E, 1,  GPIO,                NO_AF, LOW)
 
 #endif /* BOARD_PINS_H */

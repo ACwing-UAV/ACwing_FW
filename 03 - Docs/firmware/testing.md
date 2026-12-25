@@ -18,11 +18,12 @@ the tests that run without a board, and what each one proves.
 | Attitude IEKF, cold start | same `make` (`iekf_test`) | 32 | the production estimator pipeline (`app_est_config()`) re-initialised 30°–179° off, static and moving, with and without the tangential innovation ([Cold start](../theory/iekf-embedded.md#cold-start-and-re-initialisation)) |
 | Vertical loop, two frames | same `make` (`vert_test`) | 267 | flight core, cascade law, mixer, hover estimate and altitude filter with noisy sensors, at a hover of 0.09 … 0.30 (Mech B1, **assumed** plant) and 0.51 (bench vehicle); ToF + baro, baro only, no height, the height dying in flight, in TAKEOFF and in LAND: after the app falls silent the drone descends and disarms. Expiry of the altitude validity, range of `hoverThr`. `./vert_test -v` prints every run |
 | Crash detection | same `make` (`crash_test`) | 1858 | flight core, cascade law and mixer on a 6-DOF plant with a floor, for the bench vehicle and Mech B1 (**assumed**), indoors and outdoors: gusts, off-centre battery, vibration, stick reversals with a low battery, hard landings, hits, ACRO and flip must not stop the motors, and use at most 70 % of each time; a drone held by hand, upside down, tipped over or without a propeller must be stopped. The attitude is the true one: errors of the estimator are not covered. `./crash_test -v` prints the margins |
+| Landing that is not given back | same `make` (`land_test`) | 491 | same simulation, indoor rules: 1 s of silence in every mode, action and setting of `fsAppShort` / `fsAppLong` is a LAND to the floor; who ends it and who does not, in the air and on the floor; LAND of the battery; the 8 s without a height on two frames; outdoors as before, and the long action after a second loss. `./land_test -v` prints the landings without a height |
 | Flow bridge | `make test` in `01 - FLOW_FW` | 22 | register map against the FC driver, I²C target protocol, PMW3901 sequences |
 | Frames vs app decoders | `frames.bin` and `power_frames.bin` from the FC host tests, decoded by the app (`src/protocol`) | every v2 frame | byte-for-byte layout of CAPS, FLIGHT, POWER, NAV, MOTORS, SYSTEM, EVENT, PARAM, CALIB (battery too), ACK, CHECKS |
 | Python tools | `pytest` in `02 - Tools/01 - Python` | 33 | parity of the Python filters and parsers with MATLAB; flight-log decoder on a log written by the firmware code (`log_test` → `flightlog_sample.bin`), download client against an emulated drone |
 | Portable sources on the Cortex-M7 | `python3 Tests/target/build_m7.py` in `00 - FC_FW` | – | `App/` without `bsp/` compiles for the STM32H743 (ADR 0016) |
-| STM32H743 start-up | `make check` in `04 - FC_H7_FW` | 27 | pin table against the hardware pin map and ST's pin data, flash map against the linker script and MCUboot's rules, both boards built with the shared `App/`, bindings still missing, watchdog rule ([page](h7.md)) |
+| STM32H743 | `make check` in `04 - FC_H7_FW` | about 111,000 | flight loop on a simulated IMU over SPI at 960 and 1920 Hz (attitude, unplugged sensor, bus errors, no INT1), flight core that cannot arm, no motor output in the image, pin table against the hardware pin map and ST's pin data, flash map against the linker script and MCUboot's rules, both boards built with the shared `App/`, bindings still missing, watchdog rule ([page](h7.md)) |
 | STM32H743 configuration in flash | same `make check` (`journal_test`) | 36 935 | journal and `cfg_store.c` on a simulated flash with the rules of the chip: power loss at every write and erase, twice in a row, ECC errors, bad words ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)) |
 | Firmware builds | CubeIDE / `arm-none-eabi-gcc` | – | the FC firmware (include paths and defines from `.cproject`) and the Flow firmware (`make`) |
 
@@ -134,7 +135,8 @@ answer of the crash detection.
 
 `flight_loop_ref.txt` has one line per half second: the number of calls of each kind, a hash of their order, times and
 integer arguments (compared exactly), and 52 values such as estimate, setpoint and PWM (small tolerance for the C
-library). It comes from the `app_main.c` of commit 135510f, the last one that contained the loop.
+library). It comes from the `app_main.c` of commit 135510f, the last one that contained the loop,
+with one correction made by the Makefile: the loop rate after a restart of the estimator, 0 and not 4.28e9 (firmware 0.20.0).
 
 When a change of the flight core, a filter or a parameter alters the flight on purpose, the test fails and the
 reference must be written again:

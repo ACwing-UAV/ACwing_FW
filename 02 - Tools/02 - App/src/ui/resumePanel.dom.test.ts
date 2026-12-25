@@ -10,7 +10,7 @@ import { appSettings } from "../settings/appSettings";
 import { SimTransport } from "../sim/simTransport";
 import type { SimModel } from "../sim/simDrone";
 
-type Peek = { t: number; rcT: number; armed: boolean; inAir: boolean; auto: number; mode: number; rc: { throttle: number; pitch: number; roll: number } };
+type Peek = { t: number; rcT: number; armed: boolean; inAir: boolean; auto: number; mode: number; landKept: boolean; rc: { throttle: number; pitch: number; roll: number } };
 let root: Root, host: HTMLElement, link: SimTransport;
 const sim = () => link.drone as unknown as Peek;
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -84,6 +84,7 @@ describe.each([["phone", 844, 390], ["tablet", 1180, 820]] as const)("%s, indoor
   });
 
   it("back after a short loss: it hovers and goes on hovering", async () => {
+    sim().landKept = false;                // firmware up to 0.19; from 0.20 it lands
     await outage(1200, 4000);
     expect(sim().auto).toBe(AutoAction.HOLD);
     expect(text()).toContain("The drone is hovering");

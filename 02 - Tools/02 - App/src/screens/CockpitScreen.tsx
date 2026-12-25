@@ -8,6 +8,8 @@ import { Icon, Mark } from "../ui/icons";
 import { HoldButton, SlideToConfirm, useCommand } from "../ui/kit";
 import { onGripLoss } from "../input/gripLoss";
 import { BatteryIcon, HeadingTape, HorizonBackdrop, Hud, MiniCompass, Stick } from "../ui/flightWidgets";
+import { CockpitArm } from "../preflight/ArmGate";
+import { LinkBadge, LinkFrame, useLinkAdvice } from "../ui/LinkBadge";
 import { fmt } from "../ui/format";
 import { geometry, stickSize as stickSizeOf, upright } from "../ui/cockpitGeometry";
 import { pausedOf, PausedActions, PausedBanner } from "../ui/ResumePanel";
@@ -179,14 +181,16 @@ export function CockpitScreen() {
   const tof = s.nav?.tofM ?? null;
   const ceiling = drone.param("gfCeiling");
 
+  const advice = useLinkAdvice(indoor && armed);
   const statusLine = () => {
+    if (advice) return advice.text;
     if (!caps) return t("telemetry.noData");
     const ekf = s.system ? (s.system.estFlags & 1 ? t("cockpit.ekfOk") : t("cockpit.ekfBad")) : t("cockpit.ekfOk");
     if (!gps) return `${t("cockpit.indoorStatus")} · ${ekf}`;
     const comp = s.system && s.system.estFlags & 8 ? t("cockpit.compassBad", { p: s.system.magInterfPct }) : t("cockpit.compassOk");
     return `${ekf} · ${comp} · ${t("cockpit.geofence", { d: Math.round(drone.param("gfMaxDist")) })}`;
   };
-  const statusDot = s.link === "lost" || (f && f.failsafe) ? "var(--crit)" : s.system && s.system.estFlags & 8 ? "var(--warn)" : "var(--ok)";
+  const statusDot = advice ? advice.color : s.link === "lost" || (f && f.failsafe) ? "var(--crit)" : s.system && s.system.estFlags & 8 ? "var(--warn)" : "var(--ok)";
 
   const stickSize = stickSizeOf(vp);
   const throttleTags = { top: t("cockpit.up"), bottom: t("cockpit.down") };
@@ -201,7 +205,7 @@ export function CockpitScreen() {
 
   const armControl = armed ? (
     <SlideToConfirm compact={compact} armed label={compact ? t("cockpit.armed") : t("cockpit.slideToDisarm")} aria={t("cockpit.slideToDisarmAria")} onConfirm={() => run(drone.disarm())} />
-  ) : (
+  ) : indoor && connected && caps ? <CockpitArm compact={compact} /> : (
     <SlideToConfirm compact={compact} label={t("connect.slideToArm")} aria={t("connect.slideToArmAria")} onConfirm={() => run(drone.arm())} disabled={!connected} />
   );
 
@@ -278,6 +282,7 @@ export function CockpitScreen() {
         {autoChip}
         {launchReady && <span className="banner warn" role="status">{t("cockpit.launchReady")}</span>}
         <span className="spacer" style={{ flex: 1 }} />
+        {indoor && caps && <LinkBadge />}
         {s.system && s.system.lq !== null && <div className="ck-stat full"><span className="k">{t("cockpit.linkElrs")}</span><span className="v">LQ {s.system.lq}% · {s.system.rssi} dBm</span></div>}
         {s.system && s.system.lq !== null && compact && <span className="num small">LQ {s.system.lq}%</span>}
         <div className="ck-stat full"><span className="k">{t("cockpit.linkBle")}</span><span className="v">{s.rssi !== null ? `${s.rssi} dBm` : "–"} · {(s.rxBytesPerS / 1000).toFixed(1)} kB/s</span></div>
@@ -340,6 +345,7 @@ export function CockpitScreen() {
         </div>
       )}
 
+      {indoor && armed && !radio && <LinkFrame />}
       <div className={`hud horizon${stale}`}><HorizonBackdrop rollRight={att.rollRight} pitchUp={att.pitchUp} width={hudW} /></div>
       {!compact && <div className="tape"><HeadingTape heading={heading} width={hudW} /></div>}
       <div className={`hud${stale}`}><Hud rollRight={att.rollRight} pitchUp={att.pitchUp} width={hudW} /></div>
