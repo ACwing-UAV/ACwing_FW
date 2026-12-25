@@ -171,6 +171,8 @@ clears reaches `fc_service()` at the next service.
     restart mid-air with a re-initialised estimator;
   - every 250 ms, I²C bus recovery (9 SCL clocks + STOP, peripheral re-init, `imu_i2c_recover`) and IMU re-init;
   - samples flowing again for 100 ms → EVENT 46 `IMU_RECOVERED` (arg = outage ms), estimator restarted (~2 s still);
+  - samples that come back by themselves, before a re-init has succeeded, do not count: the attitude across the gap is
+    unknown, so the re-init and the estimator restart always happen;
   - disarmed and still lost after 5 s → the IWDG is no longer fed and resets the MCU.
 
   Bench check: `g_dbg_imu_off = 1` in Live Expressions switches the IMU off by register.

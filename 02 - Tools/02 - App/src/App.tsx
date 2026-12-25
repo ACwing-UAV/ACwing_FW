@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { useRoute, useSettings } from "./ui/hooks";
 import { Toasts } from "./ui/kit";
+import { FlightWatch } from "./preflight/FlightWatch";
+import { PreflightScreen } from "./preflight/PreflightScreen";
 import { ConnectScreen } from "./screens/ConnectScreen";
 import { CockpitScreen } from "./screens/CockpitScreen";
 import { TelemetryScreen } from "./screens/TelemetryScreen";
@@ -42,6 +44,7 @@ export function App() {
   let screen;
   switch (page) {
     case "cockpit": screen = <CockpitScreen />; break;
+    case "preflight": screen = <PreflightScreen />; break;
     case "telemetry": screen = <TelemetryScreen />; break;
     case "settings": screen = <SettingsScreen section={arg} />; break;
     case "calib": screen = <CalibRoute key={arg} type={Number(arg)} />; break;
@@ -53,6 +56,7 @@ export function App() {
     <>
       {screen}
       <LinkWatcher />
+      <FlightWatch />
       <Toasts />
       <KillOverlay />
     </>

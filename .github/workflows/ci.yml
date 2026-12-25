@@ -8,8 +8,8 @@
 #             FLASH), and the rev A flight board (80 % of RAM); the portable App/ sources compiled for the
 #             Cortex-M7 of the next board (ADR 0016)
 #   firmware-h7  04 - FC_H7_FW (STM32H743): pin table against the hardware pin map, flash map, host tests (watchdog
-#             rule, configuration journal with power cuts), NUCLEO and flight board built with the shared App/,
-#             FLASH and RAM report
+#             rule, configuration journal with power cuts, flight loop on a simulated IMU, no arming), NUCLEO and flight
+#             board built with the shared App/, FLASH and RAM report
 #   app       ACwing Pilot: typecheck, unit tests (protocol, simulator, log decoder), production build
 #   python    acwing_tools: log decoder (the reference of the app's), telemetry, filters
 #   matlab    flight-log decoder and download client in GNU Octave (same tests as Python)

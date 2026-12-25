@@ -1,11 +1,12 @@
 /**
  * @file  main.c
- * @brief First firmware of the STM32H743: it starts, checks itself and reports. IT DOES NOT FLY: no sensor, no radio
- *        link, no motor output (the motor pins are held low, or are inputs on the NUCLEO).
+ * @brief First firmware of the STM32H743: it starts, checks itself, runs the flight loop on IMU1 and reports. IT DOES NOT
+ *        FLY: it cannot arm, no radio link, no motor output (the motor pins are held low, or are inputs on the NUCLEO).
  *
  * With FLASH_TEST=1 it also exercises the configuration flash (flash_test.h) and erases what is saved there.
  *
- * Tasks: sup (feeds the watchdog when the others are alive), led (1 Hz: all good; 5 Hz: read g_boot), report (figures of
+ * Tasks: imu (the flight loop, imu_task.h), sup (feeds the watchdog when the others are alive), led (1 Hz: all good; 5 Hz:
+ * read g_boot), report (figures of
  * tick, stacks and heap once per second, in g_boot and on the console of the NUCLEO).
  */
 #include "cfg_store.h"
@@ -13,6 +14,7 @@
 #include "console.h"
 #include "fault.h"
 #include "flash_test.h"
+#include "imu_task.h"
 #include "iwdg.h"
 #include "mem.h"
 #include "nvm.h"
@@ -35,14 +37,14 @@ typedef struct {
     uint32_t       uptime_s;
     uint32_t       tick;
     uint32_t       heap_free, heap_min;
-    uint32_t       stack_free[3];     /**< bytes never used: sup, led, report   */
+    uint32_t       stack_free[4];     /**< bytes never used: sup, led, report, imu */
 } boot_info_t;
 
 volatile boot_info_t g_boot;
 
 static watch_t s_watch;
-static int s_id_led, s_id_report;
-static osThreadId_t s_task[3];
+static int s_id_led, s_id_report, s_id_imu;
+static osThreadId_t s_task[4];
 
 static uint8_t healthy(void)
 {
@@ -71,6 +73,8 @@ static void led_task(void *arg)
     }
 }
 
+static void imu_alive(void) { watch_report(&s_watch, s_id_imu, osKernelGetTickCount()); }
+
 static void report_boot(void)
 {
     console_str("\r\n" BOARD_NAME " boot test, does not fly\r\n");
@@ -92,7 +96,7 @@ static void measure(void)
     g_boot.tick = osKernelGetTickCount();
     g_boot.heap_free = xPortGetFreeHeapSize();
     g_boot.heap_min = xPortGetMinimumEverFreeHeapSize();
-    for (unsigned i = 0; i < 3u; ++i) g_boot.stack_free[i] = osThreadGetStackSpace(s_task[i]);
+    for (unsigned i = 0; i < 4u; ++i) g_boot.stack_free[i] = osThreadGetStackSpace(s_task[i]);
 }
 
 static void report_line(void)
@@ -104,6 +108,7 @@ static void report_line(void)
     console_kv("stack_sup", g_boot.stack_free[0]);
     console_kv("stack_led", g_boot.stack_free[1]);
     console_kv("stack_report", g_boot.stack_free[2]);
+    console_kv("stack_imu", g_boot.stack_free[3]);
     console_str("\r\n");
 }
 
@@ -114,6 +119,7 @@ static void report_task(void *arg)
     for (;;) {
         measure();
         report_line();
+        imu_report();
         watch_report(&s_watch, s_id_report, osKernelGetTickCount());
         osDelay(1000u);
         g_boot.uptime_s++;
@@ -191,9 +197,11 @@ int main(void)
     watch_init(&s_watch);
     s_id_led = watch_add(&s_watch, 700u, 0u);
     s_id_report = watch_add(&s_watch, 1500u, 0u);
+    s_id_imu = watch_add(&s_watch, IMU_TASK_LIMIT, 0u);
     start_task(0u, sup_task, "sup", 512u, osPriorityHigh);
     start_task(1u, led_task, "led", 512u, osPriorityNormal);
     start_task(2u, report_task, "report", 1024u, osPriorityLow);
+    imu_task_start(&s_task[3], imu_alive);
 #if FLASH_TEST
     const osThreadAttr_t ft = { .name = "flash", .stack_size = 4096u, .priority = osPriorityBelowNormal };
     if (!osThreadNew(flash_test_task, NULL, &ft)) fault_stop(FAULT_HEAP);

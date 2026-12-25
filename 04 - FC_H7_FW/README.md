@@ -1,8 +1,8 @@
-# ACwing FC firmware for the STM32H743: start-up only
+# ACwing FC firmware for the STM32H743: flight loop on the IMU, no motors
 
-**This firmware has never run on hardware, and it does not fly.** It has no sensors, no radio link and no motor outputs:
-the motor pins are held low on the flight board, and are inputs with a pull-down on the NUCLEO. It proves that the build,
-the start-up, the clock, the memories, the RTOS and the fault path hold together, before the drivers are written.
+**This firmware has never run on hardware, and it does not fly.** It reads one IMU and runs the shared flight loop on it, up
+to the attitude. It cannot arm, and it has no radio link and no motor outputs: the motor pins are held low on the flight
+board, and are inputs with a pull-down on the NUCLEO.
 
 It has been run only in an emulator (Renode 1.17.1, NUCLEO-H753ZI model). The emulator does not model the caches, the supply or the
 real timing: see [what was seen](#what-was-seen-in-the-emulator).
@@ -16,21 +16,23 @@ make BOARD=nucleo_h743     # NUCLEO-H753ZI or NUCLEO-H743ZI2
 make BOARD=fc_b            # the flight board (default)
 make check                 # pin table, flash map, host tests, both boards
 make BOARD=nucleo_h743 FLASH_TEST=1    # with the test of the configuration flash: IT ERASES THE CONFIGURATION
+make IMU_ODR=1920 ...      # IMU samples at 1920 Hz, for a trial (see below)
 make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 ```
 
 | Folder | Content |
 |---|---|
-| `app/` | `main.c` (three tasks), self-test, who may feed the watchdog, flash map, configuration journal |
-| `bsp/` | pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
+| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), no arming (`no_arm`) |
+| `bsp/` | SPI and DMA of the IMU, its interrupt, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
 | `board/` | one pin table for each board; for the flight board also the copy of the hardware pin map |
 | `rtos/` | `FreeRTOSConfig.h` |
 | `vendor/` | files of ST and FreeRTOS, unchanged |
-| `Tests/` | pin check, flash map check, check of the missing bindings, host tests |
+| `Tests/` | pin check, flash map check, check of the missing bindings, host tests, simulated IMU, Renode script |
 
 The shared code is compiled from `../00 - FC_FW/App`, and the FreeRTOS kernel, CMSIS-RTOS2 and CMSIS-Core from
-`../00 - FC_FW`: there is no second copy. Two files of `App/` are left out because they include the HAL of the STM32WB55:
-`app_main.c` and `tlm_uart.c`. The final image contains only the parts of `App/` that the self-test and the configuration use. All the rest is
+`../00 - FC_FW`: there is no second copy. Three files of `App/` are left out: `app_main.c` and
+`tlm_uart.c` include the HAL of the STM32WB55, and `control_hooks.c` has empty control functions that the linker would take in
+place of the real ones. The final image contains only the parts of `App/` that the self-test, the configuration and the flight loop use. All the rest is
 compiled and linked together as one object, to find what is missing: `unbound.txt` lists the 2 functions that still need
 code for this chip.
 
@@ -63,6 +65,61 @@ H743ZI2. The build for the H743 runs on it unchanged; do not use the cryptograph
 | `cfg` | number of the last saved configuration; 0 on a new chip |
 | `last_fault` | 0. Otherwise `fault_reason_t` of `bsp/fault.h`, with the program counter in `pc` |
 
+On the flight board there is no console, because USART3 goes to the BLE bridge: read `g_boot` and `g_imu` with the debugger.
+
+## IMU on the NUCLEO
+
+An **LSM6DSV16X** breakout board with the SPI pins and INT1 brought out, for example ST's **STEVAL-MKI227KA** (a small
+24-pin adapter, sensor and capacitors fitted), a breadboard and 8 jumper wires, 10 cm or shorter. The pins are the ones of
+the flight board. **Disconnect the USB cable before wiring.**
+
+| Sensor signal | NUCLEO label | STM32 pin | Connector |
+|---|---|---|---|
+| VDD and VDDIO | 3V3 | – | CN8 |
+| GND | GND | – | CN8 |
+| SCL / SPC (clock) | D23 | PB3 | CN7 |
+| SDA / SDI (data to the sensor) | D51 | PD7 | CN9 |
+| SDO / SA0 (data from the sensor) | D25 | PB4 | CN7 |
+| CS | D22 (also D11) | PB5 | CN7 |
+| INT1 | D34 | PE0 | CN10 |
+
+- The labels come from the pin table of ST's Arduino core for this board; the connector numbers are from memory. Check
+  both against the user manual UM2407 and the print on the board before the first power-on.
+- Use 3.3 V, never 5 V. Leave INT2 and the auxiliary pins of the sensor open, unless its data sheet says otherwise.
+- PB3 is also the trace output (SWO) of the ST-LINK: do not enable SWO in the debugger.
+- The X-NUCLEO-IKS4A1 cannot be used here: its IMU is on I2C.
+
+Every second the console gives one line:
+
+| Field | Good value |
+|---|---|
+| `imu` | `ok`. `keep still`: the board must not move for 2 s. `NOT FOUND`: `id` 0xff = nothing connected, 0x70 = right sensor, other = wrong sensor. `LOST`: it stopped, restart in progress |
+| `gyro` | samples in the last second: about 960, the sensor is allowed several % |
+| `irq` | about half of `gyro`. 0 = INT1 not wired: the loop still works, but slower to react |
+| `odr`, `jitter_us` | sample rate measured; variation of the interrupt period |
+| `loop_hz` | about 240. `nan` for one second after a restart of the IMU |
+| `cpu_loop`, `cpu` | % for the estimator and the control; % for everything |
+| `max_us` | longest time of the estimator and the control for one interrupt |
+| `bus_err`, `ovr`, `lost`, `back` | 0. Failed reads, FIFO too full, stops of the IMU, returns |
+| `roll`, `pitch`, `yaw` | degrees. Yaw starts at 0 and drifts: there is no compass yet |
+
+To test the recovery: pull the CS wire and put it back within 5 s. After 5 s without the IMU the watchdog resets the board
+once; then it stays on and says `NOT FOUND` until the sensor is there.
+
+**Without a compass** the estimator takes the direction in which the board points as north (`no_mag` in `est_config_t`, 0 on
+every other board). It is for the bench only.
+
+**1920 Hz.** `IMU_ODR=1920` reads twice the samples; the loops stay at 960 and 240 Hz, so no filter gain changes. Before
+using it for flight, the low-pass filters inside the sensor must be chosen again, because their cut-off depends on the
+sample rate. A rate loop at 1920 Hz is another step: its gains and filters assume 960 Hz.
+
+## No arming
+
+`MOTORS_ENABLE` must be 0 or the build stops. The flight core is told that the battery has failed and that a calibration is in
+progress: each one alone refuses every arming. After every turn of the loop the firmware checks that it is disarmed and that the
+motor pins are still in the safe state; if not, it stops and resets. `make check` fails if a motor output, or the function that
+gives commands to the flight core, is in the image.
+
 ### Test of the configuration flash
 
 Build with `FLASH_TEST=1` (folder `build/nucleo_h743_flashtest`) and flash it. It erases the saved configuration, saves
@@ -78,8 +135,6 @@ Build with `FLASH_TEST=1` (folder `build/nucleo_h743_flashtest`) and flash it. I
 Then remove the power many times, at different moments of the test. At each start `cfg` must not be 0, except when the power
 was removed before the first save: the test erases everything when it starts.
 
-On the flight board there is no console, because USART3 goes to the BLE bridge: read `g_boot` with the debugger.
-
 ## What was seen in the emulator
 
 | Test | Result |
@@ -89,15 +144,20 @@ On the flight board there is no console, because USART3 goes to the BLE bridge: 
 | execution from the DMA memory | MemManage fault |
 | a task stops reporting | watchdog reset |
 | start with a record left by a fault | shown on the console |
+| IMU: start, 960 Hz, attitude | sample rate and tilt of the simulated sensor found, SPI, DMA and interrupt in use |
+| IMU unplugged 2 s, and supply lost for a moment | `LOST`, started again, right attitude |
+| IMU unplugged for good | one watchdog reset after 5 s, then `NOT FOUND`, no other reset |
 | 70 saves of the configuration, three sector erases | all read back, the other tasks run |
 | reset in the middle of the saves | last configuration read; with one word of it damaged, the one before |
 | flight board image | the eight motor pins are outputs at 0 |
 
-**Not tested anywhere:** the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
+The simulated sensor is `Tests/renode/`. The emulator does the SPI transfers in no time and does not model the wires, the SPI
+mode, the chip select, the DMA memory rules or errors: the CPU load and `max_us` seen there mean nothing.
+
+**Not tested anywhere:** the IMU driver with a real sensor, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
 reset, the start on the internal clock.
 
 ## Next
 
 1. The Qwiic ports.
-2. The board functions and rates for the portable flight loop (`App/app/flight_loop.h`).
-3. Drivers: IMU over SPI, link to the BLE bridge (with its reset at every start, not done yet), DShot, barometer and compass, microSD, USB, bootloader.
+2. Drivers: second IMU, link to the BLE bridge (with its reset at every start, not done yet), DShot, barometer and compass, microSD, USB, bootloader.
