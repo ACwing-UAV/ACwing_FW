@@ -244,7 +244,7 @@ export class SimDrone {
     const rej = (why: number): [number, number] => [AckResult.REJECTED, why];
     // battery EMERGENCY (firmware 0.5.0): the landing cannot be changed, only KILL
     if (this.battLock && (op === OP.SET_MODE || op === OP.HOLD || op === OP.RTH || op === OP.TAKEOFF)) return rej(Reason.BATTERY_LOW);
-    if (this.landKept && this.auto === AutoAction.LAND && (op === OP.HOLD || op === OP.RTH)) return rej(Reason.NONE);
+    if (this.landLocked && this.auto === AutoAction.LAND && (op === OP.HOLD || op === OP.RTH)) return rej(Reason.NONE);
     switch (op) {
       case OP.ARM: {
         if (r.u8_() !== ARM_MAGIC[0] || r.u8_() !== ARM_MAGIC[1]) return [AckResult.INVALID, Reason.NONE];
@@ -312,6 +312,7 @@ export class SimDrone {
         if (!this.armed) return rej(Reason.NOT_ARMED);
         if (this.inAir) return rej(Reason.NOT_LANDED);
         this.auto = AutoAction.TAKEOFF;
+        this.landLocked = false;
         this.takeoffTarget = clamp(alt, 0.5, 3);
         this.inAir = true;
         this.event(EventLevel.INFO, EventCode.TAKEOFF_STARTED, "Takeoff");
@@ -320,6 +321,7 @@ export class SimDrone {
       case OP.LAND:
         if (!this.armed || !this.inAir) return rej(Reason.NOT_ARMED);
         this.auto = AutoAction.LAND;
+        if (this.keepsLand()) this.landLocked = true;
         return ok;
       case OP.RTH:
         if (!(this.sensors & SENSOR.GNSS)) return rej(Reason.NO_GPS);
@@ -346,6 +348,7 @@ export class SimDrone {
         if (m === FlightMode.ACRO && this.p("beginner")) return rej(Reason.NONE);
         if (m === FlightMode.ACRO && this.indoor()) return rej(Reason.INDOOR);
         this.mode = m;
+        this.landLocked = false;
         // it ends an automatic action, also one kept by a failsafe (fc_core.c)
         if (this.auto !== AutoAction.NONE && this.auto !== AutoAction.TAKEOFF) { this.auto = AutoAction.NONE; this.fsLong = false; }
         this.event(EventLevel.INFO, EventCode.MODE_CHANGED, `Mode ${m}`, m);
@@ -456,9 +459,12 @@ export class SimDrone {
   private flipT = 0; // s since FLIP
   private flipAxis = 0;
   private fsLong = false;
-  /** Development and tests, firmware requirement F8: a LAND is ended only by SET_MODE, TAKEOFF or KILL.
-   *  The firmware of today also replaces it with the HOLD of the short failsafe (fsAppShort = 0) after 1 s of silence. */
-  landKept = false;
+  /** Firmware 0.20.0 (control/land_lock.c, F1 and F8), indoors: 1 s of silence is a LAND whatever fsAppShort and fsAppLong
+   *  say, and that LAND or one of the app ends only with SET_MODE, TAKEOFF or KILL. null: indoors as the firmware;
+   *  true / false: tests, with or without the rule (false = firmware up to 0.19). */
+  landKept: boolean | null = null;
+  private landLocked = false;
+  private keepsLand() { return this.landKept ?? this.indoor(); }
   private collectiveThr = 0; // ACRO / ANGLE: collective 0..1 from the throttle stick
   private gfCeilEv = false;  // EVENT 23 sent for the current ceiling breach
   private holdThr = 0;       // throttle stick when HOLD began (cancel reference)
@@ -532,6 +538,7 @@ export class SimDrone {
     this.auto = AutoAction.NONE;
     this.failsafe = 0;
     this.battLock = false;
+    this.landLocked = false;
     this.event(EventLevel.INFO, EventCode.DISARMED, "Disarmed", cause);
   }
 
@@ -789,15 +796,17 @@ export class SimDrone {
     const silent = this.t - this.lastAppMsg;
     // a battery failsafe that is landing the drone is not replaced by the app-link failsafe (firmware 0.5.0)
     const battOwns = !!(this.failsafe & FS.BATTERY) && (this.auto === AutoAction.LAND || this.auto === AutoAction.RTH);
+    const keep = this.keepsLand();
+    if (this.armed && this.inAir && !this.elrsActive && keep && silent > 1) { this.auto = AutoAction.LAND; this.landLocked = true; }
     if (this.armed && this.inAir && !this.elrsActive && !battOwns) {
       if (silent > 3 && !this.fsLong) {
         const a = this.p("fsAppLong");
-        this.auto = a === 2 && this.sensors & SENSOR.GNSS ? AutoAction.RTH : a === 0 ? AutoAction.HOLD : AutoAction.LAND;
+        if (!keep) this.auto = a === 2 && this.sensors & SENSOR.GNSS ? AutoAction.RTH : a === 0 ? AutoAction.HOLD : AutoAction.LAND;
         this.failsafe |= FS.APP_LINK;
         this.fsLong = true;
         this.event(EventLevel.ERROR, EventCode.FAILSAFE_APP_LINK, "App link lost");
       } else if (silent > 1 && !(this.failsafe & FS.APP_LINK)) {
-        if (!(this.landKept && this.auto === AutoAction.LAND)) this.auto = this.p("fsAppShort") === 1 ? AutoAction.LAND : AutoAction.HOLD;
+        if (!keep) this.auto = this.p("fsAppShort") === 1 ? AutoAction.LAND : AutoAction.HOLD;
         this.failsafe |= FS.APP_LINK;
       } else if (silent < 0.5 && this.failsafe & FS.APP_LINK) {
         this.failsafe &= ~FS.APP_LINK;

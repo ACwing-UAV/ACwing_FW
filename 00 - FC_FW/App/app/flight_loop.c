@@ -238,7 +238,8 @@ static void statistics(uint32_t now)
 {
     if ((now - s.stat_ms) < 1000u) return;
     const uint32_t dtw = now - s.stat_ms;
-    s.loop_hz = (float)(s_est.win_count - s.stat_win) * 1000.0f / (float)dtw;
+    const uint32_t from = (s_est.win_count < s.stat_win) ? 0u : s.stat_win;      /* the estimator restarted: it counts from 0 */
+    s.loop_hz = (float)(s_est.win_count - from) * 1000.0f / (float)dtw;
     s.cpu_pct = (float)s.cpu_cyc * 100.0f / ((float)s_cfg.cycles_hz * (float)dtw * 1e-3f);
     s.stat_win = s_est.win_count; s.stat_ms = now; s.cpu_cyc = 0u;
 }

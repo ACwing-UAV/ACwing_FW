@@ -16,6 +16,7 @@
 #include "launch.h"
 #include "flip.h"
 #include "indoor_rules.h"
+#include "land_lock.h"
 #include "crash_detect.h"
 #include <string.h>
 #include <math.h>
@@ -40,6 +41,7 @@ static volatile uint8_t s_checks_ready, s_batt_fail, s_calibrating;
 static uint8_t  s_area_indoor;     /* indoor rules, as they were at the arming */
 static uint8_t  s_armed, s_mode = PV2_MODE_ANGLE, s_auto, s_failsafe, s_in_air;
 static uint8_t  s_fs_long, s_fs_short_hold;
+static ll_t     s_ll;              /* indoors: a landing that is not given back (land_lock.c) */
 static uint8_t  s_took_off;
 static uint32_t s_arm_ms, s_landed_ms, s_flight_ms, s_last_ms;
 static uint8_t  s_have_last;
@@ -116,6 +118,7 @@ void fc_init(const fc_config_t *cfg)
     s_armed = s_auto = s_failsafe = s_in_air = 0u;
     s_mode = PV2_MODE_ANGLE;
     s_fs_long = s_fs_short_hold = s_took_off = 0u;
+    ll_release(&s_ll); s_area_indoor = 0u;
     s_flight_ms = 0u; s_have_last = 0u;
     memset(&s_app, 0, sizeof s_app); memset(&s_rc, 0, sizeof s_rc);
     s_radio_ctrl = 0u; s_radio_sil = UINT32_MAX; s_rfs_hold = 0u;
@@ -211,17 +214,18 @@ static uint8_t pos_source(void)   { return (uint8_t)(gnss() || has(PV2_S_FLOW));
 static uint8_t home_set(void)     { return 0u; }   /* no GNSS on this hardware yet */
 static uint8_t alt_sensor(void)   { return has(PV2_S_BARO | PV2_S_TOF); }
 static uint8_t alt_ok(void)       { return (uint8_t)(alt_sensor() && s_have_v && s_v.valid); }
-static uint8_t indoor(void)       { return (uint8_t)(has(PV2_S_TOF) && !gnss()); }
+static uint8_t area_indoor(void);
 static float   clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 /* age of a timestamp from another task: it may be a few ms newer than `now` */
 static uint32_t age_ms(uint32_t now, uint32_t t) { const int32_t d = (int32_t)(now - t); return d > 0 ? (uint32_t)d : 0u; }
 
-/* top of the allowed space, in the h frame; *kind = EVENT 23 arg (0 alt, 1 ceiling) */
+/* top of the allowed space, in the h frame; *kind = EVENT 23 arg (0 alt, 1 ceiling). Indoors gfCeiling above the floor
+ * that the ToF sees; without a ToF reading only gfMaxAlt is left */
 static float ceiling_h_kind(int32_t *kind)
 {
     float c = s_h_ref + PARAM(P_GF_MAX_ALT);
     int32_t k = 0;
-    if (indoor() && s_v.tof_valid) {
+    if (area_indoor() && s_v.tof_valid) {
         const float floor_h = s_v.h - s_v.tof_h;
         const float ci = floor_h + PARAM(P_GF_CEILING);
         if (ci < c) { c = ci; k = 1; }
@@ -271,6 +275,7 @@ static void disarm(uint8_t cause)
     s_auto = PV2_AUTO_NONE;
     s_failsafe = 0u;
     s_fs_long = s_fs_short_hold = 0u;
+    ll_release(&s_ll);
     s_in_air = 0u;                 /* motors off: not flying any more */
     s_dbg_forced = 0u;
     s_geofence = 0u;
@@ -332,6 +337,7 @@ static void arm_now(uint32_t now)
     s_area_indoor = area_indoor();               /* before s_armed: from here until the disarm */
     s_armed = 1u;
     s_auto = PV2_AUTO_NONE; s_failsafe = 0u; s_fs_long = 0u;
+    ll_release(&s_ll);
     s_took_off = 0u; s_arm_ms = now; s_flight_ms = 0u;
     s_landed = 0u; s_geofence_ev = 0u;
     s_land_idle = 0u; s_air_thr = 0u; s_air_thr_ms = 0u; s_land_ol = 0u;
@@ -398,6 +404,9 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
     /* battery emergency: landing, no override except KILL (§6) */
     if (s_batt_lock && (c->op == PV2_OP_SET_MODE || c->op == PV2_OP_HOLD || c->op == PV2_OP_RTH ||
                         c->op == PV2_OP_TAKEOFF)) { REJ(PV2_R_BATTERY_LOW); return; }
+
+    /* indoors: a landing of the silence or of the app is not given back (land_lock.h) */
+    if ((c->op == PV2_OP_HOLD || c->op == PV2_OP_RTH) && ll_keeps(&s_ll, s_auto == PV2_AUTO_LAND)) { REJ(PV2_R_NONE); return; }
 
     /* a cable to a PC: no arming, no take-off, no spinning motors (ADR 0009) */
     if ((c->op == PV2_OP_ARM || c->op == PV2_OP_TAKEOFF || c->op == PV2_OP_MOTOR_TEST) &&
@@ -474,6 +483,7 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
         s_to_t0 = now; s_to_lifted = 0u;
         lift_off();                  /* the law enters its vertical loop from the hover thrust */                  /* motors spool up: not landed any more (as the app simulator) */
         s_auto = PV2_AUTO_TAKEOFF;
+        ll_release(&s_ll);
         OK();
         event(PV2_EV_INFO, PV2_E_TAKEOFF_STARTED, (int32_t)(alt * 100.0f + 0.5f));
         return;
@@ -482,6 +492,7 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
         if (!s_armed || !s_in_air) { REJ(PV2_R_NOT_ARMED); return; }
         s_auto = PV2_AUTO_LAND;
         s_touch_ms = 0u;
+        ll_ordered(&s_ll, s_area_indoor);
         OK();
         return;
     case PV2_OP_RTH:
@@ -517,6 +528,7 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
         { const uint8_t room = indr_mode_refusal(area_indoor(), m); if (room) { REJ(room); return; } }
         if (m != s_mode && (m == PV2_MODE_ALT_HOLD || m == PV2_MODE_POS_HOLD)) s_h_sp = s_v.h;
         s_mode = m;
+        ll_release(&s_ll);
         /* a mode change cancels an automatic action (also a kept failsafe action) */
         if (s_auto != PV2_AUTO_NONE && s_auto != PV2_AUTO_TAKEOFF) { s_auto = PV2_AUTO_NONE; s_fs_long = 0u; }
         OK();
@@ -646,6 +658,8 @@ static void app_link_failsafe(uint32_t now)
         if (sil > FC_GROUND_DISARM_MS) disarm(PV2_DISARM_APP_LINK);
         return;
     }
+    /* indoors: LAND after 1 s, whatever fsAppShort, fsAppLong and the battery say; it stays when the link is back */
+    if (ll_silent(&s_ll, s_area_indoor, sil) && s_auto != PV2_AUTO_LAND) { s_auto = PV2_AUTO_LAND; s_touch_ms = 0u; }
     /* ELRS in control: the app link does not matter (no receiver on this hardware) */
     if (batt_owns_auto()) {
         /* landing for the battery: the link loss is only flagged */
@@ -654,14 +668,15 @@ static void app_link_failsafe(uint32_t now)
         return;
     }
     if (sil > FC_FS_LONG_MS && !s_fs_long) {
-        s_auto = fs_action(P_FS_APP_LONG);
+        if (!s_area_indoor) s_auto = fs_action(P_FS_APP_LONG);
         s_failsafe |= PV2_FS_APP_LINK;
         s_fs_long = 1u;
         s_fs_short_hold = 0u;
         event(PV2_EV_ERROR, PV2_E_FAILSAFE_APP_LINK, s_auto);
     } else if (sil > FC_FS_SHORT_MS && !(s_failsafe & PV2_FS_APP_LINK)) {
-        s_auto = (PARAM(P_FS_APP_SHORT) > 0.5f) ? PV2_AUTO_LAND : PV2_AUTO_HOLD;
+        if (!s_area_indoor) s_auto = (PARAM(P_FS_APP_SHORT) > 0.5f) ? PV2_AUTO_LAND : PV2_AUTO_HOLD;
         s_failsafe |= PV2_FS_APP_LINK;
+        s_fs_long = 0u;                      /* a new loss of the link: its long action still has to come */
         s_fs_short_hold = (uint8_t)(s_auto == PV2_AUTO_HOLD);
     } else if (sil < FC_LINK_BACK_MS && (s_failsafe & PV2_FS_APP_LINK)) {
         s_failsafe &= (uint8_t)~PV2_FS_APP_LINK;
@@ -678,7 +693,7 @@ static void radio_failsafe(void)
     switch (rfs_step(s_radio_ctrl, s_radio_sil, s_armed, s_in_air)) {
     case RFS_TRIGGER:
         s_failsafe |= PV2_FS_RADIO;
-        if (!batt_owns_auto()) s_auto = fs_action(P_FS_RADIO);    /* RTH without GNSS + home -> land */
+        if (!batt_owns_auto() && !ll_keeps(&s_ll, s_auto == PV2_AUTO_LAND)) s_auto = fs_action(P_FS_RADIO);    /* RTH without GNSS + home -> land */
         s_rfs_hold = (uint8_t)(s_auto == PV2_AUTO_HOLD);
         event(PV2_EV_ERROR, PV2_E_FAILSAFE_RADIO, s_auto);
         break;
@@ -779,7 +794,7 @@ static void air_ground_no_alt(uint32_t now, uint32_t dt)
         } else s_air_thr_ms = 0u;
         return;
     }
-    if (s_land_ol && (now - s_land_ol_t0) > FC_LAND_OL_MS) { touch_down(now); disarm(PV2_DISARM_LANDED); return; }
+    if (s_land_ol && (now - s_land_ol_t0) > ll_blind_ms(s_area_indoor, FC_LAND_OL_MS)) { touch_down(now); disarm(PV2_DISARM_LANDED); return; }
     const uint8_t low = (uint8_t)(!s_rc_stale && s_stick[0] < FC_THR_LOW && s_auto == PV2_AUTO_NONE);
     if (low) s_touch_ms += dt; else s_touch_ms = 0u;
     if (s_touch_ms > (hold_mode() ? FC_LAND_OL_MS : FC_TOUCH_MS_NO_TOF)) touch_down(now);
@@ -808,7 +823,10 @@ static void air_ground(uint32_t now, uint32_t dt)
     const float dh = s_v.h - s_h_ground;
     if (!s_in_air) {
         /* manual flight (or lifted by hand on the bench) */
-        if (dh > FC_LIFTOFF_DH + 0.05f && !s_v.tof_ground) lift_off();
+        if (dh > FC_LIFTOFF_DH + 0.05f && !s_v.tof_ground) {
+            lift_off();
+            if (ll_keeps(&s_ll, 1u)) s_auto = PV2_AUTO_LAND;      /* off the floor after a locked landing: it goes on */
+        }
         return;
     }
 
@@ -981,7 +999,7 @@ static void setpoints(uint32_t now, uint32_t dt_ms)
     }
 
     /* the pilot put the stick at the bottom after a touchdown: manual take-off allowed again */
-    if (s_land_idle && !s_rc_stale && s_stick[0] < FC_THR_LOW) s_land_idle = 0u;
+    if (s_land_idle && !ll_keeps(&s_ll, 1u) && !s_rc_stale && s_stick[0] < FC_THR_LOW) s_land_idle = 0u;
 
     const uint8_t vert = (uint8_t)(s_in_air && alt_ok() &&
                                    (s_auto != PV2_AUTO_NONE || hold_mode()));
@@ -1188,7 +1206,7 @@ static void horizontal_ref(void)
     if (!s_ref_sp.pos_hold) { r->horiz = CTL_H_NONE; return; }
     const float beg = (PARAM(P_BEGINNER) > 0.5f) ? 0.5f : 1.0f;
     float vmax = PARAM(P_MAX_HSPEED) * beg;
-    if (indoor() && vmax > FC_INDOOR_HSPEED) vmax = FC_INDOOR_HSPEED;
+    if (s_area_indoor && vmax > FC_INDOOR_HSPEED) vmax = FC_INDOOR_HSPEED;
     /* the pilot moves the drone only in POS_HOLD; an automatic action holds the point */
     const uint8_t pilot = (uint8_t)(s_auto == PV2_AUTO_NONE && !s_rc_stale);
     r->horiz = CTL_H_VELOCITY;
