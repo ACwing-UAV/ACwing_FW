@@ -95,6 +95,7 @@ A background Bluetooth mode is **not** the answer: it would keep a link that nob
   - RC is not queued: a new frame replaces the old one, and a frame older than 100 ms is dropped.
   - KILL goes to the H7 ahead of everything else.
   - A CRC and a counter on every serial frame.
+  - **Bridge written** (`05 - BRIDGE_FW`), not run on hardware. The serial port of the H7 is still to do.
 - **F4 – Bridge supervision.** The bridge sends its own heartbeat at 10 Hz, which does **not** count for F1. Missing for 0.5 s: the H7 resets it with `WB_NRST`, at most once every 3 s, while the landing goes on. Arming needs a healthy bridge.
 - **F5 – Crash and grab detection** (firmware 0.19.0, done; thresholds from simulation, to be tuned from logs). Motors off and disarm when one of these holds without a break: tilt above 70° for 0.4 s; the drone does not turn back although the control pushes, 15° or more from the wanted attitude, for 0.5 s; yaw rate above 15 rad/s for 0.5 s. Outdoors 1.5 s for each. Off during ACRO, LAUNCH and FLIP. A drone held level by hand is not detected: use KILL.
 - **F6 – Motors.** The ESC must stop when DShot frames stop. Measure the time on the bench; required: 0.5 s at most, the time-out of the stock AM32 firmware (it was 0.3 s; changed by the owner on 2026-12-25).

@@ -1,6 +1,7 @@
 # 0016. STM32H743 for the flight, STM32WB5MMG as BLE bridge: repository structure and serial link
 
-- **Status:** Proposed. The portable code of the link (§3, §4) is implemented and host-tested. The time of the app
+- **Status:** Proposed. The portable code of the link (§3, §4) is implemented and host-tested, and the bridge
+  firmware is written; neither has run on hardware. The time of the app
   in the RC frame (§5) is a separate proposal, **not accepted** and not implemented
 - **Date:** 2026-12-24
 
@@ -35,8 +36,8 @@ Cortex-M7, all its portable sources pass. Six files still include the HAL or the
 | Folder | Content |
 |---|---|
 | `00 - FC_FW/` | unchanged: the CubeIDE project of the WB55 bench, and `App/`, the only copy of the shared code |
-| `04 - FC_H7_FW/` (to come) | flight MCU: `bsp/`, one folder per board (NUCLEO-H743, flight board), start-up, linker script, Makefile. It compiles `../00 - FC_FW/App` without its `bsp/` |
-| `05 - BRIDGE_FW/` (to come) | bridge: the ST BLE stack and the GATT service of `00 - FC_FW`, built for the WB5MMG |
+| `04 - FC_H7_FW/` | flight MCU: `bsp/`, one folder per board (NUCLEO-H743, flight board), start-up, linker script, Makefile. It compiles `../00 - FC_FW/App` without its `bsp/` |
+| `05 - BRIDGE_FW/` | bridge: the ST BLE stack and the GATT service of `00 - FC_FW`, built for the WB5MMG |
 
 The files used by both MCUs are in `App/telemetry/bridge_*`. Files for the H7 only do **not** go in `App/`: the
 CubeIDE project of the WB55 compiles everything it finds there.
