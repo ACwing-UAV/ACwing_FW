@@ -22,6 +22,7 @@
 #define HT_KEEP_MS     20000u   /**< a flight this long seeds the next one     */
 #define HT_MIN_UPDATES 50u      /**< before the estimate is trusted            */
 #define HT_SEED_DEFAULT 0.51f   /**< parameter out of range: T400 indoor       */
+#define HT_MIN_TC_K    0.04f    /**< collective below this x hover: no thrust to measure */
 #define HT_MAX_VZ      0.5f     /**< m/s: faster, drag biases the model (climb test) */
 #define HT_MIN_COS     0.866f   /**< tilt < 30 deg                              */
 

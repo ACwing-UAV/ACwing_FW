@@ -108,7 +108,7 @@ $$
   
   The ground effect below ≈ 2 propeller diameters (11 cm) biases $t_h$ low. Skip the update when the ToF height
   is under 0.15 m.
-- **Clamp** $\hat t_h$ to 0.25 … 0.85. If it leaves 0.35 … 0.75, send a WARN event: wrong tray parameter, lost
+- **Clamp** $\hat t_h$ to 0.25 … 0.85 (0.08 … 0.85 since the [amendment of 0.17.0](#amendments-firmware-0170-thrust-relative-to-the-hover)). If it leaves 0.35 … 0.75, send a WARN event: wrong tray parameter, lost
   propeller, or a damaged motor.
 
 The cost is about 30 floating-point operations per update.
@@ -196,4 +196,32 @@ Other choices of the implementation:
 - §5 (logging) is not implemented yet.
 - The seed matters during the take-off: the estimate does not update while climbing faster than 0.5 m/s. A seed 21 %
   too high made the 0.6 m/s take-off climb at 0.83 m/s in the host test. The app must set `hoverThr` from the tray.
+
+## Amendments (firmware 0.17.0): thrust relative to the hover
+
+The numbers of this record were chosen for 1S frames that hover at 0.5–0.7. The next frame (Mech B1, 4S, 3 inch
+brushless) hovers at about 0.2 (calculated, not measured). There the absolute limits are wrong: the estimate stops at
+its clamp of 0.25, so an open-loop LAND at 0.85 × 0.25 climbs, and with only the clamp corrected the touchdown test
+without a ToF (0.15 under the hover) is never met, so the motors never stop. Every vertical thrust constant is
+now a fraction of the live $\hat t_h$; a thrust of $k\,\hat t_h$ is the same acceleration $(k-1)g$ on every frame.
+
+| Item | Until 0.16.10 | Now | At $\hat t_h$ = 0.51 |
+|---|---|---|---|
+| clamp of $\hat t_h$ (§2) and range of `hoverThr` (§3) | 0.25 … 0.85 | **0.08 … 0.85** | – |
+| warning band (§2) | 0.35 … 0.75 | **0.69 … 1.47 × `hoverThr`**, and never above 0.75 | 0.352 … 0.75 |
+| $\sqrt q$, $\sigma_0$ | 0.012 s$^{-1/2}$, 0.1 | **0.0235 $\hat t_h$, 0.196 × seed** | 0.0120, 0.100 |
+| integrator limit (§2) | 0.15 | **0.294 $\hat t_h$** | 0.150 |
+| $k_{p,v}$, $k_{i,v}$ | 0.25, 0.15 | **0.490 $\hat t_h$, 0.294 $\hat t_h$** | 0.250, 0.150 |
+| `thr_min` (§4) | 0.05 | **0.098 $\hat t_h$** | 0.050 |
+| take-off ramp | 0.10 + 0.40 t | **$\hat t_h$ (0.196 + 0.784 t)** | 0.100 + 0.400 t |
+| touchdown without ToF, under the hover | 0.15 | **0.294 $\hat t_h$** | 0.150 |
+
+`thr_max` 0.95 stays absolute: it is the limit of the motors. The upper clamp stays at 0.85, because the T1200 tray
+with a GPS board hovers at 0.69. The default of `hoverThr` stays 0.51: B1 needs its own value (about 0.2) until a
+frame profile exists. A frame that hovers at 0.58 or 0.65 now has 14 % or 27 % more vertical gain than before, which
+is the loop gain that 0.51 always had. The collective also counts as saturated at the motor idle, which on a light
+frame lies above `thr_min`: the mixer holds the idle, so the estimate must not read the smaller command.
+
+Validation: `Tests/host/test_vert.c`, hover 0.09 … 0.30 and 0.51 ([Testing](../firmware/testing.md)). The plant of B1
+is assumed, not measured.
 

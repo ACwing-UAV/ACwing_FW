@@ -35,16 +35,19 @@
 #define FC_STICK_CANCEL      300     /**< 30 % of the stick                       */
 /* ---- automatic flight (§7.2, §7.3) ---- */
 #define FC_TAKEOFF_VZ        0.6f    /**< m/s, climb during TAKEOFF               */
+/** spool-up of TAKEOFF, the upper limit of the collective: x hover, and x hover per s (0.1 + 0.4 t at 0.51) */
+#define FC_TAKEOFF_THR0_K    0.196f
+#define FC_TAKEOFF_RAMP_K    0.784f
 #define FC_LIFTOFF_DH        0.15f   /**< m above the ground level = airborne      */
 #define FC_LIFTOFF_TIMEOUT_MS 6000u  /**< no lift-off -> TAKEOFF aborted           */
 #define FC_LAND_SLOW_VZ      0.3f    /**< m/s below 1 m with ToF                   */
 #define FC_TOUCH_VZ          0.12f   /**< |vz| below this ...                      */
 #define FC_TOUCH_MS          700u    /**< ... for this long (descent commanded)    */
 #define FC_TOUCH_MS_NO_TOF   1000u
-/** without ToF also: collective this far below the hover thrust (issue #98). A drone that does not sink although
+/** without ToF also: collective this far below the hover thrust, x hover (issue #98; 0.15 at a hover of 0.51). A drone that does not sink although
  *  the collective is well under the hover is held up by something: the ground. The vertical loop gets there on the
  *  ground within ~2 s at the slowest landSpeed (P + I of alt_ctrl), not in a steady descent. */
-#define FC_TOUCH_DTHR_NO_TOF 0.15f
+#define FC_TOUCH_DTHR_K_NO_TOF 0.294f
 /** without ToF also: the drone sank first (vz below -FC_TOUCH_SINK_VZ for FC_TOUCH_SINK_MS since the descent was
  *  commanded), or the descent has been commanded for FC_TOUCH_NOSINK_MS without any sinking (it was already down) */
 #define FC_TOUCH_SINK_VZ     0.2f
@@ -65,7 +68,10 @@
 #define FC_AIR_MS            300u    /**< ... this long: airborne                   */
 #define FC_LAND_OL_K         0.85f   /**< open-loop LAND: 0.85 x hover ...          */
 #define FC_LAND_OL_RAMP_MS   1000u   /**< ... reached in 1 s ...                    */
-#define FC_LAND_OL_MS        20000u  /**< ... for at most 20 s, then touchdown      */
+/** ... for at most 20 s, then LANDED and motors off. Not shorter when a ToF is fitted ("indoor" in this firmware):
+ *  that says nothing about the height, and a motor cut in the air is worse than some seconds on the floor */
+#define FC_LAND_OL_MS        20000u
+#define FC_HOLD_OL_K         0.15f   /**< hold modes without an estimate: hover x (1 +- this) at full stick */
 #define FC_GF_BRAKE_A        2.5f    /**< m/s^2: manual modes slow down below the ceiling */
 #define FC_INDOOR_HSPEED     2.0f    /**< m/s: maxHSpeed cap of the indoor models (HANDOVER_FW §8) */
 
