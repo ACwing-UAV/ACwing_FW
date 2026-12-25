@@ -457,7 +457,9 @@ static size_t decode(uint16_t words, uint32_t edge_cyc)
     imu_parse_stats_t ps = { 0 };
     const size_t n = imu_fifo_parse(s_cfg.imu, s_fifo, words, s_ev, IMU_FIFO_MAX_WORDS, &ps);
     correct_events(s_ev, n);
-    if (ps.gyro) { s.gyro_ms = s_board.now_ms(); imw_sample(&s_imw, s.gyro_ms); }
+    /* After a restart that failed, samples can come back by themselves (a cable touching again). They do not count: the
+     * attitude across the gap is unknown, so the watch must go on until a restart succeeds and the estimator starts again. */
+    if (ps.gyro && s.imu_up) { s.gyro_ms = s_board.now_ms(); imw_sample(&s_imw, s.gyro_ms); }
     count_words(&ps);
     sclk_read(&s_clk, edge_cyc, ps.gyro);
     s_diag.odr_hz = s_clk.odr_hz;

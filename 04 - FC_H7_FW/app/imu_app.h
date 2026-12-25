@@ -1,0 +1,51 @@
+/**
+ * @file  imu_app.h
+ * @brief The shared flight loop (App/app/flight_loop.h) on the IMU of this board: start of the sensor, rates, restart.
+ *
+ * No hardware and no RTOS: host-tested with a simulated sensor (Tests/test_imu.c). The task is imu_task.c.
+ */
+#ifndef IMU_APP_H
+#define IMU_APP_H
+
+#include <stdint.h>
+#include "flight_loop.h"
+#include "imu_spi.h"
+
+/** IMU sample rate: 960 as on the STM32WB55, 1920 for a trial (make IMU_ODR=1920). In both cases the rate loop runs at
+ *  960 Hz and the attitude at 240 Hz: with 1920 two gyro samples make one step. */
+#ifndef IMU_ODR
+#define IMU_ODR 960
+#endif
+#if IMU_ODR != 960 && IMU_ODR != 1920
+#error "IMU_ODR: 960 or 1920"
+#endif
+
+typedef enum {
+    IMU_LINK_OK = 0,
+    IMU_LINK_ABSENT,             /**< no answer, or not the LSM6DSV16X: see imu_app_id()    */
+    IMU_LINK_ERROR,              /**< it answers, but the configuration failed             */
+    IMU_LINK_SILENT,             /**< configured, but no samples in the FIFO               */
+    IMU_LINK_STARTING,           /**< first attempt not finished                          */
+} imu_link_t;
+
+typedef struct {
+    imu_spi_xfer_fn xfer;
+    void     (*bus_reset)(void);               /**< peripheral and pins of the bus from scratch */
+    void     (*delay_ms)(uint32_t ms);         /**< the watchdog is fed inside               */
+    uint32_t (*now_ms)(void);
+    uint32_t (*cycles)(void);
+    uint8_t  (*wait_samples)(uint32_t timeout_ms, uint32_t *edge_cyc);
+    void     (*wdg_feed)(void);
+    uint32_t cycles_hz;
+} imu_app_board_t;
+
+void imu_app_init(const imu_app_board_t *b);
+/** One attempt to start the sensor. The flight loop may start only after IMU_LINK_OK: samples have been seen, so a
+ *  missing or dead sensor never reaches the watchdog of the flight loop. */
+imu_link_t imu_app_start(void);
+/** Sensor started: flight loop ready, floop_step() may be called */
+void imu_app_loop_init(void);
+
+uint8_t imu_app_id(void);                      /**< last WHO_AM_I read: 0x70 = LSM6DSV16X, 0xFF = nothing connected */
+
+#endif /* IMU_APP_H */

@@ -57,6 +57,10 @@ typedef struct {
     float         still_acc_tol;     /**< relative deviation of |a|, e.g. 0.02 */
     float         still_gyro_thr;    /**< rad/s, e.g. 3 deg/s                  */
     float         still_time_s;      /**< e.g. 0.3 s                           */
+    /** 1: no magnetometer (bench board without a compass). The static calibration takes its samples from the
+     *  accelerometer windows and calls "north" the direction in which the board points; the heading then drifts with the
+     *  gyro. 0 (every board that flies): no start without the magnetometer. */
+    uint8_t       no_mag;
 } est_config_t;
 
 /* ---- trace of the filter calls (parity test with MATLAB) ----
