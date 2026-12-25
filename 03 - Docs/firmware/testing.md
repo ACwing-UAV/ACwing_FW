@@ -17,6 +17,7 @@ the tests that run without a board, and what each one proves.
 | Flight loop | same `make` (`flight_loop_test`) | 141 | the ImuTask of `app_main.c` on a simulated board, down to the PWM values: 43 s with take-off, position hold, landing, bus errors, a FIFO overrun, the IMU lost and found. Order, times and rates of every call against a reference taken from the loop before it was moved ([below](#flight-loop)); the loop alone at 960 and 1920 gyro steps/s |
 | Attitude IEKF, cold start | same `make` (`iekf_test`) | 32 | the production estimator pipeline (`app_est_config()`) re-initialised 30°–179° off, static and moving, with and without the tangential innovation ([Cold start](../theory/iekf-embedded.md#cold-start-and-re-initialisation)) |
 | Vertical loop, two frames | same `make` (`vert_test`) | 267 | flight core, cascade law, mixer, hover estimate and altitude filter with noisy sensors, at a hover of 0.09 … 0.30 (Mech B1, **assumed** plant) and 0.51 (bench vehicle); ToF + baro, baro only, no height, the height dying in flight, in TAKEOFF and in LAND: after the app falls silent the drone descends and disarms. Expiry of the altitude validity, range of `hoverThr`. `./vert_test -v` prints every run |
+| Crash detection | same `make` (`crash_test`) | 1858 | flight core, cascade law and mixer on a 6-DOF plant with a floor, for the bench vehicle and Mech B1 (**assumed**), indoors and outdoors: gusts, off-centre battery, vibration, stick reversals with a low battery, hard landings, hits, ACRO and flip must not stop the motors, and use at most 70 % of each time; a drone held by hand, upside down, tipped over or without a propeller must be stopped. The attitude is the true one: errors of the estimator are not covered. `./crash_test -v` prints the margins |
 | Flow bridge | `make test` in `01 - FLOW_FW` | 22 | register map against the FC driver, I²C target protocol, PMW3901 sequences |
 | Frames vs app decoders | `frames.bin` and `power_frames.bin` from the FC host tests, decoded by the app (`src/protocol`) | every v2 frame | byte-for-byte layout of CAPS, FLIGHT, POWER, NAV, MOTORS, SYSTEM, EVENT, PARAM, CALIB (battery too), ACK, CHECKS |
 | Python tools | `pytest` in `02 - Tools/01 - Python` | 33 | parity of the Python filters and parsers with MATLAB; flight-log decoder on a log written by the firmware code (`log_test` → `flightlog_sample.bin`), download client against an emulated drone |
@@ -128,7 +129,8 @@ the tangential innovation on and off and the NIS inflation on.
 
 `flight_loop_test` calls `app_start()` and runs the ImuTask with the registers, the RTOS and the IMU simulated
 (`stubs_board/`). The motion of the sensors is prescribed, so the test shows whether the code does the same thing, not
-whether the drone flies.
+whether the drone flies. That motion does not answer the control, like a drone held in a hand, so the test drops the
+answer of the crash detection.
 
 `flight_loop_ref.txt` has one line per half second: the number of calls of each kind, a hash of their order, times and
 integer arguments (compared exactly), and 52 values such as estimate, setpoint and PWM (small tolerance for the C

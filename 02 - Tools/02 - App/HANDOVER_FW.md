@@ -730,8 +730,8 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 1 | takeoffAlt | **1.0** | 0.5 | 3 | m | auto takeoff target |
 | 2 | landSpeed | 0.7 | 0.3 | 1.5 | m/s | |
 | 3 | autoDisarm | 2 | 1 | 10 | s | after touchdown |
-| 4 | maxTilt | 30 | 10 | 45 | ° | |
-| 5 | maxYawRate | 120 | 30 | 360 | °/s | |
+| 4 | maxTilt | 30 | 10 | 45 | ° | indoor capped at 30 (firmware 0.19.0) |
+| 5 | maxYawRate | 120 | 30 | 360 | °/s | indoor capped at 120 (firmware 0.19.0) |
 | 6 | maxClimb | 2.0 | 0.5 | 5 | m/s | |
 | 7 | maxHSpeed | 8 | 1 | 15 | m/s | indoor capped at 2 |
 | 8 | beginner | 0 | 0 | 1 | bool | |
@@ -941,7 +941,7 @@ calibrated).
 | code | level | name | arg | when |
 |---|---|---|---|---|
 | 1 | INFO | ARMED | – | arm accepted |
-| 2 | INFO | DISARMED | cause: 0 command, 1 no take-off in 10 s, 2 landed (`autoDisarm`), 3 app silent on the ground, 4 radio failsafe, 5 KILL, 6 hand launch cancelled, 7 IMU lost (0.16.9) (`PV2_DISARM_*`, firmware 0.16.3; 0 before it) | any disarm |
+| 2 | INFO | DISARMED | cause: 0 command, 1 no take-off in 10 s, 2 landed (`autoDisarm`), 3 app silent on the ground, 4 radio failsafe, 5 KILL, 6 hand launch cancelled, 7 IMU lost (0.16.9), 8 crash or grab (0.19.0) (`PV2_DISARM_*`, firmware 0.16.3; 0 before it) | any disarm |
 | 3 | INFO | TAKEOFF_STARTED | target cm | |
 | 4 | INFO | LANDED | – | touchdown |
 | 5 | INFO | MODE_CHANGED | mode | |
@@ -971,6 +971,7 @@ calibrated).
 | 44 | WARN | HOVER_THRUST | hover thrust × 1000 | the in-flight hover estimate left 0.69…1.47 × `hoverThr` or rose above 0.75 (0.35…0.75 fixed before firmware 0.17.0; wrong `hoverThr`, lost propeller, damaged motor); once per flight — firmware 0.7.0 |
 | 45 | ERROR | IMU_LOST | outages since boot | no gyro sample for 50 ms: the IMU or its I2C bus stopped. The firmware recovers the bus and re-initialises the sensor every 250 ms; armed, the rate-loop watchdog has already cut the motors; disarmed and still lost after 5 s, the MCU resets (IWDG) — firmware 0.16.9, #106 |
 | 46 | INFO | IMU_RECOVERED | outage ms | samples flowing again for 100 ms after a recovery; the estimator restarts (keep the drone still ~2 s) — firmware 0.16.9 |
+| 47 | CRITICAL | CRASH_STOP | rule << 8 \| value | crash or grab detected, motors off and DISARMED (cause 8). Rule 1 tilt (value in deg), 2 blocked (torque in %), 3 spin (yaw rate in rad/s) — firmware 0.19.0 |
 | 50 | INFO | CALIB_DONE | type | after CAL_SAVE |
 | 51 | ERROR | CALIB_FAILED | type | |
 | 60 | INFO | PARAMS_SAVED | – | |

@@ -20,6 +20,7 @@ boot_img/
 bridge_test
 vert_test
 dshot_test
+crash_test
 flight_loop_test
 flight_loop_old
 flight_loop_old.c

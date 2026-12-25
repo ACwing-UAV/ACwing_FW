@@ -11,7 +11,7 @@ SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry
        $(APP)/control/att_ctrl.c $(APP)/control/mixer.c $(APP)/control/motors.c $(APP)/app/ctrl_loop.c \
        $(APP)/filters/hover_est/hover_est.c $(APP)/control/hover_track.c $(APP)/app/imu_watch.c \
        $(APP)/control/rc_input.c $(APP)/drivers/rc/rc_crsf.c $(APP)/drivers/rc/rc_sbus.c $(APP)/drivers/rc/rc_ibus.c \
-       $(APP)/drivers/rc/rc_dsm.c $(APP)/control/input_arb.c $(APP)/control/radio_fs.c $(APP)/control/cal_sticks.c $(APP)/control/rc_switches.c $(APP)/control/pos_ctrl.c $(APP)/control/launch.c $(APP)/control/flip.c $(APP)/control/indoor_rules.c $(APP)/control/ctl_io.c $(APP)/control/ctl_law_cascade.c \
+       $(APP)/drivers/rc/rc_dsm.c $(APP)/control/input_arb.c $(APP)/control/radio_fs.c $(APP)/control/cal_sticks.c $(APP)/control/rc_switches.c $(APP)/control/pos_ctrl.c $(APP)/control/launch.c $(APP)/control/flip.c $(APP)/control/indoor_rules.c $(APP)/control/crash_detect.c $(APP)/control/ctl_io.c $(APP)/control/ctl_law_cascade.c \
        $(APP)/drivers/vl53l1x/vl53l1x.c $(APP)/drivers/flow_bridge/flow_bridge.c \
        $(APP)/drivers/ublox/ubx.c $(APP)/app/gnss_nav.c $(APP)/app/boot_confirm.c \
        host_stubs.c test_main.c
@@ -42,9 +42,12 @@ HOVER_SRC = $(APP)/filters/hover_est/hover_est.c $(APP)/control/hover_track.c $(
 # fc_core with the cascade law, the mixer and the altitude filter on the vertical plants of plant6.h
 VERT_SRC = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c $(APP)/app/params.c \
            $(addprefix $(APP)/control/,fc_core.c alt_ctrl.c att_ctrl.c mixer.c hover_track.c rc_input.c input_arb.c radio_fs.c \
-             cal_sticks.c rc_switches.c pos_ctrl.c launch.c flip.c indoor_rules.c ctl_io.c ctl_law_cascade.c) \
+             cal_sticks.c rc_switches.c pos_ctrl.c launch.c flip.c indoor_rules.c crash_detect.c ctl_io.c ctl_law_cascade.c) \
            $(APP)/filters/hover_est/hover_est.c $(APP)/filters/altitude_kf/alt_est.c \
            $(addprefix $(APP)/drivers/rc/,rc_crsf.c rc_sbus.c rc_ibus.c rc_dsm.c) test_vert.c
+
+# the same flight core on the 6-DOF plant: crash detection
+CRASH_SRC = $(filter-out test_vert.c $(APP)/filters/altitude_kf/alt_est.c,$(VERT_SRC)) test_crash.c
 
 BOOT = ../../Boot
 MCB  = $(BOOT)/third_party/mcuboot
@@ -70,7 +73,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test flight_loop_test vert_test dshot_test
+run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test flight_loop_test vert_test crash_test dshot_test
 	./host_test
 	./ext_test
 	./gnss_test
@@ -86,6 +89,7 @@ run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_t
 	./dshot_test
 	./hover_test
 	./vert_test
+	./crash_test
 	./rc_test
 	./bridge_test
 	./flight_loop_test
@@ -99,7 +103,7 @@ FLOOP_SRC  = $(filter-out test_main.c,$(SRC)) $(filter-out $(APP)/control/contro
 FLOOP_INC  = -Istubs_board $(INC) $(IEKF_INC)
 FLOOP_WRAP = imu_init imu_fifo_level lsm6dsv16x_xl_data_rate_set lsm6dsv16x_gy_data_rate_set est_init est_process \
              ctrl_attitude_step ctrl_rate_step alt_est_predict alt_est_baro alt_est_tof fc_service fc_vector_hold ctrl_service \
-             fc_raise_event fc_imu_lost fsh_est_write fsh_cal_push batt_read log_q_put
+             fc_raise_event fc_imu_lost fsh_est_write fsh_cal_push batt_read log_q_put cd_step
 FLOOP_CC   = $(CC) $(CFLAGS) -DMOTORS_ENABLE=1 $(FLOOP_INC)
 FLOOP_LD   = $(addprefix -Wl$(comma)--wrap=,$(FLOOP_WRAP)) -lm
 comma      = ,
@@ -121,6 +125,8 @@ bridge_test: $(BRIDGE_SRC) $(wildcard $(APP)/telemetry/*.h)
 	$(CC) $(CFLAGS) -I$(APP)/telemetry $(BRIDGE_SRC) -o $@
 vert_test: $(VERT_SRC) plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(VERT_SRC) -lm -o $@
+crash_test: $(CRASH_SRC) plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
+	$(CC) $(CFLAGS) $(INC) $(CRASH_SRC) -lm -o $@
 rc_test: $(RC_SRC) $(wildcard $(APP)/drivers/rc/*.h $(APP)/control/rc_input.h)
 	$(CC) $(CFLAGS) -I$(APP)/drivers/rc -I$(APP)/control -I$(APP)/telemetry $(RC_SRC) -lm -o $@
 hover_test: $(HOVER_SRC) $(wildcard $(APP)/control/*.h $(APP)/filters/hover_est/*.h)
@@ -155,5 +161,5 @@ boot_test: $(BOOT_SRC) $(BOOT)/port/acwing_flash_layout.h make_boot_images.sh
 gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/iis2mdc/*.h $(APP)/app/ext_sens.h $(APP)/app/gnss_nav.h)
 	$(CC) $(CFLAGS) $(INC) $(GNSS_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test dshot_test frames.bin power_frames.bin log_sample.bin
+	rm -rf boot_img; rm -f host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test dshot_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test flight_loop_ref

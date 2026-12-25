@@ -41,6 +41,7 @@
 #include "proto_v2.h"
 #include "alt_est.h"
 #include "control_hooks.h"
+#include "crash_detect.h"
 #ifndef FLOOP_OLD
 #include "est_config.h"
 #include "flight_loop.h"
@@ -688,6 +689,11 @@ uint8_t __wrap_ctrl_service(uint32_t now) { const uint8_t r = __real_ctrl_servic
 void __real_fc_raise_event(uint8_t l, uint16_t c, int32_t a);
 void __wrap_fc_raise_event(uint8_t l, uint16_t c, int32_t a);
 void __wrap_fc_raise_event(uint8_t l, uint16_t c, int32_t a) { REC(event, l, c, a); __real_fc_raise_event(l, c, a); }
+/* Crash detection: the prescribed motion does not answer the control, as a drone held in a hand, and the detector sees
+ * it (rule 2 at 11.3 s). The flight must go on: its answer is dropped here and tested in closed loop (test_crash.c). */
+uint8_t __real_cd_step(cd_t *c, const cd_in_t *in, uint32_t dt_ms);
+uint8_t __wrap_cd_step(cd_t *c, const cd_in_t *in, uint32_t dt_ms) { (void)__real_cd_step(c, in, dt_ms); return CD_NONE; }
+
 void __real_fc_imu_lost(void);
 void __wrap_fc_imu_lost(void);
 void __wrap_fc_imu_lost(void) { REC(imu_lost, 0); __real_fc_imu_lost(); }
