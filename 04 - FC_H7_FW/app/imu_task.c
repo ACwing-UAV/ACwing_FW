@@ -3,14 +3,15 @@
  * @brief RTOS side of the flight loop (see imu_task.h).
  */
 #include "imu_task.h"
-#include "calib_mgr.h"
+#include "bridge_app.h"
 #include "console.h"
+#include "drone_tlm.h"
 #include "fault.h"
 #include "fc_core.h"
 #include "fc_shared.h"
+#include "flight_loop.h"
 #include "imu_int.h"
 #include "no_arm.h"
-#include "params.h"
 #include "pins.h"
 #include "proto_v2.h"
 #include "spi_imu.h"
@@ -58,31 +59,32 @@ static void bus_reset(void)
 static void     delay_ms(uint32_t ms) { (void)osDelay(ms); }
 static uint32_t cycles(void)           { return DWT->CYCCNT; }
 
-/* before the flight loop: alive before and after every delay */
+static void check_disarmed(void)
+{
+    if (!no_arm_ok() || !pins_motors_off()) fault_stop(FAULT_ARMED);
+}
+
+/* Before the flight loop: alive before and after every delay. The flight core answers the phone also without an IMU; there
+ * is no attitude, so it refuses to arm. */
 static void wait_alive(uint32_t ms)
 {
-    for (; ms > 50u; ms -= 50u) { s_alive(); delay_ms(50u); }
-    s_alive();
-    delay_ms(ms);
+    do {
+        const uint32_t part = ms > 20u ? 20u : ms;
+        const uint32_t now = osKernelGetTickCount();
+        s_alive();
+        if (!g_imu.in_loop) {
+            check_disarmed();
+            fc_service(now, 0u, NULL);
+            check_disarmed();
+            drone_tlm_step(now, 1, imu_int_count());
+        }
+        delay_ms(part);
+        ms -= part;
+    } while (ms);
     s_alive();
 }
 
 /* ------------------------------------------------------------ start */
-/* default parameters and calibrations: the saved ones come with the configuration in flash */
-static void defaults(void)
-{
-    static const float no_offset[3];
-    static cal_set_t c;
-    params_defaults();
-    params_mark_saved();
-    fsh_reset();
-    cal_set_defaults(&c, no_offset);
-    (void)fsh_apply_post(PV2_CAL_GYRO, &c);
-    (void)fsh_apply_post(PV2_CAL_ACCEL, &c);
-    (void)fsh_apply_post(PV2_CAL_COMPASS, &c);
-    (void)fsh_apply_post(PV2_CAL_LEVEL, &c);
-}
-
 static void first_start(void)
 {
     for (;;) {
@@ -94,13 +96,10 @@ static void first_start(void)
     }
 }
 
-static void events(void)
+static void count_event(const fc_event_t *e)
 {
-    fc_event_t e;
-    while (fc_take_event(&e)) {
-        if (e.code == PV2_E_IMU_LOST) g_imu.lost++;
-        if (e.code == PV2_E_IMU_RECOVERED) g_imu.back++;
-    }
+    if (e->code == PV2_E_IMU_LOST) g_imu.lost++;
+    if (e->code == PV2_E_IMU_RECOVERED) g_imu.back++;
 }
 
 static void imu_task(void *arg)
@@ -108,11 +107,11 @@ static void imu_task(void *arg)
     (void)arg;
     const imu_app_board_t b = {
         .xfer = spi_imu_xfer, .bus_reset = bus_reset, .delay_ms = wait_alive, .now_ms = osKernelGetTickCount,
-        .cycles = cycles, .wait_samples = wait_samples, .wdg_feed = s_alive, .cycles_hz = SystemCoreClock
+        .cycles = cycles, .wait_samples = wait_samples, .wdg_feed = s_alive, .cycles_hz = SystemCoreClock,
+        .on_state = drone_tlm_state, .on_init = drone_tlm_init_frame
     };
     s_task = osThreadGetId();
-    defaults();
-    no_arm_init();
+    no_arm_init(ba_kill_take, count_event);
     imu_int_init(edge_isr);
     imu_app_init(&b);
     first_start();
@@ -121,8 +120,8 @@ static void imu_task(void *arg)
     floop_start();
     for (;;) {
         floop_step();
-        if (!no_arm_ok() || !pins_motors_off()) fault_stop(FAULT_ARMED);
-        events();
+        check_disarmed();
+        drone_tlm_step(osKernelGetTickCount(), 0, imu_int_count());
     }
 }
 

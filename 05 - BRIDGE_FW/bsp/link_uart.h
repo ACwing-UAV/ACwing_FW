@@ -18,7 +18,7 @@
 /** From a thread, once the callbacks may run */
 void link_uart_init(void);
 void link_uart_start(const uint8_t *data, uint16_t n);
-void link_uart_stop(void);              /**< cuts the frame in progress */
+void link_uart_stop(void);              /**< cuts the frame in progress: no byte of it leaves any more */
 
 /* given by the application, both in the same interrupt priority: never one inside the other */
 void link_uart_on_rx(const uint8_t *data, uint32_t n);

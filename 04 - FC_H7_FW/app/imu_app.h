@@ -37,6 +37,8 @@ typedef struct {
     uint8_t  (*wait_samples)(uint32_t timeout_ms, uint32_t *edge_cyc);
     void     (*wdg_feed)(void);
     uint32_t cycles_hz;
+    void     (*on_state)(const est_t *e);     /**< telemetry, as in floop_board_t; may be NULL */
+    void     (*on_init)(const est_t *e);
 } imu_app_board_t;
 
 void imu_app_init(const imu_app_board_t *b);

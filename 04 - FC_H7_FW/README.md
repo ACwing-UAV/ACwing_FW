@@ -1,7 +1,8 @@
-# ACwing FC firmware for the STM32H743: flight loop on the IMU, no motors
+# ACwing FC firmware for the STM32H743: flight loop on the IMU, link to the phone, no motors
 
 **This firmware has never run on hardware, and it does not fly.** It reads one IMU and runs the shared flight loop on it, up
-to the attitude. It cannot arm, and it has no radio link and no motor outputs: the motor pins are held low on the flight
+to the attitude. Through the [BLE bridge](../05%20-%20BRIDGE_FW/README.md) it talks to the app: attitude, checks, parameters.
+It cannot arm, and it has no motor outputs: the motor pins are held low on the flight
 board, and are inputs with a pull-down on the NUCLEO.
 
 It has been run only in an emulator (Renode 1.17.1, NUCLEO-H753ZI model). The emulator does not model the caches, the supply or the
@@ -22,8 +23,8 @@ make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 
 | Folder | Content |
 |---|---|
-| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), no arming (`no_arm`) |
-| `bsp/` | SPI and DMA of the IMU, its interrupt, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
+| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), no arming (`no_arm`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`) |
+| `bsp/` | SPI and DMA of the IMU, its interrupt, serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
 | `board/` | one pin table for each board; for the flight board also the copy of the hardware pin map |
 | `rtos/` | `FreeRTOSConfig.h` |
 | `vendor/` | files of ST and FreeRTOS, unchanged |
@@ -32,7 +33,7 @@ make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 The shared code is compiled from `../00 - FC_FW/App`, and the FreeRTOS kernel, CMSIS-RTOS2 and CMSIS-Core from
 `../00 - FC_FW`: there is no second copy. Three files of `App/` are left out: `app_main.c` and
 `tlm_uart.c` include the HAL of the STM32WB55, and `control_hooks.c` has empty control functions that the linker would take in
-place of the real ones. The final image contains only the parts of `App/` that the self-test, the configuration and the flight loop use. All the rest is
+place of the real ones. The final image contains only the parts of `App/` that the firmware uses. All the rest is
 compiled and linked together as one object, to find what is missing: `unbound.txt` lists the 2 functions that still need
 code for this chip.
 
@@ -113,12 +114,50 @@ every other board). It is for the bench only.
 using it for flight, the low-pass filters inside the sensor must be chosen again, because their cut-off depends on the
 sample rate. A rate loop at 1920 Hz is another step: its gains and filters assume 960 Hz.
 
+## BLE bridge on the NUCLEO
+
+A **NUCLEO-WB55** with the firmware of `05 - BRIDGE_FW` (`make BOARD=nucleo_wb55`) takes the place of the module. USART3 of the
+NUCLEO-H753ZI is the serial port of the ST-LINK, so here the link is on **USART2**. Seven wires, 10 cm or shorter: 2 Mbaud.
+**Disconnect both USB cables before wiring.** Each board has its own USB supply: connect the grounds, **not** the 3V3.
+
+| Signal | NUCLEO-H753ZI | NUCLEO-WB55 |
+|---|---|---|
+| H7 sends | PD5, D53 | PA10, D3 |
+| H7 receives | PD6, D52 | PA9, D9 |
+| H7 may send (CTS) | PD3, D55 | PA12, morpho |
+| WB may send | PD4, D54 | PA11, morpho |
+| reset of the bridge | PE4, D57 | NRST |
+| ground, two wires | GND | GND |
+
+- PA11 and PA12 are also the user USB connector of the NUCLEO-WB55: leave it free.
+- The labels come from the pin tables of ST's Arduino core. Check them against UM2407 and UM2435 first.
+- The H7 resets the bridge at its start, and every 3 s while it does not answer. **To flash or debug the NUCLEO-WB55, remove
+  the reset wire first.**
+
+One line per second on the console:
+
+| Field | Good value |
+|---|---|
+| `bridge` | `ok`. `NO ANSWER`: no STATUS for 0.5 s |
+| `resets` | does not grow |
+| `state` | 0 bridge off, 1 no phone, 2 connected, 3 the app receives |
+| `mtu`, `rssi` | 247 with the app; dBm |
+| `frames`, `sent` | grow: received, sent |
+| `bad`, `lost`, `stuck`, `uart_err` | 0, or a few after a reset of the bridge |
+| `stale` | 0: app frames too old |
+| `kills` | +1 or more for every KILL of the app |
+
+In the line of the stacks, `app` is 0 until a phone is connected.
+
 ## No arming
 
-`MOTORS_ENABLE` must be 0 or the build stops. The flight core is told that the battery has failed and that a calibration is in
-progress: each one alone refuses every arming. After every turn of the loop the firmware checks that it is disarmed and that the
-motor pins are still in the safe state; if not, it stops and resets. `make check` fails if a motor output, or the function that
-gives commands to the flight core, is in the image.
+`MOTORS_ENABLE` must be 0 or the build stops. The app can send every command, so the flight core has a permanent reason to
+refuse the ones that start a motor: the app shows "motors disabled". It is also told that the battery has failed and that a
+calibration is in progress: each one alone refuses every arming. After every turn of the loop the firmware checks that it is disarmed and that the
+motor pins are still in the safe state; if not, it stops and resets. `make check` fails if a motor output is in the image.
+
+**When the motors come**, `no_arm` goes and `board_refusal` becomes "the bridge does not answer" (`ba_healthy()`), and every
+motor output must read `ba_kill_pending()` before each frame to the ESCs: neither is connected to a motor today.
 
 ### Test of the configuration flash
 
@@ -150,14 +189,15 @@ was removed before the first save: the test erases everything when it starts.
 | 70 saves of the configuration, three sector erases | all read back, the other tasks run |
 | reset in the middle of the saves | last configuration read; with one word of it damaged, the one before |
 | flight board image | the eight motor pins are outputs at 0 |
+| nothing connected to the link | bridge reset every 3 s, no watchdog reset, everything else runs |
 
 The simulated sensor is `Tests/renode/`. The emulator does the SPI transfers in no time and does not model the wires, the SPI
 mode, the chip select, the DMA memory rules or errors: the CPU load and `max_us` seen there mean nothing.
 
-**Not tested anywhere:** the IMU driver with a real sensor, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
+**Not tested anywhere:** the serial port to the bridge (the emulator has no DMA on it), the IMU driver with a real sensor, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
 reset, the start on the internal clock.
 
 ## Next
 
 1. The Qwiic ports.
-2. Drivers: second IMU, link to the BLE bridge (with its reset at every start, not done yet), DShot, barometer and compass, microSD, USB, bootloader.
+2. Drivers: second IMU, DShot, barometer and compass, microSD, USB, bootloader.

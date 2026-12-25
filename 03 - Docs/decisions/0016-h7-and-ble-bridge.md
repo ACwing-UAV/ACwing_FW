@@ -1,7 +1,7 @@
 # 0016. STM32H743 for the flight, STM32WB5MMG as BLE bridge: repository structure and serial link
 
-- **Status:** Proposed. The portable code of the link (§3, §4) is implemented and host-tested, and the bridge
-  firmware is written; neither has run on hardware. The time of the app
+- **Status:** Proposed. The portable code of the link (§3, §4) is implemented and host-tested, and both ends
+  are written; nothing has run on hardware. The time of the app
   in the RC frame (§5) is a separate proposal, **not accepted** and not implemented
 - **Date:** 2026-12-24
 
@@ -93,8 +93,7 @@ the best seen so far by more than 100 ms is old, wherever it waited.
   flight MCU is not designed yet.
 - The wire adds at most 0.23 ms to a KILL (calculated).
 - Rules for the two projects that the shared code cannot check: the time of arrival taken in the interrupt, one clock
-  in the flight MCU, the latch read before every motor output, the start commands already
-  in the queue of the flight MCU refused after a KILL.
+  in the flight MCU, the latch read before every motor output. **The last one is open**: the H7 has no motor output yet.
 
 ## Validation
 
@@ -112,6 +111,7 @@ the best seen so far by more than 100 ms is old, wherever it waited.
 | phone gone, bridge alive | the silence grows normally |
 | telemetry, losses in both directions, bridge restarted | the buffer never overflows, the stream starts again |
 | BLE thread or radio core blocked | reset within 0.86 s; never two resets within 3 s |
+| KILL while the protocol task of the flight MCU is blocked (`link_test`) | disarmed within 8 ms, an ARM written before it does not arm |
 
 Not verified, it needs hardware: the baud rate and the flow control on the real wires, the times marked [E] in the
 page of the link, the supervision of the real BLE stack.

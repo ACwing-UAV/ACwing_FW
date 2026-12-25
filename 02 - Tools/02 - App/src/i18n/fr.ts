@@ -217,7 +217,7 @@ const fr: Translation = {
     1: "Armé", 2: "Désarmé", 3: "Décollage", 4: "Atterri", 5: "Mode de vol changé", 6: "Retour au point de départ", 7: "Home défini",
     20: "Liaison app perdue : failsafe", 21: "Liaison radio perdue : failsafe", 22: "Failsafe batterie", 23: "Géobarrière atteinte",
     24: "GPS perdu", 25: "Flux optique perdu", 30: "Batterie faible", 31: "Batterie critique", 32: "Batterie vide : atterrissage",
-    40: "Interférence boussole", 41: "Vibrations élevées", 42: "Moteur ou ESC chaud", 43: "La radio ELRS a la main", 44: "Poussée de stationnaire anormale", 45: "IMU perdue : redémarrage du capteur", 46: "IMU de nouveau active", 47: "Choc ou saisie détectés : moteurs arrêtés", 48: "Vol : plus long silence de l’app {s} s, {n} au‑delà de 0,25 s. {why}",
+    40: "Interférence boussole", 41: "Vibrations élevées", 42: "Moteur ou ESC chaud", 43: "La radio ELRS a la main", 44: "Poussée de stationnaire anormale", 45: "IMU perdue : redémarrage du capteur", 46: "IMU de nouveau active", 47: "Choc ou saisie détectés : moteurs arrêtés", 48: "Vol : plus long silence de l’app {s} s, {n} au‑delà de 0,25 s. {why}", 49: "Module Bluetooth du drone redémarré ({n})",
     50: "Calibration enregistrée", 51: "Échec de la calibration", 60: "Réglages enregistrés", 70: "Moteurs arrêtés",
   },
   reasons: {
@@ -226,7 +226,7 @@ const fr: Translation = {
     10: "le drone n'est pas armé", 11: "une calibration est en cours", 12: "aucune calibration en cours", 13: "le drone bouge",
     14: "valeur hors plage", 15: "réglage inconnu", 16: "capteur absent",
     17: "un câble USB vers un ordinateur est branché, débranchez-le", 18: "interdit via USB (liaison sol)", 19: "un autre appareil contrôle les réglages", 20: "poussée insuffisante maintenant (batterie ou masse)", 21: "sorties moteurs désactivées dans ce firmware (MOTORS_ENABLE = 0)", 22: "les moteurs à balais tournent dans un seul sens, donc inversez les deux fils de ce moteur ou montez un moteur de l’autre sens",
-    23: "interdit en intérieur (Réglages, Sécurité, Zone de vol)", 24: "le vol en intérieur exige le capteur de hauteur ToF, qui ne répond pas"
+    23: "interdit en intérieur (Réglages, Sécurité, Zone de vol)", 24: "le vol en intérieur exige le capteur de hauteur ToF, qui ne répond pas", 25: "le module Bluetooth du drone ne répond pas"
   },
   cmdError: { rejected: "Non effectué : {why}", timeout: "Pas de réponse du drone", offline: "Non connecté", other: "Le drone a refusé la commande" },
   settings: {

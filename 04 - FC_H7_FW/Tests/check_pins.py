@@ -66,10 +66,12 @@ def check_af(name, t, err):
 
 
 def check_safe(fc, nucleo, err):
-    want = {f"M{i}_MCU": "LOW" for i in range(1, 9)} | {"IMU1_CS": "HIGH", "IMU2_CS": "HIGH", "WB_BOOT0": "LOW"}
+    want = {f"M{i}_MCU": "LOW" for i in range(1, 9)} | {"IMU1_CS": "HIGH", "IMU2_CS": "HIGH", "WB_BOOT0": "LOW", "WB_NRST": "OPEN"}
     for net, s in want.items():
         if fc.get(net, (0, 0, 0, "missing"))[3] != s:
             err.append(f"fc_b: {net} must be {s} in the safe state")
+    if nucleo.get("WB_NRST", (0, 0, 0, "missing"))[3] != "OPEN":
+        err.append("nucleo_h743: WB_NRST must be OPEN: the other board drives its reset too")
     for i in range(1, 9):
         if nucleo.get(f"M{i}_MCU", (0, 0, 0, "missing"))[3] != "PULLDOWN":
             err.append(f"nucleo_h743: M{i}_MCU must be PULLDOWN (the Ethernet PHY drives some of these pins)")

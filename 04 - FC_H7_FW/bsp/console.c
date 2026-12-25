@@ -14,7 +14,7 @@ void console_init(void)
     (void)RCC->APB1LENR;
     USART3->BRR = (SystemCoreClock == CLOCK_CPU_HZ ? CLOCK_APB_HZ : SystemCoreClock) / 115200u;
     USART3->CR1 = USART_CR1_TE | USART_CR1_UE;
-    pin_to_peripheral(PIN_BLE_TX);
+    pin_to_peripheral(PIN_CONSOLE_TX);
 }
 
 static void put(char c)

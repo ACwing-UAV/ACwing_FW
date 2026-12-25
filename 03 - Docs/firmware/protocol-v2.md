@@ -229,6 +229,7 @@ described in
 |---|---|---|
 | EVENT | 8 TAKEOFF_ABORTED (WARN) | no lift-off within 6 s: back on the ground, motors at idle |
 | EVENT | 48 FLIGHT_RECORD (INFO) | at every disarm: longest silence, gaps, reason of the last landing ([layout](flight-core.md#record-of-the-flight)) |
+| EVENT | 49 BRIDGE_RESET (ERROR) | the Bluetooth module of the drone did not answer and was reset; arg = resets since the start ([bridge](flight-core.md#bluetooth-bridge)) |
 | EVENT | 33 BATTERY_MONITOR_LOST (ERROR) | the BattTask stopped: battery unknown, ARM refused |
 | PARAM | 23 battCapacity (mAh, 0 = unknown) | coulomb counting and POWER.remain |
 | PARAM | 24 battCells (0 = detect) | forces the cell count |

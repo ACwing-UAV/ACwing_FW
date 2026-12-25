@@ -161,7 +161,7 @@ static void setup(void)
     params_defaults();
     { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor. The indoor rules (no ToF: no ARM) have their own test */
     { uint8_t why; params_set(50, 0.0f, &why); }          /* armRequireChecks off: only the USB rule is left */
-    const fc_config_t fcc = { PV2_S_IMU, 4, 1, NULL, NULL, NULL, 0, usbl_host };
+    const fc_config_t fcc = { PV2_S_IMU, 4, 1, NULL, NULL, NULL, 0, usbl_host, NULL, NULL };
     fc_init(&fcc);
     fc_set_ground_info(1, 0, 0);
     {

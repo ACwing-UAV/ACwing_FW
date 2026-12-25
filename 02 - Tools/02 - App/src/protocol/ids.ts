@@ -138,6 +138,7 @@ export enum Reason {
   INDOOR = 23,
   /** ARM while the indoor rules apply, without a ToF that answers (firmware >= 0.18) */
   NO_TOF = 24,
+  NO_BRIDGE = 25, // firmware 0.25: the Bluetooth module does not answer (flight boards with a separate one)
 }
 
 export enum FlightMode {
@@ -286,6 +287,7 @@ export enum EventCode {
   IMU_RECOVERED = 46, // firmware 0.16.9 (INFO): arg = outage ms
   CRASH_STOP = 47, // firmware 0.19 (CRITICAL): crash or grab, motors off; arg = rule << 8 | value (1 tilt deg, 2 blocked torque %, 3 spin rad/s)
   FLIGHT_RECORD = 48, // firmware 0.24 (INFO): at every disarm; arg: link/flightRecord.ts
+  BRIDGE_RESET = 49, // firmware 0.25 (ERROR): the Bluetooth module did not answer and was reset; arg = resets since the start
   CALIB_DONE = 50,
   CALIB_FAILED = 51,
   PARAMS_SAVED = 60,

@@ -104,7 +104,7 @@ void imu_app_loop_init(void)
 {
     const floop_board_t board = {
         .now_ms = s_b.now_ms, .cycles = s_b.cycles, .wait_samples = s_b.wait_samples, .fifo_read = fifo_read,
-        .imu_restart = imu_restart, .wdg_feed = s_b.wdg_feed
+        .imu_restart = imu_restart, .wdg_feed = s_b.wdg_feed, .on_state = s_b.on_state, .on_init = s_b.on_init
     };
     est_config_t ec;
     app_est_config(&ec);
