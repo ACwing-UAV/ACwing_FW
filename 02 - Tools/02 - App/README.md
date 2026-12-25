@@ -57,6 +57,16 @@ same events cancel a hold button. In ANGLE / ACRO the neutral throttle is the
 centre in the air and the bottom on the ground. The page that asks to turn the
 phone keeps the motor stop while the drone is armed.
 
+**One write at a time** (`src/link/writeLane.ts`). Every write to the drone goes
+through one lane: KILL, then LAND / DISARM, then the other commands, then the
+newest RC or HEARTBEAT (older ones are replaced, never queued). Writes go
+without response when the characteristic allows it, because the ACK frame of the
+drone is the confirmation. A write that does not return within 200 ms is given
+up. The Bluetooth plugin has a queue of its own and gets the same limit, which
+iOS and Android obey; in a browser a write that hangs there holds everything
+until the link closes. A LAND, a DISARM or a KILL also takes back the orders
+that would undo it (a HOLD without an answer yet would stop the landing).
+
 Indoor models (no GPS) are detected from the drone's CAPS frame: every
 GPS-only item (RTH, home, distance geofence, GPS failsafe, GPS compass)
 disappears and "Return to home" becomes "Land".

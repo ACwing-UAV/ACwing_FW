@@ -48,7 +48,14 @@ export class SimTransport implements Transport {
     }, 20);
   }
 
+  /** Development and tests: this many next writes are lost and never return, as on a phone whose Bluetooth hangs. */
+  stuckWrites = 0;
+
   async write(bytes: Uint8Array) {
+    if (this.stuckWrites > 0) {
+      this.stuckWrites--;
+      return new Promise<void>(() => undefined);
+    }
     // a little radio latency, as on a real link
     setTimeout(() => this.drone.command(bytes), 15);
   }

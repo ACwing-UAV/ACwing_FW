@@ -233,6 +233,7 @@ export function useCommand() {
       if (okText) toast(okText);
       return true;
     } catch (e) {
+      if (e instanceof CommandError && e.result === "superseded") return false;   // the pilot has asked for something else
       if (e instanceof CommandError) {
         const m = commandErrorToast(e, t);
         toast(m.text, m.level);

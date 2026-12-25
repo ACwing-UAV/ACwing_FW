@@ -4,8 +4,9 @@ export interface Transport {
   readonly deviceName: string;
   /** Opens the link and starts delivering raw notification bytes. */
   open(onData: (chunk: Uint8Array) => void, onClose: (reason: string) => void): Promise<void>;
-  /** Writes one command. withResponse = false for the 50 Hz RC stream and heartbeats. */
-  write(bytes: Uint8Array, withResponse: boolean): Promise<void>;
+  /** Writes one command, without response where the link allows it: the ACK frame of the drone is the confirmation.
+   *  Rejects after timeoutMs if the platform can tell; it may also never settle (WriteLane gives up by itself). */
+  write(bytes: Uint8Array, timeoutMs?: number): Promise<void>;
   close(): Promise<void>;
   /** Signal strength seen by this device, dBm (null if the platform cannot read it). */
   rssi(): Promise<number | null>;

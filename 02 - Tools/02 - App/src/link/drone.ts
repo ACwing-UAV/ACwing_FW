@@ -16,6 +16,7 @@ import { Cmd, type RcInput } from "../protocol/commands";
 import { FT, OP, AckResult, SENSOR, PARAM_BY_ID, EventCode, Reason } from "../protocol/ids";
 import type { Transport } from "./transport";
 import { neutral, RcGate } from "./rcGate";
+import { WriteLane } from "./writeLane";
 import { appSettings } from "../settings/appSettings";
 
 /** connected; lost = silence on an open link (it comes back by itself); reconnecting = the link closed, tried again
@@ -81,8 +82,19 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+/** orders that start the motors, or keep them running */
+const START_ORDERS = [OP.ARM, OP.TAKEOFF, OP.LAUNCH, OP.FLIP, OP.MOTOR_TEST] as const;
+/** What a stop makes pointless: a late repetition would undo it (HOLD ends a landing, ARM starts the motors again).
+ *  A DISARM leaves the others alone: in the air it is refused, and the RTH before it must still arrive. */
+const UNDONE_BY: Readonly<Record<number, ReadonlySet<number>>> = {
+  [OP.DISARM]: new Set(START_ORDERS),
+  [OP.LAND]: new Set([...START_ORDERS, OP.RTH, OP.HOLD, OP.SET_MODE]),
+  [OP.KILL]: new Set([...START_ORDERS, OP.RTH, OP.HOLD, OP.SET_MODE]),
+};
+
+/** superseded: taken back by the app, because the pilot asked for a LAND, a DISARM or a KILL after it */
 export class CommandError extends Error {
-  constructor(public result: number | "timeout" | "offline", public reason: number) {
+  constructor(public result: number | "timeout" | "offline" | "superseded", public reason: number) {
     super(typeof result === "string" ? result : `result ${result}, reason ${reason}`);
   }
 }
@@ -94,6 +106,8 @@ export class Drone {
   private listeners = new Set<() => void>();
   private notifyQueued = false;
   private transport: Transport | null = null;
+  /** the writes of the open link; null = no link to write to */
+  private lane: WriteLane | null = null;
   /** the transport of the last session, for "Reconnect" without the device picker */
   private lastTransport: Transport | null = null;
   private parser = new StreamParser();
@@ -184,8 +198,19 @@ export class Drone {
     return t.open((chunk) => this.transport === t && this.onData(chunk), () => this.onClosed(t));
   }
 
+  private openLane(t: Transport) {
+    this.closeLane();
+    this.lane = new WriteLane((b, timeoutMs) => t.write(b, timeoutMs));
+  }
+
+  private closeLane() {
+    this.lane?.close();
+    this.lane = null;
+  }
+
   /** link open: the session starts (or starts again after a reconnection) */
   private async startSession(t: Transport) {
+    this.openLane(t);
     this.parser = new StreamParser();
     this.set({ link: "connected", lastRx: Date.now(), mtu: await t.mtu() });
     // ask for everything the screens need, then keep the link alive
@@ -199,8 +224,9 @@ export class Drone {
     this.timers.push(setInterval(() => this.housekeeping(), 500));
   }
 
-  /** timers stopped, commands waiting for an ACK refused (offline) */
+  /** timers stopped, waiting writes dropped, commands waiting for an ACK refused (offline) */
   private stopSession() {
+    this.closeLane();
     this.timers.forEach(clearInterval);
     this.timers = [];
     this.waiters.forEach((w) => w.reject(new CommandError("offline", 0)));
@@ -334,8 +360,18 @@ export class Drone {
     return this.seq;
   }
 
-  private fire(bytes: Uint8Array, withResponse = true) {
-    this.transport?.write(bytes, withResponse).catch(() => undefined);
+  private fire(bytes: Uint8Array) {
+    this.lane?.push(bytes);
+  }
+
+  /** Takes back the orders that a stop makes pointless: no repetition, and out of the lane if they still wait there. */
+  private supersede(ops: ReadonlySet<number>) {
+    this.lane?.withdraw(ops);
+    for (const [key, w] of [...this.waiters]) {
+      if (!ops.has(Number(key.split(":")[0]))) continue;
+      this.waiters.delete(key);
+      w.reject(new CommandError("superseded", 0));
+    }
   }
 
   private tick = 0;
@@ -344,8 +380,8 @@ export class Drone {
     this.tick++;
     if (this.rc) {
       const rc = this.gate ? this.gate.rc() : this.rc;
-      if (rc) this.fire(Cmd.rc(0, rc), false); // every 40 ms = 25 Hz; held back: silence, not a HEARTBEAT
-    } else if (this.tick % 5 === 0 && (!this.gate || this.gate.open)) this.fire(Cmd.heartbeat(0), false); // 5 Hz
+      if (rc) this.fire(Cmd.rc(0, rc)); // every 40 ms = 25 Hz; held back: silence, not a HEARTBEAT
+    } else if (this.tick % 5 === 0 && (!this.gate || this.gate.open)) this.fire(Cmd.heartbeat(0)); // 5 Hz
   }
 
   /** STATE (attitude) rate over BLE, through the phase-2 decimation command (no ACK). */
@@ -370,7 +406,7 @@ export class Drone {
   sendRaw(build: (seq: number) => Uint8Array): number {
     if (!this.online()) throw new CommandError("offline", 0);
     const seq = this.nextSeq();
-    this.fire(build(seq), true);
+    this.fire(build(seq));
     return seq;
   }
 
@@ -380,6 +416,8 @@ export class Drone {
     const seq = this.nextSeq();
     const bytes = build(seq);
     const key = `${bytes[0]}:${seq}`;
+    const undone = UNDONE_BY[bytes[0]];
+    if (undone) this.supersede(undone);
     return new Promise<AckMsg>((resolve, reject) => {
       let tries = 0;
       const attempt = () => {
@@ -388,7 +426,7 @@ export class Drone {
           this.waiters.delete(key);
           return reject(new CommandError("timeout", 0));
         }
-        this.fire(bytes, true);
+        this.fire(bytes);
         setTimeout(attempt, 600);
       };
       this.waiters.set(key, { resolve, reject });
