@@ -242,6 +242,7 @@ export enum DisarmCause {
   KILL = 5,
   LAUNCH = 6,
   IMU = 7, // firmware 0.16.9: no gyro for 50 ms while armed (#106)
+  CRASH = 8, // firmware 0.19: crash or grab detected
 }
 
 /** EVENT codes. The app translates known codes; unknown ones show the text sent by the drone. */
@@ -283,6 +284,7 @@ export enum EventCode {
   HOVER_THRUST = 44,
   IMU_LOST = 45, // firmware 0.16.9 (ERROR): no gyro for 50 ms, the sensor is being restarted; arg = outages since boot
   IMU_RECOVERED = 46, // firmware 0.16.9 (INFO): arg = outage ms
+  CRASH_STOP = 47, // firmware 0.19 (CRITICAL): crash or grab, motors off; arg = rule << 8 | value (1 tilt deg, 2 blocked torque %, 3 spin rad/s)
   CALIB_DONE = 50,
   CALIB_FAILED = 51,
   PARAMS_SAVED = 60,

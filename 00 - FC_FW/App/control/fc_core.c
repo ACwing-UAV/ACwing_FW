@@ -16,6 +16,7 @@
 #include "launch.h"
 #include "flip.h"
 #include "indoor_rules.h"
+#include "crash_detect.h"
 #include <string.h>
 #include <math.h>
 
@@ -50,6 +51,7 @@ static ln_t     s_ln;              /* hand launch (launch.c)                    
 static ln_out_t s_lno;
 static fl_t     s_fl;              /* autonomous flip (flip.c)                        */
 static fl_out_t s_flo;
+static cd_t     s_cd;              /* crash and grab detection (crash_detect.c)       */
 static uint8_t  s_fl_mode;         /* mode before the flip, restored after it          */
 static float    s_fl_h0, s_fl_hmin;
 static rc_state_t s_radio;         /* last receiver state (switches)                 */
@@ -119,6 +121,7 @@ void fc_init(const fc_config_t *cfg)
     s_radio_ctrl = 0u; s_radio_sil = UINT32_MAX; s_rfs_hold = 0u;
     ia_init(); rfs_init(); rsw_init();
     ln_cancel(&s_ln); memset(&s_lno, 0, sizeof s_lno);
+    cd_reset(&s_cd);
     memset(&s_radio, 0, sizeof s_radio); s_radio_took = 0u; s_exec_radio = 0u;
     s_test_motor = 0u;
     s_checks_ready = s_batt_fail = s_calibrating = 0u;
@@ -1128,6 +1131,45 @@ static void flip_service(uint8_t est_running, uint32_t dt_ms)
     }
 }
 
+/* ---- crash and grab detection (crash_detect.c, HANDOVER_INDOOR F5): the module decides, the core stops the motors ---- */
+/* roll and pitch torque of the last rate step; from the four motors if the law allocates them itself */
+static void torque_commanded(float t[2])
+{
+    ctl_cmd_t c;
+    ctl_io_take_cmd(&c);
+    const float *m = c.motor;
+    t[0] = t[1] = 0.0f;
+    if (c.kind == CTL_CMD_THRUST_TORQUE) { t[0] = c.torque[0]; t[1] = c.torque[1]; }
+    else if (c.kind == CTL_CMD_MOTORS) {
+        t[0] = 0.25f * ((m[2] + m[3]) - (m[0] + m[1]));
+        t[1] = 0.25f * ((m[0] + m[2]) - (m[1] + m[3]));
+    }
+}
+
+#define FC_CRASH_DT_MAX_MS 20u   /* a late step must not count as a long condition */
+
+static void crash_service(uint8_t est_running, uint32_t dt_ms)
+{
+    if (!s_armed || !est_running) { cd_reset(&s_cd); return; }
+    cd_in_t in;
+    float trim[2];
+    in.indoor = s_area_indoor;
+    in.exempt = (uint8_t)(s_auto == PV2_AUTO_FLIP || s_auto == PV2_AUTO_LAUNCH ||
+                          (s_mode == PV2_MODE_ACRO && s_auto == PV2_AUTO_NONE));
+    in.flying = (uint8_t)(s_in_air && !(s_auto == PV2_AUTO_TAKEOFF && !s_to_lifted));
+    ctl_get_attitude(in.q);
+    ctl_get_level_trim(trim);
+    in.roll = s_sp.roll - trim[0]; in.pitch = s_sp.pitch - trim[1];
+    torque_commanded(in.torque);
+    memset(in.w, 0, sizeof in.w);
+    if (s_have_v) memcpy(in.w, s_v.w_b, sizeof in.w);
+    in.thrust = s_sp.thrust; in.hover = s_hover; in.v_cell = s_have_v ? s_v.v_cell : 0.0f;
+    const uint8_t rule = cd_step(&s_cd, &in, dt_ms > FC_CRASH_DT_MAX_MS ? FC_CRASH_DT_MAX_MS : dt_ms);
+    if (rule == CD_NONE) return;
+    event(PV2_EV_CRITICAL, PV2_E_CRASH_STOP, (int32_t)((rule << 8) | cd_value(&s_cd, rule)));
+    disarm(PV2_DISARM_CRASH);
+}
+
 /* ---- horizontal position (pos_ctrl.c): after setpoints(), it may replace roll / pitch ---- */
 static uint8_t auto_holds_position(void)
 {
@@ -1263,6 +1305,7 @@ void fc_service(uint32_t now, uint8_t est_running, const fc_vert_t *v)
     radio_failsafe();
     flow_failsafe(dt);
     battery(now);
+    crash_service(est_running, dt);
 
     /* ---- HOLD began: the throttle stick at that moment is the cancel reference ---- */
     if (s_auto == PV2_AUTO_HOLD && !s_hold_prev) s_hold_thr = s_stick[0];

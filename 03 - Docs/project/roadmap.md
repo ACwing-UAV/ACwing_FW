@@ -33,13 +33,13 @@ flowchart LR
   and tests in
   [`HANDOVER_INDOOR.md`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/02%20-%20Tools/02%20-%20App/HANDOVER_INDOOR.md):
   tests 1 to 11 must pass before the first free indoor flight. Done: the indoor rules (0.18.0, `flightArea`): no ACRO,
-  hand launch or flip, and no arming without a ToF.
+  hand launch or flip, and no arming without a ToF; crash and grab detection (0.19.0).
 - **Vehicle Mech B1** (hover thrust about 0.2 instead of 0.51): the vertical
   thrust constants follow the hover estimate and the altitude validity expires
   (firmware 0.17.0, host-tested on an assumed plant,
   [ADR 0010](../decisions/0010-hover-thrust-model.md#amendments-firmware-0170-thrust-relative-to-the-hover)).
   Next: set `hoverThr` for the frame, measure thrust, inertia and motor lag on
-  the bench, then the rate-loop gains, the sample rates, crash detection and the
+  the bench, then the rate-loop gains, the sample rates and the
   flip.
 - FLOW_TOF calibration: ToF offset, flow scale, axis-sign check. Then POS_HOLD
   on the flow velocity.

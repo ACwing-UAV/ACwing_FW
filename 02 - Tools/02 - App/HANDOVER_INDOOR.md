@@ -85,7 +85,7 @@ A background Bluetooth mode is **not** the answer: it would keep a link that nob
   - KILL goes to the H7 ahead of everything else.
   - A CRC and a counter on every serial frame.
 - **F4 – Bridge supervision.** The bridge sends its own heartbeat at 10 Hz, which does **not** count for F1. Missing for 0.5 s: the H7 resets it with `WB_NRST`, at most once every 3 s, while the landing goes on. Arming needs a healthy bridge.
-- **F5 – Crash and grab detection.** Motors off when the tilt stays above 70° for 0.3 s, or when the rate error is saturated for 0.5 s with thrust above hover. Disabled during FLIP. Thresholds are to be tuned from logs.
+- **F5 – Crash and grab detection** (firmware 0.19.0, done; thresholds from simulation, to be tuned from logs). Motors off and disarm when one of these holds without a break: tilt above 70° for 0.4 s; the drone does not turn back although the control pushes, 15° or more from the wanted attitude, for 0.5 s; yaw rate above 15 rad/s for 0.5 s. Outdoors 1.5 s for each. Off during ACRO, LAUNCH and FLIP. A drone held level by hand is not detected: use KILL.
 - **F6 – Motors.** The ESC must stop when DShot frames stop. Measure the time on the bench; required: 0.5 s at most, the time-out of the stock AM32 firmware (it was 0.3 s; changed by the owner on 2026-12-25).
 - **F7 – LAND without height sensor.** Open-loop descent as today; limit it to 8 s indoors, then motors off.
 - **F8 – Control given back.** After a LAND caused by silence or by the app, only SET_MODE, TAKEOFF or KILL change the state. RC alone does not.
@@ -93,7 +93,7 @@ A background Bluetooth mode is **not** the answer: it would keep a link that nob
 - **F11 – Indoor rules** (`flightArea`, firmware 0.18.0, done). Indoors the drone refuses ACRO, hand launch and flip, and arms only when the ToF answers. Automatic setting: indoor when no GNSS board is found. The rules of the arming stay until the disarm.
 - **F10 – Record** for each flight: longest app gap, number of gaps above 0.25 s, bridge resets, reason of the last landing.
 
-New event codes to assign (free numbers, firmware owner): `CRASH_STOP` (CRITICAL, tilt or saturation), `BRIDGE_RESET` (ERROR, count).
+Event codes: `CRASH_STOP` = 47 (CRITICAL, rule and value). To assign (free number, firmware owner): `BRIDGE_RESET` (ERROR, count).
 
 ## 6. Acceptance tests
 

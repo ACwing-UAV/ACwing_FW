@@ -29,6 +29,8 @@ describe("DISARMED event text", () => {
   it("says why when the firmware tells (>= 0.16.3)", () => {
     expect(eventText({ code: EventCode.DISARMED, text: "", arg: DisarmCause.NO_TAKEOFF }, "en")).toBe("Disarmed: no take-off within 10 s");
     expect(eventText({ code: EventCode.DISARMED, text: "", arg: DisarmCause.APP_LINK }, "it")).toBe("Disarmato: collegamento con l’app perso");
+    expect(eventText({ code: EventCode.DISARMED, text: "", arg: DisarmCause.CRASH }, "en")).toBe("Disarmed: crash detected");
+    expect(eventText({ code: EventCode.CRASH_STOP, text: "", arg: (1 << 8) | 92 }, "en")).toBe("Crash or grab detected: motors stopped");
   });
   it("a command, an older firmware or an unknown cause: plain 'Disarmed'", () => {
     expect(eventText({ code: EventCode.DISARMED, text: "", arg: DisarmCause.COMMAND }, "en")).toBe("Disarmed");

@@ -35,6 +35,9 @@ simulated wire that loses, corrupts and cuts frames; KILL, age limits, telemetry
 it, and compares it with `flight_loop_ref.txt`. After a change that alters the flight on purpose, `make flight_loop_ref`
 writes the reference again: see `03 - Docs/firmware/testing.md`.
 
+`crash_test` flies the flight core on a 6-DOF plant and checks the crash detection both ways: normal and rough flights
+must not stop the motors, crashes and grabs must. `./crash_test -v` prints the margins.
+
 `power_test` covers the battery chain: estimator (`control/battery.c`),
 BattTask signals and heartbeat, battery failsafes in the flight core, the
 BATTERY calibration, CHECKS item 1, the POWER frame and the migration of the
