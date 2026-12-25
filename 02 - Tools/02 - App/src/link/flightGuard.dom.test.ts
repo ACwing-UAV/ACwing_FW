@@ -103,8 +103,19 @@ describe("background in the air, indoors", () => {
     expect(writes).toEqual([]);
   });
 
+  it("firmware 0.20.0: LAND goes on through 1 s and 3 s of silence with fsAppShort = hover, and HOLD does not end it", async () => {
+    await fly("indoor");
+    await hide();
+    for (let i = 0; i < 7; i++) { await run(500); expect(sim().auto).toBe(AutoAction.LAND); }
+    await show();
+    await run(300);
+    await send(drone.hold().catch(() => undefined), 200);
+    expect(sim().auto).toBe(AutoAction.LAND);
+  });
+
   it("firmware without F8, fsAppShort = hover: the short failsafe turns the LAND into a HOLD after 1 s, the long one lands", async () => {
     await fly("indoor");
+    sim().landKept = false;
     await hide();
     await run(900);
     expect(sim().auto).toBe(AutoAction.LAND);

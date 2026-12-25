@@ -80,8 +80,9 @@ range.
 | 2 | outdoor |
 
 The setting is read at the arming and kept until the disarm. **A bench board without a ToF and without a GNSS board
-does not arm until `flightArea` is 2.** The ceiling and the speed limit of the indoor models do not depend on it yet:
-they apply when a ToF is fitted, as before.
+does not arm until `flightArea` is 2.** The 2 m/s and `gfCeiling` limits follow it since firmware
+0.20.0. Before, they applied to every drone with a ToF and no GNSS: such a drone set to outdoor has now only `gfMaxAlt`
+and `maxHSpeed`. `gfCeiling` is measured from the floor that the ToF sees; without a reading only `gfMaxAlt` is left.
 
 ## Crash and grab detection
 
@@ -126,7 +127,7 @@ at least the short silence, so it can only make the failsafe start earlier.
 
 ```mermaid
 gantt
-  title App silent while in the air (fsAppShort = HOLD, fsAppLong = land without GNSS)
+  title Outdoors: app silent while in the air (fsAppShort = HOLD, fsAppLong = land without GNSS)
   dateFormat  x
   axisFormat  %S s
   tickInterval 1second
@@ -147,6 +148,35 @@ gantt
 | < 0.5 s again | link back: the failsafe bit clears; a short HOLD gives control back, a long action is kept until the pilot changes mode |
 | > 3 s on the ground, armed | disarm |
 
+The table is the one of the outdoors. A long action was given only once until a SET_MODE or a disarm: after a second
+loss of the link the drone hovered until the battery was low. Since firmware 0.20.0 every new loss has its long action.
+
+### Indoors: the landing is not given back
+
+`App/control/land_lock.c`, firmware 0.20.0, requirements F1, F7 and F8 of `HANDOVER_INDOOR.md`. It acts with the indoor
+rules of the arming.
+
+```mermaid
+stateDiagram-v2
+  Free --> Locked: LAND from the app
+  Free --> Locked: 1 s without the app, in the air (LAND)
+  Locked --> Free: SET_MODE accepted
+  Locked --> Free: TAKEOFF accepted (on the floor)
+  Locked --> Free: disarm (KILL, DISARM on the floor, automatic)
+```
+
+| Event while locked | Effect |
+|---|---|
+| link back, sticks | the landing goes on |
+| HOLD, RTH | `REJECTED / NONE` |
+| 1 s or 3 s of silence | still LAND; EVENT 20 at 3 s |
+| radio in control and lost (`fsRadio`) | still LAND |
+| touchdown | idle; the stick at the bottom does not free the motors; lifted off again, it lands again |
+
+- `fsAppShort` and `fsAppLong` do not count indoors.
+- A LAND of the battery, of the lost flow or of the radio is not locked by itself: it ends as before.
+- With an ELRS radio in control the silence of the app does nothing and `fsRadio` decides, as outdoors.
+
 The motor test stops on any other command, at its timeout, or when the
 silence exceeds 1 s.
 
@@ -163,7 +193,7 @@ and the app centres the stick when it switches to ACRO / ANGLE in the air.
 | ACRO / ANGLE, pilot | stick → 0 … hover … 1; above the ceiling limited by the vertical loop (climb ≤ √(2·2.5·d)), EVENT 23 |
 | touched down (any mode) | idle until disarm or until the stick has been at the bottom |
 | no altitude estimate, HOLD / failsafe hover | learned hover, open loop |
-| no altitude estimate, LAND / RTH | ramp to 0.85 × hover in 1 s, 20 s, then LANDED and motors off |
+| no altitude estimate, LAND / RTH | ramp to 0.85 × hover in 1 s, then LANDED and motors off after 20 s (8 s indoors) |
 | no altitude estimate, ALT_HOLD / POS_HOLD, pilot | hover × (1 ± 0.15 · stick) |
 | height lost in TAKEOFF before the lift-off | aborted, EVENT 8, idle |
 
@@ -171,11 +201,24 @@ Without an altitude estimate, *in air* comes from the collective (> 0.8 ×
 hover for 0.3 s) and *touchdown* from the stick at the bottom for 1 s (20 s in the
 hold modes, where the stick down is only a descent), so the
 in-air failsafes work and the 10 s no-take-off auto-disarm cannot stop the
-motors in flight. After the 20 s of an open-loop LAND nothing tells whether
+motors in flight. At the end of an open-loop LAND nothing tells whether
 the drone is on the floor, so the core disarms instead of idling on. The time
-is not shorter indoors: "indoor" in this firmware only means that a ToF is
-fitted, which also holds for a drone high above a field, and stopping the
-motors early there is worse than 20 s of low thrust on the floor.
+is 20 s outdoors, where the drone may be high above a field, and 8 s with the
+indoor rules (firmware 0.20.0).
+
+Height where the motors stop after the 8 s, `land_test -v`, simulated at a hover of
+0.195 (Mech B1, **assumed** plant; the bench vehicle gives the same within 5 cm), no ceiling in the plant:
+
+| True hover / estimate | from 1.0 m | from 2.5 m |
+|---|---|---|
+| 1.00 | on the floor after 1.7 s | on the floor after 2.5 s, at 2.2 m/s |
+| 0.92 | 3.0 s | 4.2 s |
+| 0.88 | 5.8 s | 7.8 s |
+| 0.86 | stops at 1.9 m | stops at 3.5 m |
+| 0.85 | stops at 3.9 m | stops at 5.5 m |
+
+With an estimate more than about 13 % too high the drone climbs: in a room it is against the ceiling when the motors
+stop, and a fall from 2.5 m ends at 7 m/s.
 
 An open-loop descent needs a good hover thrust. In the host plant it reaches
 the floor from 1.75 m with a hover value from 30 % too low (3.2 m/s) to 15 %
@@ -286,5 +329,5 @@ To run the rules for a missing altitude estimate on the NUCLEO, whose
 barometer cannot be switched off, set `g_fc_dbg_no_alt` = 1 **before arming**
 (FW 0.16.10). The core then treats the vertical estimate as not valid:
 in air from the collective (> 0.8 × hover for 0.3 s), no 10 s auto-disarm,
-open-loop HOLD and LAND (ramp to 0.85 × hover, LANDED and motors off after 20 s).
+open-loop HOLD and LAND (ramp to 0.85 × hover, LANDED and motors off after 20 s, 8 s indoors).
 Host test: `test_dbg_no_alt`.

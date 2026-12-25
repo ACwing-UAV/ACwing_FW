@@ -14,6 +14,7 @@
 typedef enum {
     FAULT_NONE = 0, FAULT_HARD, FAULT_MEM, FAULT_BUS, FAULT_USAGE, FAULT_NMI,
     FAULT_ASSERT, FAULT_STACK, FAULT_HEAP,
+    FAULT_ARMED,                             /**< armed, or a motor pin in use, in a firmware that must not */
 } fault_reason_t;
 
 typedef struct {

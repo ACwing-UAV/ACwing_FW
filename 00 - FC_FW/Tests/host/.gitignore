@@ -26,3 +26,4 @@ flight_loop_old
 flight_loop_old.c
 flight_loop_*.trace
 flight_loop_main.o
+land_test

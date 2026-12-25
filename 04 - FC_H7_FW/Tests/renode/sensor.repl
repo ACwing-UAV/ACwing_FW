@@ -1,0 +1,4 @@
+imu1: Sensors.LSM6DSV16X @ spi1
+    AccX: 0.17365
+    AccZ: 0.98481
+    Interrupt1 -> gpioPortE@0
