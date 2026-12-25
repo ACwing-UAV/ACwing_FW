@@ -8,6 +8,7 @@
  * first-order responses – enough for the UI, not for control design.
  */
 import { indoorRules, ROOM_LIMIT } from "../link/indoorRules";
+import { fwAtLeast } from "../link/fwVersion";
 import { landsAloneIndoors } from "../link/landsAlone";
 import { encodeFrame, Reader } from "../protocol/frame";
 import * as M from "../protocol/messages";
@@ -15,7 +16,7 @@ import { parseCommand } from "../protocol/commands";
 import { LogWriter, LR } from "../log/format";
 import {
   FT, OP, AckResult, Reason, FlightMode, ArmState, AutoAction, FS, FF, InputSource, SENSOR, Model, FrameType,
-  BattWarn, EventLevel, EventCode, CalType, CalState, CheckId, CheckState, PARAMS, PARAM_BY_ID, ARM_MAGIC, KILL_MAGIC,
+  BattWarn, EventLevel, EventCode, CalType, CalState, CheckId, CheckState, PARAMS, PARAM_BY_ID, PARAM_BY_KEY, ARM_MAGIC, KILL_MAGIC,
   PROPS_OFF_MAGIC, WIPE_MAGIC, DisarmCause,
 } from "../protocol/ids";
 
@@ -476,8 +477,10 @@ export class SimDrone {
    *  true / false: tests, with or without the rule. */
   landKept: boolean | null = null;
   /** the version in CAPS; tests set an older one, without that rule */
-  fw: [number, number, number] = [0, 20, 0];
+  fw: [number, number, number] = [0, 22, 0];
   private landLocked = false;
+  /** firmware 0.22.0: a failsafe hover ends after fsHoverTime and never replaces a landing (control/hover_timeout.c) */
+  private hoverEnds() { return fwAtLeast(this.fw, [0, 22, 0]); }
   private keepsLand() { return this.landKept ?? (landsAloneIndoors(this.fw) && this.indoor()); }
   private collectiveThr = 0; // ACRO / ANGLE: collective 0..1 from the throttle stick
   private gfCeilEv = false;  // EVENT 23 sent for the current ceiling breach
@@ -813,14 +816,15 @@ export class SimDrone {
     const keep = this.keepsLand();
     if (this.armed && this.inAir && !this.elrsActive && keep && silent > 1) { this.auto = AutoAction.LAND; this.landLocked = true; }
     if (this.armed && this.inAir && !this.elrsActive && !battOwns) {
-      if (silent > 3 && !this.fsLong) {
+      const landing = this.hoverEnds() && this.auto === AutoAction.LAND;
+      if (silent > (keep || !this.hoverEnds() ? 3 : this.p("fsHoverTime")) && !this.fsLong) {
         const a = this.p("fsAppLong");
-        if (!keep) this.auto = a === 2 && this.sensors & SENSOR.GNSS ? AutoAction.RTH : a === 0 ? AutoAction.HOLD : AutoAction.LAND;
+        if (!keep && !landing) this.auto = a === 2 && this.sensors & SENSOR.GNSS ? AutoAction.RTH : a === 0 ? AutoAction.HOLD : AutoAction.LAND;   // 0: up to 0.21
         this.failsafe |= FS.APP_LINK;
         this.fsLong = true;
         this.event(EventLevel.ERROR, EventCode.FAILSAFE_APP_LINK, "App link lost");
       } else if (silent > 1 && !(this.failsafe & FS.APP_LINK)) {
-        if (!keep) this.auto = this.p("fsAppShort") === 1 ? AutoAction.LAND : AutoAction.HOLD;
+        if (!keep && !landing) this.auto = this.p("fsAppShort") === 1 ? AutoAction.LAND : AutoAction.HOLD;
         this.failsafe |= FS.APP_LINK;
       } else if (silent < 0.5 && this.failsafe & FS.APP_LINK) {
         this.failsafe &= ~FS.APP_LINK;
@@ -1044,6 +1048,7 @@ export class SimDrone {
   }
 
   private emitParam(id: number) {
+    if (id === PARAM_BY_KEY.fsHoverTime.id && !this.hoverEnds()) return;
     const idx = PARAMS.findIndex((p) => p.id === id);
     const v = this.params.get(id)!;
     this.emit(FT.PARAM, M.encodeParam({ id, value: v, flags: Math.abs(v - (this.saved.get(id) ?? v)) > 1e-6 ? 1 : 0, index: idx, count: PARAMS.length }));

@@ -34,7 +34,8 @@ flowchart LR
   [`HANDOVER_INDOOR.md`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/02%20-%20Tools/02%20-%20App/HANDOVER_INDOOR.md):
   tests 1 to 11 must pass before the first free indoor flight. Done: the indoor rules (0.18.0, `flightArea`): no ACRO,
   hand launch or flip, and no arming without a ToF; crash and grab detection (0.19.0);
-  the landing after 1 s of silence that is not given back (0.20.0); no magnetometer while armed indoors (0.21.0).
+  the landing after 1 s of silence that is not given back (0.20.0); no magnetometer while armed indoors (0.21.0);
+  every failsafe hover ends with a landing (0.22.0).
 - **Vehicle Mech B1** (hover thrust about 0.2 instead of 0.51): the vertical
   thrust constants follow the hover estimate and the altitude validity expires
   (firmware 0.17.0, host-tested on an assumed plant,

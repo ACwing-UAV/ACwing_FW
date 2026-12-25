@@ -17,6 +17,7 @@
 #include "flip.h"
 #include "indoor_rules.h"
 #include "land_lock.h"
+#include "hover_timeout.h"
 #include "crash_detect.h"
 #include <string.h>
 #include <math.h>
@@ -306,6 +307,14 @@ static uint8_t fs_action(int p_idx)
     if (a == 2) return (gnss() && home_set()) ? PV2_AUTO_RTH : PV2_AUTO_LAND;
     if (a == 1) return PV2_AUTO_LAND;
     return PV2_AUTO_HOLD;
+}
+
+/* a failsafe action begins; a landing that runs goes on */
+static void fs_start(uint8_t action)
+{
+    const uint8_t next = ht_keep(s_auto, action);
+    if (next == PV2_AUTO_LAND && s_auto != PV2_AUTO_LAND) s_touch_ms = 0u;
+    s_auto = next;
 }
 
 /* the rules of the room (indoor_rules.h): the present setting on the ground, the one of the arming while armed */
@@ -668,14 +677,14 @@ static void app_link_failsafe(uint32_t now)
         else if (sil < FC_LINK_BACK_MS) s_failsafe &= (uint8_t)~PV2_FS_APP_LINK;
         return;
     }
-    if (sil > FC_FS_LONG_MS && !s_fs_long) {
-        if (!s_area_indoor) s_auto = fs_action(P_FS_APP_LONG);
+    if (ht_over(sil, s_area_indoor ? 1e-3f * (float)FC_FS_LONG_MS : PARAM(P_FS_HOVER_TIME)) && !s_fs_long) {
+        if (!s_area_indoor) fs_start(ht_then(fs_action(P_FS_APP_LONG)));
         s_failsafe |= PV2_FS_APP_LINK;
         s_fs_long = 1u;
         s_fs_short_hold = 0u;
         event(PV2_EV_ERROR, PV2_E_FAILSAFE_APP_LINK, s_auto);
     } else if (sil > FC_FS_SHORT_MS && !(s_failsafe & PV2_FS_APP_LINK)) {
-        if (!s_area_indoor) s_auto = (PARAM(P_FS_APP_SHORT) > 0.5f) ? PV2_AUTO_LAND : PV2_AUTO_HOLD;
+        if (!s_area_indoor) fs_start((PARAM(P_FS_APP_SHORT) > 0.5f) ? PV2_AUTO_LAND : PV2_AUTO_HOLD);
         s_failsafe |= PV2_FS_APP_LINK;
         s_fs_long = 0u;                      /* a new loss of the link: its long action still has to come */
         s_fs_short_hold = (uint8_t)(s_auto == PV2_AUTO_HOLD);
@@ -694,7 +703,7 @@ static void radio_failsafe(void)
     switch (rfs_step(s_radio_ctrl, s_radio_sil, s_armed, s_in_air)) {
     case RFS_TRIGGER:
         s_failsafe |= PV2_FS_RADIO;
-        if (!batt_owns_auto() && !ll_keeps(&s_ll, s_auto == PV2_AUTO_LAND)) s_auto = fs_action(P_FS_RADIO);    /* RTH without GNSS + home -> land */
+        if (!batt_owns_auto() && !ll_keeps(&s_ll, s_auto == PV2_AUTO_LAND)) fs_start(fs_action(P_FS_RADIO));    /* RTH without GNSS + home -> land */
         s_rfs_hold = (uint8_t)(s_auto == PV2_AUTO_HOLD);
         event(PV2_EV_ERROR, PV2_E_FAILSAFE_RADIO, s_auto);
         break;
@@ -707,7 +716,11 @@ static void radio_failsafe(void)
         disarm(PV2_DISARM_RADIO_LINK);
         break;
     default:
-        if (!rfs_active()) s_failsafe &= (uint8_t)~PV2_FS_RADIO;
+        if (!rfs_active()) { s_failsafe &= (uint8_t)~PV2_FS_RADIO; s_rfs_hold = 0u; }
+        else if (s_rfs_hold && s_auto == PV2_AUTO_HOLD && ht_over(s_radio_sil, PARAM(P_FS_HOVER_TIME))) {
+            fs_start(PV2_AUTO_LAND);                                        /* fsRadio = hover: only for a while */
+            s_rfs_hold = 0u;
+        }
         break;
     }
 }

@@ -168,7 +168,7 @@ describe("ControlLease", () => {
 
 /* ---- the real session on the simulator ---- */
 const run = (ms: number) => vi.advanceTimersByTimeAsync(ms);
-type Peek = { t: number; rcT: number; lastAppMsg: number; armed: boolean; inAir: boolean; auto: number; mode: number; landKept: boolean; elrsActive: boolean; rc: { throttle: number; yaw: number; pitch: number; roll: number } };
+type Peek = { t: number; rcT: number; lastAppMsg: number; armed: boolean; inAir: boolean; auto: number; mode: number; landKept: boolean; fw: number[]; elrsActive: boolean; rc: { throttle: number; yaw: number; pitch: number; roll: number } };
 
 describe("Drone after an interruption in flight", () => {
   let link: SimTransport, d: Drone, draw: ReturnType<typeof setInterval> | undefined, ops: number[], stick = 0;
@@ -219,6 +219,7 @@ describe("Drone after an interruption in flight", () => {
   it.each([false, true])("LAND of the failsafe after 3.5 s (F8 firmware: %s): goes on until SET_MODE, then RC", async (f8) => {
     await fly("indoor");
     sim().landKept = f8;
+    if (!f8) sim().fw = [0, 19, 0];
     link.outage(3500);
     await run(4500);
     expect(d.getSnapshot().link).toBe("connected");
@@ -252,6 +253,7 @@ describe("Drone after an interruption in flight", () => {
   it.each([[false, 3500], [true, 1500]])("a second failsafe after Resume still lands (F8 firmware: %s): SET_MODE has released the first one", async (f8, ms) => {
     await fly("indoor");
     sim().landKept = f8;
+    if (!f8) sim().fw = [0, 19, 0];
     link.outage(ms);
     await run(ms + 1000);
     expect(sim().auto).toBe(AutoAction.LAND);

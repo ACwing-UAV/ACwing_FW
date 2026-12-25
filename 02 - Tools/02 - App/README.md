@@ -102,12 +102,14 @@ air, covered or left: neutral sticks and HOLD at once (three times), then, in th
 background, silence and the failsafe set in the drone (`fsAppShort`, `fsAppLong`);
 moving a stick ends the hover, without a button. Without a position from the
 optical flow the hover keeps the height and drifts with the wind.
+**The hover is temporary**, indoors and outdoors: still covered after `fsHoverTime`, the app orders LAND; in the background
+the drone ends the hover by itself, after the same time of silence (firmware 0.22.0).
 
 **In the native apps** the system itself says when the app loses the screen or the
 touches (`src/link/appLife.ts`, plugin `@capacitor/app`): home gesture, app
 switcher, lock button, control centre, notification shade. Then HOLD, indoors and
-outdoors, as in the browser. With the notifications open the drone goes on hovering
-until the pilot comes back. The background follows only when the app is really left:
+outdoors, as in the browser. With the notifications open the drone hovers for
+`fsHoverTime` (5 s, Settings › Safety), then the app orders LAND. The background follows only when the app is really left:
 indoors LAND, then silence.
 The two systems use different names for these moments: the table is in the file.
 

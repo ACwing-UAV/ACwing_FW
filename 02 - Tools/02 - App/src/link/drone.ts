@@ -18,7 +18,7 @@ import { landsAloneIndoors } from "./landsAlone";
 import { StreamParser } from "../protocol/frame";
 import { decodeFrame, quatToEuler, type AckMsg, type CapsMsg, type FlightMsg, type PowerMsg, type NavMsg, type MotorsMsg, type SystemMsg, type StatusMsg, type ChecksMsg, type CalibMsg, type EventMsg } from "../protocol/messages";
 import { Cmd, type RcInput } from "../protocol/commands";
-import { FT, OP, AckResult, SENSOR, PARAM_BY_ID, EventCode, Reason, ArmState } from "../protocol/ids";
+import { FT, OP, AckResult, SENSOR, PARAM_BY_ID, PARAM_BY_KEY, EventCode, Reason, ArmState } from "../protocol/ids";
 import type { Transport } from "./transport";
 import { neutral, RcGate } from "./rcGate";
 import type { GuardedDrone } from "./flightGuard";
@@ -219,6 +219,11 @@ export class Drone implements GuardedDrone {
   /** without the app the drone lands by itself, whatever fsAppShort and fsAppLong say */
   get landsAlone() {
     return this.indoorRules && landsAloneIndoors(this.s.caps?.fw);
+  }
+
+  /** a failsafe hover lasts so long, s; firmware up to 0.21 has no fsHoverTime: 3 s, fixed */
+  get hoverTimeS() {
+    return PARAM_BY_KEY.fsHoverTime.id in this.s.params ? this.param("fsHoverTime") : 3;
   }
 
   /** CAPS and flightArea received: before that indoorRules is only a guess */

@@ -12,7 +12,7 @@ import { appSettings } from "../settings/appSettings";
 import { SimTransport } from "../sim/simTransport";
 import type { SimModel } from "../sim/simDrone";
 
-type Peek = { t: number; rcT: number; lastAppMsg: number; armed: boolean; inAir: boolean; auto: number; elrsActive: boolean; landKept: boolean; rc: { pitch: number; throttle: number } };
+type Peek = { t: number; rcT: number; lastAppMsg: number; armed: boolean; inAir: boolean; auto: number; elrsActive: boolean; landKept: boolean; fw: number[]; rc: { pitch: number; throttle: number } };
 type Write = { op: number; seq: number; at: number };
 let root: Root, host: HTMLElement, link: SimTransport, writes: Write[], visibility: "visible" | "hidden" = "visible";
 const sim = () => link.drone as unknown as Peek;
@@ -113,9 +113,9 @@ describe("background in the air, indoors", () => {
     expect(sim().auto).toBe(AutoAction.LAND);
   });
 
-  it("firmware without F8, fsAppShort = hover: the short failsafe turns the LAND into a HOLD after 1 s, the long one lands", async () => {
+  it("firmware 0.19, fsAppShort = hover: the short failsafe turns the LAND into a HOLD after 1 s, the long one lands", async () => {
     await fly("indoor");
-    sim().landKept = false;
+    sim().fw = [0, 19, 0];
     await hide();
     await run(900);
     expect(sim().auto).toBe(AutoAction.LAND);
@@ -123,6 +123,13 @@ describe("background in the air, indoors", () => {
     expect(sim().auto).toBe(AutoAction.HOLD);
     await run(2000);
     expect(sim().auto).toBe(AutoAction.LAND);
+  });
+
+  it("firmware 0.22 outdoors: the failsafe hover does not replace a LAND that runs", async () => {
+    await fly("outdoor");
+    await send(drone.land(), 200);
+    await hide();
+    for (let i = 0; i < 4; i++) { await run(900); expect(sim().auto).toBe(AutoAction.LAND); }
   });
 
   it.each(["F8", "fsAppShort = land"])("%s, back after 2 s: the landing goes on, no RC; Resume gives control back", async (how) => {
@@ -289,8 +296,8 @@ describe("outdoors: hover at once", () => {
     await run(2000);
     expect(writes).toEqual([]);
     expect(sim().auto).toBe(AutoAction.HOLD);
-    await run(1500);
-    expect(sim().auto).not.toBe(AutoAction.HOLD);            // fsAppLong
+    await run(3200);
+    expect(sim().auto).not.toBe(AutoAction.HOLD);            // fsAppLong after fsHoverTime
     expect(sim().auto).not.toBe(AutoAction.NONE);
   });
 
@@ -323,6 +330,41 @@ describe("outdoors: hover at once", () => {
     await go();
     await run(500);
     expect(orders()).toEqual([]);
+  });
+});
+
+describe.each(["indoor", "outdoor"] as const)("%s: covered for longer than fsHoverTime", (model) => {
+  it("hovers, then lands", async () => {
+    await fly(model);
+    await send(drone.setParam("fsHoverTime", 8), 200);
+    writes = [];
+    await fire(window, "blur");
+    await run(7800);
+    expect(sim().auto).toBe(AutoAction.HOLD);
+    await run(400);
+    expect(sim().auto).toBe(AutoAction.LAND);
+    expect(orders()).toEqual([OP.HOLD, OP.HOLD, OP.HOLD, OP.LAND, OP.LAND, OP.LAND].slice(3 - ops(OP.HOLD).length));
+    expect(new Set(ops(OP.LAND).map((w) => w.seq)).size).toBe(1);
+  });
+
+  it("back in time: no LAND", async () => {
+    await fly(model);
+    writes = [];
+    await fire(window, "blur");
+    await run(4500);
+    await fire(window, "focus");
+    await run(3000);
+    expect(ops(OP.LAND)).toEqual([]);
+  });
+
+  it("killed or already landed meanwhile: no LAND", async () => {
+    await fly(model);
+    writes = [];
+    await fire(window, "blur");
+    await run(1000);
+    sim().armed = false;
+    await run(6000);
+    expect(ops(OP.LAND)).toEqual([]);
   });
 });
 
@@ -366,7 +408,7 @@ describe("FlightGuard and webLife", () => {
   it("back within the three LAND: not muted afterwards", async () => {
     const mute = vi.fn();
     const f = { ...drone.getSnapshot().flight, arm: 1, flags: 1, input: 1, auto: 0 } as never;
-    const port: GuardedDrone = { view: () => ({ flight: f, indoor: true, killing: false }), takeAway: vi.fn(), awayFor: vi.fn(), holdOnce: vi.fn(), order: () => () => undefined, mute };
+    const port: GuardedDrone = { view: () => ({ flight: f, indoor: true, killing: false }), takeAway: vi.fn(), awayFor: vi.fn(), hoverTimeS: 5, holdOnce: vi.fn(), order: () => () => undefined, mute };
     const g = new FlightGuard(port);
     g.change("background");
     await run(30);

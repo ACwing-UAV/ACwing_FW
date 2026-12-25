@@ -163,23 +163,37 @@ gantt
   tickInterval 1second
   section RC
   last RC values used        :done, 0, 250
-  neutral sticks (RC stale)  :active, 250, 6000
+  neutral sticks (RC stale)  :active, 250, 8000
   section Action
   flying normally            :done, 0, 1000
-  HOLD (short failsafe)      :crit, 1000, 3000
-  LAND + EVENT 20 (long)     :crit, 3000, 6000
+  HOLD (short failsafe)      :crit, 1000, 5000
+  LAND + EVENT 20 (long)     :crit, 5000, 8000
 ```
 
 | Silence | Effect |
 |---|---|
 | > 0.25 s | RC stale: neutral sticks (level, no yaw rate, hold the height in the hold modes; ACRO / ANGLE keep the last collective in the air and go to idle on the ground) |
 | > 1 s | **short** failsafe (`fsAppShort`): HOLD (0) or LAND (1); FLIGHT.failsafe bit APP_LINK |
-| > 3 s | **long** failsafe (`fsAppLong`): RTH (only with GNSS and home, else LAND), LAND or HOLD; EVENT 20, ERROR |
+| > `fsHoverTime` (5 s) | **long** failsafe (`fsAppLong`): RTH (only with GNSS and home, else LAND) or LAND; EVENT 20, ERROR |
 | < 0.5 s again | link back: the failsafe bit clears; a short HOLD gives control back, a long action is kept until the pilot changes mode |
 | > 3 s on the ground, armed | disarm |
 
 The table is the one of the outdoors. A long action was given only once until a SET_MODE or a disarm: after a second
 loss of the link the drone hovered until the battery was low. Since firmware 0.20.0 every new loss has its long action.
+
+### A failsafe hover is temporary
+
+`App/control/hover_timeout.c`, firmware 0.22.0. The hover gives the link time to come back; after `fsHoverTime` (2 to 30 s,
+counted from the last frame) the drone lands by itself, or returns if `fsAppLong` says so and it can.
+
+| Hover because of | Ends with |
+|---|---|
+| app silent, outdoors (`fsAppShort` = 0) | `fsAppLong`: LAND or RTH |
+| radio lost (`fsRadio` = 0), indoors too | LAND |
+| app covered, link up | LAND ordered by the app (`flightGuard.ts`) |
+| pilot (HOLD) or geofence (`gfAction` = 1), link up | no limit: the pilot has the controls |
+
+A LAND that runs is not replaced: before, outdoors, 1 s of silence turned a LAND of the pilot into a hover.
 
 ### Indoors: the landing is not given back
 
