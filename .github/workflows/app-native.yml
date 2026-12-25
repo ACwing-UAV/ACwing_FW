@@ -1,6 +1,5 @@
-# Native builds of ACwing Pilot (Capacitor 8), only when the app changes. Typecheck and tests are in ci.yml.
-#   android  debug APK, kept as an artifact: how to install it is in 02 - Tools/02 - App/README.md
-#   ios      build for the simulator without a signature: proves that the Xcode project compiles, cannot be installed
+# Android build of ACwing Pilot (Capacitor 8), only when the app changes (not for its documents). Debug APK, kept as an
+# artifact: how to install it is in 02 - Tools/02 - App/README.md. Typecheck and tests are in ci.yml, iOS in app-ios.yml.
 # No secrets: nothing here can sign a release.
 name: app-native
 
@@ -9,10 +8,14 @@ on:
     branches: [main]
     paths:
       - "02 - Tools/02 - App/**"
+      - "!02 - Tools/02 - App/**/*.md"
+      - "!02 - Tools/02 - App/ios/**"
       - ".github/workflows/app-native.yml"
   pull_request:
     paths:
       - "02 - Tools/02 - App/**"
+      - "!02 - Tools/02 - App/**/*.md"
+      - "!02 - Tools/02 - App/ios/**"
       - ".github/workflows/app-native.yml"
   workflow_dispatch:
 
@@ -58,27 +61,3 @@ jobs:
           path: "02 - Tools/02 - App/acwing-pilot-debug.apk"
           if-no-files-found: error
           retention-days: 30
-
-  ios:
-    name: iOS (simulator, not signed)
-    # Capacitor 8 needs Xcode 26
-    runs-on: macos-26
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: "02 - Tools/02 - App/.nvmrc"
-          cache: npm
-          cache-dependency-path: "02 - Tools/02 - App/package-lock.json"
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build
-      - run: npx cap sync ios
-      - name: The versioned project is what cap sync writes
-        run: git diff --exit-code -- ios
-      - name: Build
-        working-directory: "02 - Tools/02 - App/ios/App"
-        run: |
-          xcodebuild -version
-          xcodebuild build -project App.xcodeproj -scheme App -configuration Debug \
-            -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO

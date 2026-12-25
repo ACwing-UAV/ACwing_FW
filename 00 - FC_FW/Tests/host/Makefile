@@ -110,7 +110,7 @@ FLOOP_SRC  = $(filter-out test_main.c,$(SRC)) $(filter-out $(APP)/control/contro
              $(APP)/third_party/st_lsm6dsv16x/lsm6dsv16x_reg.c test_flight_loop.c
 FLOOP_INC  = -Istubs_board $(INC) $(IEKF_INC)
 FLOOP_WRAP = imu_init imu_fifo_level lsm6dsv16x_xl_data_rate_set lsm6dsv16x_gy_data_rate_set est_init est_process \
-             ctrl_attitude_step ctrl_rate_step alt_est_predict alt_est_baro alt_est_tof fc_service fc_vector_hold ctrl_service \
+             ctrl_attitude_step ctrl_rate_step alt_est_predict alt_est_saturated alt_est_baro alt_est_tof fc_service fc_vector_hold ctrl_service \
              fc_raise_event fc_imu_lost fsh_est_write fsh_cal_push batt_read log_q_put cd_step
 FLOOP_CC   = $(CC) $(CFLAGS) -DMOTORS_ENABLE=1 $(FLOOP_INC)
 FLOOP_LD   = $(addprefix -Wl$(comma)--wrap=,$(FLOOP_WRAP)) -lm

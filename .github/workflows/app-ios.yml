@@ -1,0 +1,61 @@
+# iOS build of ACwing Pilot for the simulator, without a signature: proves that the Xcode project compiles, cannot be
+# installed. Only when something that Xcode compiles changes: the pages of the app are copied into the project as they
+# are, and app-native.yml and ci.yml build them. GitHub has few Macs: a job that finds none in 15 minutes is cancelled
+# by GitHub ("not acquired by Runner"). That is no error of the code: run it again. No secrets here.
+name: app-ios
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "02 - Tools/02 - App/ios/**"
+      - "02 - Tools/02 - App/capacitor.config.*"
+      - "02 - Tools/02 - App/package.json"
+      - "02 - Tools/02 - App/package-lock.json"
+      - "02 - Tools/02 - App/.nvmrc"
+      - ".github/workflows/app-ios.yml"
+  pull_request:
+    paths:
+      - "02 - Tools/02 - App/ios/**"
+      - "02 - Tools/02 - App/capacitor.config.*"
+      - "02 - Tools/02 - App/package.json"
+      - "02 - Tools/02 - App/package-lock.json"
+      - "02 - Tools/02 - App/.nvmrc"
+      - ".github/workflows/app-ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: "02 - Tools/02 - App"
+
+jobs:
+  ios:
+    name: iOS (simulator, not signed)
+    # Capacitor 8 needs Xcode 26
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: "02 - Tools/02 - App/.nvmrc"
+          cache: npm
+          cache-dependency-path: "02 - Tools/02 - App/package-lock.json"
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: The versioned project is what cap sync writes
+        run: git diff --exit-code -- ios
+      - name: Build
+        working-directory: "02 - Tools/02 - App/ios/App"
+        run: |
+          xcodebuild -version
+          xcodebuild build -project App.xcodeproj -scheme App -configuration Debug \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO
