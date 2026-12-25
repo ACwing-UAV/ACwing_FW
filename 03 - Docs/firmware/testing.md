@@ -14,6 +14,7 @@ the tests that run without a board, and what each one proves.
 | USB ground link | same `make` (`link_test`) | 42 | flight commands refused over USB, ARM / TAKEOFF / MOTOR_TEST refused with a USB host (CHECKS item 12), the first link has control of the settings, ACKs to their own link, three producers on one endpoint without cut frames, calibration aborted when USB closes |
 | Link to the BLE bridge | same `make` (`bridge_test`) | 128 | both ends of the H7 ↔ WB5MMG link ([page](bridge-link.md)) on a wire that loses, corrupts and cuts frames: KILL with the queue full and no window, age limits with two clocks, frames held for 1 s, telemetry window, reset limit of the supervision |
 | DShot outputs | same `make` (`dshot_test`) | 88 | frames against published values, timer ticks, DMA words read back as an ESC does, ARM after 1.5 s of stops, one-shot frames, KILL, motor test, commands ([page](dshot.md)) |
+| Flight loop | same `make` (`flight_loop_test`) | 141 | the ImuTask of `app_main.c` on a simulated board, down to the PWM values: 43 s with take-off, position hold, landing, bus errors, a FIFO overrun, the IMU lost and found. Order, times and rates of every call against a reference taken from the loop before it was moved ([below](#flight-loop)); the loop alone at 960 and 1920 gyro steps/s |
 | Attitude IEKF, cold start | same `make` (`iekf_test`) | 32 | the production estimator pipeline (`app_est_config()`) re-initialised 30°–179° off, static and moving, with and without the tangential innovation ([Cold start](../theory/iekf-embedded.md#cold-start-and-re-initialisation)) |
 | Vertical loop, two frames | same `make` (`vert_test`) | 267 | flight core, cascade law, mixer, hover estimate and altitude filter with noisy sensors, at a hover of 0.09 … 0.30 (Mech B1, **assumed** plant) and 0.51 (bench vehicle); ToF + baro, baro only, no height, the height dying in flight, in TAKEOFF and in LAND: after the app falls silent the drone descends and disarms. Expiry of the altitude validity, range of `hoverThr`. `./vert_test -v` prints every run |
 | Flow bridge | `make test` in `01 - FLOW_FW` | 22 | register map against the FC driver, I²C target protocol, PMW3901 sequences |
@@ -121,6 +122,27 @@ replaces CMSIS-DSP on the PC.
 The C filter, the Python port (`acwing_tools.filters.embedded`) and the MATLAB
 reference (`iekfCore*.m`) were checked to give the same state to 6 digits, with
 the tangential innovation on and off and the NIS inflation on.
+
+## Flight loop
+
+`flight_loop_test` calls `app_start()` and runs the ImuTask with the registers, the RTOS and the IMU simulated
+(`stubs_board/`). The motion of the sensors is prescribed, so the test shows whether the code does the same thing, not
+whether the drone flies.
+
+`flight_loop_ref.txt` has one line per half second: the number of calls of each kind, a hash of their order, times and
+integer arguments (compared exactly), and 52 values such as estimate, setpoint and PWM (small tolerance for the C
+library). It comes from the `app_main.c` of commit 135510f, the last one that contained the loop.
+
+When a change of the flight core, a filter or a parameter alters the flight on purpose, the test fails and the
+reference must be written again:
+
+```
+make flight_loop_ref      # needs the full Git history
+```
+
+This runs that old `app_main.c` with the modules of the working tree, writes the reference and requires the same
+record, about 240 000 calls with every float bit by bit, from the current loop. A change of the loop itself does not
+pass it. When that is intended, move `FLOOP_REF` in the Makefile to a commit that contains it.
 
 ## Flight log across languages
 

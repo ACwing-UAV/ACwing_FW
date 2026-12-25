@@ -199,7 +199,7 @@ $$
 ($\vartheta$ + nose down, $\varphi$ + right wing down, $\mu$ the rotor drag, $d$ the wind).
 
 **Measurement.** The optical flow gives the ground speed in body axes: flow rate minus the body rate, times the ToF
-height, low-pass filtered (`app_main.c`). For the tilts of a hold it is taken as the velocity in the heading frame.
+height, low-pass filtered (`flow_tof.c`). For the tilts of a hold it is taken as the velocity in the heading frame.
 The position is its dead reckoning in the world plane, $p \mathrel{+}= R_z(\psi)\,v_b\,\Delta t$: relative, drifting
 slowly with the flow scale error, used only to come back to a point held recently.
 

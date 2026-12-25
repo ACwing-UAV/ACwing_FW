@@ -13,6 +13,7 @@ ACwing_FW/
 ├── 00 - FC_FW/                     STM32CubeIDE project of the flight-controller firmware (import this folder)
 │   ├── App/                        application code, hardware-independent where possible
 │   │   ├── app/                    app_main (FreeRTOS tasks, IRQ glue), app_config.h (ALL parameters),
+│   │   │                           flight_loop (the loop of the ImuTask, no HAL and no RTOS; with flow_tof, sample_clock),
 │   │   │                           est_pipeline (multi-rate attitude estimation), tlm_build (telemetry frames),
 │   │   │                           app_task (protocol v2: commands, params, flash, v2 frames), params,
 │   │   │                           cfg_store (A/B flash image), fc_shared (ImuTask <-> AppTask data),

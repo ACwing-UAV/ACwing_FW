@@ -80,5 +80,5 @@ reset, the start on the internal clock.
 ## Next
 
 1. The flash configuration for 128 KB sectors, the Qwiic ports.
-2. A portable flight loop out of `app_main.c`.
+2. The board functions and rates for the portable flight loop (`App/app/flight_loop.h`).
 3. Drivers: IMU over SPI, link to the BLE bridge (with its reset at every start, not done yet), DShot, barometer and compass, microSD, USB, bootloader.

@@ -2,7 +2,7 @@
  * Host tests of the hover-thrust estimate (ADR 0010 §2, Validation 1): hover_est + hover_track with the vertical
  * loop (alt_ctrl) on a 1-D vehicle. Thrust in normalised units through a motor lag (40 ms); the mixer battery
  * compensation uses the cell voltage filtered 0.5 s, the motors see the true one; accelerometer noise 2 m/s^2
- * (1-sigma), low-passed at 10 Hz as in app_main.c. Steps of 4 ms, as fc_service.
+ * (1-sigma), low-passed at 10 Hz as in flight_loop.c. Steps of 4 ms, as fc_service.
  */
 #include "hover_est.h"
 #include "hover_track.h"

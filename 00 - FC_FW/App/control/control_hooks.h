@@ -5,7 +5,7 @@
  *        control_hooks.c): to add control, just redefine them, without
  *        touching the task or the estimator.
  *
- * Order within a 960 Hz step (see app_main.c):
+ * Order within a 960 Hz step (see est_pipeline.c):
  *   IEKF propagation -> ctrl_rate_step() -> [every 4 steps] acc update ->
  *   ctrl_attitude_step() -> [when available] mag update
  * ctrl_rate_step() runs right after the propagation, before the corrections,

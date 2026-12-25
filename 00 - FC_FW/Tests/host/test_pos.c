@@ -1,7 +1,7 @@
 /**
  * Host tests of the horizontal position hold (control/pos_ctrl.c) in closed loop with a horizontal plant:
  * the tilt loop as a first-order lag (tau 0.17 s, as the tilt loop of ctrl_test), acceleration g tan(tilt) about
- * the heading, linear rotor drag, a constant wind, the yaw turning, and the flow velocity as app_main.c makes it
+ * the heading, linear rotor drag, a constant wind, the yaw turning, and the flow velocity as flow_tof.c makes it
  * (noise, 0.3 low-pass at 100 Hz).
  */
 #include "pos_ctrl.h"
@@ -42,7 +42,7 @@ static void plant_step(plant_t *pl, float roll_sp, float pitch_sp, float dt)
         pl->v[i] += (aw[i] - pl->mu * pl->v[i] + pl->wind[i]) * dt;
         pl->p[i] += pl->v[i] * dt;
     }
-    /* flow: body velocity + noise, low-pass as app_main.c (100 Hz samples ~ every 2.5 steps: once per step here) */
+    /* flow: body velocity + noise, low-pass as flow_tof.c (100 Hz samples ~ every 2.5 steps: once per step here) */
     const float vb[2] = { c * pl->v[0] + s * pl->v[1], -s * pl->v[0] + c * pl->v[1] };
     for (int i = 0; i < 2; ++i) pl->flow[i] += 0.3f * (s_flow_k * vb[i] + pl->noise * rnd() - pl->flow[i]);
 }
