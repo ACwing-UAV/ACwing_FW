@@ -161,7 +161,7 @@ enum {
     PV2_E_BATTERY_MONITOR_LOST = 33, /**< firmware extension (ERROR): BattTask silent, battery unknown */
     PV2_E_MAG_INTERFERENCE = 40, PV2_E_HIGH_VIBRATION = 41, PV2_E_MOTOR_HOT = 42,
     PV2_E_RADIO_OVERRIDE = 43,
-    PV2_E_HOVER_THRUST = 44,         /**< firmware 0.7 (WARN): hover thrust outside 0.35..0.75, arg = t_h x 1000 */
+    PV2_E_HOVER_THRUST = 44,         /**< firmware 0.7 (WARN): hover thrust outside 0.69..1.47 x hoverThr or > 0.75, arg = t_h x 1000 */
     PV2_E_IMU_LOST = 45,             /**< firmware 0.16.9 (ERROR): no gyro sample for 50 ms; recovery under way, arg = outages since boot */
     PV2_E_IMU_RECOVERED = 46,        /**< firmware 0.16.9 (INFO): IMU back after a bus recovery and re-init, arg = outage ms */
     PV2_E_CALIB_DONE = 50, PV2_E_CALIB_FAILED = 51,

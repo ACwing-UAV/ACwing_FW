@@ -39,6 +39,13 @@ RC_SRC = $(APP)/drivers/rc/rc_crsf.c $(APP)/drivers/rc/rc_sbus.c $(APP)/drivers/
          $(APP)/control/rc_input.c $(APP)/control/input_arb.c $(APP)/control/radio_fs.c $(APP)/control/cal_sticks.c $(APP)/control/rc_switches.c test_rc.c
 HOVER_SRC = $(APP)/filters/hover_est/hover_est.c $(APP)/control/hover_track.c $(APP)/control/alt_ctrl.c test_hover.c
 
+# fc_core with the cascade law, the mixer and the altitude filter on the vertical plants of plant6.h
+VERT_SRC = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c $(APP)/app/params.c \
+           $(addprefix $(APP)/control/,fc_core.c alt_ctrl.c att_ctrl.c mixer.c hover_track.c rc_input.c input_arb.c radio_fs.c \
+             cal_sticks.c rc_switches.c pos_ctrl.c launch.c flip.c indoor_rules.c ctl_io.c ctl_law_cascade.c) \
+           $(APP)/filters/hover_est/hover_est.c $(APP)/filters/altitude_kf/alt_est.c \
+           $(addprefix $(APP)/drivers/rc/,rc_crsf.c rc_sbus.c rc_ibus.c rc_dsm.c) test_vert.c
+
 BOOT = ../../Boot
 MCB  = $(BOOT)/third_party/mcuboot
 BOOT_SRC = $(BOOT)/port/flash_map.c $(BOOT)/src/keys.c \
@@ -63,7 +70,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test
+run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test vert_test bridge_test
 	./host_test
 	./ext_test
 	./gnss_test
@@ -77,11 +84,14 @@ run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_t
 	./launch_test
 	./flip_test
 	./hover_test
+	./vert_test
 	./rc_test
 	./bridge_test
 BRIDGE_SRC = $(addprefix $(APP)/telemetry/,bridge_link.c bridge_wb.c bridge_fc.c bridge_sup.c app_link.c proto_v2.c telemetry.c) test_bridge.c
 bridge_test: $(BRIDGE_SRC) $(wildcard $(APP)/telemetry/*.h)
 	$(CC) $(CFLAGS) -I$(APP)/telemetry $(BRIDGE_SRC) -o $@
+vert_test: $(VERT_SRC) plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
+	$(CC) $(CFLAGS) $(INC) $(VERT_SRC) -lm -o $@
 rc_test: $(RC_SRC) $(wildcard $(APP)/drivers/rc/*.h $(APP)/control/rc_input.h)
 	$(CC) $(CFLAGS) -I$(APP)/drivers/rc -I$(APP)/control -I$(APP)/telemetry $(RC_SRC) -lm -o $@
 hover_test: $(HOVER_SRC) $(wildcard $(APP)/control/*.h $(APP)/filters/hover_est/*.h)
@@ -91,7 +101,7 @@ flip_test: $(FLIP_SRC) $(APP)/control/flip.h plant6.h
 	$(CC) $(CFLAGS) -I$(APP)/control -I$(APP)/telemetry $(FLIP_SRC) -lm -o $@
 LAUNCH_SRC = $(APP)/control/launch.c $(APP)/control/att_ctrl.c $(APP)/control/mixer.c test_launch.c
 launch_test: $(LAUNCH_SRC) $(APP)/control/launch.h plant6.h
-	$(CC) $(CFLAGS) -I$(APP)/control $(LAUNCH_SRC) -lm -o $@
+	$(CC) $(CFLAGS) -I$(APP)/control -I$(APP)/filters/hover_est $(LAUNCH_SRC) -lm -o $@
 POS_SRC = $(APP)/control/pos_ctrl.c test_pos.c
 pos_test: $(POS_SRC) $(APP)/control/pos_ctrl.h
 	$(CC) $(CFLAGS) -I$(APP)/control $(POS_SRC) -lm -o $@
@@ -113,5 +123,5 @@ boot_test: $(BOOT_SRC) $(BOOT)/port/acwing_flash_layout.h make_boot_images.sh
 gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/iis2mdc/*.h $(APP)/app/ext_sens.h $(APP)/app/gnss_nav.h)
 	$(CC) $(CFLAGS) $(INC) $(GNSS_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test frames.bin power_frames.bin log_sample.bin
+	rm -rf boot_img; rm -f host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test vert_test bridge_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test

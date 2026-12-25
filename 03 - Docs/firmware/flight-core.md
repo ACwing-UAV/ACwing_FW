@@ -132,12 +132,30 @@ and the app centres the stick when it switches to ACRO / ANGLE in the air.
 | ACRO / ANGLE, pilot | stick → 0 … hover … 1; above the ceiling limited by the vertical loop (climb ≤ √(2·2.5·d)), EVENT 23 |
 | touched down (any mode) | idle until disarm or until the stick has been at the bottom |
 | no altitude estimate, HOLD / failsafe hover | learned hover, open loop |
-| no altitude estimate, LAND / RTH | ramp to 0.85 × hover in 1 s, at most 20 s, then touchdown |
+| no altitude estimate, LAND / RTH | ramp to 0.85 × hover in 1 s, 20 s, then LANDED and motors off |
+| no altitude estimate, ALT_HOLD / POS_HOLD, pilot | hover × (1 ± 0.15 · stick) |
+| height lost in TAKEOFF before the lift-off | aborted, EVENT 8, idle |
 
 Without an altitude estimate, *in air* comes from the collective (> 0.8 ×
-hover for 0.3 s) and *touchdown* from the stick at the bottom for 1 s, so the
+hover for 0.3 s) and *touchdown* from the stick at the bottom for 1 s (20 s in the
+hold modes, where the stick down is only a descent), so the
 in-air failsafes work and the 10 s no-take-off auto-disarm cannot stop the
-motors in flight. HOLD is cancelled by yaw / pitch / roll beyond 30 % or by the
+motors in flight. After the 20 s of an open-loop LAND nothing tells whether
+the drone is on the floor, so the core disarms instead of idling on. The time
+is not shorter indoors: "indoor" in this firmware only means that a ToF is
+fitted, which also holds for a drone high above a field, and stopping the
+motors early there is worse than 20 s of low thrust on the floor.
+
+An open-loop descent needs a good hover thrust. In the host plant it reaches
+the floor from 1.75 m with a hover value from 30 % too low (3.2 m/s) to 15 %
+too high (0.6 m/s); at 20 % too high it climbs. In the host flights that
+had a height the estimate is within 1 %; without any height sensor it is the parameter
+`hoverThr`, which must be right.
+
+The estimate stops being valid when neither the baro nor the ToF gave a
+sample for 300 ms ([Altitude Kalman filter](../theory/altitude-kf.md#validity)). When
+it comes back in a hold mode the drone holds the height where it is then.
+HOLD is cancelled by yaw / pitch / roll beyond 30 % or by the
 throttle moved 30 % from where it was when HOLD began.
 
 ## Battery failsafe
@@ -168,7 +186,7 @@ details are in [Battery and failsafes](battery.md#failsafes).
   is valid. Touchdown is detected when a descent is commanded and the vertical
   speed stays below 0.12 m/s for 0.7 s close to the floor (ToF). Without ToF
   there is no height above the floor, so for 1 s the drone must also stay put
-  with the collective at least 0.15 below the hover thrust, after having sunk
+  with the collective below 0.706 × the hover thrust, after having sunk
   (vz < −0.2 m/s for 0.2 s) since the descent was commanded, or after 5 s of
   descent commanded without sinking (it was already down). Before FW 0.16.7
   (#98) 1 s of no vertical motion was enough at any height: a board held by
@@ -205,15 +223,15 @@ flowchart LR
   LANDV["−landSpeed / −0.3 m/s<br/>(LAND)"] -.-> VSP
   VSP --> E2(("−"))
   VZ["vz (altitude KF)"] --> E2
-  E2 --> PI["hover + kp_v·e + ∫ki_v·e<br/>kp_v = 0.25, ki_v = 0.15"]
-  PI --> TILT["÷ cos(tilt)<br/>clamp 0.05 … 0.90"]
+  E2 --> PI["hover + kp_v·e + ∫ki_v·e<br/>kp_v = 0.490·hover, ki_v = 0.294·hover"]
+  PI --> TILT["÷ cos(tilt)<br/>clamp 0.098·hover … 0.95"]
   TILT --> THR["collective thrust"]
 ```
 
-`App/control/alt_ctrl.c`. The integrator learns the hover thrust, starting
-from a guess of 0.45. It integrates only when the output is not saturated in
+`App/control/alt_ctrl.c`. The integrator covers the error of the live
+hover estimate, up to 0.294 × hover. It integrates only when the output is not saturated in
 the direction of the error, so it does not wind up. During the take-off
-spool-up the ramp (0.1 + 0.4·t) is the upper limit of the controller itself,
+spool-up the ramp (hover × (0.196 + 0.784·t)) is the upper limit of the controller itself,
 so the integrator does not wind up against the ramp either. Near the ceiling
 the climb is stopped and the height setpoint clamped (EVENT 23, arg 0 =
 altitude, 1 = ToF ceiling).
@@ -237,5 +255,5 @@ To run the rules for a missing altitude estimate on the NUCLEO, whose
 barometer cannot be switched off, set `g_fc_dbg_no_alt` = 1 **before arming**
 (FW 0.16.10). The core then treats the vertical estimate as not valid:
 in air from the collective (> 0.8 × hover for 0.3 s), no 10 s auto-disarm,
-open-loop HOLD and LAND (ramp to 0.85 × hover, touchdown after 20 s).
+open-loop HOLD and LAND (ramp to 0.85 × hover, LANDED and motors off after 20 s).
 Host test: `test_dbg_no_alt`.

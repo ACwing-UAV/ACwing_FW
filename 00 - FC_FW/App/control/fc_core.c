@@ -76,6 +76,7 @@ static ctl_ref_t s_ref;             /* reference for the control law (ctl_api.h)
 static fc_setpoint_t s_ref_sp;     /* its manager part, before the law            */
 static uint8_t  s_ctl_sat;         /* the law's collective at a limit              */
 static fc_setpoint_t s_sp;
+static uint8_t    s_prev_alt_ok;    /* setpoints(): alt_ok() of the previous step */
 static uint8_t    s_prev_auto;      /* setpoints(): automatic action of the previous step */
 static uint8_t    s_hold_prev;      /* HOLD active at the previous step (stick-cancel reference) */
 static float      s_hold_thr;       /* throttle stick when HOLD began                  */
@@ -132,7 +133,7 @@ void fc_init(const fc_config_t *cfg)
     ctl_io_feed_hover(s_hover);
     memset(&s_sp, 0, sizeof s_sp);
     memset(&s_ref, 0, sizeof s_ref); memset(&s_ref_sp, 0, sizeof s_ref_sp); s_ctl_sat = 0u;
-    s_prev_auto = PV2_AUTO_NONE; s_hold_prev = 0u; s_hold_thr = 0.0f;
+    s_prev_auto = PV2_AUTO_NONE; s_prev_alt_ok = 0u; s_hold_prev = 0u; s_hold_thr = 0.0f;
     s_land_idle = 0u; s_air_thr = 0u; s_air_thr_ms = 0u;
     s_land_ol = 0u; s_land_ol_t0 = 0u; s_land_ol_from = 0.0f;
     s_rc_stale = 1u; s_last_thr = -1.0f;
@@ -743,15 +744,31 @@ static void battery(uint32_t now)
     if (s_batt_lock) s_auto = PV2_AUTO_LAND;          /* nothing but KILL overrides it */
 }
 
+/* no lift-off: back on the ground, motors at idle */
+static void takeoff_abort(uint32_t now)
+{
+    s_auto = PV2_AUTO_NONE;
+    s_in_air = 0u;
+    s_took_off = 0u;
+    s_arm_ms = now;                              /* the no-take-off auto-disarm counts again */
+    event(PV2_EV_WARN, PV2_E_TAKEOFF_ABORTED, 0);
+}
+
 /* ---- in air / on ground without an altitude estimate (no baro / ToF, or not valid) ----
  * Lift-off: the collective commanded at the previous step stays above
  * FC_AIR_THR_K x hover for FC_AIR_MS. Touchdown: stick at the bottom for
- * FC_TOUCH_MS_NO_TOF, or the open-loop LAND has run for FC_LAND_OL_MS. Without
+ * FC_TOUCH_MS_NO_TOF in ACRO / ANGLE (the collective is zero there; in the hold
+ * modes it is only a descent, so FC_LAND_OL_MS). The open-loop LAND ends after
+ * FC_LAND_OL_MS with the motors off: nothing tells whether it is on the floor,
+ * so it must not go on at idle until somebody disarms. Without
  * this the drone flown by hand stays "on the ground": no in-air failsafe, and the
  * 10 s no-take-off auto-disarm would stop the motors in flight. */
 static void air_ground_no_alt(uint32_t now, uint32_t dt)
 {
-    if (s_auto == PV2_AUTO_TAKEOFF) s_auto = s_in_air ? PV2_AUTO_HOLD : PV2_AUTO_NONE;   /* lost the estimate */
+    if (s_auto == PV2_AUTO_TAKEOFF) {                    /* lost the estimate */
+        if (s_in_air && !s_to_lifted) { takeoff_abort(now); return; }      /* still on the floor: no open-loop hover there */
+        s_auto = s_in_air ? PV2_AUTO_HOLD : PV2_AUTO_NONE;
+    }
     if (!s_in_air) {
         if (!s_land_idle && s_sp.thrust > FC_AIR_THR_K * s_hover) {
             s_air_thr_ms += dt;
@@ -759,10 +776,10 @@ static void air_ground_no_alt(uint32_t now, uint32_t dt)
         } else s_air_thr_ms = 0u;
         return;
     }
-    if (s_land_ol && (now - s_land_ol_t0) > FC_LAND_OL_MS) { touch_down(now); return; }
+    if (s_land_ol && (now - s_land_ol_t0) > FC_LAND_OL_MS) { touch_down(now); disarm(PV2_DISARM_LANDED); return; }
     const uint8_t low = (uint8_t)(!s_rc_stale && s_stick[0] < FC_THR_LOW && s_auto == PV2_AUTO_NONE);
     if (low) s_touch_ms += dt; else s_touch_ms = 0u;
-    if (s_touch_ms > FC_TOUCH_MS_NO_TOF) touch_down(now);
+    if (s_touch_ms > (hold_mode() ? FC_LAND_OL_MS : FC_TOUCH_MS_NO_TOF)) touch_down(now);
 }
 
 /* ---- in air / on ground ---- */
@@ -795,15 +812,7 @@ static void air_ground(uint32_t now, uint32_t dt)
     if (s_auto == PV2_AUTO_TAKEOFF) {
         if (!s_to_lifted) {
             if (dh > FC_LIFTOFF_DH) s_to_lifted = 1u;
-            else if ((now - s_to_t0) > FC_LIFTOFF_TIMEOUT_MS) {
-                /* no lift-off: stop climbing, back on the ground, motors at idle */
-                s_auto = PV2_AUTO_NONE;
-                s_in_air = 0u;
-                s_took_off = 0u;
-                s_arm_ms = now;               /* the no-take-off auto-disarm counts again */
-                event(PV2_EV_WARN, PV2_E_TAKEOFF_ABORTED, 0);
-                return;
-            }
+            else if ((now - s_to_t0) > FC_LIFTOFF_TIMEOUT_MS) { takeoff_abort(now); return; }
         }
         if (s_v.h >= s_to_target - 0.05f) {
             /* target reached: hold it in the mode the sensors allow (§7.2) */
@@ -833,7 +842,7 @@ static void air_ground(uint32_t now, uint32_t dt)
     } else s_desc_ms = s_sink_ms = 0u;
     const uint8_t near = tof ? (uint8_t)(s_v.tof_ground || s_v.tof_h < 0.08f)
                              : (uint8_t)((s_sink_ms >= FC_TOUCH_SINK_MS || s_desc_ms >= FC_TOUCH_NOSINK_MS) &&
-                                         s_sp.thrust < s_hover - FC_TOUCH_DTHR_NO_TOF);
+                                         s_sp.thrust < s_hover * (1.0f - FC_TOUCH_DTHR_K_NO_TOF));
     if (descending && near && fabsf(s_v.vz) < FC_TOUCH_VZ) s_touch_ms += dt;
     else s_touch_ms = 0u;
     if (s_touch_ms > (tof ? FC_TOUCH_MS : FC_TOUCH_MS_NO_TOF)) touch_down(now);
@@ -929,6 +938,11 @@ static void setpoints(uint32_t now, uint32_t dt_ms)
     if (s_auto != s_prev_auto && (s_auto == PV2_AUTO_HOLD || s_auto == PV2_AUTO_FAILSAFE)) s_h_sp = s_v.h;
     s_prev_auto = s_auto;
 
+    /* the height is back after a loss: hold from here, the old setpoint may be metres away */
+    const uint8_t alt = alt_ok();
+    if (alt && !s_prev_alt_ok) s_h_sp = s_v.h;
+    s_prev_alt_ok = alt;
+
     /* attitude from the sticks (neutral when the RC is stale) */
     const float tilt = PARAM(P_MAX_TILT) * beg * DEG2RAD;
     const float yawr = PARAM(P_MAX_YAW_RATE) * beg * DEG2RAD;
@@ -983,8 +997,13 @@ static void setpoints(uint32_t now, uint32_t dt_ms)
         } else if (s_in_air && (s_auto == PV2_AUTO_HOLD || s_auto == PV2_AUTO_FAILSAFE)) {
             thr = s_hover;                                   /* open-loop hover: drifts in height */
             s_land_ol = 0u;
+        } else if (s_in_air && hold_mode()) {
+            /* ALT_HOLD / POS_HOLD that lost the height: the stick still asks up or down, a little around the hover;
+             * as a collective, a pilot descending with the stick down would stop the motors in the air */
+            thr = s_hover * (1.0f + FC_HOLD_OL_K * s_stick[0]);
+            s_land_ol = 0u;
         } else {
-            thr = collective(s_stick[0]);                    /* ACRO / ANGLE (any mode without an estimate) */
+            thr = collective(s_stick[0]);                    /* ACRO / ANGLE */
             s_land_ol = 0u;
             /* geofence also in the manual modes: the collective may not push above the ceiling. The climb rate
              * allowed falls with the distance to the ceiling (braking at FC_GF_BRAKE_A), so a full-throttle climb
@@ -1038,7 +1057,8 @@ static void setpoints(uint32_t now, uint32_t dt_ms)
 
     /* take-off spool-up: thrust ramps from idle until the drone leaves the ground; the ramp is the upper limit of
      * the collective, so the integrator does not wind up */
-    if (s_auto == PV2_AUTO_TAKEOFF && !s_to_lifted) r.thrust_max = 0.10f + 0.40f * (float)(now - s_to_t0) * 1e-3f;
+    if (s_auto == PV2_AUTO_TAKEOFF && !s_to_lifted)
+        r.thrust_max = s_hover * (FC_TAKEOFF_THR0_K + FC_TAKEOFF_RAMP_K * (float)(now - s_to_t0) * 1e-3f);
     sp.alt_ctrl = 1u;
     sp.h_sp = s_h_sp;
     s_ref_sp = sp; s_ref = r; ref_attitude(&s_ref, &s_ref_sp);

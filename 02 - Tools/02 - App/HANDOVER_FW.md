@@ -751,7 +751,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 50 | armRequireChecks | 1 | 0 | 1 | bool | |
 | 60 | compassPrimary | 1 | 0 | 1 | enum | 0 FC compass, 1 GPS compass (MAG_GPS models) |
 | 70 | logMode | 1 | 0 | 2 | enum | flight log: 0 off, 1 each flight (arm → 1 s after disarm), 2 always (FLASH_LOG models) — firmware 0.5.0 |
-| 80 | hoverThr | 0.51 | 0.25 | 0.85 | – | hover thrust of the frame (normalised): the seed of the in-flight estimate at every arm; T400 0.51, T800 0.58, T1200 0.65, +0.04 with the GPS board (ADR 0010) — firmware 0.7.0 |
+| 80 | hoverThr | 0.51 | 0.08 | 0.85 | – | hover thrust of the frame (normalised): the seed of the in-flight estimate at every arm; T400 0.51, T800 0.58, T1200 0.65, +0.04 with the GPS board (ADR 0010) — firmware 0.7.0 |
 | 81 | thrCurve | 1.0 | 0 | 1 | – | thrust curve θ of the mixer, f(u) = θu² + (1−θ)u: 1 quadratic (brushed motors), 0 linear; from the thrust stand (ADR 0010) — firmware 0.7.0 |
 | 90 | rateP | 0.020 | 0.002 | 0.1 | per rad/s | roll/pitch rate loop P — firmware 0.7.0 |
 | 91 | rateI | 0.20 | 0 | 2 | per rad | roll/pitch rate loop I |
@@ -964,7 +964,7 @@ calibrated).
 | 41 | WARN | HIGH_VIBRATION | mg | rate-limited |
 | 42 | WARN | MOTOR_HOT | motor | > 80 °C |
 | 43 | WARN | RADIO_OVERRIDE | – | ELRS takes control |
-| 44 | WARN | HOVER_THRUST | hover thrust × 1000 | the in-flight hover estimate left 0.35…0.75 (wrong `hoverThr`, lost propeller, damaged motor); once per flight — firmware 0.7.0 |
+| 44 | WARN | HOVER_THRUST | hover thrust × 1000 | the in-flight hover estimate left 0.69…1.47 × `hoverThr` or rose above 0.75 (0.35…0.75 fixed before firmware 0.17.0; wrong `hoverThr`, lost propeller, damaged motor); once per flight — firmware 0.7.0 |
 | 45 | ERROR | IMU_LOST | outages since boot | no gyro sample for 50 ms: the IMU or its I2C bus stopped. The firmware recovers the bus and re-initialises the sensor every 250 ms; armed, the rate-loop watchdog has already cut the motors; disarmed and still lost after 5 s, the MCU resets (IWDG) — firmware 0.16.9, #106 |
 | 46 | INFO | IMU_RECOVERED | outage ms | samples flowing again for 100 ms after a recovery; the estimator restarts (keep the drone still ~2 s) — firmware 0.16.9 |
 | 50 | INFO | CALIB_DONE | type | after CAL_SAVE |
