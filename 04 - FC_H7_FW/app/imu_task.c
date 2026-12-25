@@ -1,0 +1,195 @@
+/**
+ * @file  imu_task.c
+ * @brief RTOS side of the flight loop (see imu_task.h).
+ */
+#include "imu_task.h"
+#include "calib_mgr.h"
+#include "console.h"
+#include "fault.h"
+#include "fc_core.h"
+#include "fc_shared.h"
+#include "imu_int.h"
+#include "no_arm.h"
+#include "params.h"
+#include "pins.h"
+#include "proto_v2.h"
+#include "spi_imu.h"
+#include "FreeRTOS.h"
+#include "task.h"
+#include "stm32h7xx.h"
+#include <math.h>
+
+#define FLAG_EDGE 1u
+#define FLAG_SPI  2u
+#define RETRY_MS  200u
+#define RAD2DEG   57.29578f
+
+_Static_assert(SPI_IMU_MAX == IMU_SPI_MAX, "the longest burst fits the DMA buffers");
+
+volatile imu_info_t g_imu = { .link = IMU_LINK_STARTING };
+static osThreadId_t s_task;
+static void (*s_alive)(void);
+
+/* ------------------------------------------------------------ interrupts and waits */
+static void edge_isr(void) { (void)osThreadFlagsSet(s_task, FLAG_EDGE); }
+static void spi_isr(void)  { (void)osThreadFlagsSet(s_task, FLAG_SPI); }
+static void spi_start(void) { (void)osThreadFlagsClear(FLAG_SPI); }
+
+static uint8_t wait_flag(uint32_t flag, uint32_t ms)
+{
+    return (uint8_t)((osThreadFlagsWait(flag, osFlagsWaitAny, ms) & osFlagsError) == 0u);
+}
+
+static uint8_t spi_wait(uint32_t ms) { return wait_flag(FLAG_SPI, ms); }
+
+static uint8_t wait_samples(uint32_t ms, uint32_t *edge_cyc)
+{
+    const uint8_t came = wait_flag(FLAG_EDGE, ms);
+    *edge_cyc = imu_int_cycles();
+    return came;
+}
+
+static void bus_reset(void)
+{
+    static const spi_imu_wait_t w = { spi_start, spi_isr, spi_wait };
+    spi_imu_reset(&w);
+}
+
+static void     delay_ms(uint32_t ms) { (void)osDelay(ms); }
+static uint32_t cycles(void)           { return DWT->CYCCNT; }
+
+/* before the flight loop: alive before and after every delay */
+static void wait_alive(uint32_t ms)
+{
+    for (; ms > 50u; ms -= 50u) { s_alive(); delay_ms(50u); }
+    s_alive();
+    delay_ms(ms);
+    s_alive();
+}
+
+/* ------------------------------------------------------------ start */
+/* default parameters and calibrations: the saved ones come with the configuration in flash */
+static void defaults(void)
+{
+    static const float no_offset[3];
+    static cal_set_t c;
+    params_defaults();
+    params_mark_saved();
+    fsh_reset();
+    cal_set_defaults(&c, no_offset);
+    (void)fsh_apply_post(PV2_CAL_GYRO, &c);
+    (void)fsh_apply_post(PV2_CAL_ACCEL, &c);
+    (void)fsh_apply_post(PV2_CAL_COMPASS, &c);
+    (void)fsh_apply_post(PV2_CAL_LEVEL, &c);
+}
+
+static void first_start(void)
+{
+    for (;;) {
+        g_imu.attempts++;
+        g_imu.link = (uint8_t)imu_app_start();
+        g_imu.id = imu_app_id();
+        if (g_imu.link == IMU_LINK_OK) return;
+        wait_alive(RETRY_MS);
+    }
+}
+
+static void events(void)
+{
+    fc_event_t e;
+    while (fc_take_event(&e)) {
+        if (e.code == PV2_E_IMU_LOST) g_imu.lost++;
+        if (e.code == PV2_E_IMU_RECOVERED) g_imu.back++;
+    }
+}
+
+static void imu_task(void *arg)
+{
+    (void)arg;
+    const imu_app_board_t b = {
+        .xfer = spi_imu_xfer, .bus_reset = bus_reset, .delay_ms = wait_alive, .now_ms = osKernelGetTickCount,
+        .cycles = cycles, .wait_samples = wait_samples, .wdg_feed = s_alive, .cycles_hz = SystemCoreClock
+    };
+    s_task = osThreadGetId();
+    defaults();
+    no_arm_init();
+    imu_int_init(edge_isr);
+    imu_app_init(&b);
+    first_start();
+    imu_app_loop_init();
+    g_imu.in_loop = 1u;
+    floop_start();
+    for (;;) {
+        floop_step();
+        if (!no_arm_ok() || !pins_motors_off()) fault_stop(FAULT_ARMED);
+        events();
+    }
+}
+
+void imu_task_start(osThreadId_t *id, void (*alive)(void))
+{
+    const osThreadAttr_t a = { .name = "imu", .stack_size = IMU_TASK_STACK, .priority = osPriorityRealtime };
+    s_alive = alive;
+    *id = osThreadNew(imu_task, NULL, &a);
+    if (!*id) fault_stop(FAULT_HEAP);
+}
+
+/* ------------------------------------------------------------ console */
+static float cpu_total(void)                    /* %, all tasks and interrupts, since the last call */
+{
+    static uint32_t t_last, idle_last;
+    const uint32_t t = DWT->CYCCNT, idle = ulTaskGetIdleRunTimeCounter();
+    const float part = (float)(idle - idle_last) / (float)(t - t_last);
+    t_last = t;
+    idle_last = idle;
+    return part < 1.0f ? 100.0f * (1.0f - part) : 0.0f;
+}
+
+static void report_attitude(const float q[4])
+{
+    const float s = 2.0f * (q[0] * q[2] - q[3] * q[1]);
+    console_kd("roll", RAD2DEG * atan2f(2.0f * (q[0] * q[1] + q[2] * q[3]), 1.0f - 2.0f * (q[1] * q[1] + q[2] * q[2])));
+    console_kd("pitch", RAD2DEG * asinf(fmaxf(-1.0f, fminf(1.0f, s))));
+    console_kd("yaw", RAD2DEG * atan2f(2.0f * (q[0] * q[3] + q[1] * q[2]), 1.0f - 2.0f * (q[2] * q[2] + q[3] * q[3])));
+}
+
+static void report_missing(void)
+{
+    static const char *const why[] = { "ok", "NOT FOUND", "ERROR", "NO SAMPLES", "starting" };
+    console_str("imu ");
+    console_str(why[g_imu.link < 5u ? g_imu.link : 2u]);
+    console_kx("id", g_imu.id);
+    console_kv("attempts", g_imu.attempts);
+}
+
+static void report_loop(void)
+{
+    static uint32_t gyro_last, irq_last;
+    const volatile floop_diag_t *d = floop_diag();
+    const uint32_t gyro = d->n_gyro, irq = imu_int_count();
+    static fsh_est_t e;                          /* a race keeps the previous one */
+    fsh_est_read(&e);
+    console_str(!e.imu_ok ? "imu LOST" : e.running ? "imu ok" : "imu ok, keep still");
+    console_kv("gyro", gyro - gyro_last);
+    console_kv("irq", irq - irq_last);
+    console_kd("odr", d->odr_hz);
+    console_kd("jitter_us", e.jitter_us);
+    console_kd("loop_hz", e.loop_hz);
+    console_kd("cpu_loop", e.cpu_pct);
+    console_kv("max_us", d->proc_cyc_max / (SystemCoreClock / 1000000u));
+    console_kv("bus_err", d->bus_err);
+    console_kv("ovr", d->fifo_ovr);
+    console_kv("lost", g_imu.lost);
+    console_kv("back", g_imu.back);
+    if (e.running && e.imu_ok) report_attitude(e.q);
+    gyro_last = gyro;
+    irq_last = irq;
+}
+
+void imu_report(void)
+{
+    if (g_imu.in_loop) report_loop();
+    else               report_missing();
+    console_kd("cpu", cpu_total());
+    console_str("\r\n");
+}

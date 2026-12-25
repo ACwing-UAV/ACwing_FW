@@ -7,6 +7,8 @@
 #include <string.h>
 #include <math.h>
 
+#define NO_MAG_WINDOWS 5u        /* accelerometer windows per sample of the static calibration: 48 Hz, as with a magnetometer */
+
 static void trace_put(est_t *e, uint8_t op, const float *v, int nf, int trusted)
 {
     if (!e->trace_enable || !e->running) return;
@@ -90,6 +92,23 @@ void est_mag_hold(est_t *e, uint8_t on)
     e->mag_hold = on;
 }
 
+static void static_calibration(est_t *e, const float mag[3]);
+
+/* no magnetometer: the horizontal direction in which the board points takes its place, only for the static calibration.
+ * Body x, or body z when x is close to the vertical */
+static void calibrate_without_mag(est_t *e)
+{
+    if ((e->step % (NO_MAG_WINDOWS * e->cfg.steps_per_acc)) != 0u) return;
+    const float *a = e->acc_mean;
+    const float n2 = vec3_dot(a, a);
+    if (n2 < 1e-6f) return;
+    const int i = (a[0] * a[0] < 0.5f * n2) ? 0 : 2;
+    float m[3] = { 0.0f, 0.0f, 0.0f };
+    m[i] = 1.0f;
+    for (int k = 0; k < 3; ++k) m[k] -= a[i] / n2 * a[k];
+    static_calibration(e, m);
+}
+
 static void on_acc_window(est_t *e, float h_win)
 {
     if (accwin_mean(&e->win, e->acc_mean) == 0) e->have_acc_mean = 1;
@@ -100,7 +119,11 @@ static void on_acc_window(est_t *e, float h_win)
     memset(e->gwin_sum, 0, sizeof e->gwin_sum);
     e->gwin_n = 0;
 
-    if (!e->running || !e->have_acc_mean) return;
+    if (!e->have_acc_mean) return;
+    if (!e->running) {
+        if (e->cfg.no_mag) calibrate_without_mag(e);
+        return;
+    }
     e->win_s = h_win;
     rest_average(e, h_win);
 
@@ -137,8 +160,35 @@ static void on_acc_window(est_t *e, float h_win)
     e->win_count++;
 }
 
+/* one sample of the static calibration; the last one starts the filter */
+static void static_calibration(est_t *e, const float mag[3])
+{
+    if (calib_add(&e->cal, e->acc_mean, e->gyro_mean, mag, e->cfg.calib_gyro_still) != 0) {
+        calib_reset(&e->cal);                       /* it moved: start over       */
+        return;
+    }
+    if (calib_count(&e->cal) < e->cfg.calib_samples) return;
+
+    if (calib_finish(&e->cal, e->cfg.sigma_vec_min, &e->calres) != 0) {
+        calib_reset(&e->cal);
+        return;
+    }
+    iekf_config_t c = e->cfg.ekf;
+    c.sigma_acc = e->calres.sigma_acc;
+    c.sigma_mag = e->calres.sigma_mag;
+    e->cfg.ekf  = c;
+    iekf_init(&e->f, &c, &e->calres.seed);
+    accwin_reset(&e->win);
+    e->running = 1;
+    e->t = 0.0f;
+    e->win_count = 0;
+    memset(&e->trace, 0, sizeof e->trace);
+    if (e->on_init) e->on_init(e, e->user);
+}
+
 static void on_mag(est_t *e, const float m_sensor[3])
 {
+    if (e->cfg.no_mag) return;                      /* the north of the calibration is not the magnetic one */
     const float *M = e->cfg.mag_map;
     for (int i = 0; i < 3; ++i) {
         const float k = (e->cfg.mag_scale[i] > 0.0f) ? e->cfg.mag_scale[i] : 1.0f;
@@ -163,29 +213,8 @@ static void on_mag(est_t *e, const float m_sensor[3])
         return;
     }
 
-    /* ---- static calibration: one sample per new mag reading ---- */
-    if (!e->have_acc_mean) return;
-    if (calib_add(&e->cal, e->acc_mean, e->gyro_mean, e->mag, e->cfg.calib_gyro_still) != 0) {
-        calib_reset(&e->cal);                       /* it moved: start over       */
-        return;
-    }
-    if (calib_count(&e->cal) < e->cfg.calib_samples) return;
-
-    if (calib_finish(&e->cal, e->cfg.sigma_vec_min, &e->calres) != 0) {
-        calib_reset(&e->cal);
-        return;
-    }
-    iekf_config_t c = e->cfg.ekf;
-    c.sigma_acc = e->calres.sigma_acc;
-    c.sigma_mag = e->calres.sigma_mag;
-    e->cfg.ekf  = c;
-    iekf_init(&e->f, &c, &e->calres.seed);
-    accwin_reset(&e->win);
-    e->running = 1;
-    e->t = 0.0f;
-    e->win_count = 0;
-    memset(&e->trace, 0, sizeof e->trace);
-    if (e->on_init) e->on_init(e, e->user);
+    /* one sample per new mag reading */
+    if (e->have_acc_mean) static_calibration(e, e->mag);
 }
 
 void est_process(est_t *e, const imu_event_t *ev, size_t n, float dt)

@@ -1,14 +1,16 @@
 # ACwing FC firmware for the STM32H743 (start-up only: it does not fly)
 #   make BOARD=nucleo_h743      build/nucleo_h743/ACwing_FC_H7.elf .bin, with the FLASH and RAM report
 #   make BOARD=fc_b             the flight board (default)
+#   make IMU_ODR=1920 ...       IMU samples at 1920 Hz instead of 960 (app/imu_app.h); its own folder in build/
 #   make BOARD=... FLASH_TEST=1 the same with the test of the configuration flash at every start: IT ERASES THE CONFIGURATION
 #   make check                  pin table against the hardware pin map, flash map, both boards, shared code, host tests
 #   make flash BOARD=...        STM32CubeProgrammer CLI over SWD
 BOARD  ?= fc_b
 PREFIX ?= arm-none-eabi-
 CC      = $(PREFIX)gcc
+IMU_ODR ?= 960
 FLASH_TEST ?= 0
-BUILD   = build/$(BOARD)$(if $(filter 1,$(FLASH_TEST)),_flashtest)
+BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)
 ELF     = $(BUILD)/ACwing_FC_H7.elf
 
 # The shared code. The folder names have spaces, which make cannot handle: a link without spaces inside build/
@@ -22,9 +24,10 @@ ifeq ($(wildcard board/$(BOARD)/board_pins.h),)
 $(error BOARD=$(BOARD): no such folder in board/)
 endif
 
-# App/ without: bsp/ and the ST libraries (STM32WB55), and two files that include the HAL
+# App/ without: bsp/ and the ST libraries (STM32WB55), two files that include the HAL, and the empty (weak) control
+# functions: the linker would take them from the library and leave out the real ones of ctrl_loop.c
 APP_DIRS := $(shell find -L $(APP) -type d -not -path '*/bsp*' -not -path '*/st_usb*' -not -path '*/st_hal*' -not -path '*/cmsis_dsp/Lib*')
-APP_SRC  := $(filter-out %/app_main.c %/tlm_uart.c,$(sort $(foreach d,$(APP_DIRS),$(wildcard $(d)/*.c))))
+APP_SRC  := $(filter-out %/app_main.c %/tlm_uart.c %/control_hooks.c,$(sort $(foreach d,$(APP_DIRS),$(wildcard $(d)/*.c))))
 OWN_SRC   = $(wildcard app/*.c bsp/*.c)
 SYS_SRC   = vendor/cmsis_device_h7/Source/system_stm32h7xx.c vendor/freertos_cm7/port.c \
             $(addprefix $(RTOS)/,tasks.c queue.c list.c timers.c event_groups.c stream_buffer.c \
@@ -37,7 +40,7 @@ INC  = -Irtos -Iapp -Ibsp -Iboard/$(BOARD) -Ivendor/cmsis_device_h7/Include -Ive
        -I$(FC)/Drivers/CMSIS/Include -I$(FC)/Drivers/CMSIS/RTOS2/Include -I$(RTOS)/include -I$(RTOS)/CMSIS_RTOS_V2 $(addprefix -I,$(APP_DIRS)) -I$(APP)/bsp
 MCU  = -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard
 CFLAGS  = $(MCU) -std=gnu11 -Og -g3 -Wall -ffunction-sections -fdata-sections -MMD -MP \
-          -DSTM32H743xx -DARM_MATH_CM7 -DMOTORS_ENABLE=0 -DFLASH_TEST=$(FLASH_TEST) $(INC)
+          -DSTM32H743xx -DARM_MATH_CM7 -DMOTORS_ENABLE=0 -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) $(INC)
 OWN_FLAGS = -Wextra -Wno-unused-parameter -Werror
 LDFLAGS = $(MCU) -TSTM32H743xI.ld --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections -Wl,-Map=$(ELF:.elf=.map) \
           -Wl,--print-memory-usage -Wl,--no-warn-rwx-segments
@@ -48,7 +51,10 @@ APP_OBJ = $(APP_SRC:$(FC)/%.c=$(BUILD)/fc/%.o)
 OWN_OBJ = $(OWN_SRC:%.c=$(BUILD)/%.o)
 SYS_OBJ = $(patsubst %.c,$(BUILD)/%.o,$(SYS_SRC:$(FC)/%=fc/%)) $(BUILD)/startup.o
 
-all: $(ELF:.elf=.bin) $(BUILD)/unbound.txt
+# Not in the image, or the build fails: motor outputs, and the function that gives commands to the flight core (app/no_arm.h)
+FORBIDDEN = motor_pwm|dshot|HAL_TIM|fc_post$$
+
+all: $(ELF:.elf=.bin) $(BUILD)/unbound.txt $(BUILD)/no_motors.txt
 
 $(BUILD)/fc/%.o: $(FC)/%.c Makefile
 	@mkdir -p $(@D)
@@ -78,6 +84,13 @@ $(BUILD)/unbound.txt: $(APP_OBJ) $(ELF) unbound.txt Tests/check_unbound.py
 	python3 Tests/check_unbound.py --prefix $(PREFIX) --app $(BUILD)/app_all.o --expected unbound.txt --out $@ \
 	  --defs $(OWN_OBJ) $(SYS_OBJ) $(DSP)
 
+$(BUILD)/no_motors.txt: $(ELF)
+	@$(PREFIX)nm $< > $@.nm
+	@grep -qE ' T fc_service$$' $@.nm && grep -qE ' T ctrl_rate_step$$' $@.nm || \
+	  { echo "FAIL the flight core or the control loop is not in the image"; exit 1; }
+	@! grep -E ' ($(FORBIDDEN))' $@.nm || { echo "FAIL this image must not contain them (app/no_arm.h)"; exit 1; }
+	@echo "no motor output, no command input in the image" | tee $@
+
 pins:
 	python3 Tests/check_pins.py
 	python3 Tests/check_flash_map.py
@@ -86,6 +99,7 @@ host:
 check: pins host
 	$(MAKE) BOARD=nucleo_h743
 	$(MAKE) BOARD=fc_b
+	$(MAKE) BOARD=nucleo_h743 IMU_ODR=1920
 	$(MAKE) BOARD=nucleo_h743 FLASH_TEST=1
 
 flash: $(ELF)

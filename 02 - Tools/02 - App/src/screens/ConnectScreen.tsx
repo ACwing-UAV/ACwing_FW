@@ -155,12 +155,14 @@ export function ConnectScreen() {
       <span style={{ flex: 1 }} />
       {armed ? (
         <SlideToConfirm armed label={t("cockpit.slideToDisarm")} aria={t("cockpit.slideToDisarmAria")} onConfirm={() => run(drone.disarm())} />
+      ) : caps && drone.indoorRules ? (
+        <a className="btn primary big" href="#/preflight">{t("preflight.go")}</a>
       ) : (
         <SlideToConfirm label={t("connect.slideToArm")} aria={t("connect.slideToArmAria")}
           onConfirm={async () => { const ok = await run(drone.arm()); if (ok) go("cockpit"); return ok; }} />
       )}
       <div style={{ display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between", flexWrap: "wrap" }}>
-        <span className="small muted" style={{ flex: "1 1 220px" }}>{t("connect.armHint")}</span>
+        <span className="small muted" style={{ flex: "1 1 220px" }}>{caps && drone.indoorRules ? t("preflight.goHint") : t("connect.armHint")}</span>
         <a className="btn" href="#/cockpit">{t("connect.openCockpit")}</a>
       </div>
     </section>
