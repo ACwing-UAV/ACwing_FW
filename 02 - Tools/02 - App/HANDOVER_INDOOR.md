@@ -23,6 +23,7 @@ There is then no second way to stop the motors when the phone fails. The drone m
 | KILL | two buttons, one beside each stick (A6) |
 | Weak link colour | the orange already in the palette, no new yellow (A8) |
 | Development board | NUCLEO-H753ZI |
+| Motor output, Mech B1 | 90 % at most, 80 % for the first flights (F12) |
 
 Residual risk, accepted: with the phone dead the drone reacts after 1 s and lands. From 2 m this takes about 5 s more (0.7 m/s, then 0.3 m/s below 1 m), with the propellers turning.
 
@@ -108,6 +109,12 @@ A background Bluetooth mode is **not** the answer: it would keep a link that nob
 - **F11 – Indoor rules** (`flightArea`, firmware 0.18.0, done). Indoors the drone refuses ACRO, hand launch and flip, and arms only when the ToF answers. Automatic setting: indoor when no GNSS board is found. The rules of the arming stay until the disarm.
 - **F10 – Record** for each flight: longest app gap, number of gaps above 0.25 s, bridge resets, reason of the last landing.
   - **Done** (`control/flight_rec.c`, firmware 0.24.0): EVENT 48 `FLIGHT_RECORD` at every disarm, in the app and in the flight log. The bridge resets are 0 until there is a bridge (F4). Test 1 can be read from it.
+- **F12 – Motor output limit, Mech B1** (owner, 2026-12-25). Indoors and outdoors: **`motorMax` = 0.90** of the ESC throttle; **0.80 for the first flights**, until step 9 of `ACwing_B1_electronics_reply_and_plan.md` has passed (10 hovers of 60 s). New parameter, free id for the firmware owner; default 0.80, so that a reset of the settings is safe. Brushed frames keep 1.0. **To do.**
+  - Reason: the XT30 battery plug is rated 15 A continuous and 30 A peak. Four motors take 34 A at full throttle, 27.6 A at 0.90, 21.9 A at 0.80 (maker's table, 4S, 16.8 V; nothing measured).
+  - **Limit inside the mixer, not by clipping its result:** the ceiling of the thrust per motor replaces the 1.0 in `mixer_quadx()` (`room` and `hi`), so that roll and pitch keep their priority at full throttle. Ceiling = thrust curve at `motorMax / max(1, batt_k)`. That holds the limit on a sagging pack and on a LiHV pack above 4.2 V per cell. `mixer_direct()` needs the same limit.
+  - Idle: `P_MOTOR_IDLE` = 0.05 is right for this frame, about 17 g and 6000 rpm per motor [calculated]. Do not go lower: at 4200 rpm the motors excite the GPS arches (about 70 Hz). Check it with the eRPM.
+  - Frame data for the model, which assumes 3" propellers today: 3.5" propellers, 243 g, 3.43 N per motor, hover thrust 0.17, lever per axis 60 mm, `thrCurve` 0.3–0.4 to start with (from the same table), rotation 188 Hz in hover and up to 430 Hz at 0.90.
+  - Accepted when, on the bench with the drone tied down: pack current ≤ 28 A at 0.90 and ≤ 22 A at 0.80 with a full pack; host test: full collective plus full roll never exceeds the limit and keeps the roll torque.
 
 Event codes: `CRASH_STOP` = 47 (CRITICAL, rule and value). To assign (free number, firmware owner): `BRIDGE_RESET` (ERROR, count).
 
