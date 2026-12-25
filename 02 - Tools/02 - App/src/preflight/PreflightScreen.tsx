@@ -124,6 +124,7 @@ export function PreflightScreen() {
 
   const accept = (id: Item["id"]) => <button className="btn" onClick={() => acceptance.accept(id)}>{t("preflight.accept")}</button>;
   const toLand = async () => { setSetting(true); await run(failsafeToLand()); setSetting(false); };
+  const failsafe = items.find((i) => i.id === "failsafe");      // absent: the drone lands by itself
   const checks = checkCount(s.checks);
   const failing = s.checks?.items.find((c) => c.state === CheckState.FAIL);
   const need = items.filter(counted);
@@ -137,8 +138,8 @@ export function PreflightScreen() {
           <CheckRow item={by("screen")} value={by("screen").state === "ok" ? t("preflight.on") : undefined}
             action={by("screen").state === "fail" && by("screen").say === "screenRefused" && <button className="btn" onClick={screenKeeper.retry}>{t("preflight.retry")}</button>} />
           <CheckRow item={by("dnd")} />
-          <CheckRow item={by("failsafe")} value={by("failsafe").state === "ok" ? "OK" : undefined}
-            action={by("failsafe").state === "fail" && <button className="btn" disabled={setting} onClick={toLand}>{t("preflight.setLand")}</button>} />
+          {failsafe && <CheckRow item={failsafe} value={failsafe.state === "ok" ? "OK" : undefined}
+            action={failsafe.state === "fail" && <button className="btn" disabled={setting} onClick={toLand}>{t("preflight.setLand")}</button>} />}
           <CheckRow item={by("app")} value={by("app").state === "ok" ? "OK" : t("preflight.accepted")} />
           <CheckRow item={failing ? { ...by("drone"), vars: { what: t(`checks.${failing.id}`) }, say: by("drone").state === "fail" ? "droneFailWhat" : by("drone").say } : by("drone")}
             value={checks.total ? `${checks.ok} / ${checks.total}` : undefined} action={<a className="btn" href="#/connect">{t("preflight.show")}</a>} />

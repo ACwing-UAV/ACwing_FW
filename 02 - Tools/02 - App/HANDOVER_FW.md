@@ -562,13 +562,14 @@ deadband/expo/sensitivity):
 | POS_HOLD | climb rate, centre = hold | rate | horizontal velocity (maxHSpeed), centre = hold position |
 
 Beginner mode (`beginner`=1) halves maxTilt, maxYawRate, maxClimb, maxHSpeed
-and forbids ACRO. Indoors (`flightArea`) ACRO is refused. Indoor models cap horizontal speed at 2 m/s.
+and forbids ACRO. Indoors (`flightArea`) ACRO is refused and the horizontal
+speed is at most 2 m/s (since 0.20.0 by `flightArea`, before on the models without GNSS).
 
 **Horizontal position hold** — firmware 0.9.0 (`control/pos_ctrl.c`, `03 - Docs/theory/control-loops.md`). With the
 optical flow usable (ToF ≥ 80 mm, flow quality, no flow failsafe) and the altitude loop on, the angles come from a
 position loop in **POS_HOLD and in every automatic action** (TAKEOFF, LAND, RTH, HOLD, failsafe hover):
 
-- POS_HOLD, pilot: pitch/roll sticks → horizontal velocity (`maxHSpeed`, 2 m/s indoor), along the heading; released
+- POS_HOLD, pilot: pitch/roll sticks → horizontal velocity (`maxHSpeed`, at most 2 m/s indoors), along the heading; released
   (±5 %), the drone brakes and holds the point where it stopped (no flying back the braking distance);
 - automatic actions: the sticks are ignored, the drone holds the point;
 - flow not usable (below 80 mm, lost): angles from the sticks, level when centred, height still held;

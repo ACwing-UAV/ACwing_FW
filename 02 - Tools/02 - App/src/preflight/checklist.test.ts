@@ -5,7 +5,7 @@ import { gapTone, missing, preflight, type ItemId, type PreflightInput } from ".
 
 const reading = (gapMs: number, measuredMs = 5000): LinkReading => ({ grade: "good", gapMs, gradeGapMs: gapMs, measuredMs, gaps: [] });
 const READY: PreflightInput = {
-  battery: { pct: 80, charging: false }, screen: "on", fsShort: 1, fsLong: 1, native: true,
+  battery: { pct: 80, charging: false }, screen: "on", landsAlone: false, fsShort: 1, fsLong: 1, native: true,
   checks: { ready: true, items: [] }, link: reading(100), linkUp: true, accepted: new Set(),
 };
 const open = (over: Partial<PreflightInput>) => missing(preflight({ ...READY, ...over })).map((i) => `${i.id}:${i.state}:${i.say}`);
@@ -36,6 +36,11 @@ describe("what is missing before arming indoors", () => {
   it("a warning can be accepted, a failure cannot", () => {
     expect(open({ battery: { pct: 15, charging: false }, native: false, accepted: accepted("battery", "app") })).toEqual([]);
     expect(open({ battery: { pct: 9, charging: false }, screen: "unsupported", fsShort: 0, link: reading(300), accepted: accepted("battery", "screen", "failsafe", "link") })).toHaveLength(4);
+  });
+
+  it.each([[0, 0], [1, 0], [null, null]])("a drone that lands by itself is not asked for its failsafe (%s, %s)", (fsShort, fsLong) => {
+    expect(open({ landsAlone: true, fsShort, fsLong })).toEqual([]);
+    expect(preflight({ ...READY, landsAlone: true }).map((i) => i.id)).toEqual(["battery", "screen", "dnd", "app", "drone", "link"]);
   });
 
   it("what only takes time comes last", () => {

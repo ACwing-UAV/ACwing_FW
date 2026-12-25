@@ -23,8 +23,9 @@ const DOING: Partial<Record<number, string>> = {
 };
 const seconds = (ms: number) => Math.max(1, Math.round(ms / 1000));
 
-/** what the drone does without the link: fsAppShort after 1 s, fsAppLong after 3 s */
+/** what the drone does without the link: a landing that goes on (landsAlone.ts), or fsAppShort after 1 s, fsAppLong after 3 s */
 function failsafePlan() {
+  if (drone.landsAlone) return "resume.planLandKept";
   if (drone.param("fsAppShort") > 0.5) return "resume.planLand";
   return drone.param("fsAppLong") > 0.5 ? "resume.planHoverLand" : "resume.planHover";
 }

@@ -51,6 +51,11 @@ descend while held (ALT / POS HOLD).
 `ArmGate.tsx` show it. In a browser the page first asks for a confirmation, once for each connection. Outdoor drones
 are armed from the connect page as before.
 
+**Firmware 0.20.0 and later, indoors** (`src/link/landsAlone.ts`): after 1 s without the app the drone lands by itself
+and goes on landing, whatever `fsAppShort` and `fsAppLong` say. The app reads the version from CAPS. With such a drone
+the pre-flight page does not ask for the two parameters, the cockpit says that the landing goes on, and the settings
+say that they count outdoors only. With an older or unknown version they are needed as before.
+
 **Screen on** (`src/preflight/screenKeeper.ts`), with every drone, from the pre-flight page or the cockpit until the
 disarm: the KeepAwake plugin in the native apps, the Screen Wake Lock API in the browser. Without it (Bluefy, battery
 saver) an indoor drone cannot be armed.
