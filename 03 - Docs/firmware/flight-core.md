@@ -84,6 +84,36 @@ does not arm until `flightArea` is 2.** The 2 m/s and `gfCeiling` limits follow 
 0.20.0. Before, they applied to every drone with a ToF and no GNSS: such a drone set to outdoor has now only `gfMaxAlt`
 and `maxHSpeed`. `gfCeiling` is measured from the floor that the ToF sees; without a reading only `gfMaxAlt` is left.
 
+### Heading indoors
+
+Firmware 0.21.0, requirement F9. From ARM to DISARM with the indoor rules the estimator does not use the magnetometer
+(`fc_mag_hold()`, `est_mag_hold()`): steel in floors and furniture turns the field, and a heading that swings in flight
+moves the drone. Outdoors nothing changes.
+
+| Moment | What happens |
+|---|---|
+| ARM, after 1 s or more at rest | the gyro bias is set to the mean gyro at rest. A drone set down on a steel table a short time before has up to 2.8 °/s of wrong bias from the compass, and in flight nothing would correct it |
+| ARM, not at rest (held in the hand) | the bias of the filter is kept |
+| armed | the heading runs on the gyro; its covariance grows |
+| DISARM | the magnetometer counts again. No reset: with the grown covariance the first samples set the heading, tilt unchanged |
+
+Simulated with the production configuration (`heading_test`, **assumed** noise, field turned by 75° by iron):
+
+| Case | Heading |
+|---|---|
+| 10 min of manoeuvres without the magnetometer | 11° off (1 σ of the filter 8°), tilt within 0.12° |
+| 1 min after a bias change of 0.05 °/s (temperature) | 3° off |
+| 1 s after DISARM | the compass again within 1°, tilt error below 0.5° all the time |
+| 75° wrong at ARM | constant within 1.1° for 60 s |
+| before 0.21.0, 1 min above the iron | follows the iron to 75° |
+
+- **A wrong heading does not matter to the position hold.** The flow measures in body axes, and the heading only turns
+  the held point into them, so a constant error cancels: the same flight within 2 cm at 75°, 150° and 225°, also with
+  0.1 °/s of drift. A heading that swings by 75° in 2 s moves the drone by 2.1 m in the same test.
+- The compass rose of the app shows the drifting heading. There is no heading hold, so the drone does not turn.
+- The heading uncertainty in CHECKS (item EKF) grows while armed; above 3° it is a warning only.
+- The value of the magnetic disturbance keeps its last value from ARM to DISARM.
+
 ## Crash and grab detection
 
 `App/control/crash_detect.c`, firmware 0.19.0, requirement F5 of `HANDOVER_INDOOR.md`. When one rule holds without a

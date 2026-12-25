@@ -179,6 +179,13 @@ Tried and left disabled: gain projection so that acc corrects only tilt and mag
 only yaw (`IEKF_DECOUPLE`: tilt max 3.3° vs 2.3°); NIS inflation on the
 magnetometer (`IEKF_MAG_NIS_GATE`: a high mag NIS is often a true yaw error).
 
+**Indoors, armed, the magnetometer is not used** (`est_mag_hold()`, firmware 0.21.0). The yaw variance grows with the
+gyro noise and the bias uncertainty until DISARM, where the first magnetometer updates bring the heading back. At ARM
+after 1 s at rest $\hat b$ is set to the mean raw gyro of the last 1 … 4 s, with 0.02 °/s of uncertainty and without
+correlation to the attitude: a field turned by iron before the arming leaves an error in $\hat b_z$ that nothing would
+correct in flight ([numbers](../firmware/flight-core.md#heading-indoors)). The filter trace for MATLAB does not contain
+this step: record traces disarmed or outdoors.
+
 ## Tangential innovation
 
 `IEKF_TANGENT_INNOV` (on by default) keeps only the part of $y - \hat y$

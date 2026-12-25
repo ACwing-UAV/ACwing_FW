@@ -410,6 +410,18 @@ void iekf_get_quat(const iekf_t *f, float q[4])
     so3_to_quat(f->R, q);
 }
 
+void iekf_set_bias(iekf_t *f, const float b[3], float var)
+{
+    if (!f->cfg.estimate_bias) return;
+    memcpy(f->b, b, sizeof f->b);
+    for (int r = 3; r < NX; ++r)
+        for (int c = 0; c < NX; ++c) {
+            f->P[r*NX + c] = (r == c) ? var : 0.0f;
+            f->P[c*NX + r] = (r == c) ? var : 0.0f;
+        }
+    condition_covariance(f);
+}
+
 void iekf_reset_attitude(iekf_t *f, const float R0[9], float p0_att)
 {
     memcpy(f->R, R0, sizeof f->R);
