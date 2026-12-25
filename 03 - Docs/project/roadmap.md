@@ -36,7 +36,8 @@ flowchart LR
   hand launch or flip, and no arming without a ToF; crash and grab detection (0.19.0);
   the landing after 1 s of silence that is not given back (0.20.0); no magnetometer while armed indoors (0.21.0);
   every failsafe hover ends with a landing (0.22.0);
-  the landing also without a height and with a wrong hover estimate (0.23.0).
+  the landing also without a height and with a wrong hover estimate (0.23.0);
+  the record of the link for each flight (0.24.0).
 - **Vehicle Mech B1** (hover thrust about 0.2 instead of 0.51): the vertical
   thrust constants follow the hover estimate and the altitude validity expires
   (firmware 0.17.0, host-tested on an assumed plant,

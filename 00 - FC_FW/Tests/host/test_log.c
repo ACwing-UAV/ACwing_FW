@@ -429,7 +429,7 @@ static void test_task(void)
     CHECK(p.n[LR_ATT] >= 345 && p.n[LR_ATT] <= 360 && p.n[LR_VERT] == p.n[LR_ATT], "50 Hz for ~7 s (%d ATT)", p.n[LR_ATT]);
     CHECK(p.n[LR_FLIGHT] >= 68 && p.n[LR_POWER] >= 68 && p.n[LR_DROP] == 0, "10 Hz FLIGHT/POWER, no drops (%d, %d)",
           p.n[LR_FLIGHT], p.n[LR_POWER]);
-    CHECK(p.n[LR_EVENT] == 2 && p.t_back == 0, "ARMED and DISARMED events, time monotonic (ev %d)", p.n[LR_EVENT]);
+    CHECK(p.n[LR_EVENT] == 3 && p.t_back == 0, "ARMED, FLIGHT_RECORD and DISARMED events, time monotonic (ev %d)", p.n[LR_EVENT]);
     {
         /* LR_TIME right after LR_INFO, at the log start */
         const uint32_t el = p.tm.t_ms - t_set + 250u;
@@ -627,8 +627,8 @@ static void test_ble(void)
     CHECK(rk && rk->result == PV2_ACK_OK && got == e.bytes && holes == 0 && data_after_ack == 0,
           "BLE READ: %u of %u bytes in order, ACK last", (unsigned)got, (unsigned)e.bytes);
     parse_t p; parse_log(img, got, &p);
-    CHECK(p.bad == 0 && p.n[LR_ATT] >= 290 && p.n[LR_ATT] <= 310 && p.n[LR_EVENT] == 2,
-          "the last flight decodes: ~6 s at 50 Hz (%d ATT), ARMED + DISARMED", p.n[LR_ATT]);
+    CHECK(p.bad == 0 && p.n[LR_ATT] >= 290 && p.n[LR_ATT] <= 310 && p.n[LR_EVENT] == 3,
+          "the last flight decodes: ~6 s at 50 Hz (%d ATT), ARMED + FLIGHT_RECORD + DISARMED", p.n[LR_ATT]);
     printf("  BLE: %u bytes of frames for a %u-byte log\n", (unsigned)(s_ble_bytes - b0), (unsigned)got);
 
     /* ERASE is USB only; LIST is refused while armed; arming stops a download */

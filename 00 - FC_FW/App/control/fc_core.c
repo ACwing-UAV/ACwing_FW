@@ -14,6 +14,7 @@
 #include "radio_fs.h"
 #include "rc_switches.h"
 #include "launch.h"
+#include "flight_rec.h"
 #include "flip.h"
 #include "indoor_rules.h"
 #include "land_lock.h"
@@ -29,6 +30,7 @@ volatile uint8_t g_fc_dbg_no_alt;
 
 SPSC_DEFINE(s_cmdq, fc_cmd_t,   8u);
 SPSC_DEFINE(s_resq, fc_res_t,   8u);
+static fr_t s_rec;                /* link and landing record of this flight (flight_rec.c) */
 SPSC_DEFINE(s_evq,  fc_event_t, 16u);
 SPSC_DEFINE(s_batq, fc_batt_sig_t, 8u);
 
@@ -255,6 +257,7 @@ static void touch_down(uint32_t now)
      * stick may stand at the centre, which would be about hover thrust (§7.3) */
     s_land_idle = 1u;
     if (s_auto == PV2_AUTO_LAND || s_auto == PV2_AUTO_RTH) event(PV2_EV_INFO, PV2_E_LANDED, 0);
+    else fr_put_down(&s_rec);
     s_auto = PV2_AUTO_NONE;
     s_landed_ms = now;
     s_touch_ms = s_floor_ms = 0u;
@@ -287,6 +290,7 @@ static void disarm(uint8_t cause)
     ln_cancel(&s_ln); memset(&s_lno, 0, sizeof s_lno);
     fl_cancel(&s_fl); memset(&s_flo, 0, sizeof s_flo);
     if (was) hover_track_disarm(s_flight_ms);
+    if (was) event(PV2_EV_INFO, PV2_E_FLIGHT_RECORD, fr_pack(&s_rec, 0u));    /* no bridge on this board */
     if (was) event(PV2_EV_INFO, PV2_E_DISARMED, cause);
 }
 
@@ -349,6 +353,7 @@ static void arm_now(uint32_t now)
     s_armed = 1u;
     s_auto = PV2_AUTO_NONE; s_failsafe = 0u; s_fs_long = 0u;
     ll_release(&s_ll);
+    fr_arm(&s_rec);
     s_took_off = 0u; s_arm_ms = now; s_flight_ms = 0u;
     s_landed = 0u; s_geofence_ev = 0u;
     s_land_idle = 0u; s_air_thr = 0u; s_air_thr_ms = 0u; s_land_ol = 0u;
@@ -502,6 +507,7 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
     case PV2_OP_LAND:
         if (!s_armed || !s_in_air) { REJ(PV2_R_NOT_ARMED); return; }
         s_auto = PV2_AUTO_LAND;
+        fr_cause(&s_rec, FR_COMMAND);
         s_touch_ms = 0u;
         ll_ordered(&s_ll, s_area_indoor);
         OK();
@@ -511,6 +517,7 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
         if (!home_set())            { REJ(PV2_R_NO_HOME); return; }
         if (!s_armed || !s_in_air)  { REJ(PV2_R_NOT_ARMED); return; }
         s_auto = PV2_AUTO_RTH;
+        fr_cause(&s_rec, FR_COMMAND);
         OK();
         event(PV2_EV_INFO, PV2_E_RTH_STARTED, 0);
         return;
@@ -670,7 +677,7 @@ static void app_link_failsafe(uint32_t now)
         return;
     }
     /* indoors: LAND after 1 s, whatever fsAppShort, fsAppLong and the battery say; it stays when the link is back */
-    if (ll_silent(&s_ll, s_area_indoor, sil) && s_auto != PV2_AUTO_LAND) { s_auto = PV2_AUTO_LAND; s_touch_ms = 0u; }
+    if (ll_silent(&s_ll, s_area_indoor, sil) && s_auto != PV2_AUTO_LAND) { s_auto = PV2_AUTO_LAND; s_touch_ms = 0u; fr_cause(&s_rec, FR_APP_LINK); }
     /* ELRS in control: the app link does not matter (no receiver on this hardware) */
     if (batt_owns_auto()) {
         /* landing for the battery: the link loss is only flagged */
@@ -679,13 +686,13 @@ static void app_link_failsafe(uint32_t now)
         return;
     }
     if (ht_over(sil, s_area_indoor ? 1e-3f * (float)FC_FS_LONG_MS : PARAM(P_FS_HOVER_TIME)) && !s_fs_long) {
-        if (!s_area_indoor) fs_start(ht_then(fs_action(P_FS_APP_LONG)));
+        if (!s_area_indoor) { fs_start(ht_then(fs_action(P_FS_APP_LONG))); fr_cause(&s_rec, FR_APP_LINK); }
         s_failsafe |= PV2_FS_APP_LINK;
         s_fs_long = 1u;
         s_fs_short_hold = 0u;
         event(PV2_EV_ERROR, PV2_E_FAILSAFE_APP_LINK, s_auto);
     } else if (sil > FC_FS_SHORT_MS && !(s_failsafe & PV2_FS_APP_LINK)) {
-        if (!s_area_indoor) fs_start((PARAM(P_FS_APP_SHORT) > 0.5f) ? PV2_AUTO_LAND : PV2_AUTO_HOLD);
+        if (!s_area_indoor) { fs_start((PARAM(P_FS_APP_SHORT) > 0.5f) ? PV2_AUTO_LAND : PV2_AUTO_HOLD); fr_cause(&s_rec, FR_APP_LINK); }
         s_failsafe |= PV2_FS_APP_LINK;
         s_fs_long = 0u;                      /* a new loss of the link: its long action still has to come */
         s_fs_short_hold = (uint8_t)(s_auto == PV2_AUTO_HOLD);
@@ -704,6 +711,7 @@ static void radio_failsafe(void)
     switch (rfs_step(s_radio_ctrl, s_radio_sil, s_armed, s_in_air)) {
     case RFS_TRIGGER:
         s_failsafe |= PV2_FS_RADIO;
+        fr_cause(&s_rec, FR_RADIO);
         if (!batt_owns_auto() && !ll_keeps(&s_ll, s_auto == PV2_AUTO_LAND)) fs_start(fs_action(P_FS_RADIO));    /* RTH without GNSS + home -> land */
         s_rfs_hold = (uint8_t)(s_auto == PV2_AUTO_HOLD);
         event(PV2_EV_ERROR, PV2_E_FAILSAFE_RADIO, s_auto);
@@ -720,6 +728,7 @@ static void radio_failsafe(void)
         if (!rfs_active()) { s_failsafe &= (uint8_t)~PV2_FS_RADIO; s_rfs_hold = 0u; }
         else if (s_rfs_hold && s_auto == PV2_AUTO_HOLD && ht_over(s_radio_sil, PARAM(P_FS_HOVER_TIME))) {
             fs_start(PV2_AUTO_LAND);                                        /* fsRadio = hover: only for a while */
+            fr_cause(&s_rec, FR_RADIO);
             s_rfs_hold = 0u;
         }
         break;
@@ -765,16 +774,16 @@ static void battery(uint32_t now)
         /* RTH needs GNSS, home and enough charge to get there: none on this hardware */
         const uint8_t act = (gnss() && home_set()) ? PV2_AUTO_RTH : PV2_AUTO_LAND;
         s_failsafe |= PV2_FS_BATTERY;
-        if (s_auto != PV2_AUTO_LAND && s_auto != PV2_AUTO_RTH) { s_auto = act; s_touch_ms = 0u; }
+        if (s_auto != PV2_AUTO_LAND && s_auto != PV2_AUTO_RTH) { s_auto = act; s_touch_ms = 0u; fr_cause(&s_rec, FR_BATTERY); }
         s_fs_short_hold = 0u;
         event(PV2_EV_ERROR, PV2_E_FAILSAFE_BATTERY, s_auto);
     }
     if (s_batt_level >= PV2_BATT_EMERGENCY && !s_batt_lock) {
         s_batt_lock = 1u;
         s_failsafe |= PV2_FS_BATTERY;
-        if (s_auto != PV2_AUTO_LAND) { s_auto = PV2_AUTO_LAND; s_touch_ms = 0u; }
+        if (s_auto != PV2_AUTO_LAND) { s_auto = PV2_AUTO_LAND; s_touch_ms = 0u; fr_cause(&s_rec, FR_BATTERY); }
     }
-    if (s_batt_lock) s_auto = PV2_AUTO_LAND;          /* nothing but KILL overrides it */
+    if (s_batt_lock) { s_auto = PV2_AUTO_LAND; fr_cause(&s_rec, FR_BATTERY); }          /* nothing but KILL overrides it */
 }
 
 /* no lift-off: back on the ground, motors at idle, as after a touchdown: in ACRO / ANGLE a stick at the centre is the
@@ -904,7 +913,7 @@ static void flow_failsafe(uint32_t dt)
         if (s_flow_bad_ms > FC_FLOW_LOST_MS && !(s_failsafe & PV2_FS_FLOW)) {
             s_failsafe |= PV2_FS_FLOW;
             event(PV2_EV_WARN, PV2_E_FLOW_LOST, 0);
-            if (PARAM(P_FS_FLOW_LOST) > 0.5f) s_auto = PV2_AUTO_LAND;
+            if (PARAM(P_FS_FLOW_LOST) > 0.5f) { s_auto = PV2_AUTO_LAND; fr_cause(&s_rec, FR_FLOW); }
             else { s_mode = PV2_MODE_ALT_HOLD; s_h_sp = s_v.h; }
         }
     } else {
@@ -1121,7 +1130,7 @@ static void launch_done(void)
 static void launch_abort(uint8_t reason)
 {
     event(PV2_EV_WARN, PV2_E_LAUNCH_ABORTED, reason);
-    if (reason == LN_AB_NOT_RECOVERED && s_in_air) { s_auto = PV2_AUTO_LAND; s_touch_ms = 0u; return; }
+    if (reason == LN_AB_NOT_RECOVERED && s_in_air) { s_auto = PV2_AUTO_LAND; s_touch_ms = 0u; fr_cause(&s_rec, FR_NOT_RECOVERED); return; }
     disarm(PV2_DISARM_LAUNCH);                         /* in the hand, or no attitude estimate: motors off */
 }
 
@@ -1171,7 +1180,7 @@ static void flip_service(uint8_t est_running, uint32_t dt_ms)
     } else if (s_flo.phase == FL_ABORT) {
         event(PV2_EV_WARN, PV2_E_FLIP_ABORTED, (int32_t)((phase << 8) | s_flo.abort_reason));
         fl_cancel(&s_fl);
-        s_auto = PV2_AUTO_LAND; s_touch_ms = 0u;       /* not level in time: land */
+        s_auto = PV2_AUTO_LAND; s_touch_ms = 0u; fr_cause(&s_rec, FR_NOT_RECOVERED);       /* not level in time: land */
     }
 }
 
@@ -1336,6 +1345,7 @@ void fc_service(uint32_t now, uint8_t est_running, const fc_vert_t *v)
     if (g_fc_dbg_no_alt) s_v.valid = 0u;     /* bench: the altitude estimate is "not valid" (#28 item 4) */
 
     update_sticks(now);
+    if (s_armed) fr_silence(&s_rec, (uint8_t)!s_radio_ctrl, appl_silence_ms(now, 0u));
 
     fc_cmd_t c;
     while (spsc_pop(&s_cmdq, &c)) exec(&c, now, est_running);
@@ -1370,6 +1380,7 @@ void fc_service(uint32_t now, uint8_t est_running, const fc_vert_t *v)
         else if (s_took_off && (now - s_landed_ms) > (uint32_t)(PARAM(P_AUTO_DISARM) * 1000.0f)) disarm(PV2_DISARM_LANDED);
     }
     if (s_armed && s_in_air) s_flight_ms += dt;
+    fr_landing(&s_rec, (uint8_t)(s_auto == PV2_AUTO_LAND || s_auto == PV2_AUTO_RTH));
 
     /* ---- motor test: stops after ms, on link loss ---- */
     if (s_test_motor && ((int32_t)(now - s_test_until) >= 0 || s_silence > FC_FS_SHORT_MS)) test_stop();
