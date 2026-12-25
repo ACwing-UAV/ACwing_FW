@@ -9,6 +9,7 @@
  *  - while connected the app always sends either RC (25 Hz, cockpit open) or
  *    HEARTBEAT (5 Hz): silence for > 1 s is the app-link failsafe;
  *  - both stop when the page does not draw (rcGate.ts): the failsafe must see that nobody is watching;
+ *  - indoors, after an interruption in flight, no RC until the pilot takes control back (controlLease.ts);
  *  - KILL is repeated every 40 ms until it is confirmed, also across a reconnection (killSwitch.ts); every write goes
  *    out in order of urgency (writeLane.ts).
  */
@@ -19,7 +20,9 @@ import { Cmd, type RcInput } from "../protocol/commands";
 import { FT, OP, AckResult, SENSOR, PARAM_BY_ID, EventCode, Reason, ArmState } from "../protocol/ids";
 import type { Transport } from "./transport";
 import { neutral, RcGate } from "./rcGate";
+import type { GuardedDrone } from "./flightGuard";
 import { WriteLane } from "./writeLane";
+import { ControlLease, type LeaseState } from "./controlLease";
 import { KillSwitch, type KillEnd, type KillState } from "./killSwitch";
 import { appSettings } from "../settings/appSettings";
 
@@ -33,6 +36,8 @@ export const RECONNECT_MS = 5000;
 export const RECONNECT_RETRY_MS = 1000;
 /** the same with a KILL waiting for the link */
 const KILL_RETRY_MS = 200;
+/** no flightArea from the drone after this long: it does not know the parameter */
+const AREA_WAIT_MS = 2000;
 
 export interface EventEntry extends EventMsg {
   at: number; // Date.now()
@@ -74,12 +79,15 @@ export interface DroneState {
   dropped: { name: string; at: number } | null;
   /** the motor stop under way (killSwitch.ts) */
   kill: KillState;
+  /** may the app fly, or does the pilot have to take control back first (controlLease.ts) */
+  lease: LeaseState;
 }
 
 const initial = (): DroneState => ({
   link: "idle", deviceName: "", transport: null, rssi: null, mtu: null, lastRx: 0, rxBytesPerS: 0, crcErrors: 0,
   caps: null, flight: null, power: null, nav: null, motors: null, system: null, status: null, checks: null,
   attitude: null, calib: null, params: {}, events: [], history: [], battMonitorLostAt: null, dropped: null, kill: { phase: "idle" },
+  lease: { phase: "held" },
 });
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -110,7 +118,7 @@ export class CommandError extends Error {
 
 type Waiter = { resolve: (a: AckMsg) => void; reject: (e: CommandError) => void };
 
-export class Drone {
+export class Drone implements GuardedDrone {
   private s: DroneState = initial();
   private listeners = new Set<() => void>();
   private notifyQueued = false;
@@ -135,9 +143,21 @@ export class Drone {
     nextSeq: () => this.nextSeq(),
     changed: (kill) => this.set({ kill }),
     ended: (how) => {
+      if (how === "stopped") this.killedAt = Date.now();   // on the ground, but not landed
       this.lane?.withdraw(new Set([OP.KILL]));       // no KILL is written after this: an ARM that follows is safe
       this.killEndListeners.forEach((l) => l(how));
     },
+  });
+
+  private landedListeners = new Set<() => void>();
+  private lostAt: number | null = null;
+  private sessionAt = 0;
+  private killedAt = -Infinity;
+  private lease = new ControlLease({
+    indoor: () => (this.areaKnown() ? this.indoorRules : null),
+    hold: () => { if (!this.muted) this.holdOnce(); },     // once: it is asked again while the drone needs it
+    changed: (lease) => this.set({ lease }),
+    landed: () => { if (!this.killSwitch.active && Date.now() - this.killedAt > 5000) this.landedListeners.forEach((l) => l()); },
   });
 
   /** gate: RC and HEARTBEAT only while the page draws. Without it (null) nothing is held back: a session without a
@@ -159,6 +179,12 @@ export class Drone {
   onKillEnd(fn: (how: KillEnd) => void) {
     this.killEndListeners.add(fn);
     return () => { this.killEndListeners.delete(fn); };
+  }
+
+  /** The drone reached the ground while the pilot had no control. */
+  onLanded(fn: () => void) {
+    this.landedListeners.add(fn);
+    return () => { this.landedListeners.delete(fn); };
   }
 
   /** Every received frame, raw (the flight-log client uses LOG_ENTRY, LOG_DATA and ACK). */
@@ -187,6 +213,12 @@ export class Drone {
   /** ACRO, hand launch and flip are refused by the drone now */
   get indoorRules() {
     return indoorRules(this.param("flightArea"), this.s.caps?.sensors ?? 0);
+  }
+
+  /** CAPS and flightArea received: before that indoorRules is only a guess */
+  private areaKnown() {
+    const area = Object.values(PARAM_BY_ID).find((p) => p.key === "flightArea")!;
+    return !!this.s.caps && (area.id in this.s.params || Date.now() - this.sessionAt > AREA_WAIT_MS);
   }
 
   /* ---- connection ---- */
@@ -246,6 +278,9 @@ export class Drone {
   private async startSession(t: Transport) {
     if (!this.lane) this.writable(t);
     this.parser = new StreamParser();
+    if (this.lostAt === null) this.sessionAt = Date.now();
+    this.lease.newLink(this.lostAt === null ? null : Date.now() - this.lostAt);
+    this.lostAt = null;
     this.set({ link: "connected", lastRx: Date.now(), mtu: await t.mtu() });
     // ask for everything the screens need, then keep the link alive
     this.fire(Cmd.request(this.nextSeq(), FT.CAPS));
@@ -270,6 +305,8 @@ export class Drone {
   async disconnect() {
     this.killSwitch.cancel();
     this.stopSession();
+    this.lease.reset();
+    this.lostAt = null;
     const t = this.transport;
     this.transport = null;
     if (t) await t.close();
@@ -286,6 +323,7 @@ export class Drone {
     if (t !== this.transport || this.s.link === "reconnecting") return;     // an old transport, or already on it
     this.stopSession();
     if (t.kind === "usb") { void this.drop(); return; }
+    this.lostAt ??= Date.now();
     this.set({ link: "reconnecting" });
     void this.reconnectLoop(t);
   }
@@ -338,6 +376,7 @@ export class Drone {
         case FT.FLIGHT:
           patch.flight = d.msg;
           this.killSwitch.flight(d.msg.arm === ArmState.DISARMED);
+          this.lease.flight(d.msg);
           break;
         case FT.POWER:
           patch.power = d.msg;
@@ -417,14 +456,41 @@ export class Drone {
     }
   }
 
+  /* ---- the app is covered or left (flightGuard.ts) ---- */
+  private muted = false;
+  view = () => ({ flight: this.s.flight, indoor: this.indoorRules, killing: this.killSwitch.active });
+  mute(on: boolean) {
+    this.muted = on;
+  }
+  takeAway() {
+    this.lease.interrupt("app", null);
+    this.fire(Cmd.rc(0, neutral(0)));                            // in the air the centre is neutral in every mode
+  }
+  awayFor(ms: number) {
+    this.lease.lasted(ms);
+  }
+  holdOnce() {
+    this.fire(Cmd.hold(this.nextSeq()));
+  }
+  order(op: typeof OP.LAND | typeof OP.DISARM) {
+    this.supersede(UNDONE_BY[op]);
+    const seq = this.nextSeq(), bytes = op === OP.LAND ? Cmd.land(seq) : Cmd.disarm(seq);
+    return () => this.fire(bytes);
+  }
+
   private tick = 0;
   private keepAlive() {
-    if (!this.transport || this.s.link === "idle" || this.s.link === "reconnecting") return;
+    if (this.muted || !this.transport || this.s.link === "idle" || this.s.link === "reconnecting") return;
     this.tick++;
     if (this.rc) {
       const rc = this.gate ? this.gate.rc() : this.rc;
-      if (rc) this.fire(Cmd.rc(0, rc)); // every 40 ms = 25 Hz; held back: silence, not a HEARTBEAT
-    } else if (this.tick % 5 === 0 && (!this.gate || this.gate.open)) this.fire(Cmd.heartbeat(0)); // 5 Hz
+      if (!rc) return;                                           // held back: silence, not a HEARTBEAT
+      this.lease.beforeSend();
+      if (this.lease.mayRc) { this.fire(Cmd.rc(0, rc)); return; } // every 40 ms = 25 Hz
+    } else if (this.gate && !this.gate.open) return;
+    if (this.tick % 5 !== 0) return;
+    this.lease.beforeSend();
+    this.fire(Cmd.heartbeat(0));                                 // 5 Hz
   }
 
   /** STATE (attitude) rate over BLE, through the phase-2 decimation command (no ACK). */
@@ -496,6 +562,10 @@ export class Drone {
   };
   /** "Cancel stop": only while the KILL waits for the link. Once it is being sent it goes on. */
   cancelKill = () => { if (this.killSwitch.waitingUntil) this.killSwitch.cancel(); };
+  /** "Resume control": SET_MODE with the mode the drone reports; its ACK gives RC back, from centred sticks. */
+  resume = async () => {
+    if (await this.lease.resume(this.setMode)) this.gate?.hold();
+  };
   setMode = (m: number) => this.send((s) => Cmd.setMode(s, m));
   setParam = (key: string, v: number) => {
     const def = Object.values(PARAM_BY_ID).find((p) => p.key === key);

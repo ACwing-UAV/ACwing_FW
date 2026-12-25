@@ -1,3 +1,4 @@
+import { ROOM_LIMIT } from "../../link/indoorRules";
 import { useState } from "react";
 import { LANGS, translate, useT, type Lang } from "../../i18n";
 import { drone } from "../../link/drone";
@@ -116,8 +117,8 @@ export function Controls() {
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <section className="card tight">
           <div className="row first" style={{ minHeight: 48 }}><h2>{t("controls.limits")}</h2></div>
-          <ParamSlider k="maxTilt" />
-          <ParamSlider k="maxYawRate" />
+          <ParamSlider k="maxTilt" hint={t("controls.roomCap", { v: `${ROOM_LIMIT.maxTilt}°` })} />
+          <ParamSlider k="maxYawRate" hint={t("controls.roomCap", { v: `${ROOM_LIMIT.maxYawRate}°/s` })} />
           <ParamSlider k="maxClimb" />
           <ParamSlider k="maxHSpeed" hint={t("controls.indoorCap")} />
           <ParamSwitch k="beginner" hint={t("controls.beginnerHint")} />

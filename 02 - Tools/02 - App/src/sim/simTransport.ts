@@ -32,21 +32,25 @@ export class SimTransport implements Transport {
 
   async open(onData: (chunk: Uint8Array) => void, onClose?: (reason: string) => void, onWritable?: () => void) {
     if (Date.now() < this.downUntil) throw new Error("drone not reachable");   // outage(): still off
+    if (this.timer) clearInterval(this.timer);
     this.onClose = onClose ?? null;
     onWritable?.();
     this.drone.onSubscribe();
     this.last = performance.now();
     this.timer = setInterval(() => {
-      const now = performance.now();
-      const dt = Math.min(0.1, (now - this.last) / 1000);
-      this.last = now;
-      this.drone.tick(dt);
+      this.fly();
       for (const f of this.drone.drain()) for (const b of f) this.pending.push(b);
       // deliver in MTU-sized pieces that ignore frame boundaries
       const all = Uint8Array.from(this.pending);
       this.pending = [];
       for (let i = 0; i < all.length; i += this.chunk) onData(all.slice(i, i + this.chunk));
     }, 20);
+  }
+
+  private fly() {
+    const now = performance.now();
+    this.drone.tick(Math.min(0.1, (now - this.last) / 1000));
+    this.last = now;
   }
 
   /** Development and tests: this many next writes are lost and never return, as on a phone whose Bluetooth hangs. */
@@ -66,10 +70,12 @@ export class SimTransport implements Transport {
     this.timer = null;
   }
 
-  /** Simulates a lost link, as a drone switched off for `ms`: the link closes now, open() fails until then. */
+  /** Simulates a lost link: it closes now, open() fails for `ms`. The drone flies on without the app (its failsafe
+   *  runs) until the link is opened again or the session ends. */
   outage(ms: number) {
     this.downUntil = Date.now() + ms;
     void this.close();
+    this.timer = setInterval(() => { this.fly(); this.drone.drain(); }, 20);
     this.onClose?.("disconnected");
   }
 

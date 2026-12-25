@@ -33,13 +33,13 @@ flowchart LR
   and tests in
   [`HANDOVER_INDOOR.md`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/02%20-%20Tools/02%20-%20App/HANDOVER_INDOOR.md):
   tests 1 to 11 must pass before the first free indoor flight. Done: the indoor rules (0.18.0, `flightArea`): no ACRO,
-  hand launch or flip, and no arming without a ToF.
+  hand launch or flip, and no arming without a ToF; crash and grab detection (0.19.0).
 - **Vehicle Mech B1** (hover thrust about 0.2 instead of 0.51): the vertical
   thrust constants follow the hover estimate and the altitude validity expires
   (firmware 0.17.0, host-tested on an assumed plant,
   [ADR 0010](../decisions/0010-hover-thrust-model.md#amendments-firmware-0170-thrust-relative-to-the-hover)).
   Next: set `hoverThr` for the frame, measure thrust, inertia and motor lag on
-  the bench, then the rate-loop gains, the sample rates, crash detection and the
+  the bench, then the rate-loop gains, the sample rates and the
   flip.
 - FLOW_TOF calibration: ToF offset, flow scale, axis-sign check. Then POS_HOLD
   on the flow velocity.
@@ -85,8 +85,10 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
   the hardware repository.
 - The files of `App/` that still include the HAL or the RTOS (list in `Tests/target/build_m7.py`).
 - DShot to the brushless ESCs, with the KILL latch read before every frame.
+- The flash map and the configuration storage of the H7 are written and host-tested
+  ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)); to be run on the NUCLEO-H753ZI.
 - To be decided: the time of the app in the RC frame (ADR 0016 §5), without which acceptance test 10 does not fully
-  pass; the flash map and the updates of the two MCUs (ADR 0015 covers the WB55 only).
+  pass; the updates of the two MCUs (ADR 0015 covers the WB55 only; the H7 has room for MCUboot).
 
 ## Phase 3: control
 

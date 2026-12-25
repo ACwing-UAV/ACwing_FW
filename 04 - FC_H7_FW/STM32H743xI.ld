@@ -1,12 +1,12 @@
 /* ACwing FC on the STM32H743VI / ZI (2 MB of flash). See bsp/mem.h for which DMA reaches which memory.
  *
- * FLASH: bank 1 without its last sector, 896 KB. It is the size of an application slot in a layout with a bootloader
- * (one sector for it, one slot per bank); until then the image starts at 0x08000000. */
+ * FLASH: until there is a bootloader the image starts at 0x08000000. Its length is already the one of an image in the
+ * layout with MCUboot (app/flash_map.h, checked by Tests/check_flash_map.py): what links now will fit its slot. */
 ENTRY(Reset_Handler)
 
 MEMORY
 {
-  FLASH   (rx)  : ORIGIN = 0x08000000, LENGTH = 896K
+  FLASH   (rx)  : ORIGIN = 0x08000000, LENGTH = 636K
   DTCM    (rw)  : ORIGIN = 0x20000000, LENGTH = 128K
   AXI     (rw)  : ORIGIN = 0x24000000, LENGTH = 480K
   AXI_NC  (rw)  : ORIGIN = 0x24078000, LENGTH = 32K

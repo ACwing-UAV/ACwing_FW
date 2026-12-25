@@ -1,14 +1,15 @@
 # Continuous integration: the test suites that keep firmware, app and PC tools
 # in agreement on the protocol and on the flight behaviour.
 #   firmware  host tests of 00 - FC_FW (flight core, AppTask, links, battery, log, IEKF, control loops, hover
-#             estimate, RC input, position hold, GNSS input, BLE-bridge link, DShot, flight loop), ASan/UBSan; the 1-D design estimates of ADR 0011/0012;
+#             estimate, RC input, position hold, GNSS input, BLE-bridge link, DShot, flight loop, crash detection), ASan/UBSan; the 1-D design estimates of ADR 0011/0012;
 #             the portable drivers include no HAL and no RTOS (ADR 0005)
 #   firmware-target  cross-build of the STM32WB55 firmware with arm-none-eabi-gcc from the CubeIDE project
 #             (.cproject include paths, defines and sources), Debug and Release on the bench board (90 % of RAM or
 #             FLASH), and the rev A flight board (80 % of RAM); the portable App/ sources compiled for the
 #             Cortex-M7 of the next board (ADR 0016)
-#   firmware-h7  04 - FC_H7_FW (STM32H743): pin table against the hardware pin map, host tests, NUCLEO and flight board
-#             built with the shared App/, FLASH and RAM report
+#   firmware-h7  04 - FC_H7_FW (STM32H743): pin table against the hardware pin map, flash map, host tests (watchdog
+#             rule, configuration journal with power cuts, flight loop on a simulated IMU, no arming), NUCLEO and flight
+#             board built with the shared App/, FLASH and RAM report
 #   app       ACwing Pilot: typecheck, unit tests (protocol, simulator, log decoder), production build
 #   python    acwing_tools: log decoder (the reference of the app's), telemetry, filters
 #   matlab    flight-log decoder and download client in GNU Octave (same tests as Python)
@@ -115,7 +116,7 @@ jobs:
       - uses: actions/checkout@v6
       - name: Install the ARM toolchain
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
-      - name: Pin table, host test, both boards (FLASH and RAM report)
+      - name: Pin table, flash map, host tests, both boards (FLASH and RAM report)
         working-directory: "04 - FC_H7_FW"
         run: make check
 

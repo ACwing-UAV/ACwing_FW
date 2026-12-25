@@ -14,25 +14,26 @@ real timing: see [what was seen](#what-was-seen-in-the-emulator).
 ```
 make BOARD=nucleo_h743     # NUCLEO-H753ZI or NUCLEO-H743ZI2
 make BOARD=fc_b            # the flight board (default)
-make check                 # pin table, host tests, both boards
+make check                 # pin table, flash map, host tests, both boards
+make BOARD=nucleo_h743 FLASH_TEST=1    # with the test of the configuration flash: IT ERASES THE CONFIGURATION
 make IMU_ODR=1920 ...      # IMU samples at 1920 Hz, for a trial (see below)
 make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 ```
 
 | Folder | Content |
 |---|---|
-| `app/` | `main.c` (tasks), self-test, who may feed the watchdog; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), no arming (`no_arm`) |
-| `bsp/` | SPI and DMA of the IMU, its interrupt, pins, clock, MPU and DMA memories, watchdog, fault record, text console |
+| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), no arming (`no_arm`) |
+| `bsp/` | SPI and DMA of the IMU, its interrupt, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
 | `board/` | one pin table for each board; for the flight board also the copy of the hardware pin map |
 | `rtos/` | `FreeRTOSConfig.h` |
 | `vendor/` | files of ST and FreeRTOS, unchanged |
-| `Tests/` | pin check, check of the missing bindings, host tests, simulated IMU, Renode script |
+| `Tests/` | pin check, flash map check, check of the missing bindings, host tests, simulated IMU, Renode script |
 
 The shared code is compiled from `../00 - FC_FW/App`, and the FreeRTOS kernel, CMSIS-RTOS2 and CMSIS-Core from
 `../00 - FC_FW`: there is no second copy. Three files of `App/` are left out: `app_main.c` and
 `tlm_uart.c` include the HAL of the STM32WB55, and `control_hooks.c` has empty control functions that the linker would take in
-place of the real ones. The final image contains only the parts of `App/` that the self-test and the flight loop use. All the rest is
-compiled and linked together as one object, to find what is missing: `unbound.txt` lists the 4 functions that still need
+place of the real ones. The final image contains only the parts of `App/` that the self-test, the configuration and the flight loop use. All the rest is
+compiled and linked together as one object, to find what is missing: `unbound.txt` lists the 2 functions that still need
 code for this chip.
 
 ## Vendored files
@@ -61,6 +62,7 @@ H743ZI2. The build for the H743 runs on it unchanged; do not use the cryptograph
 |---|---|
 | `clock` | 0 = external clock. 1 = it did not start, internal one in use. 2 = no PLL, 64 MHz |
 | `selftest` | 7 = CRC (1) + attitude filter (2) + DMA copy with the caches on (4) |
+| `cfg` | number of the last saved configuration; 0 on a new chip |
 | `last_fault` | 0. Otherwise `fault_reason_t` of `bsp/fault.h`, with the program counter in `pc` |
 
 On the flight board there is no console, because USART3 goes to the BLE bridge: read `g_boot` and `g_imu` with the debugger.
@@ -118,6 +120,21 @@ progress: each one alone refuses every arming. After every turn of the loop the 
 motor pins are still in the safe state; if not, it stops and resets. `make check` fails if a motor output, or the function that
 gives commands to the flight core, is in the image.
 
+### Test of the configuration flash
+
+Build with `FLASH_TEST=1` (folder `build/nucleo_h743_flashtest`) and flash it. It erases the saved configuration, saves
+70 times and prints one line:
+
+| Field | Good value |
+|---|---|
+| `saves`, `failed` | 70, 0 |
+| `ecc_seen` | 1: a word damaged on purpose was reported, and the board did not reset |
+| `save_us`, `erase_save_us` | longest save without and with an erase: write them down |
+| `ticks_lost` | 0 or 1: the code ran during the erase |
+
+Then remove the power many times, at different moments of the test. At each start `cfg` must not be 0, except when the power
+was removed before the first save: the test erases everything when it starts.
+
 ## What was seen in the emulator
 
 | Test | Result |
@@ -130,15 +147,17 @@ gives commands to the flight core, is in the image.
 | IMU: start, 960 Hz, attitude | sample rate and tilt of the simulated sensor found, SPI, DMA and interrupt in use |
 | IMU unplugged 2 s, and supply lost for a moment | `LOST`, started again, right attitude |
 | IMU unplugged for good | one watchdog reset after 5 s, then `NOT FOUND`, no other reset |
+| 70 saves of the configuration, three sector erases | all read back, the other tasks run |
+| reset in the middle of the saves | last configuration read; with one word of it damaged, the one before |
 | flight board image | the eight motor pins are outputs at 0 |
 
 The simulated sensor is `Tests/renode/`. The emulator does the SPI transfers in no time and does not model the wires, the SPI
 mode, the chip select, the DMA memory rules or errors: the CPU load and `max_us` seen there mean nothing.
 
-**Not tested anywhere:** the IMU driver with a real sensor, the real clock and supply, the caches, the time of the watchdog, the fault record after a real
+**Not tested anywhere:** the IMU driver with a real sensor, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
 reset, the start on the internal clock.
 
 ## Next
 
-1. The flash configuration for 128 KB sectors, the Qwiic ports.
+1. The Qwiic ports.
 2. Drivers: second IMU, link to the BLE bridge (with its reset at every start, not done yet), DShot, barometer and compass, microSD, USB, bootloader.

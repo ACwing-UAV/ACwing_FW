@@ -36,8 +36,8 @@ export class RcGate {
   private neutralThr = 0;
   private holding = false;
 
-  /** mayRelease: may a held gate give control back? Default: as soon as the sticks are centred. The Resume button (A3)
-   *  passes its own condition here and calls hold() after a reconnection or a return from the background. */
+  /** mayRelease: may a held gate give control back? Default: as soon as the sticks are centred. "Resume
+   *  control" (controlLease.ts) calls hold() too: the first RC after it is neutral. */
   constructor(private now: () => number = () => Date.now(), private mayRelease: (centred: boolean) => boolean = (c) => c) {}
 
   /** RC is replaced by neutral sticks until the real ones are centred */
@@ -74,6 +74,11 @@ export class RcGate {
 
   private centred(rc: RcInput) {
     return [rc.yaw, rc.pitch, rc.roll].every((v) => Math.abs(v) <= CENTRE) && Math.abs(rc.throttle - this.neutralThr) <= THR_CENTRE;
+  }
+
+  /** are the inputs read last at rest? */
+  get atRest() {
+    return !this.last || this.centred(this.last);
   }
 
   private fresh(at: number | null) {

@@ -16,15 +16,21 @@ IMU_APP = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c est_pi
           $(APP)/drivers/imu_lsm6dsv16x/imu_lsm6dsv16x.c $(APP)/third_party/st_lsm6dsv16x/lsm6dsv16x_reg.c
 IMU     = test_imu.c imu_model.c ../app/imu_spi.c ../app/imu_app.c ../app/no_arm.c $(IMU_APP)
 
-run: watch_test imu_test_960 imu_test_1920
+JRN    = test_journal.c flash_model.c ../app/journal.c ../app/cfg_flash.c \
+         $(addprefix $(APP)/,app/cfg_store.c app/params.c control/calib_mgr.c control/cal_sticks.c control/cal_motors.c telemetry/proto_v2.c telemetry/telemetry.c)
+
+run: watch_test journal_test imu_test_960 imu_test_1920
 	./watch_test
+	./journal_test
 	./imu_test_960
 	./imu_test_1920
 watch_test: test_watch.c ../app/watch.c ../app/watch.h
 	$(CC) $(CFLAGS) -I../app test_watch.c ../app/watch.c -o $@
+journal_test: $(JRN) flash_model.h $(wildcard ../app/*.h $(APP)/*/*.h)
+	$(CC) $(CFLAGS) -D_GNU_SOURCE -I. -I../app $(patsubst %,-I$(APP)/%,app control telemetry filters drivers drivers/rc) $(JRN) -lm -o $@
 imu_test_%: $(IMU) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DMOTORS_ENABLE=0 -DIMU_ODR=$* -I. -I../app -I$(FC)/Tests/host/stubs $(addprefix -I$(APP)/,$(IMU_DIR)) $(IMU) -lm -o $@
 clean:
 	rm -rf build
-	rm -f watch_test imu_test_960 imu_test_1920
+	rm -f watch_test journal_test imu_test_960 imu_test_1920
 .PHONY: run clean

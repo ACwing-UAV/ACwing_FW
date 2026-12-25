@@ -2,13 +2,15 @@
 #   make BOARD=nucleo_h743      build/nucleo_h743/ACwing_FC_H7.elf .bin, with the FLASH and RAM report
 #   make BOARD=fc_b             the flight board (default)
 #   make IMU_ODR=1920 ...       IMU samples at 1920 Hz instead of 960 (app/imu_app.h); its own folder in build/
-#   make check                  pin table against the hardware pin map, both boards, shared code, host test
+#   make BOARD=... FLASH_TEST=1 the same with the test of the configuration flash at every start: IT ERASES THE CONFIGURATION
+#   make check                  pin table against the hardware pin map, flash map, both boards, shared code, host tests
 #   make flash BOARD=...        STM32CubeProgrammer CLI over SWD
 BOARD  ?= fc_b
 PREFIX ?= arm-none-eabi-
 CC      = $(PREFIX)gcc
 IMU_ODR ?= 960
-BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))
+FLASH_TEST ?= 0
+BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)
 ELF     = $(BUILD)/ACwing_FC_H7.elf
 
 # The shared code. The folder names have spaces, which make cannot handle: a link without spaces inside build/
@@ -38,7 +40,7 @@ INC  = -Irtos -Iapp -Ibsp -Iboard/$(BOARD) -Ivendor/cmsis_device_h7/Include -Ive
        -I$(FC)/Drivers/CMSIS/Include -I$(FC)/Drivers/CMSIS/RTOS2/Include -I$(RTOS)/include -I$(RTOS)/CMSIS_RTOS_V2 $(addprefix -I,$(APP_DIRS)) -I$(APP)/bsp
 MCU  = -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard
 CFLAGS  = $(MCU) -std=gnu11 -Og -g3 -Wall -ffunction-sections -fdata-sections -MMD -MP \
-          -DSTM32H743xx -DARM_MATH_CM7 -DMOTORS_ENABLE=0 -DIMU_ODR=$(IMU_ODR) $(INC)
+          -DSTM32H743xx -DARM_MATH_CM7 -DMOTORS_ENABLE=0 -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) $(INC)
 OWN_FLAGS = -Wextra -Wno-unused-parameter -Werror
 LDFLAGS = $(MCU) -TSTM32H743xI.ld --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections -Wl,-Map=$(ELF:.elf=.map) \
           -Wl,--print-memory-usage -Wl,--no-warn-rwx-segments
@@ -80,7 +82,7 @@ $(ELF): $(OWN_OBJ) $(SYS_OBJ) $(BUILD)/libapp.a STM32H743xI.ld
 $(BUILD)/unbound.txt: $(APP_OBJ) $(ELF) unbound.txt Tests/check_unbound.py
 	$(CC) $(MCU) -r -nostdlib -o $(BUILD)/app_all.o $(APP_OBJ)
 	python3 Tests/check_unbound.py --prefix $(PREFIX) --app $(BUILD)/app_all.o --expected unbound.txt --out $@ \
-	  --defs $(SYS_OBJ) $(DSP)
+	  --defs $(OWN_OBJ) $(SYS_OBJ) $(DSP)
 
 $(BUILD)/no_motors.txt: $(ELF)
 	@$(PREFIX)nm $< > $@.nm
@@ -91,12 +93,14 @@ $(BUILD)/no_motors.txt: $(ELF)
 
 pins:
 	python3 Tests/check_pins.py
+	python3 Tests/check_flash_map.py
 host:
 	$(MAKE) -C Tests run
 check: pins host
 	$(MAKE) BOARD=nucleo_h743
 	$(MAKE) BOARD=fc_b
 	$(MAKE) BOARD=nucleo_h743 IMU_ODR=1920
+	$(MAKE) BOARD=nucleo_h743 FLASH_TEST=1
 
 flash: $(ELF)
 	STM32_Programmer_CLI -c port=SWD mode=UR -w $< -v -rst

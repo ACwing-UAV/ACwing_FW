@@ -222,6 +222,19 @@ describe("simulator: indoor rules, as indoor_rules.c", () => {
     p.sensors = all;
     expect(run(p, OP.ARM, ...ARM_MAGIC)[0]).toBe(AckResult.OK);
   });
+  it("the sticks ask at most 30 deg in a room, whatever maxTilt says", () => {
+    const pitchAt = (area: number) => {
+      const { d, p } = start(area);
+      d.command(Cmd.paramSet(4, PARAM_BY_KEY.maxTilt.id, 45));
+      run(p, OP.SET_MODE, FlightMode.ANGLE);
+      d.command(Cmd.arm(5));
+      fly(d, 1.2, { throttle: 400 });
+      fly(d, 1, { throttle: 0, pitch: 1000 });
+      return p.pitch;
+    };
+    expect(pitchAt(FlightArea.INDOOR)).toBeCloseTo(30, 0);
+    expect(pitchAt(FlightArea.OUTDOOR)).toBeCloseTo(45, 0);
+  });
   it("armed: the setting changed in flight does not count until the disarm", () => {
     const { d, p } = start(FlightArea.INDOOR);
     d.command(Cmd.arm(2));

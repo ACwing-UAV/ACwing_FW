@@ -10,6 +10,7 @@ import { onGripLoss } from "../input/gripLoss";
 import { BatteryIcon, HeadingTape, HorizonBackdrop, Hud, MiniCompass, Stick } from "../ui/flightWidgets";
 import { fmt } from "../ui/format";
 import { geometry, stickSize as stickSizeOf, upright } from "../ui/cockpitGeometry";
+import { pausedOf, PausedActions, PausedBanner } from "../ui/ResumePanel";
 import { ValueTape } from "../ui/tape";
 
 type XY = { x: number; y: number };
@@ -25,6 +26,9 @@ export function CockpitScreen() {
   const [modePick, setModePick] = useState(false);
   const [portraitOk, setPortraitOk] = useState(false);
   const [rcHeld, setRcHeld] = useState(false);
+  const [atRest, setAtRest] = useState(true);
+  const [touchL, setTouchL] = useState(false);
+  const [touchR, setTouchR] = useState(false);
 
   const f = s.flight;
   const caps = s.caps;
@@ -37,6 +41,10 @@ export function CockpitScreen() {
   const beginner = drone.param("beginner") > 0.5;
   const indoor = drone.indoorRules;
   const compact = vp.compactCockpit;
+  /** the pilot has no control: sticks locked, "Resume control" in the middle */
+  const paused = pausedOf(s, indoor);
+  const pausedRef = useRef(false);
+  pausedRef.current = !!paused;
   const connected = s.link !== "idle";
   // no fresh data (silent or closed link): the attitude shown is old, grey it out
   const stale = s.link === "lost" || s.link === "reconnecting" ? " stale" : "";
@@ -94,6 +102,8 @@ export function CockpitScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => { if (paused) thrArb.current.reset(restThr()); }, [!!paused]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   // stream RC at 25 Hz while the cockpit is open: read here at every drawn frame, sent by the link timer (rcGate.ts)
   const latest = useRef({ left, right });
   latest.current = { left, right };
@@ -110,6 +120,7 @@ export function CockpitScreen() {
       const thr = thrArb.current.step(touch.throttle, pad ? pad.throttle : null, keys.throttle, holdRef.current, dt);
       drone.setRc(toRc(pad ? [touch, pad, keys] : [touch, keys], currentSettings(), thr), restThr() * 1000);
       setRcHeld(drone.gate?.held ?? false);
+      setAtRest(drone.gate?.atRest ?? true);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -117,7 +128,7 @@ export function CockpitScreen() {
       KeyT: () => run(drone.takeoff(drone.param("takeoffAlt"))),
       KeyL: () => run(drone.land()),
       KeyH: () => drone.hasGps && run(drone.rth()),
-      Space: () => run(drone.hold()),
+      Space: () => !pausedRef.current && run(drone.hold()),      // it would stop a landing without giving control back
     });
     // window without focus, page hidden, phone turned: neutral at once, not at the next frame (there may be none).
     // The sticks centre themselves (Stick); the keyboard collective is reset here.
@@ -144,11 +155,13 @@ export function CockpitScreen() {
     run(drone.setMode(m));
   };
 
+  // a change of mode ends a landing: without control only "Resume control" may do that
+  const noMode = battLock || !!paused;
   const modes = [
-    { m: FlightMode.ACRO, dis: beginner || battLock || indoor },
-    { m: FlightMode.ANGLE, dis: battLock },
-    { m: FlightMode.ALT_HOLD, dis: battLock },
-    { m: FlightMode.POS_HOLD, dis: (!gps && !flow) || battLock },
+    { m: FlightMode.ACRO, dis: beginner || noMode || indoor },
+    { m: FlightMode.ANGLE, dis: noMode },
+    { m: FlightMode.ALT_HOLD, dis: noMode },
+    { m: FlightMode.POS_HOLD, dis: (!gps && !flow) || noMode },
   ];
   const att = s.attitude ?? { rollRight: 0, pitchUp: 0, yaw: 0 };
   const heading = f?.headingDeg ?? 0;
@@ -178,11 +191,11 @@ export function CockpitScreen() {
   const stickSize = stickSizeOf(vp);
   const throttleTags = { top: t("cockpit.up"), bottom: t("cockpit.down") };
   const leftStick = (
-    <Stick size={stickSize} value={left} onChange={setLeft} label={st.stickMode === 2 ? t("cockpit.leftStick") : t("cockpit.leftStickM1")}
+    <Stick size={stickSize} value={left} onChange={setLeft} locked={!!paused} onTouch={setTouchL} label={st.stickMode === 2 ? t("cockpit.leftStick") : t("cockpit.leftStickM1")}
       springY={!throttleIsLeft || holdMode} restY={throttleIsLeft ? restThr() : 0} tags={throttleIsLeft ? throttleTags : { top: t("cockpit.fwd") }} />
   );
   const rightStick = (
-    <Stick size={stickSize} value={right} onChange={setRight} label={st.stickMode === 2 ? t("cockpit.rightStick") : t("cockpit.rightStickM1")}
+    <Stick size={stickSize} value={right} onChange={setRight} locked={!!paused} onTouch={setTouchR} label={st.stickMode === 2 ? t("cockpit.rightStick") : t("cockpit.rightStickM1")}
       springY={throttleIsLeft || holdMode} restY={throttleIsLeft ? 0 : restThr()} tags={throttleIsLeft ? { top: t("cockpit.fwd") } : throttleTags} />
   );
 
@@ -211,8 +224,8 @@ export function CockpitScreen() {
         </HoldButton>
       )}
       <button className="btn" onClick={() => run(drone.land())} disabled={!inAir}><Icon name="land" size={18} />{t("cockpit.autoLand")}</button>
-      {gps && <button className="btn warn" onClick={() => run(drone.rth())} disabled={!inAir || battLock} title={lockTitle}><Icon name="home" size={18} />{t("cockpit.rth")}</button>}
-      <button className="btn" onClick={() => run(drone.hold())} disabled={!inAir || battLock} title={lockTitle} style={gps ? undefined : { gridColumn: "span 2" }}><Icon name="pause" size={18} />{t("cockpit.pause")}</button>
+      {gps && <button className="btn warn" onClick={() => run(drone.rth())} disabled={!inAir || noMode} title={lockTitle}><Icon name="home" size={18} />{t("cockpit.rth")}</button>}
+      <button className="btn" onClick={() => run(drone.hold())} disabled={!inAir || noMode} title={lockTitle} style={gps ? undefined : { gridColumn: "span 2" }}><Icon name="pause" size={18} />{t("cockpit.pause")}</button>
     </div>
   );
 
@@ -238,8 +251,10 @@ export function CockpitScreen() {
   }
 
   const takeoff = () => run(drone.takeoff(drone.param("takeoffAlt")));
+  const pausedBanner = paused && s.kill.phase === "idle" && <PausedBanner s={s} paused={paused} />;
+  const pausedActions = paused && <PausedActions s={s} paused={paused} sticksFree={atRest && !touchL && !touchR} />;
   // phone: between the two KILL buttons only what the pilot needs now
-  const centreActions = !armed || !inAir ? <div className="ck-arm">{armControl}</div> : (
+  const centreActions = pausedActions ? pausedActions : !armed || !inAir ? <div className="ck-arm">{armControl}</div> : (
     <>
       <button className="act" onClick={() => run(drone.land())}><Icon name="land" size={22} stroke={2.2} />{t("cockpit.land")}</button>
       {gps && <button className="act" aria-label={t("cockpit.rthLong")} disabled={battLock} title={lockTitle} onClick={() => run(drone.rth())}><Icon name="home" size={22} />{t("cockpit.rthShort")}</button>}
@@ -303,7 +318,7 @@ export function CockpitScreen() {
               : f!.auto === AutoAction.RTH ? t("cockpit.battRth")
               : t("cockpit.battLandSoon")}
           </span>
-          {battFs && !battLock && (f!.auto === AutoAction.LAND || f!.auto === AutoAction.RTH) && (
+          {battFs && !battLock && !paused && (f!.auto === AutoAction.LAND || f!.auto === AutoAction.RTH) && (
             <button className="btn small" onClick={() => run(drone.setMode(f!.mode))}>{t("cockpit.takeControl")}</button>
           )}
         </div>
@@ -316,10 +331,10 @@ export function CockpitScreen() {
           <button className="btn small" aria-label={t("common.close")} onClick={() => setLogPrompt(false)}><Icon name="close" size={14} /></button>
         </div>
       )}
-      {rcHeld && !radio && (
+      {rcHeld && !radio && !paused && (
         <div className="override banner warn" role="alert" style={{ top: compact ? 100 : 130, zIndex: 4 }}>{t("cockpit.centreSticks")}</div>
       )}
-      {(s.link === "lost" || s.link === "reconnecting") && (
+      {(s.link === "lost" || s.link === "reconnecting") && paused?.kind !== "offline" && (
         <div className="override banner crit" role="alert" style={{ top: compact ? 54 : 70, zIndex: 4 }}>
           <span>{t(s.link === "reconnecting" ? "link.reconnecting" : "link.lost")}{armed && s.kill.phase === "idle" && <span style={{ display: "block" }}>{t("kill.stillWorks")}</span>}</span>
         </div>
@@ -353,7 +368,7 @@ export function CockpitScreen() {
           </div>
           <div className="ck-slot">
             {armed && !inAir && <button className="btn primary" disabled={battLock} title={lockTitle} onClick={takeoff}><Icon name="up" size={18} />{t("cockpit.autoTakeoff")}</button>}
-            <div className="ck-status" role="status"><span className="dot" style={{ background: statusDot }} /><span className="txt">{statusLine()}</span></div>
+            {pausedBanner || <div className="ck-status" role="status"><span className="dot" style={{ background: statusDot }} /><span className="txt">{statusLine()}</span></div>}
           </div>
           <div className="ck-mid">{centreActions}</div>
         </>
@@ -411,20 +426,21 @@ export function CockpitScreen() {
 
           {/* control bar between the sticks (design canvas): mode, arm; the status line above it */}
           <div className="ck-bottom">
+            {pausedBanner}
             <div className="ck-status" role="status">
               <span className="dot" style={{ background: statusDot }} />
               <span>{statusLine()}</span>
               <span style={{ flex: 1 }} />
               {p && p.warn !== BattWarn.OK && <span style={{ color: p.warn >= 2 ? "var(--crit)" : "var(--warn)" }}>{t(`events.${29 + p.warn}`)}</span>}
             </div>
-            <div className="ck-bar">
+            {pausedActions ? <div className="ck-paused">{pausedActions}</div> : <div className="ck-bar">
               <div className="ck-modes" role="group" aria-label={t("cockpit.flightMode")}>
                 {modes.map(({ m, dis }) => (
                   <button key={m} aria-pressed={f?.mode === m} disabled={dis} onClick={() => setMode(m)} title={dis && m === FlightMode.POS_HOLD ? t("cockpit.noPosHold") : undefined}>{t(`modes.${m}`)}</button>
                 ))}
               </div>
               <div className="ck-arm">{armControl}</div>
-            </div>
+            </div>}
           </div>
         </>
       )}

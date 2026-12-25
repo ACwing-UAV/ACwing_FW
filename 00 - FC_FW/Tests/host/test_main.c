@@ -183,6 +183,23 @@ static fc_res_t arm_in(uint16_t sensors, float area, uint8_t tof_valid, uint8_t 
     return post(PV2_OP_ARM, 1, magic, 2, &v);
 }
 
+/* roll asked for with maxTilt at 45 deg and the roll stick at the end, armed in ANGLE; deg */
+static float roll_asked_full_stick(uint16_t sensors, float area)
+{
+    uint8_t why;
+    fc_setpoint_t sp;
+    (void)arm_in(sensors, area, 0, 1);
+    (void)params_set(4, 45, &why);
+    fc_vert_t v; memset(&v, 0, sizeof v);
+    v.valid = 1; v.cos_tilt = 1; v.v_cell = 4.0f; v.tof_ground = 1;
+    const int16_t rc[4] = { -1000, 0, 0, 1000 };
+    uint8_t b[9] = { 0 }; memcpy(b, rc, sizeof rc);
+    cmd(PV2_OP_RC, 0, b, sizeof b);
+    now += 4; fc_service(now, 1, &v);
+    fc_setpoint(&sp);
+    return fabsf(sp.roll) * 57.29578f;
+}
+
 static void test_indoor_rules(void)
 {
     const uint16_t base = PV2_S_IMU | PV2_S_BARO, tof = base | PV2_S_TOF;
@@ -201,6 +218,9 @@ static void test_indoor_rules(void)
     r = arm_in(base, 2, 0, 0); CHECK(r.result == PV2_ACK_OK, "outdoor, no ToF: ARM %d/%d", r.result, r.reason);
     r = arm_in(base | PV2_S_GNSS, 0, 0, 0); CHECK(r.result == PV2_ACK_OK, "auto with a GNSS board: ARM");
     r = arm_in(base | PV2_S_GNSS, 1, 0, 0); CHECK(r.reason == PV2_R_NO_TOF, "indoor by hand, with a GNSS board: ToF needed");
+
+    CHECK(indr_limit(1, 45, INDR_MAX_TILT_DEG) == 30.0f && indr_limit(1, 20, INDR_MAX_TILT_DEG) == 20.0f &&
+          indr_limit(0, 45, INDR_MAX_TILT_DEG) == 45.0f, "room limit: only indoors, only when lower");
 
     /* armRequireChecks = 0 does not open it */
     fc_setup(base); (void)params_set(34, 0, &why); (void)params_set(50, 0, &why); now += 1000;
@@ -227,6 +247,8 @@ static void test_indoor_rules(void)
     r = post(PV2_OP_FLIP, 3, &axis, 1, &v);     CHECK(r.reason == PV2_R_INDOOR, "FLIP refused %d/%d", r.result, r.reason);
     r = post(PV2_OP_DISARM, 4, NULL, 0, &v);    CHECK(r.result == PV2_ACK_OK, "DISARM always");
     r = post(PV2_OP_SET_MODE, 5, &acro, 1, &v); CHECK(r.result == PV2_ACK_OK, "disarmed: the new setting counts");
+    CHECK(fabsf(roll_asked_full_stick(tof | PV2_S_GNSS, 1) - 30.0f) < 0.1f, "maxTilt 45, indoor by hand with a GNSS board: 30 deg");
+    CHECK(fabsf(roll_asked_full_stick(tof, 2) - 45.0f) < 0.1f, "maxTilt 45, outdoor by hand without GNSS: 45 deg");
     r = arm_in(base, 2, 0, 0);
     (void)params_set(34, 1, &why);
     r = post(PV2_OP_SET_MODE, 2, &acro, 1, &v); CHECK(r.result == PV2_ACK_OK, "armed outdoors: ACRO stays available");

@@ -100,6 +100,7 @@ nav:
       - decisions/0014-gnss-input.md
       - decisions/0015-firmware-and-app-updates.md
       - decisions/0016-h7-and-ble-bridge.md
+      - decisions/0017-h7-flash-map-and-configuration-journal.md
   - Project:
       - Lessons learned: project/lessons-learned.md
       - Roadmap: project/roadmap.md

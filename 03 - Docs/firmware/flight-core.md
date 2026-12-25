@@ -83,6 +83,37 @@ The setting is read at the arming and kept until the disarm. **A bench board wit
 does not arm until `flightArea` is 2.** The ceiling and the speed limit of the indoor models do not depend on it yet:
 they apply when a ToF is fitted, as before.
 
+## Crash and grab detection
+
+`App/control/crash_detect.c`, firmware 0.19.0, requirement F5 of `HANDOVER_INDOOR.md`. When one rule holds without a
+break the core stops the motors, disarms (cause 8) and sends EVENT 47 `CRASH_STOP` (CRITICAL, `arg` = rule << 8 | value).
+
+| Rule | Condition | Indoors | Outdoors |
+|---|---|---|---|
+| 1 tilt | tilt above 70° | 0.4 s | 1.5 s |
+| 2 blocked | attitude more than 15° from the wanted one, roll / pitch torque above 0.10 towards it, and the drone turns back slower than 1 rad/s | 0.5 s | 1.5 s |
+| 3 spin | yaw rate above 15 rad/s (the fastest command is 6.3 rad/s) | 0.5 s | 1.5 s |
+
+- **Indoors or outdoors** is the `flightArea` rule kept since the arming ([above](#indoor-rules)).
+- **Exempt:** ACRO, LAUNCH and FLIP; the times start from zero after them, so a drone that leaves ACRO upside down has
+  1.5 s to recover.
+- **Rule 2** needs the drone in the air, a collective above 0.3 × hover, and thrust left in the battery: with the
+  collective at its limit even a free drone turns back slowly. The torque alone is no criterion: an off-centre
+  battery needs it all the time.
+- **Why longer outdoors:** a stop high up is a fall. In simulation, stick reversals at the limits of `maxTilt` and
+  `maxYawRate`, with 25 % more weight and 3.4 V per cell, keep the tilt above 70° for up to 0.9 s and recover.
+- **Indoors the sticks ask at most 30° and 120°/s**, whatever `maxTilt` and `maxYawRate` say (`indr_limit()`). At 45° the
+  same flight with a low battery passes 0.4 s and would be stopped.
+- **Not detected:** a drone held level by hand, and one that has come to rest on its feet with a broken propeller. Use
+  KILL.
+- **Not a rule:** low specific force with thrust commanded. With motors that give no thrust the drone is already
+  falling, and a wrong `hoverThr` or a low battery comes close to the same reading.
+- **On the bench**, props off, an armed drone "in the air" that is tilted by hand is stopped as well. That is acceptance
+  test 11.
+
+The thresholds come from a simulation with the true attitude and an assumed plant for Mech B1 (`crash_test`,
+[Tests](testing.md)). They must be checked on flight logs.
+
 ## App-link failsafe
 
 The silence is measured from the arrival time of the last CMD frame, which
@@ -196,7 +227,7 @@ details are in [Battery and failsafes](battery.md#failsafes).
 - **EVENT 2 DISARMED** carries the cause in `arg` (firmware 0.16.3): 0 a
   DISARM command, 1 no take-off within 10 s, 2 `autoDisarm` after a landing,
   3 app silent for 3 s on the ground, 4 radio failsafe, 5 KILL, 6 hand launch
-  cancelled (`PV2_DISARM_*` in `proto_v2.h`). The app says it in the toast.
+  cancelled, 7 IMU lost, 8 crash or grab (`PV2_DISARM_*` in `proto_v2.h`). The app says it in the toast.
 - **HOLD** holds the current height. Moving a stick by more than 30 % gives
   control back.
 - **ALT_HOLD / POS_HOLD**: the stick commands the climb rate (`maxClimb`), and

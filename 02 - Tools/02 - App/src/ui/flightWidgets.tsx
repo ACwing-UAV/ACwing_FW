@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { onGripLoss } from "../input/gripLoss";
+import { Icon } from "./icons";
 import { haptic } from "../input/haptics";
 
 /** Touch / mouse stick. Returns x right, y up in -1..1. Each axis can spring back to centre or stay when the finger is
  * lifted. When the grip is lost in any other way (pointer cancelled or its capture lost, window without focus, page
  * hidden, phone turned, stick removed from the screen) both axes go to neutral, y to `restY`, whatever the springs: a
- * position that nobody holds any more is never kept. */
-export function Stick({ value, onChange, springX = true, springY = true, restY = 0, size, label, tags }: {
+ * position that nobody holds any more is never kept.
+ * locked: the pilot has no control (ResumePanel.tsx). The stick stays in neutral; a finger on it is still reported
+ * (onTouch), and has to press again once the stick is free. */
+export function Stick({ value, onChange, springX = true, springY = true, restY = 0, size, label, tags, locked = false, onTouch }: {
   value: { x: number; y: number };
   onChange: (v: { x: number; y: number }) => void;
   springX?: boolean;
@@ -15,6 +18,8 @@ export function Stick({ value, onChange, springX = true, springY = true, restY =
   size: number;
   label: string;
   tags?: { top?: string; bottom?: string };
+  locked?: boolean;
+  onTouch?: (on: boolean) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const active = useRef<number | null>(null);
@@ -33,6 +38,12 @@ export function Stick({ value, onChange, springX = true, springY = true, restY =
     lastEdge.current = edge;
     onChange({ x, y });
   };
+  const touch = useRef<number | null>(null);
+  const touched = (id: number | null) => {
+    touch.current = id;
+    onTouch?.(id !== null);
+  };
+  const untouched = (id: number) => { if (touch.current === id) touched(null); };
   const release = () => {
     active.current = null;
     onChange({ x: springX ? 0 : value.x, y: springY ? 0 : value.y });
@@ -49,17 +60,25 @@ export function Stick({ value, onChange, springX = true, springY = true, restY =
     return () => { off(); lostRef.current(); };
   }, []);
 
+  useEffect(() => { if (locked) lostRef.current(); }, [locked]);
+
   return (
-    <div ref={ref} className="stick" role="img" aria-label={label} style={{ width: size, height: size }}
-      onPointerDown={(e) => { active.current = e.pointerId; ref.current!.setPointerCapture(e.pointerId); move(e.clientX, e.clientY); }}
+    <div ref={ref} className={`stick${locked ? " locked" : ""}`} role="img" aria-label={label} style={{ width: size, height: size }}
+      onPointerDown={(e) => {
+        touched(e.pointerId);
+        ref.current!.setPointerCapture(e.pointerId);
+        if (locked) return;
+        active.current = e.pointerId;
+        move(e.clientX, e.clientY);
+      }}
       onPointerMove={(e) => { if (active.current === e.pointerId) move(e.clientX, e.clientY); }}
-      onPointerUp={(e) => { if (active.current === e.pointerId) release(); }}
-      onPointerCancel={(e) => { if (active.current === e.pointerId) lost(); }}
-      onLostPointerCapture={(e) => { if (active.current === e.pointerId) lost(); }}>
+      onPointerUp={(e) => { untouched(e.pointerId); if (active.current === e.pointerId) release(); }}
+      onPointerCancel={(e) => { untouched(e.pointerId); if (active.current === e.pointerId) lost(); }}
+      onLostPointerCapture={(e) => { untouched(e.pointerId); if (active.current === e.pointerId) lost(); }}>
       <span className="ring" />
       {tags?.top && <span className="tag" style={{ top: 4 }}>{tags.top}</span>}
       {tags?.bottom && <span className="tag" style={{ bottom: 4 }}>{tags.bottom}</span>}
-      <span className="knob" style={{ left: size / 2 + value.x * r, top: size / 2 - value.y * r }} />
+      <span className="knob" style={{ left: size / 2 + value.x * r, top: size / 2 - value.y * r }}>{locked && <Icon name="lock" size={20} />}</span>
     </div>
   );
 }
