@@ -5,7 +5,8 @@ On the next flight board the flight firmware runs on an **STM32H743**, which has
 two. Why it is made this way: [ADR 0016](../decisions/0016-h7-and-ble-bridge.md).
 
 **Status.** The portable code of both ends is written and tested on the PC, with the two ends connected through a
-simulated wire. There is no H7 or bridge project yet: nothing here has run on hardware.
+simulated wire. The firmware of the bridge is written too (`05 - BRIDGE_FW`, see its README). The serial port on the H7 is
+still to do. Nothing here has run on hardware.
 
 ```mermaid
 flowchart LR
@@ -86,6 +87,11 @@ Both ends apply the limits. STATUS and CREDIT never restart the silence timers.
 
     The bridge firmware must take the time in the interrupt of the radio core (IPCC), not in the BLE thread.
 
+**On the wire.** The age is written when a frame starts. With CTS, an H7 that does not read can hold it halfway, and its
+age is then wrong. So the bridge cuts a frame that has not left within 5 ms, and puts one byte `FF` before the next one.
+Without that byte, a frame cut just before its last `00` would be complete: the next `00` would close it, and an old RC
+would look fresh (found by `bridge_app_test`).
+
 ## Downlink
 
 The HI and LO queues of [BLE telemetry](ble.md) stay on the flight MCU. The bridge has room for only 1 KB, and tells how
@@ -139,4 +145,5 @@ RAM: 1.7 KB in the bridge, 0.4 KB in the flight MCU.
 
 ## Tests
 
-`make bridge_test` in `00 - FC_FW/Tests/host`: see [Testing](testing.md).
+`make bridge_test` in `00 - FC_FW/Tests/host` for the link, `make check` in `05 - BRIDGE_FW` for the bridge: see
+[Testing](testing.md).

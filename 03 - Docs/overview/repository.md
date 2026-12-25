@@ -88,6 +88,8 @@ ACwing_FW/
 │   └── requirements.txt            pinned MkDocs versions
 ├── 04 - FC_H7_FW/                  firmware of the next flight board (STM32H743): start-up only, does not fly yet;
 │                                   Makefile, compiles the shared App/ of 00 - FC_FW; see its README
+├── 05 - BRIDGE_FW/                 firmware of its Bluetooth module (STM32WB5MMG), not run on hardware yet; Makefile,
+│                                   compiles the ST stack and the GATT service of 00 - FC_FW; see its README
 ├── .github/workflows/docs.yml      CI: Doxygen + mkdocs build --strict, publish to GitHub Pages
 ├── .github/workflows/app-native.yml  CI: Android APK of the app (artifact)
 ├── .github/workflows/app-ios.yml     CI: iOS simulator build, when the Xcode project or the packages change
