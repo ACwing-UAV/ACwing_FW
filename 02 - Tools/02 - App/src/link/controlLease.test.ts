@@ -199,6 +199,7 @@ describe("Drone after an interruption in flight", () => {
 
   it("page stalled for 2 s: HOLD, HEARTBEAT but no RC, with the stick deflected and centred", async () => {
     await fly("indoor");
+    sim().landKept = false;              // the HOLD of the short failsafe: firmware up to 0.19
     stick = 800;
     await run(200);
     drawing(false);
@@ -247,10 +248,13 @@ describe("Drone after an interruption in flight", () => {
     expect(sim().rc.pitch).toBe(900);
   });
 
-  it("a second failsafe after Resume still lands: SET_MODE has released the first one", async () => {
+  // firmware up to 0.19 lands from 3 s, 0.20 from 1 s: the outage leaves the drone in the air when the pilot resumes
+  it.each([[false, 3500], [true, 1500]])("a second failsafe after Resume still lands (F8 firmware: %s): SET_MODE has released the first one", async (f8, ms) => {
     await fly("indoor");
-    link.outage(3500);
-    await run(4500);
+    sim().landKept = f8;
+    link.outage(ms);
+    await run(ms + 1000);
+    expect(sim().auto).toBe(AutoAction.LAND);
     void d.resume();
     await run(300);
     drawing(false);

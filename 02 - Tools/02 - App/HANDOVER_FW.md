@@ -346,7 +346,7 @@ INIT) and `0x02 N` (STATE decimation) keep their phase-2 format without seq.
 | `0x14` | TAKEOFF | `alt u16` cm (0 = param `takeoffAlt`) | §7.2 |
 | `0x15` | LAND | – | `NOT_ARMED` if not armed or not in air |
 | `0x16` | RTH | – | `NO_GPS` without GNSS, `NO_HOME`, `NOT_ARMED` |
-| `0x17` | HOLD | – | in air: auto = HOLD (pause); on ground: no-op OK |
+| `0x17` | HOLD | – | in air: auto = HOLD (pause); on ground: no-op OK. Indoors, during a LAND of the app or of the link failsafe → `REJECTED/NONE`, RTH too (firmware 0.20.0, §6) |
 | `0x18` | KILL | `4B 49 4C 4C` ("KILL") | **always executed**, any state, in flight too; motors off at once, disarm, EVENT 70 CRITICAL |
 | `0x19` | SET_MODE | `mode u8` | `INVALID` > 3; POS_HOLD without GNSS and FLOW → `SENSOR_MISSING`; ACRO with `beginner`=1 → `REJECTED/NONE`; ACRO indoors → `INDOOR` |
 | `0x1B` | FLIP | `axis u8` | autonomous flip (§7.8, firmware 0.13): `0` roll right, `1` roll left, `2` pitch forward, `3` pitch back; `INVALID` > 3; `INDOOR` indoors; `NOT_ARMED` not in the air; `REJECTED/NONE` in ACRO, beginner, during an automatic action or a failsafe, or with the link not fresh; `SENSOR_MISSING` without altitude; `THRUST_LOW` below `flipMinTw` now; `OUT_OF_RANGE` below `flipMinH` or < 0.6 m to the ceiling; `NOT_STILL` tilted > 10°, rotating, moving; `BATTERY_LOW`; refused over USB |
@@ -462,6 +462,12 @@ arrives. Silence measured on the drone:
 | > 1 s | `failsafe |= APP_LINK`; action **fsAppShort** (`0` hover/HOLD, `1` land) | nothing (armed on ground: disarm after 3 s) |
 | > 3 s | action **fsAppLong** (`0` hover, `1` land, `2` RTH; RTH without GNSS or home → land); EVENT 20 ERROR | – |
 | link back (< 0.5 s) | clear APP_LINK; if the short action was HOLD and the long one never triggered, give control back. If the long action triggered, **keep it** until the pilot changes mode/cancels | – |
+
+**Indoors** (`flightArea`, firmware 0.20.0): > 1 s in the air → LAND, whatever fsAppShort and fsAppLong say; EVENT 20
+at 3 s as above. This LAND, and one ordered by the app, goes on when the link is back: only SET_MODE, TAKEOFF (on the
+floor) or KILL end it. HOLD and RTH → `REJECTED/NONE`; RC does nothing, also after the touchdown. Outdoors the table
+applies. Since 0.20.0 every new loss of the link has its long action again, also when the one before was never ended
+with SET_MODE.
 
 The app shows its own "link lost" banner after 1.5 s without any frame; the
 drone acts on its own timers above.
@@ -596,7 +602,7 @@ available) — firmware 0.6.1, simulator alike:
     height drifts);
   - LAND / RTH (and the failsafes that land) descend **open loop**: the
     collective ramps in 1 s from its value to 0.85 × hover and is kept for at
-    most 20 s, then touchdown (idle) and auto-disarm.
+    most 20 s (8 s indoors, firmware 0.20.0), then LANDED and motors off.
   - TAKEOFF stays refused (`SENSOR_MISSING`); a TAKEOFF that loses the
     estimate becomes HOLD.
 
@@ -733,10 +739,10 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 4 | maxTilt | 30 | 10 | 45 | ° | indoor capped at 30 (firmware 0.19.0) |
 | 5 | maxYawRate | 120 | 30 | 360 | °/s | indoor capped at 120 (firmware 0.19.0) |
 | 6 | maxClimb | 2.0 | 0.5 | 5 | m/s | |
-| 7 | maxHSpeed | 8 | 1 | 15 | m/s | indoor capped at 2 |
+| 7 | maxHSpeed | 8 | 1 | 15 | m/s | indoor (`flightArea`) capped at 2 |
 | 8 | beginner | 0 | 0 | 1 | bool | |
-| 10 | fsAppShort | 0 | 0 | 1 | enum | 0 hover, 1 land |
-| 11 | fsAppLong | 2 | 0 | 2 | enum | 0 hover, 1 land, 2 RTH |
+| 10 | fsAppShort | 0 | 0 | 1 | enum | 0 hover, 1 land. Outdoors only: indoors always land (firmware 0.20.0) |
+| 11 | fsAppLong | 2 | 0 | 2 | enum | 0 hover, 1 land, 2 RTH. Outdoors only, as fsAppShort |
 | 12 | fsRadio | 2 | 0 | 2 | enum | 0 hover, 1 land, 2 RTH |
 | 13 | fsGpsLost | 0 | 0 | 2 | enum | 0 use flow, 1 ALT_HOLD, 2 land (GNSS models) |
 | 14 | fsFlowLost | 0 | 0 | 1 | enum | 0 ALT_HOLD + warn, 1 land (FLOW models) |
@@ -746,7 +752,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 23 | battCapacity | 0 | 0 | 20000 | mAh | 0 = unknown: no remaining time, `pct` from voltage only (CURRENT models) — firmware 0.5.0 |
 | 24 | battCells | 0 | 0 | 6 | cells | 0 = detected when the pack is connected — firmware 0.5.0 |
 | 30 | gfMaxAlt | 30 | 5 | 120 | m | all models (baro) |
-| 31 | gfCeiling | 2.5 | 1 | 4 | m | ToF models |
+| 31 | gfCeiling | 2.5 | 1 | 4 | m | ToF models, indoors only (`flightArea`, firmware 0.20.0). Without a ToF reading only gfMaxAlt is left |
 | 32 | gfMaxDist | 150 | 20 | 500 | m | GNSS models |
 | 33 | gfAction | 0 | 0 | 2 | enum | 0 stop and move back, 1 hover, 2 RTH |
 | 34 | flightArea | 0 | 0 | 2 | enum | 0 auto (indoor when no GNSS board is found), 1 indoor, 2 outdoor. Indoor: ACRO, LAUNCH and FLIP refused, ARM only with a ToF that answers, whatever `armRequireChecks` says. Kept from ARM to DISARM — firmware 0.18.0 |

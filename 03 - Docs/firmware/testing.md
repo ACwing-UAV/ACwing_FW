@@ -18,6 +18,7 @@ the tests that run without a board, and what each one proves.
 | Attitude IEKF, cold start | same `make` (`iekf_test`) | 32 | the production estimator pipeline (`app_est_config()`) re-initialised 30°–179° off, static and moving, with and without the tangential innovation ([Cold start](../theory/iekf-embedded.md#cold-start-and-re-initialisation)) |
 | Vertical loop, two frames | same `make` (`vert_test`) | 267 | flight core, cascade law, mixer, hover estimate and altitude filter with noisy sensors, at a hover of 0.09 … 0.30 (Mech B1, **assumed** plant) and 0.51 (bench vehicle); ToF + baro, baro only, no height, the height dying in flight, in TAKEOFF and in LAND: after the app falls silent the drone descends and disarms. Expiry of the altitude validity, range of `hoverThr`. `./vert_test -v` prints every run |
 | Crash detection | same `make` (`crash_test`) | 1858 | flight core, cascade law and mixer on a 6-DOF plant with a floor, for the bench vehicle and Mech B1 (**assumed**), indoors and outdoors: gusts, off-centre battery, vibration, stick reversals with a low battery, hard landings, hits, ACRO and flip must not stop the motors, and use at most 70 % of each time; a drone held by hand, upside down, tipped over or without a propeller must be stopped. The attitude is the true one: errors of the estimator are not covered. `./crash_test -v` prints the margins |
+| Landing that is not given back | same `make` (`land_test`) | 491 | same simulation, indoor rules: 1 s of silence in every mode, action and setting of `fsAppShort` / `fsAppLong` is a LAND to the floor; who ends it and who does not, in the air and on the floor; LAND of the battery; the 8 s without a height on two frames; outdoors as before, and the long action after a second loss. `./land_test -v` prints the landings without a height |
 | Flow bridge | `make test` in `01 - FLOW_FW` | 22 | register map against the FC driver, I²C target protocol, PMW3901 sequences |
 | Frames vs app decoders | `frames.bin` and `power_frames.bin` from the FC host tests, decoded by the app (`src/protocol`) | every v2 frame | byte-for-byte layout of CAPS, FLIGHT, POWER, NAV, MOTORS, SYSTEM, EVENT, PARAM, CALIB (battery too), ACK, CHECKS |
 | Python tools | `pytest` in `02 - Tools/01 - Python` | 33 | parity of the Python filters and parsers with MATLAB; flight-log decoder on a log written by the firmware code (`log_test` → `flightlog_sample.bin`), download client against an emulated drone |
@@ -134,7 +135,8 @@ answer of the crash detection.
 
 `flight_loop_ref.txt` has one line per half second: the number of calls of each kind, a hash of their order, times and
 integer arguments (compared exactly), and 52 values such as estimate, setpoint and PWM (small tolerance for the C
-library). It comes from the `app_main.c` of commit 135510f, the last one that contained the loop.
+library). It comes from the `app_main.c` of commit 135510f, the last one that contained the loop,
+with one correction made by the Makefile: the loop rate after a restart of the estimator, 0 and not 4.28e9 (firmware 0.20.0).
 
 When a change of the flight core, a filter or a parameter alters the flight on purpose, the test fails and the
 reference must be written again:
