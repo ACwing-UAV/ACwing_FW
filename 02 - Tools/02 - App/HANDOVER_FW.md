@@ -762,7 +762,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 23 | battCapacity | 0 | 0 | 20000 | mAh | 0 = unknown: no remaining time, `pct` from voltage only (CURRENT models) — firmware 0.5.0 |
 | 24 | battCells | 0 | 0 | 6 | cells | 0 = detected when the pack is connected — firmware 0.5.0 |
 | 30 | gfMaxAlt | 30 | 5 | 120 | m | all models (baro) |
-| 31 | gfCeiling | 2.5 | 1 | 4 | m | ToF models, indoors only (`flightArea`, firmware 0.20.0). Without a ToF reading only gfMaxAlt is left |
+| 31 | gfCeiling | 2.0 (2.5 before firmware 0.24.1; a saved value stays) | 1 | 4 | m | ToF models, indoors only (`flightArea`, firmware 0.20.0). Without a ToF reading only gfMaxAlt is left |
 | 32 | gfMaxDist | 150 | 20 | 500 | m | GNSS models |
 | 33 | gfAction | 0 | 0 | 2 | enum | 0 stop and move back, 1 hover, 2 RTH |
 | 34 | flightArea | 0 | 0 | 2 | enum | 0 auto (indoor when no GNSS board is found), 1 indoor, 2 outdoor. Indoor: ACRO, LAUNCH and FLIP refused, ARM only with a ToF that answers, whatever `armRequireChecks` says. Kept from ARM to DISARM — firmware 0.18.0. Magnetometer not used while armed — firmware 0.21.0 |

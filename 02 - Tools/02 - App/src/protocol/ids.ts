@@ -374,7 +374,7 @@ export const PARAMS: ParamDef[] = [
   { id: 23, key: "battCapacity", def: 0, min: 0, max: 20000, step: 10, unit: "mAh", needs: SENSOR.CURRENT },
   { id: 24, key: "battCells", def: 0, min: 0, max: 6, step: 1, unit: "S", options: [0, 1, 2, 3, 4, 5, 6] },
   { id: 30, key: "gfMaxAlt", def: 30, min: 5, max: 120, step: 1, unit: "m" },
-  { id: 31, key: "gfCeiling", def: 2.5, min: 1, max: 4, step: 0.1, unit: "m", needs: SENSOR.TOF },
+  { id: 31, key: "gfCeiling", def: 2.0, min: 1, max: 4, step: 0.1, unit: "m", needs: SENSOR.TOF },
   { id: 32, key: "gfMaxDist", def: 150, min: 20, max: 500, step: 10, unit: "m", needs: SENSOR.GNSS },
   { id: 33, key: "gfAction", def: 0, min: 0, max: 2, step: 1, options: [0, 1, 2] },
   { id: 40, key: "rthAlt", def: 30, min: 5, max: 60, step: 1, unit: "m", needs: SENSOR.GNSS },
