@@ -7,6 +7,7 @@
  * Frames: NWU world, FLU body (as the firmware). Flight model: kinematic, with
  * first-order responses – enough for the UI, not for control design.
  */
+import { packFlightRecord } from "../link/flightRecord";
 import { indoorRules, ROOM_LIMIT } from "../link/indoorRules";
 import { fwAtLeast } from "../link/fwVersion";
 import { landsAloneIndoors } from "../link/landsAlone";
@@ -544,6 +545,21 @@ export class SimDrone {
     }
   }
 
+  /** control/flight_rec.c, without the radio, flow and launch reasons */
+  private rec = { longestMs: 0, gaps: 0, reason: 0, bridgeResets: 0 };
+  private recGap = false;
+  private recLanding = false;
+  private stepRecord(silent: number) {
+    if (!this.armed) { this.rec = { longestMs: 0, gaps: 0, reason: 0, bridgeResets: 0 }; this.recGap = this.recLanding = false; return; }
+    const ms = this.elrsActive ? 0 : silent * 1000, gap = ms > 250;
+    this.rec.longestMs = Math.max(this.rec.longestMs, ms);
+    if (gap && !this.recGap) this.rec.gaps++;
+    this.recGap = gap;
+    const landing = this.auto === AutoAction.LAND || this.auto === AutoAction.RTH;
+    if (landing && !this.recLanding) this.rec.reason = this.failsafe & FS.BATTERY ? 5 : ms > 1000 ? 3 : 2;
+    this.recLanding = landing;
+  }
+
   private disarm(cause: DisarmCause = DisarmCause.COMMAND) {
     this.armed = false;
     this.landIdle = false;
@@ -551,6 +567,7 @@ export class SimDrone {
       this.lastFlightMah = Math.round(this.usedMah - this.mahAtArm);
       this.lastFlightScaleI = this.scaleI;
     }
+    this.event(EventLevel.INFO, EventCode.FLIGHT_RECORD, "Flight record", packFlightRecord(this.rec));
     this.disarmT = this.t;
     this.auto = AutoAction.NONE;
     this.failsafe = 0;
@@ -811,6 +828,7 @@ export class SimDrone {
   private stepFlight(dt: number) {
     // ---- app link failsafe (radio in control: the app link does not matter) ----
     const silent = this.t - this.lastAppMsg;
+    this.stepRecord(silent);
     // a battery failsafe that is landing the drone is not replaced by the app-link failsafe (firmware 0.5.0)
     const battOwns = !!(this.failsafe & FS.BATTERY) && (this.auto === AutoAction.LAND || this.auto === AutoAction.RTH);
     const keep = this.keepsLand();

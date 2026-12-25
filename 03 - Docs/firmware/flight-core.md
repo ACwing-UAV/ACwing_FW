@@ -224,6 +224,25 @@ stateDiagram-v2
 The motor test stops on any other command, at its timeout, or when the
 silence exceeds 1 s.
 
+### Record of the flight
+
+`App/control/flight_rec.c`, firmware 0.24.0, requirement F10. At every disarm, just before DISARMED, the core sends EVENT 48
+`FLIGHT_RECORD` (INFO). It covers the time from ARM to DISARM:
+
+| Bits of `arg` | Value |
+|---|---|
+| 0–15 | longest silence of the phone, ms (saturates at 65535) |
+| 16–23 | number of silences above 0.25 s |
+| 24–27 | why the last landing began: 0 none, 1 put down with the stick, 2 LAND or RTH ordered, 3 app silent, 4 radio failsafe, 5 battery, 6 optical flow lost, 7 launch or flip not recovered |
+| 28–30 | resets of the Bluetooth bridge (always 0 on the WB55, which has none) |
+
+- The first cause counts: a LAND ordered by the pilot stays "ordered" when the phone falls silent after it.
+- With the radio in control the silence of the phone does not count.
+- Between two frames at 25 Hz the silence is 40 ms, so a perfect link gives about 40 ms. With the app closed on
+  purpose outdoors, that silence is in the record too.
+- The event is in the [flight log](logging.md), also when the phone was gone at the disarm. The app lists it under Telemetry
+  and in the log viewer; it shows a message only after a flight with a gap.
+
 ## Manual collective (ACRO / ANGLE)
 
 The throttle stick is the collective: bottom 0, **centre = hover**, top 1. The

@@ -165,6 +165,7 @@ enum {
     PV2_E_IMU_LOST = 45,             /**< firmware 0.16.9 (ERROR): no gyro sample for 50 ms; recovery under way, arg = outages since boot */
     PV2_E_IMU_RECOVERED = 46,        /**< firmware 0.16.9 (INFO): IMU back after a bus recovery and re-init, arg = outage ms */
     PV2_E_CRASH_STOP = 47,           /**< firmware 0.19 (CRITICAL): crash or grab, motors off; arg = rule << 8 | value (crash_detect.h) */
+    PV2_E_FLIGHT_RECORD = 48,        /**< firmware 0.24 (INFO): at every disarm, before DISARMED; arg = flight_rec.h fr_pack() */
     PV2_E_CALIB_DONE = 50, PV2_E_CALIB_FAILED = 51,
     PV2_E_PARAMS_SAVED = 60, PV2_E_MOTOR_KILLED = 70
 };

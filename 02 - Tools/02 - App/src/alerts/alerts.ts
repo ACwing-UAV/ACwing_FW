@@ -7,6 +7,7 @@ import { drone, type EventEntry } from "../link/drone";
 import { appSettings, type AppSettings } from "../settings/appSettings";
 import { LANGS, translate } from "../i18n";
 import { EventCode, EventLevel, OP } from "../protocol/ids";
+import { GAP_MS, unpackFlightRecord } from "../link/flightRecord";
 import { toast } from "../ui/kit";
 import { haptic } from "../input/haptics";
 
@@ -57,6 +58,12 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
     const v = translate(lang, `alerts.disarmCause.${e.arg}`);
     if (v !== `alerts.disarmCause.${e.arg}`) return v;
   }
+  if (e.code === EventCode.FLIGHT_RECORD && e.arg !== undefined) {
+    const r = unpackFlightRecord(e.arg);
+    const why = translate(lang, `alerts.landReason.${r.reason}`);
+    const v = translate(lang, k, { s: (r.longestMs / 1000).toFixed(2), n: r.gaps, why });
+    if (v !== k) return r.bridgeResets ? v + translate(lang, "alerts.bridgeResets", { n: r.bridgeResets }) : v;
+  }
   if (e.code === EventCode.FLIP_DONE && e.arg !== undefined) {
     const v = translate(lang, k, { cm: e.arg });
     if (v !== k) return v;
@@ -66,6 +73,8 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
 }
 
 function onEvent(e: EventEntry) {
+  // a flight without gaps is only listed (Telemetry, flight log): the disarm message is enough
+  if (e.code === EventCode.FLIGHT_RECORD && unpackFlightRecord(e.arg ?? 0).longestMs <= GAP_MS) return;
   const st = appSettings.get();
   const w = WARN_OF[e.code];
   const critical = e.level >= EventLevel.ERROR;
