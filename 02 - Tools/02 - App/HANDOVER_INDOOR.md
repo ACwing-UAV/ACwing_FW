@@ -88,7 +88,7 @@ A background Bluetooth mode is **not** the answer: it would keep a link that nob
 - **F1 – Silence timers**, H7 control loop, hardware time base: 0.25 s neutral sticks, 1 s `fsAppShort`, 3 s `fsAppLong`. Only frames that come **from the phone** restart them.
   - **Done, indoors** (`control/land_lock.c`, firmware 0.20.0): in the air, after 1 s without a command frame the drone lands, whatever `fsAppShort` and `fsAppLong` say and whatever it was doing. These two parameters count outdoors only. A Bluetooth disconnection counts as 1 s, as before. With an ELRS radio in control the app link does not count: `fsRadio` decides, as before.
 - **F2 – Defaults for `model` = INDOOR.** `fsAppShort` = 1 (land), `fsAppLong` = 1 (land), `gfCeiling` = 2.0 m. `fsAppShort` = 0 is refused until the flow hold is proven in flight.
-  - The two failsafe parameters are not needed indoors any more (F1). The 2 m/s and `gfCeiling` limits follow `flightArea` (0.20.0). The default of `gfCeiling` is still 2.5 m.
+  - The two failsafe parameters are not needed indoors any more (F1). The 2 m/s and `gfCeiling` limits follow `flightArea` (0.20.0). The default of `gfCeiling` is still 2.5 m. The pre-flight page (A7) asks for them only with an older firmware, because changing them there changed the outdoor hover (`src/link/landsAlone.ts`, version from CAPS).
 - **F3 – Bridge STM32WB5MMG ↔ H7** (USART3).
   - The bridge never creates or repeats RC or HEARTBEAT.
   - RC is not queued: a new frame replaces the old one, and a frame older than 100 ms is dropped.

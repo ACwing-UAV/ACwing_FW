@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SimDrone } from "./simDrone";
 import { Cmd } from "../protocol/commands";
 import { Reader } from "../protocol/frame";
-import { ARM_MAGIC, AckResult, AutoAction, CalState, CalType, FlightMode, OP, PARAM_BY_KEY, Reason, SENSOR } from "../protocol/ids";
+import { ARM_MAGIC, AckResult, AutoAction, CalState, CalType, EventCode, FlightMode, OP, PARAM_BY_KEY, Reason, SENSOR } from "../protocol/ids";
 import { FlightArea, indoorRules } from "../link/indoorRules";
 
 /** private state of the simulator, read by the tests */
@@ -48,7 +48,7 @@ describe("simulator: manual collective in ANGLE and ACRO", () => {
     expect(p.alt).toBeGreaterThan(0.3);
 
     const h0 = p.alt;
-    fly(d, 2, { throttle: 0 });                          // centre = hover: the climb dies out
+    fly(d, 4, { throttle: 0 });                          // centre = hover: the climb dies out by the drag, no ceiling at 2.5 m outdoors
     expect(Math.abs(p.vz)).toBeLessThan(0.3);
     expect(p.alt).toBeGreaterThan(h0);
 
@@ -234,6 +234,44 @@ describe("simulator: indoor rules, as indoor_rules.c", () => {
     };
     expect(pitchAt(FlightArea.INDOOR)).toBeCloseTo(30, 0);
     expect(pitchAt(FlightArea.OUTDOOR)).toBeCloseTo(45, 0);
+  });
+  it.each([
+    ["indoor", FlightArea.AUTO, 2, 2.5, 1], ["indoor", FlightArea.INDOOR, 2, 2.5, 1], ["indoor", FlightArea.OUTDOOR, 5, 6, 0],
+    ["outdoor", FlightArea.AUTO, 5, 6, 0], ["outdoor", FlightArea.INDOOR, 2, 2.5, 1],
+  ] as const)("%s model, flightArea %i: %i m/s at most, ceiling %f m", (model, area, speed, ceiling, kind) => {
+    const d = new SimDrone(model), p = d as unknown as Priv & { event(level: number, code: number, text: string, arg?: number): void };
+    const breaches: number[] = [], event = p.event;
+    p.event = (l, c, x, arg) => { if (c === EventCode.GEOFENCE_BREACH) breaches.push(arg ?? 0); event.call(p, l, c, x, arg); };
+    d.onSubscribe();
+    ([["flightArea", area], ["maxHSpeed", 5], ["gfMaxAlt", 6], ["gfCeiling", 2.5], ["gfMaxDist", 500]] as const)
+      .forEach(([k, v], i) => d.command(Cmd.paramSet(i + 1, PARAM_BY_KEY[k].id, v)));
+    fly(d, 0.2, { throttle: -1000 });
+    d.command(Cmd.arm(10));
+    d.command(Cmd.takeoff(11, 1));
+    fly(d, 5, { throttle: 0 });
+    let fastest = 0;
+    for (let i = 0; i < 60; i++) { fly(d, 0.1, { throttle: 0, pitch: 1000 }); fastest = Math.max(fastest, Math.hypot(p.vN, p.vE)); }
+    expect(fastest).toBeGreaterThan(speed - 0.3);
+    expect(fastest).toBeLessThan(speed + 0.5);             // the wind of the simulator
+    fly(d, 12, { throttle: 1000 });
+    expect(p.alt).toBeGreaterThan(ceiling - 0.2);
+    expect(p.alt).toBeLessThan(ceiling + 0.8);             // the simulator stops the climb late and stays there
+    run(p, OP.SET_MODE, FlightMode.ANGLE);                 // manual collective: EVENT 23 says which limit
+    fly(d, 1, { throttle: -300 });
+    fly(d, 3, { throttle: 600 });
+    expect(breaches.at(-1)).toBe(kind);
+  });
+  it("1 s of silence lands by the area too: a drone without GPS set to outdoor follows fsAppShort", () => {
+    const after = (area: number) => {
+      const { d, p } = start(area);
+      d.command(Cmd.arm(2));
+      d.command(Cmd.takeoff(3, 1));
+      fly(d, 5, { throttle: 0 });
+      for (let i = 0; i < 75; i++) d.tick(0.02);
+      return p.auto;
+    };
+    expect(after(FlightArea.INDOOR)).toBe(AutoAction.LAND);
+    expect(after(FlightArea.OUTDOOR)).toBe(AutoAction.HOLD);
   });
   it("armed: the setting changed in flight does not count until the disarm", () => {
     const { d, p } = start(FlightArea.INDOOR);
