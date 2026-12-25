@@ -20,6 +20,7 @@
 #define RAD2DEG     57.29578f
 #define G0          9.80665f
 #define WAIT_MS     5u                       /* longest wait for an interrupt; also after an empty FIFO */
+#define ACC_SAT_WINDOWS 3u                   /* a saturated sample is in this accelerometer window or one of the next */
 #define PUBLISH_MS  20u                      /* 50 Hz */
 
 volatile uint8_t g_dbg_imu_off;
@@ -54,6 +55,7 @@ static struct {
     uint8_t  cal_div;
     /* from the events */
     uint16_t acc_clip;                       /* SYSTEM.accClip: since arm */
+    uint8_t  acc_sat;                        /* accelerometer windows that may hold a saturated sample */
     uint8_t  gyro_sat;                       /* a gyro axis saturated since the last fc_service (launch) */
     float    baro_temp;
     uint8_t  was_armed;
@@ -118,6 +120,7 @@ static void on_state(const est_t *e, void *user)
     iekf_get_quat(&e->f, q);
     const float a_up = alt_est_accel_up(q, e->acc_mean, e->f.nom_acc);
     alt_est_predict(&s_alt, a_up, s.acc_win_s);
+    if (s.acc_sat) { s.acc_sat--; alt_est_saturated(&s_alt, a_up); }
     s.a_up_lp += 0.207f * (a_up - s.a_up_lp);     /* 240 Hz, fc ~ 10 Hz: alpha = dt / (1/(2 pi 10) + dt) */
     const float nom = (e->f.nom_acc > 0.5f ? e->f.nom_acc : 1.0f);
     vibration(e->acc_mean, nom);
@@ -151,6 +154,7 @@ static void correct_acc(float v[3])
 {
     if (fabsf(v[0]) > 15.9f || fabsf(v[1]) > 15.9f || fabsf(v[2]) > 15.9f) {
         if (s.acc_clip < 0xFFFFu) s.acc_clip++;
+        s.acc_sat = ACC_SAT_WINDOWS;
     }
     for (int i = 0; i < 3; ++i) v[i] = scale_or_1(s_calset.accel.scale[i]) * (v[i] - s_calset.accel.off[i]);
 }

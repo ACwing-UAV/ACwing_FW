@@ -1774,6 +1774,18 @@ static void test_alt_est(void)
     for (int k = 0; k < 240 * 2; ++k) { alt_est_predict(&e, 0, 1.0f / 240); if (k % 8 == 0) alt_est_tof(&e, 0.3f, 1, 1.0f); }
     CHECK(fabsf(e.tof_h - 0.2887f) < 0.02f && fabsf(alt_est_h(&e) - e.ground - e.tof_h) < 0.05f, "re-anchored (tof_h %.3f)", e.tof_h);
 
+    /* saturated samples: vibration (mean near zero) changes nothing, an impact opens the climb rate once */
+    alt_est_init(&e, &c);
+    for (int k = 0; k < 240 * 4; ++k) { alt_est_predict(&e, 0, 1.0f / 240); if (k % 8 == 0) alt_est_tof(&e, 1.0f, 1, 1.0f); }
+    const float p0v = e.P[1][1];
+    alt_est_saturated(&e, 11.0f); alt_est_saturated(&e, -11.0f);
+    CHECK(e.P[1][1] == p0v, "vibration: climb rate as sure as before");
+    alt_est_saturated(&e, 18.0f); alt_est_saturated(&e, 18.0f);
+    CHECK(fabsf(e.P[1][1] - ALT_IMPACT_SV * ALT_IMPACT_SV) < 1e-4f, "impact: climb rate unknown (%.3f)", e.P[1][1]);
+    e.x[1] = -1.5f;                                      /* the speed from before the contact */
+    for (int k = 0; k < 24; ++k) { alt_est_predict(&e, 0, 1.0f / 240); if (k % 8 == 0) alt_est_tof(&e, 1.0f, 1, 1.0f); }
+    CHECK(fabsf(alt_est_vz(&e)) < 0.3f, "right again after 0.1 s (%.2f m/s)", alt_est_vz(&e));
+
     /* accel_up: level at rest = 0, 30 deg roll with 1 g/cos -> 0 */
     const float q0[4] = { 1, 0, 0, 0 }, f0[3] = { 0, 0, 1.0f };
     CHECK(fabsf(alt_est_accel_up(q0, f0, 1.0f)) < 1e-4f, "accel_up level");

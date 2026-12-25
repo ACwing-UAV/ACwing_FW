@@ -31,6 +31,10 @@
 #include <stdint.h>
 
 #define ALT_FRESH_S 0.3f       /**< a source older than this does not count        */
+/** impact: the accelerometer saturated and the window mean is above this (m/s^2). Vibration that saturates has a mean
+ *  near zero */
+#define ALT_IMPACT_A  12.0f
+#define ALT_IMPACT_SV 2.0f     /**< m/s, 1-sigma of the climb rate after an impact */
 
 typedef struct {
     float sigma_acc;        /**< m/s^2, vertical acceleration noise             */
@@ -71,6 +75,10 @@ typedef struct {
 void alt_est_default_cfg(alt_est_cfg_t *c);
 void alt_est_init(alt_est_t *e, const alt_est_cfg_t *c);
 void alt_est_predict(alt_est_t *e, float a_up, float dt);
+/** after alt_est_predict(), with the same a_up, when an accelerometer sample of the window was saturated: at a contact
+ *  the speed lost is not all measured. The filter would go on with the speed from before it for seconds, and a height
+ *  hold would brake a descent that is over: a jump. The climb rate becomes uncertain, ToF and baro correct it */
+void alt_est_saturated(alt_est_t *e, float a_up);
 void alt_est_baro(alt_est_t *e, float pa);
 /** range_m: raw ToF range; status_ok: range status valid; cos_tilt: R33 */
 void alt_est_tof(alt_est_t *e, float range_m, uint8_t status_ok, float cos_tilt);

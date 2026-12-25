@@ -35,6 +35,7 @@ typedef struct {
     uint8_t   app;              /* the app sends */
     int16_t   thr;              /* RC throttle, PILOT = heartbeats only */
     uint8_t   armed, was_armed, contact;
+    uint8_t   sat;               /* a sample of the 4 ms was saturated */
     float     true_h, a_sum, a_lp, v_contact, h_max, thrust;
     uint32_t  t_contact, t_disarm;
     int       n_landed, n_disarmed, n_aborted, cause;
@@ -90,11 +91,12 @@ static void sim_init(sim_t *s, float hover, float seed, uint8_t fitted)
 
 static void sensors(sim_t *s, fc_vert_t *v)
 {
-    float a = s->a_sum / 4.0f;                                   /* mean of the 4 ms; the accelerometer range is 16 g */
+    float a = s->a_sum / 4.0f;                                   /* mean of the 4 ms */
     s->a_sum = 0.0f;
-    a = (a > 147.0f) ? 147.0f : a;
     a += 0.05f + 0.4f * gauss();                                 /* a small bias, vibration */
     alt_est_predict(&s->est, a, 0.004f);
+    if (s->sat) alt_est_saturated(&s->est, a);
+    s->sat = 0u;
     s->a_lp += 0.2f * (a - s->a_lp);
     const float h = s->pl.p[2];
     if ((s->src & BARO) && s->t % 20u == 0u)
@@ -141,7 +143,9 @@ static void step_1ms(sim_t *s)
         if (v0 < -0.05f) { s->contact = 1u; s->t_contact = s->t; s->v_contact = -v0; }
         s->pl.p[2] = 0.0f; s->pl.v[2] = 0.0f;
     }
-    s->a_sum += (s->pl.v[2] - v0) * 1e3f;
+    const float acc = (s->pl.v[2] - v0) * 1e3f;
+    if (acc > 147.0f) s->sat = 1u;                               /* the accelerometer range is 16 g, every sample */
+    s->a_sum += (acc > 147.0f) ? 147.0f : acc;
     if (s->pl.p[2] > s->h_max) s->h_max = s->pl.p[2];
 }
 static __attribute__((unused)) void run(sim_t *s, uint32_t ms) { while (ms--) step_1ms(s); }
