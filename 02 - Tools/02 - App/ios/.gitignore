@@ -1,0 +1,19 @@
+App/build
+App/Pods
+App/output
+App/App/public
+DerivedData
+xcuserdata
+
+# Cordova plugins for Capacitor
+capacitor-cordova-ios-plugins
+
+# Generated Config files
+App/App/capacitor.config.json
+App/App/config.xml
+
+# team and bundle id of this Mac
+local.xcconfig
+
+# written by Xcode; the versions are fixed by Package.swift and package-lock.json
+Package.resolved
