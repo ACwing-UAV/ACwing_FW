@@ -89,7 +89,7 @@ to take back. Outdoors RC is back with the link.
 **App covered or left** (`src/link/flightGuard.ts`). Indoors, in the
 background with the drone in the air: LAND at once and twice more, 40 ms apart,
 then neither RC nor HEARTBEAT, so that the failsafe of the drone is the back-up.
-Only covered (window without focus): neutral sticks and HOLD, unless the drone
+Only covered (window without focus): neutral sticks and HOLD three times, unless the drone
 already does something by itself. Armed on the ground: DISARM. Nothing with the
 ELRS radio in control, because the firmware executes a LAND or a HOLD of the app
 even then, and nothing while a motor stop is under way. **Outdoors**, in the
@@ -100,9 +100,10 @@ optical flow the hover keeps the height and drifts with the wind.
 
 **In the native apps** the system itself says when the app loses the screen or the
 touches (`src/link/appLife.ts`, plugin `@capacitor/app`): home gesture, app
-switcher, lock button, control centre, notification shade. Then, before the
-background and while the page still runs: indoors LAND (not HOLD, as in the
-browser), outdoors HOLD. The background repeats the order and adds the silence.
+switcher, lock button, control centre, notification shade. Then HOLD, indoors and
+outdoors, as in the browser. With the notifications open the drone goes on hovering
+until the pilot comes back. The background follows only when the app is really left:
+indoors LAND, then silence.
 The two systems use different names for these moments: the table is in the file.
 
 **One write at a time** (`src/link/writeLane.ts`). Every write to the drone goes

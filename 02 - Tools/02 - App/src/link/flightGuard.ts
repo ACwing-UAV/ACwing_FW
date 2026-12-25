@@ -2,19 +2,15 @@
  * What the app does with the drone when the pilot can no longer see or touch it (HANDOVER_INDOOR.md, A2).
  *
  *   indoors    in the air                                            armed on the ground
- *  inactive    sticks to neutral, HOLD                               DISARM
- *  leaving     LAND, sticks to neutral, LAND twice more              DISARM three times
+ *  inactive    sticks to neutral, HOLD three times                   DISARM
  *  background  LAND, sticks to neutral, LAND twice more,             DISARM three times
  *              then no RC and no HEARTBEAT: silence is the back-up
- *
- * "leaving" exists only in the native apps, and is what usually comes before the background: LAND goes out while the page
- * still runs. The background repeats it as a new order, in case the first one was lost.
  *
  * LAND goes first: a phone may stop the page right after the event, and a LAND without fresh RC has neutral sticks after
  * 0.25 s anyway. Its three copies have the same seq: the drone executes one. Coming back gives no control: the pilot
  * takes it (controlLease.ts).
  *
- * Outdoors, in the air, in every case: sticks to neutral and HOLD at once (decision of the owner, 2026-12-25). In the
+ * Outdoors, in the air, in both cases: sticks to neutral and HOLD at once (decision of the owner, 2026-12-25). In the
  * background silence follows, and with it the failsafe set in the drone. The sticks give control back, without a button.
  * Each HOLD is a new order: one that overtakes the neutral RC in the write queue is cancelled by the drone, because the
  * sticks it knows are still moved. On the ground nothing: the drone disarms by itself when the app is silent.
@@ -43,9 +39,6 @@ export interface GuardedDrone {
   mute(on: boolean): void;
 }
 
-/** how far the app is from the pilot: a step back that is not "active" is only the way home */
-const DEPTH: Record<AppState, number> = { active: 0, inactive: 1, leaving: 2, background: 3 };
-
 export class FlightGuard {
   private state: AppState = "active";
   private since = 0;
@@ -53,8 +46,8 @@ export class FlightGuard {
   constructor(private drone: GuardedDrone, private now: () => number = () => Date.now()) {}
 
   change(next: AppState) {
-    // blur after hidden, or background → leaving → active on the way back: nothing new before "active"
-    if (next === this.state || (next !== "active" && DEPTH[next] < DEPTH[this.state])) return;
+    // blur after hidden, or background → inactive → active on the way back: nothing new before "active"
+    if (next === this.state || (this.state === "background" && next === "inactive")) return;
     if (this.state === "active") this.since = this.now();
     this.state = next;
     if (next === "active") return this.back();
@@ -63,8 +56,8 @@ export class FlightGuard {
     const inAir = !!(flight.flags & FF.IN_AIR);
     if (!indoor) {
       if (inAir) this.hover();
-    } else if (next !== "inactive") this.leave(inAir);
-    else if (inAir) this.pause(flight.auto);
+    } else if (next === "background") this.leave(inAir);
+    else if (inAir) this.hover();
     else this.drone.order(OP.DISARM)();
   }
 
@@ -73,16 +66,12 @@ export class FlightGuard {
     this.drone.awayFor(this.now() - this.since);
   }
 
-  private pause(auto: number) {
-    this.drone.takeAway();
-    if (auto === AutoAction.NONE) this.drone.holdOnce();
-  }
-
   private hover() {
     this.drone.takeAway();
     this.repeat(() => {
-      const { flight, killing } = this.drone.view();
-      if (this.state !== "active" && !killing && (flight?.auto === AutoAction.NONE || flight?.auto === AutoAction.HOLD)) this.drone.holdOnce();
+      const { flight, indoor, killing } = this.drone.view();
+      const wanted = indoor ? this.state === "inactive" : this.state !== "active";   // indoors the background lands: no HOLD after LAND
+      if (wanted && !killing && (flight?.auto === AutoAction.NONE || flight?.auto === AutoAction.HOLD)) this.drone.holdOnce();
     });
   }
 

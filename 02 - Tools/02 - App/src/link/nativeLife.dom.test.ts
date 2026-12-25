@@ -89,26 +89,36 @@ afterEach(async () => {
 describe.each(["ios", "android"] as const)("%s, indoors", (platform) => {
   const os = system[platform];
 
-  it("leaving, still visible: LAND at once, three times with one seq, neutral sticks", async () => {
+  it("covered, still visible: HOLD at once and no LAND, with a stick deflected; it keeps hovering", async () => {
     await fly(platform, "indoor");
+    const stick = host.querySelector(".stick-wrap.r .stick")!;
+    await pointer(stick, "pointerdown", 0);
+    await pointer(stick, "pointermove", -45);
+    await run(200);
+    writes = [];
     const t0 = Date.now();
     await os.leave();
-    await run(300);
-    expect(ops(OP.LAND).map((w) => w.at - t0)).toEqual([0, 40, 80]);
-    expect(seqs(OP.LAND)).toBe(1);
-    expect(orders()).toHaveLength(3);
-    expect(sim().auto).toBe(AutoAction.LAND);
+    await run(3000);
+    expect(ops(OP.HOLD)[0].at - t0).toBeLessThan(50);
+    expect(seqs(OP.HOLD)).toBe(3);
+    expect(new Set(orders())).toEqual(new Set([OP.HOLD]));
+    expect(sim().auto).toBe(AutoAction.HOLD);
+    expect(sim().rc.pitch).toBe(0);
   });
 
-  it("then the background: LAND again as a new order, then silence", async () => {
+  it.each([5, 50, 200])("the background %i ms later: LAND, no HOLD after it, then silence", async (ms) => {
     await fly(platform, "indoor");
+    sim().landKept = false;              // firmware up to 0.19: a HOLD would end the LAND
     await os.leave();
-    await run(200);
+    await run(ms);
+    writes = [];
     await os.background();
     await run(100);
-    expect(seqs(OP.LAND)).toBe(2);
+    expect(orders()).toEqual([OP.LAND, OP.LAND, OP.LAND]);
+    expect(seqs(OP.LAND)).toBe(1);
+    expect(sim().auto).toBe(AutoAction.LAND);
     writes = [];
-    await run(1500);
+    await run(700);
     expect(writes).toEqual([]);
   });
 
@@ -143,11 +153,11 @@ describe.each(["ios", "android"] as const)("%s, indoors", (platform) => {
     expect(ops(OP.RC).length).toBeGreaterThan(0);
   });
 
-  it("the focus alone is lost (notification shade): LAND too", async () => {
+  it("the focus alone is lost (notification shade): HOLD", async () => {
     await fly(platform, "indoor");
     await act(async () => { dispatchEvent(new Event("blur")); });
     await run(100);
-    expect(orders()).toEqual([OP.LAND, OP.LAND, OP.LAND]);
+    expect(orders()).toEqual([OP.HOLD, OP.HOLD, OP.HOLD]);
   });
 
   it("armed on the ground: DISARM", async () => {

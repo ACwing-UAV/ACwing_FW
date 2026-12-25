@@ -2,22 +2,20 @@
  * Is the app in front of the pilot? One small interface over what the platform says (HANDOVER_INDOOR.md, A2).
  *
  *  - background: nobody sees the app, and the system may stop the page at any moment;
- *  - leaving: native apps only. The app lost the screen or the touches (home gesture, app switcher, lock button, control
- *    centre, notification shade, full-screen call). On the way to the background this comes first, while the page still
- *    runs normally: it is the moment to send the last orders;
- *  - inactive: browser. Something else has the touches (window `blur`); often only for a moment;
+ *  - inactive: something else has the screen or the touches (control centre, notification shade, full-screen call; window
+ *    `blur`), often only for a moment. On the way to the background (home gesture, lock button) this usually comes first;
  *  - active.
  *
  * The two systems name these moments differently. The App plugin reports:
  *
- *              leaving                                     background
+ *              inactive                                    background
  *  iOS         appStateChange false (willResignActive)     pause (didEnterBackground)
  *  Android     pause (onPause)                             appStateChange false (onStop)
  */
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 
-export type AppState = "active" | "leaving" | "inactive" | "background";
+export type AppState = "active" | "inactive" | "background";
 /** Tells every change, returns the function that stops it. The same state may be told more than once. */
 export type AppLife = (tell: (s: AppState) => void) => () => void;
 
@@ -27,20 +25,20 @@ const listen = (hooks: Hook[]) => {
   return () => hooks.forEach(([target, type, fn]) => target.removeEventListener(type, fn));
 };
 
-/** What every page can hear; `blurred` is what the loss of the focus means. */
-const pageHooks = (tell: (s: AppState) => void, blurred: AppState): Hook[] => {
+/** What every page can hear */
+const pageHooks = (tell: (s: AppState) => void): Hook[] => {
   const hidden = () => document.visibilityState === "hidden";
   const active = () => { if (!hidden()) tell("active"); };
   return [
     [document, "visibilitychange", () => tell(hidden() ? "background" : "active")],
     [window, "pagehide", () => tell("background")], [window, "pageshow", active],
-    [window, "blur", () => tell(blurred)], [window, "focus", active], [window, "pointerdown", active],
+    [window, "blur", () => tell("inactive")], [window, "focus", active], [window, "pointerdown", active],
   ];
 };
 
 /** Browser. `pause` and `resume` come from the Capacitor shells, if the App plugin is missing there. */
 export const webLife: AppLife = (tell) => listen([
-  ...pageHooks(tell, "inactive"),
+  ...pageHooks(tell),
   [document, "pause", () => tell("background")],
   [document, "resume", () => { if (document.visibilityState !== "hidden") tell("active"); }],
 ]);
@@ -53,12 +51,12 @@ export interface AppEvents {
 
 /** iOS and Android. The page events stay: they are the only sign of the Android notification shade (loss of the focus). */
 export const nativeLife = (app: AppEvents, platform: string): AppLife => (tell) => {
-  const [stateLost, paused]: AppState[] = platform === "ios" ? ["leaving", "background"] : ["background", "leaving"];
+  const [stateLost, paused]: AppState[] = platform === "ios" ? ["inactive", "background"] : ["background", "inactive"];
   const handles = [
     app.addListener("appStateChange", ({ isActive }) => tell(isActive ? "active" : stateLost)),
     app.addListener("pause", () => tell(paused)),
   ];
-  const stop = listen(pageHooks(tell, "leaving"));
+  const stop = listen(pageHooks(tell));
   return () => {
     stop();
     handles.forEach((h) => void h.then((l) => l.remove()).catch(() => undefined));
