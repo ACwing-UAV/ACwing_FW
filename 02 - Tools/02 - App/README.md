@@ -18,8 +18,8 @@ download) and what the app still has to build for it are in
 **[HANDOVER_APP.md](HANDOVER_APP.md)**.
 Indoor flight without a radio receiver (screen lock, calls, app switch, kill
 path, failsafes) is in **[HANDOVER_INDOOR.md](HANDOVER_INDOOR.md)**. In the app
-only A2 (app covered or left), A3 (control given back by the pilot), A4 (no blind RC), A5 (motor stop path) and A6
-(its buttons) are done: not ready for free indoor flight.
+A1 to A9 are written, except the native `inactive` state of A2. What only a phone can show (screen lock, calls, real
+link) is not tested yet: not ready for free indoor flight.
 
 UI languages: English (default), Italiano, Français, Deutsch, Español
 (Settings › General).
@@ -29,6 +29,7 @@ UI languages: English (default), Italiano, Français, Deutsch, Español
 | Route | Section |
 |---|---|
 | `#/connect` | Connect (Bluetooth, simulator), pre-flight checks, slide to arm |
+| `#/preflight` | Indoor drones: phone, screen, failsafe, link test, then slide to arm |
 | `#/cockpit` | Flight: HUD, virtual sticks (Mode 1/2), flight modes, arm, auto takeoff (1 m default), auto land, RTH (GPS models), pause, motor kill |
 | `#/telemetry` | All telemetry, charts, messages, CSV export of the flight log |
 | `#/settings/<general\|controls\|safety\|calibration\|connection\|alerts\|about>` | Settings |
@@ -44,6 +45,19 @@ ACRO the touch stick rests at the bottom, the keyboard and a gamepad at the
 centre, so merging by magnitude would let the touch stick win. On the keyboard
 W/S move a collective that stays where it is left (ANGLE / ACRO), or climb and
 descend while held (ALT / POS HOLD).
+
+**Indoor pre-flight** (`src/preflight/`). An indoor drone is armed from `#/preflight`; the cockpit has the same lock.
+`checklist.ts` decides what is missing (pure, tested), `usePreflight.ts` feeds it, `PreflightScreen.tsx` and
+`ArmGate.tsx` show it. In a browser the page first asks for a confirmation, once for each connection. Outdoor drones
+are armed from the connect page as before.
+
+**Screen on** (`src/preflight/screenKeeper.ts`), with every drone, from the pre-flight page or the cockpit until the
+disarm: the KeepAwake plugin in the native apps, the Screen Wake Lock API in the browser. Without it (Bluefy, battery
+saver) an indoor drone cannot be armed.
+
+**Link quality** (`src/link/linkQuality.ts`, `linkMonitor.ts`, `src/ui/LinkBadge.tsx`), indoor drones: the longest gap
+between FLIGHT frames in the last 5 s. Orange above 0.25 s; red, with sound and vibration, above 0.5 s.
+`src/preflight/FlightWatch.tsx` gives the alarm, and lands the drone when the phone battery is at 5 %.
 
 **No blind control** (`src/link/rcGate.ts`). RC and HEARTBEAT are sent only while
 the page draws, RC also only while the inputs are being read (limit 200 ms for
@@ -149,6 +163,10 @@ npm run cap:android    # build, sync, open Android Studio
   (white ACwing mark on #0E1116).
 - iOS: add `NSBluetoothAlwaysUsageDescription` to `Info.plist` ("ACwing Pilot
   connects to your drone over Bluetooth.").
+- `@capacitor-community/keep-awake` 8.x keeps the screen on (9.x needs Capacitor 9). Run `npm install` before
+  `cap sync`: without the plugin the native app falls back to the Wake Lock API of the web view.
+- The phone battery is not readable in the iOS web view: the pilot confirms it by hand (`@capacitor/device` would
+  read it).
 - Android: the `@capacitor-community/bluetooth-le` plugin adds the
   `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT` permissions; the app scans with
   `neverForLocation`.
@@ -189,6 +207,7 @@ src/
               client.ts (LOG_LIST/READ/ERASE), ports.ts (BLE, USB), store.ts (IndexedDB),
               session.ts (Flight logs screen state), share.ts (export); testdata/ (firmware test vector)
   sim/        simDrone.ts (reference drone, flight log included), simTransport.ts (BLE), simUsbTransport.ts (USB)
+  preflight/  indoor pre-flight page, arm lock, screen on, phone battery, watch in flight
   screens/    Connect, Cockpit, Telemetry, Help, Logs, settings/*
   calib/      Wizard.tsx (shared shell), wizards.tsx (8 calibrations)
   alerts/     events → toast, voice (speechSynthesis, app language), vibration; callouts
