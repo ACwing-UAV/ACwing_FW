@@ -32,7 +32,8 @@ flowchart LR
   kill path, silence timers, bridge supervision, crash detection. Requirements
   and tests in
   [`HANDOVER_INDOOR.md`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/02%20-%20Tools/02%20-%20App/HANDOVER_INDOOR.md):
-  tests 1 to 11 must pass before the first free indoor flight.
+  tests 1 to 11 must pass before the first free indoor flight. Done: the indoor rules (0.18.0, `flightArea`): no ACRO,
+  hand launch or flip, and no arming without a ToF.
 - **Vehicle Mech B1** (hover thrust about 0.2 instead of 0.51): the vertical
   thrust constants follow the hover estimate and the altitude validity expires
   (firmware 0.17.0, host-tested on an assumed plant,

@@ -96,7 +96,8 @@ const de: Translation = {
     5: "Akku zu schwach", 6: "Home ist nicht gesetzt", 7: "der ELRS‑Funk hat die Kontrolle", 8: "die Drohne ist scharf", 9: "Propellerabbau nicht bestätigt",
     10: "die Drohne ist nicht scharf", 11: "eine Kalibrierung läuft", 12: "keine Kalibrierung aktiv", 13: "die Drohne bewegt sich",
     14: "Wert außerhalb des Bereichs", 15: "unbekannte Einstellung", 16: "Sensor nicht verbaut",
-    17: "ein USB-Kabel zu einem Computer ist angeschlossen, bitte abziehen", 18: "über USB nicht erlaubt (Bodenverbindung)", 19: "ein anderes Gerät steuert die Einstellungen", 20: "zu wenig Schub jetzt (Akku oder Gewicht)", 21: "Motorausgänge in dieser Firmware deaktiviert (MOTORS_ENABLE = 0)", 22: "Bürstenmotoren drehen nur in eine Richtung, also die zwei Drähte dieses Motors tauschen oder einen Motor der anderen Drehrichtung einbauen"
+    17: "ein USB-Kabel zu einem Computer ist angeschlossen, bitte abziehen", 18: "über USB nicht erlaubt (Bodenverbindung)", 19: "ein anderes Gerät steuert die Einstellungen", 20: "zu wenig Schub jetzt (Akku oder Gewicht)", 21: "Motorausgänge in dieser Firmware deaktiviert (MOTORS_ENABLE = 0)", 22: "Bürstenmotoren drehen nur in eine Richtung, also die zwei Drähte dieses Motors tauschen oder einen Motor der anderen Drehrichtung einbauen",
+    23: "in Innenräumen nicht erlaubt (Einstellungen, Sicherheit, Flugbereich)", 24: "Innenflug braucht den ToF‑Höhensensor, er antwortet nicht"
   },
   cmdError: { rejected: "Nicht ausgeführt: {why}", timeout: "Keine Antwort von der Drohne", offline: "Nicht verbunden", other: "Die Drohne hat den Befehl abgelehnt" },
   settings: {
@@ -138,7 +139,7 @@ const de: Translation = {
     maxYawRate: "Max. Gierrate", maxClimb: "Max. Steigen / Sinken", maxHSpeed: "Max. Horizontalgeschwindigkeit", beginner: "Anfängermodus",
     fsAppShort: "App‑Verbindung 1 s verloren", fsAppLong: "App‑Verbindung 3 s verloren", fsRadio: "ELRS‑Funk verloren", fsGpsLost: "GPS verloren",
     fsFlowLost: "Optischer Fluss verloren", battWarn: "Warnung unter", battCrit: "Kritisch unter", battEmerg: "Notfall unter",
-    gfMaxAlt: "Max. Höhe", gfCeiling: "Indoor‑Decke", gfMaxDist: "Max. Entfernung zu Home", gfAction: "Bei Überschreitung",
+    gfMaxAlt: "Max. Höhe", gfCeiling: "Indoor‑Decke", gfMaxDist: "Max. Entfernung zu Home", gfAction: "Bei Überschreitung", flightArea: "Flugbereich",
     rthAlt: "RTH‑Höhe", rthStickCancel: "RTH durch Stickbewegung abbrechen", armRequireChecks: "Nur scharfschalten, wenn alle Kontrollen grün sind",
     compassPrimary: "Primärer Kompass",
   },
@@ -147,9 +148,10 @@ const de: Translation = {
     swRefused: "Abgelehnt", swKill: "Motoren aus", modeMapOff: "Aus", modeMapHold: "Angle · Alt hold · Pos hold", modeMapAcro: "Acro · Angle · Alt hold", launchTossOnly: "Nur Wurf nach oben", launchDropToo: "Wurf oder Fallenlassen", ctlLawCascade: "Eingebaute PID-Kaskade", ctlLawUser1: "Eigenes Gesetz 1", ctlLawUser2: "Eigenes Gesetz 2", ctlLawUser3: "Eigenes Gesetz 3",
     auto: "Automatisch", logOff: "Aus", logArmed: "Bei jedem Flug", logAlways: "Immer",
     hover: "Schweben", land: "Landen", rth: "Rückkehr zum Startpunkt", useFlow: "Optischen Fluss nutzen", altHold: "Alt hold", altHoldWarn: "Alt hold + Warnung",
-    stopBack: "Anhalten und zurückfliegen", compassFc: "Flugcontroller", compassGps: "GPS‑Modul (weiter von den Motoren entfernt)",
+    stopBack: "Anhalten und zurückfliegen", areaAuto: "Automatisch", areaIndoor: "Innen", areaOutdoor: "Außen", compassFc: "Flugcontroller", compassGps: "GPS‑Modul (weiter von den Motoren entfernt)",
   },
   safety: {
+    areaHint: "In Innenräumen lehnt die Drohne ACRO, Wurfstart und Flip ab und lässt sich nur mit funktionierendem ToF‑Höhensensor scharfschalten. Automatisch: innen, wenn die Drohne kein GPS‑Modul hat.",
     capacityHint: "0 = unbekannt: keine Restflugzeit", cellsHint: "Automatisch: beim Anstecken des Akkus gezählt",
     banner: "Mit GPS markierte Optionen erscheinen nur bei Outdoor‑Modellen. Bei Indoor‑Modellen sind sie ausgeblendet und jede „Rückkehr zum Startpunkt“ wird zu „Landen“.",
     failsafe: "Failsafe‑Aktionen", battery: "Akku", cellsDetected: "{n}S automatisch erkannt", perCell: "V/Zelle",

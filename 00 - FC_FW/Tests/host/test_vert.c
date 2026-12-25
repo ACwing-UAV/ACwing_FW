@@ -84,6 +84,7 @@ static void sim_init(sim_t *s, float hover, float seed, uint8_t fitted)
     params_defaults();
     (void)set(80, seed);                                         /* refused when out of range: the default stays */
     (void)set(10, 1.0f);                                         /* fsAppShort = LAND */
+    (void)set(34, 2.0f);                                         /* flightArea: outdoor, some of these drones have no ToF */
     fc_set_ground_info(1, 0, 0);
 }
 

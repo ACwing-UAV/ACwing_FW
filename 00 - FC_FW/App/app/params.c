@@ -58,6 +58,7 @@ const param_def_t g_param_def[PARAM_COUNT] = {
     [P_FLIP_RATE]          = { 106, 1400.0f, 600.0f, 2000.0f, 0 },   /* flip: rotation rate, deg/s */
     [P_FLIP_MIN_H]         = { 107, 2.0f,   1.0f,    5.0f,    0 },   /* flip: least height above the floor / take-off, m */
     [P_FLIP_MIN_TW]        = { 108, 1.6f,   1.3f,    2.5f,    0 },   /* flip: least thrust-to-weight available now */
+    [P_FLIGHT_AREA]        = {  34, 0.0f,   0.0f,    2.0f,    0 },   /* 0 auto (indoor without GNSS), 1 indoor, 2 outdoor */
     [P_HOVER_THR]          = { 80, 0.51f,   0.08f,   0.85f,   0 },   /* hover thrust seed (ADR 0010), HOVER_EST_MIN..MAX: T400 0.51, T800 0.58, T1200 0.65, +0.04 GPS */
 };
 

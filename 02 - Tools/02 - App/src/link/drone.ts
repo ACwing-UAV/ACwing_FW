@@ -10,6 +10,7 @@
  *    HEARTBEAT (5 Hz): silence for > 1 s is the app-link failsafe;
  *  - both stop when the page does not draw (rcGate.ts): the failsafe must see that nobody is watching.
  */
+import { indoorRules } from "./indoorRules";
 import { StreamParser } from "../protocol/frame";
 import { decodeFrame, quatToEuler, type AckMsg, type CapsMsg, type FlightMsg, type PowerMsg, type NavMsg, type MotorsMsg, type SystemMsg, type StatusMsg, type ChecksMsg, type CalibMsg, type EventMsg } from "../protocol/messages";
 import { Cmd, type RcInput } from "../protocol/commands";
@@ -143,6 +144,10 @@ export class Drone {
   }
   get hasGps() {
     return this.has(SENSOR.GNSS);
+  }
+  /** ACRO, hand launch and flip are refused by the drone now */
+  get indoorRules() {
+    return indoorRules(this.param("flightArea"), this.s.caps?.sensors ?? 0);
   }
 
   /* ---- connection ---- */

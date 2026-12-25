@@ -96,7 +96,8 @@ const es: Translation = {
     5: "batería demasiado baja", 6: "Home no fijado", 7: "la radio ELRS tiene el control", 8: "el dron está armado", 9: "no se ha confirmado la retirada de hélices",
     10: "el dron no está armado", 11: "hay una calibración en curso", 12: "no hay calibración en curso", 13: "el dron se está moviendo",
     14: "valor fuera de rango", 15: "ajuste desconocido", 16: "sensor no instalado",
-    17: "hay un cable USB conectado a un ordenador, desconéctalo", 18: "no permitido por USB (enlace de tierra)", 19: "otro dispositivo controla los ajustes", 20: "empuje insuficiente ahora (batería o peso)", 21: "salidas de motor desactivadas en este firmware (MOTORS_ENABLE = 0)", 22: "los motores con escobillas giran en un solo sentido, así que intercambia los dos cables de ese motor o monta un motor del otro sentido"
+    17: "hay un cable USB conectado a un ordenador, desconéctalo", 18: "no permitido por USB (enlace de tierra)", 19: "otro dispositivo controla los ajustes", 20: "empuje insuficiente ahora (batería o peso)", 21: "salidas de motor desactivadas en este firmware (MOTORS_ENABLE = 0)", 22: "los motores con escobillas giran en un solo sentido, así que intercambia los dos cables de ese motor o monta un motor del otro sentido",
+    23: "no permitido en interiores (Ajustes, Seguridad, Zona de vuelo)", 24: "el vuelo en interiores necesita el sensor de altura ToF, y no responde"
   },
   cmdError: { rejected: "No realizado: {why}", timeout: "Sin respuesta del dron", offline: "No conectado", other: "El dron rechazó el comando" },
   settings: {
@@ -138,7 +139,7 @@ const es: Translation = {
     maxYawRate: "Velocidad de guiñada máx.", maxClimb: "Ascenso / descenso máx.", maxHSpeed: "Velocidad horizontal máx.", beginner: "Modo principiante",
     fsAppShort: "Enlace de la app perdido 1 s", fsAppLong: "Enlace de la app perdido 3 s", fsRadio: "Radio ELRS perdida", fsGpsLost: "GPS perdido",
     fsFlowLost: "Flujo óptico perdido", battWarn: "Aviso por debajo de", battCrit: "Crítico por debajo de", battEmerg: "Emergencia por debajo de",
-    gfMaxAlt: "Altitud máx.", gfCeiling: "Techo interior", gfMaxDist: "Distancia máx. a Home", gfAction: "Al superarla",
+    gfMaxAlt: "Altitud máx.", gfCeiling: "Techo interior", gfMaxDist: "Distancia máx. a Home", gfAction: "Al superarla", flightArea: "Zona de vuelo",
     rthAlt: "Altitud RTH", rthStickCancel: "Cancelar RTH moviendo los sticks", armRequireChecks: "Armar solo con todas las comprobaciones en verde",
     compassPrimary: "Brújula principal",
   },
@@ -147,9 +148,10 @@ const es: Translation = {
     swRefused: "Rechazado", swKill: "Motores parados", modeMapOff: "Apagado", modeMapHold: "Angle · Alt hold · Pos hold", modeMapAcro: "Acro · Angle · Alt hold", launchTossOnly: "Solo lanzamiento hacia arriba", launchDropToo: "Lanzamiento o caída", ctlLawCascade: "Cascada PID integrada", ctlLawUser1: "Ley personalizada 1", ctlLawUser2: "Ley personalizada 2", ctlLawUser3: "Ley personalizada 3",
     auto: "Automático", logOff: "Apagado", logArmed: "En cada vuelo", logAlways: "Siempre",
     hover: "Estacionario", land: "Aterrizar", rth: "Volver a casa", useFlow: "Usar flujo óptico", altHold: "Alt hold", altHoldWarn: "Alt hold + aviso",
-    stopBack: "Detenerse y retroceder", compassFc: "Controladora de vuelo", compassGps: "Módulo GPS (más lejos de los motores)",
+    stopBack: "Detenerse y retroceder", areaAuto: "Automática", areaIndoor: "Interior", areaOutdoor: "Exterior", compassFc: "Controladora de vuelo", compassGps: "Módulo GPS (más lejos de los motores)",
   },
   safety: {
+    areaHint: "En interiores el dron rechaza ACRO, el lanzamiento a mano y el flip, y solo se arma con el sensor de altura ToF en funcionamiento. Automática: interior cuando el dron no tiene la placa GPS.",
     capacityHint: "0 = desconocida: sin tiempo de vuelo restante", cellsHint: "Automático: se cuentan al conectar la batería",
     banner: "Las opciones marcadas con GPS solo aparecen en los modelos de exterior. En los de interior se ocultan y todo «Volver a casa» pasa a ser «Aterrizar».",
     failsafe: "Acciones de failsafe", battery: "Batería", cellsDetected: "{n}S detectadas automáticamente", perCell: "V/celda",

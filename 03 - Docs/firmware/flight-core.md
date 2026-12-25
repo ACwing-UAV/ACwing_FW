@@ -59,11 +59,29 @@ ARM is accepted only if every rule of §7.1 of the handover holds:
   ALT_HOLD/POS_HOLD, checked only if RC arrived in the last 0.5 s;
 - the battery is not in FAIL, and the battery monitor (if the board has one)
   reports a level below CRITICAL and is alive;
+- indoors (parameter `flightArea`), a ToF that answers is fitted (`NO_TOF`) and the mode is not ACRO (`INDOOR`);
 - CHECKS are `ready` when `armRequireChecks` = 1.
 
 On top of the handover, the core **never arms without a running attitude
 estimate**, whatever `armRequireChecks` says. KILL is always executed, in any
 state: motors off first, then the ACK, the disarm and EVENT 70.
+
+## Indoor rules
+
+`App/control/indoor_rules.c`, firmware 0.18.0, requirement F11 of `HANDOVER_INDOOR.md`. Indoors the core refuses ACRO,
+LAUNCH and FLIP with the reason `INDOOR`, from the app and from the radio, and ARM without a ToF that answers with
+`NO_TOF`, also with `armRequireChecks` = 0. A ToF answers when it measures a height or sees the floor below its minimum
+range.
+
+| `flightArea` (34) | Rules |
+|---|---|
+| 0, auto (default) | indoor when no GNSS board is found |
+| 1 | indoor |
+| 2 | outdoor |
+
+The setting is read at the arming and kept until the disarm. **A bench board without a ToF and without a GNSS board
+does not arm until `flightArea` is 2.** The ceiling and the speed limit of the indoor models do not depend on it yet:
+they apply when a ToF is fitted, as before.
 
 ## App-link failsafe
 
