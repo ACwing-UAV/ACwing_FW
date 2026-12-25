@@ -145,7 +145,7 @@ const it: Translation = {
     inputs: "Sorgenti di comando", inputsHint: "Vince la priorità più alta. La radio ELRS ha sempre la precedenza sull'app.", elrs: "Radio ELRS",
     gamepad: "Gamepad", touch: "Stick touch · tastiera su PC", shortcuts: "Scorciatoie", linked: "Collegata", notLinked: "Non collegata",
     gamepadNone: "Nessun gamepad collegato", alwaysOn: "Sempre attivo", limits: "Limiti di volo", automatic: "Volo automatico",
-    beginnerHint: "Dimezza ogni limite, nasconde ACRO", indoorCap: "Modelli indoor: limitato a 2 m/s",
+    beginnerHint: "Dimezza ogni limite, nasconde ACRO", roomCap: "Al chiuso: al massimo {v}", indoorCap: "Modelli indoor: limitato a 2 m/s",
     helpTitle: "Comandi di volo", helpIntro: "Stessa logica su touch, gamepad, tastiera e radio ELRS. La radio ha sempre la precedenza sull'app.",
     keyboard: "Tastiera (PC)", keyboardHelp: "W/S gas (ANGLE/ACRO: si sposta e resta; modi hold: sali/scendi) · A/D imbardata · frecce beccheggio/rollio · T decollo · L atterraggio · H RTH · Spazio pausa",
     touchHelp: "Stick virtuali, scatto aptico al centro e ai fine corsa", gamepadHelp: "Xbox / PlayStation / MFi tramite Gamepad API",

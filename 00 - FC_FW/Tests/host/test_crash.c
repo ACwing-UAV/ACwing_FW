@@ -94,7 +94,7 @@ static void sim_init(sim_t *s, int frame)
     params_defaults();
     set(80, frame == B1 ? 0.20f : 0.51f);
     set(34, s_in ? 1.0f : 2.0f);                         /* flightArea */
-    if (!s_in) { set(4, 45.0f); set(5, 360.0f); }        /* maxTilt, maxYawRate: the limits outdoors, the defaults in a room */
+    set(4, 45.0f); set(5, 360.0f);                       /* maxTilt, maxYawRate: the highest; a room has its own limits (indoor_rules.h) */
     set(30, 100.0f);                                     /* gfMaxAlt out of the way */
     fc_set_ground_info(1, 0, 0);
     cd_reset(&s->cd);

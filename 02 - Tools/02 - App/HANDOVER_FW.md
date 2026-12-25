@@ -730,8 +730,8 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 1 | takeoffAlt | **1.0** | 0.5 | 3 | m | auto takeoff target |
 | 2 | landSpeed | 0.7 | 0.3 | 1.5 | m/s | |
 | 3 | autoDisarm | 2 | 1 | 10 | s | after touchdown |
-| 4 | maxTilt | 30 | 10 | 45 | ° | |
-| 5 | maxYawRate | 120 | 30 | 360 | °/s | |
+| 4 | maxTilt | 30 | 10 | 45 | ° | indoor capped at 30 (firmware 0.19.0) |
+| 5 | maxYawRate | 120 | 30 | 360 | °/s | indoor capped at 120 (firmware 0.19.0) |
 | 6 | maxClimb | 2.0 | 0.5 | 5 | m/s | |
 | 7 | maxHSpeed | 8 | 1 | 15 | m/s | indoor capped at 2 |
 | 8 | beginner | 0 | 0 | 1 | bool | |

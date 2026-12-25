@@ -102,8 +102,8 @@ break the core stops the motors, disarms (cause 8) and sends EVENT 47 `CRASH_STO
   battery needs it all the time.
 - **Why longer outdoors:** a stop high up is a fall. In simulation, stick reversals at the limits of `maxTilt` and
   `maxYawRate`, with 25 % more weight and 3.4 V per cell, keep the tilt above 70° for up to 0.9 s and recover.
-- **Indoors keep `maxTilt` at 30° and `maxYawRate` at 120°/s** (the defaults). At 45° the same flight with a low battery
-  passes 0.4 s and is stopped.
+- **Indoors the sticks ask at most 30° and 120°/s**, whatever `maxTilt` and `maxYawRate` say (`indr_limit()`). At 45° the
+  same flight with a low battery passes 0.4 s and would be stopped.
 - **Not detected:** a drone held level by hand, and one that has come to rest on its feet with a broken propeller. Use
   KILL.
 - **Not a rule:** low specific force with thrust commanded. With motors that give no thrust the drone is already

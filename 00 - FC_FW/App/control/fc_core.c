@@ -947,8 +947,8 @@ static void setpoints(uint32_t now, uint32_t dt_ms)
     s_prev_alt_ok = alt;
 
     /* attitude from the sticks (neutral when the RC is stale) */
-    const float tilt = PARAM(P_MAX_TILT) * beg * DEG2RAD;
-    const float yawr = PARAM(P_MAX_YAW_RATE) * beg * DEG2RAD;
+    const float tilt = indr_limit(s_area_indoor, PARAM(P_MAX_TILT), INDR_MAX_TILT_DEG) * beg * DEG2RAD;
+    const float yawr = indr_limit(s_area_indoor, PARAM(P_MAX_YAW_RATE), INDR_MAX_YAW_DPS) * beg * DEG2RAD;
     sp.roll  = s_stick[3] * tilt;
     sp.pitch = s_stick[2] * tilt;
     sp.roll_rate  = s_stick[3] * 4.0f * yawr;           /* ACRO: 4x the yaw rate scale */

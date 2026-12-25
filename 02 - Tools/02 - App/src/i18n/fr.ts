@@ -145,7 +145,7 @@ const fr: Translation = {
     inputs: "Sources de commande", inputsHint: "La priorité la plus haute l'emporte. La radio ELRS passe toujours avant l'app.", elrs: "Radio ELRS",
     gamepad: "Manette", touch: "Manches tactiles · clavier sur PC", shortcuts: "Raccourcis", linked: "Appairée", notLinked: "Non appairée",
     gamepadNone: "Aucune manette connectée", alwaysOn: "Toujours actif", limits: "Limites de vol", automatic: "Vol automatique",
-    beginnerHint: "Divise chaque limite par deux, masque ACRO", indoorCap: "Modèles intérieurs : limité à 2 m/s",
+    beginnerHint: "Divise chaque limite par deux, masque ACRO", roomCap: "En intérieur : {v} au maximum", indoorCap: "Modèles intérieurs : limité à 2 m/s",
     helpTitle: "Commandes de vol", helpIntro: "Même logique au tactile, à la manette, au clavier et à la radio ELRS. La radio passe toujours avant l'app.",
     keyboard: "Clavier (PC)", keyboardHelp: "W/S gaz (ANGLE/ACRO : se déplace et reste ; modes hold : monter/descendre) · A/D lacet · flèches tangage/roulis · T décollage · L atterrissage · H RTH · Espace pause",
     touchHelp: "Manches virtuels, clic haptique au centre et en butée", gamepadHelp: "Xbox / PlayStation / MFi via l'API Gamepad",

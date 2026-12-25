@@ -7,7 +7,7 @@
  * Frames: NWU world, FLU body (as the firmware). Flight model: kinematic, with
  * first-order responses – enough for the UI, not for control design.
  */
-import { indoorRules } from "../link/indoorRules";
+import { indoorRules, ROOM_LIMIT } from "../link/indoorRules";
 import { encodeFrame, Reader } from "../protocol/frame";
 import * as M from "../protocol/messages";
 import { parseCommand } from "../protocol/commands";
@@ -233,6 +233,10 @@ export class SimDrone {
   /** indoor rules (firmware control/indoor_rules.c): the present setting on the ground, the one of the arming while armed */
   private indoor() {
     return this.armed ? this.areaIndoor : indoorRules(this.p("flightArea"), this.sensors);
+  }
+  /** maxTilt, maxYawRate: lower in a room */
+  private stickMax(key: keyof typeof ROOM_LIMIT) {
+    return this.indoor() ? Math.min(this.p(key), ROOM_LIMIT[key]) : this.p(key);
   }
 
   private exec(op: number, r: Reader): [number, number] {
@@ -466,15 +470,15 @@ export class SimDrone {
     this.collectiveThr = this.landIdle && !this.inAir ? 0 : thr <= 0 ? (thr + 1) * HOVER_THR : HOVER_THR + thr * (1 - HOVER_THR);
     if (this.inAir) {
       if (this.mode === FlightMode.ANGLE) {
-        const tilt = this.p("maxTilt") * beginner;
+        const tilt = this.stickMax("maxTilt") * beginner;
         this.pitch = approach(this.pitch, pIn * tilt, 8, dt);
         this.roll = approach(this.roll, rIn * tilt, 8, dt);
       } else {
-        const rate = 4 * this.p("maxYawRate") * beginner;
+        const rate = 4 * this.stickMax("maxYawRate") * beginner;
         this.pitch = wrap180(this.pitch + pIn * rate * dt);
         this.roll = wrap180(this.roll + rIn * rate * dt);
       }
-      this.heading = wrap360(this.heading + yawIn * this.p("maxYawRate") * beginner * dt);
+      this.heading = wrap360(this.heading + yawIn * this.stickMax("maxYawRate") * beginner * dt);
     } else {
       this.pitch = approach(this.pitch, 0, 10, dt);
       this.roll = approach(this.roll, 0, 10, dt);
@@ -904,7 +908,7 @@ export class SimDrone {
         tgtVN = fwd * Math.cos(h) - right * Math.sin(h);
         tgtVE = fwd * Math.sin(h) + right * Math.cos(h);
         tgtVz = Math.abs(thr) < 0.05 ? 0 : thr * this.p("maxClimb") * beginner;
-        this.heading = wrap360(this.heading + yawIn * this.p("maxYawRate") * beginner * dt);
+        this.heading = wrap360(this.heading + yawIn * this.stickMax("maxYawRate") * beginner * dt);
         if (this.mode === FlightMode.ALT_HOLD || this.mode === FlightMode.ANGLE || this.mode === FlightMode.ACRO) {
           // no position hold: the drone keeps drifting with the wind
           tgtVN += 0.4;
@@ -964,8 +968,8 @@ export class SimDrone {
     } else if (!collective) {
       const aN = (tgtVN - this.vN) * 2, aE = (tgtVE - this.vE) * 2;
       const aF = aN * Math.cos(h) + aE * Math.sin(h), aR = -aN * Math.sin(h) + aE * Math.cos(h);
-      this.pitch = approach(this.pitch, this.inAir ? clamp(Math.atan2(aF, 9.81) / D2R, -this.p("maxTilt"), this.p("maxTilt")) : 0, 6, dt);
-      this.roll = approach(this.roll, this.inAir ? clamp(Math.atan2(aR, 9.81) / D2R, -this.p("maxTilt"), this.p("maxTilt")) : 0, 6, dt);
+      this.pitch = approach(this.pitch, this.inAir ? clamp(Math.atan2(aF, 9.81) / D2R, -this.stickMax("maxTilt"), this.stickMax("maxTilt")) : 0, 6, dt);
+      this.roll = approach(this.roll, this.inAir ? clamp(Math.atan2(aR, 9.81) / D2R, -this.stickMax("maxTilt"), this.stickMax("maxTilt")) : 0, 6, dt);
       this.collectiveThr = this.inAir ? HOVER_THR : 0;
     }
 

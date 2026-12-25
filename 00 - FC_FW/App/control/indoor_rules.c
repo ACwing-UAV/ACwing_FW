@@ -27,3 +27,8 @@ uint8_t indr_arm_refusal(uint8_t indoor, uint8_t mode, uint8_t tof_ok)
     if (indoor && !tof_ok) return PV2_R_NO_TOF;
     return indr_mode_refusal(indoor, mode);
 }
+
+float indr_limit(uint8_t indoor, float param, float room)
+{
+    return (indoor && param > room) ? room : param;
+}
