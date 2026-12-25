@@ -174,6 +174,13 @@ describe("outdoor drone", () => {
     expect(armed()).toBe(false);
   });
 
+  it("the rule follows the setting flightArea: a GPS drone set to indoor stops after 0.5 s", async () => {
+    await send(drone.setParam("flightArea", 1), 200);
+    await fly();
+    await hold(600);
+    expect(armed()).toBe(false);
+  });
+
   it("not confirmed: the drone flies on", async () => {
     await fly();
     await hold(2100);

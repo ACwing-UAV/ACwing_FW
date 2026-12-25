@@ -115,7 +115,8 @@ const en = {
     5: "battery too low", 6: "home is not set", 7: "the ELRS radio has control", 8: "the drone is armed", 9: "propellers not confirmed removed",
     10: "the drone is not armed", 11: "a calibration is running", 12: "no calibration running", 13: "the drone is moving",
     14: "value out of range", 15: "unknown setting", 16: "sensor not fitted",
-    17: "a USB cable to a computer is connected, unplug it", 18: "not allowed over USB (ground link)", 19: "another device has control of the settings", 20: "not enough thrust now (battery or weight)", 21: "motor outputs disabled in this firmware (MOTORS_ENABLE = 0)", 22: "brushed motors turn one way only, so swap the two wires of that motor or fit a motor of the other direction"
+    17: "a USB cable to a computer is connected, unplug it", 18: "not allowed over USB (ground link)", 19: "another device has control of the settings", 20: "not enough thrust now (battery or weight)", 21: "motor outputs disabled in this firmware (MOTORS_ENABLE = 0)", 22: "brushed motors turn one way only, so swap the two wires of that motor or fit a motor of the other direction",
+    23: "not allowed indoors (Settings, Safety, Flight area)", 24: "indoor flight needs the ToF height sensor, and it does not answer"
   },
   cmdError: { rejected: "Not done: {why}", timeout: "No answer from the drone", offline: "Not connected", other: "The drone refused the command" },
   settings: {
@@ -157,7 +158,7 @@ const en = {
     maxYawRate: "Max yaw rate", maxClimb: "Max climb / descent", maxHSpeed: "Max horizontal speed", beginner: "Beginner mode",
     fsAppShort: "App link lost for 1 s", fsAppLong: "App link lost for 3 s", fsRadio: "ELRS radio lost", fsGpsLost: "GPS lost",
     fsFlowLost: "Optical flow lost", battWarn: "Warning below", battCrit: "Critical below", battEmerg: "Emergency below",
-    gfMaxAlt: "Max altitude", gfCeiling: "Indoor ceiling", gfMaxDist: "Max distance from home", gfAction: "On breach",
+    gfMaxAlt: "Max altitude", gfCeiling: "Indoor ceiling", gfMaxDist: "Max distance from home", gfAction: "On breach", flightArea: "Flight area",
     rthAlt: "RTH altitude", rthStickCancel: "Cancel RTH by moving the sticks", armRequireChecks: "Arm only with all checks green",
     compassPrimary: "Primary compass",
   },
@@ -166,9 +167,10 @@ const en = {
     swRefused: "Refused", swKill: "Motors off", modeMapOff: "Off", modeMapHold: "Angle · Alt hold · Pos hold", modeMapAcro: "Acro · Angle · Alt hold", launchTossOnly: "Toss up only", launchDropToo: "Toss or drop", ctlLawCascade: "Built-in cascade PID", ctlLawUser1: "Custom law 1", ctlLawUser2: "Custom law 2", ctlLawUser3: "Custom law 3",
     auto: "Automatic", logOff: "Off", logArmed: "Each flight", logAlways: "Always",
     hover: "Hover", land: "Land", rth: "Return to home", useFlow: "Use optical flow", altHold: "Alt hold", altHoldWarn: "Alt hold + warn",
-    stopBack: "Stop and move back", compassFc: "Flight controller", compassGps: "GPS module (farther from motors)",
+    stopBack: "Stop and move back", areaAuto: "Automatic", areaIndoor: "Indoor", areaOutdoor: "Outdoor", compassFc: "Flight controller", compassGps: "GPS module (farther from motors)",
   },
   safety: {
+    areaHint: "Indoors the drone refuses ACRO, hand launch and flip, and arms only with a working ToF height sensor. Automatic: indoor when the drone has no GPS board.",
     capacityHint: "0 = unknown: no flight time left", cellsHint: "Automatic: counted when the battery is connected",
     banner: "Options tagged GPS appear only on outdoor models. On indoor models they are hidden and every “Return to home” action becomes “Land”.",
     failsafe: "Failsafe actions", battery: "Battery", cellsDetected: "{n}S detected automatically", perCell: "V/cell",

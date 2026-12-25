@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Checks the pin table of the flight board (board/fc_b/board_pins.h):
+
+  - every signal of the hardware pin map (ACwing_FC_B_pinmap.csv, copy from the hardware repository) is in the table with
+    the same port and function, and nothing else is;
+  - the copy has not been edited here (SHA-256 below);
+  - every alternate function is the one of ST's pin data (pin_af.csv);
+  - no pin is used twice; the motor outputs are low, the sensor chip selects high, the bridge boot pin low in the safe
+    state. On the NUCLEO no motor pin is an output.
+"""
+import csv, hashlib, os, re, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BOARD = os.path.join(HERE, "..", "board")
+CSV_SHA256 = "fc909ebe30e98a44ef81be1fb3038cbdaaf50037d02a2a936f693e2c78ddb467"    # with LF; commit in README.md
+LINE = re.compile(r"^\s*X\((\w+),\s*([A-H]),\s*(\d+),\s*([\w-]+),\s*(\w+),\s*(\w+)\)")
+
+
+def table(board):
+    with open(os.path.join(BOARD, board, "board_pins.h"), encoding="utf-8") as f:
+        text = f.read()
+    rows = [m.groups() for m in map(LINE.match, text.splitlines()) if m]
+    if len(rows) != len(re.findall(r"^\s*X\(", text, re.M)):
+        sys.exit(f"{board}: a line of the table cannot be read")
+    return {net: (f"P{port}{pin}", fn, af, safe) for net, port, pin, fn, af, safe in rows}, len(rows)
+
+
+def check_board(name, t, n, err):
+    if len(t) != n:
+        err.append(f"{name}: a net is listed twice")
+    pins = [v[0] for v in t.values()]
+    for p in sorted({p for p in pins if pins.count(p) > 1}):
+        err.append(f"{name}: {p} is used twice")
+
+
+def check_map(t, err):
+    path = os.path.join(BOARD, "fc_b", "ACwing_FC_B_pinmap.csv")
+    with open(path, "rb") as f:
+        data = f.read().replace(b"\r\n", b"\n")          # the original has CRLF, git stores LF
+    if hashlib.sha256(data).hexdigest() != CSV_SHA256:
+        err.append("ACwing_FC_B_pinmap.csv changed: take a new copy from the hardware repository, then update the commit "
+                   "in README.md and the SHA-256 here")
+    want = {r["net"]: (r["port"].removesuffix("_C"), r["function"] or "GPIO")
+            for r in csv.DictReader(data.decode().splitlines()) if r["net"] and r["function"] != "supply"}
+    for net in sorted(want.keys() - t.keys()):
+        err.append(f"{net} ({want[net][0]}) is in the pin map and not in board_pins.h")
+    for net in sorted(t.keys() - want.keys()):
+        err.append(f"{net} is in board_pins.h and not in the pin map")
+    for net in sorted(want.keys() & t.keys()):
+        if want[net] != t[net][:2]:
+            err.append(f"{net}: pin map {want[net]}, board_pins.h {t[net][:2]}")
+    return len(want)
+
+
+def check_af(name, t, err):
+    with open(os.path.join(BOARD, "fc_b", "pin_af.csv"), encoding="utf-8") as f:
+        af = {(r["port"], r["function"]): r["af"] for r in csv.DictReader(f)}
+    analog = re.compile(r"^(GPIO|ADC\d_INP\d+|RCC_OSC_(IN|OUT))$")
+    n = 0
+    for net, (pin, fn, a, _) in t.items():
+        want = "NO_AF" if analog.match(fn) else af.get((pin, fn), "not in pin_af.csv")
+        n += want != "NO_AF"
+        if a != want:
+            err.append(f"{name}: {net} {pin} {fn}: alternate function {a}, ST says {want}")
+    return n
+
+
+def check_safe(fc, nucleo, err):
+    want = {f"M{i}_MCU": "LOW" for i in range(1, 9)} | {"IMU1_CS": "HIGH", "IMU2_CS": "HIGH", "WB_BOOT0": "LOW"}
+    for net, s in want.items():
+        if fc.get(net, (0, 0, 0, "missing"))[3] != s:
+            err.append(f"fc_b: {net} must be {s} in the safe state")
+    for i in range(1, 9):
+        if nucleo.get(f"M{i}_MCU", (0, 0, 0, "missing"))[3] != "PULLDOWN":
+            err.append(f"nucleo_h743: M{i}_MCU must be PULLDOWN (the Ethernet PHY drives some of these pins)")
+
+
+def main():
+    err = []
+    fc, n_fc = table("fc_b")
+    nu, n_nu = table("nucleo_h743")
+    check_board("fc_b", fc, n_fc, err)
+    check_board("nucleo_h743", nu, n_nu, err)
+    nets = check_map(fc, err)
+    n_af = check_af("fc_b", fc, err) + check_af("nucleo_h743", nu, err)
+    check_safe(fc, nu, err)
+    for e in err:
+        print("FAIL", e)
+    print(f"pins: {nets} signals of the hardware pin map, {n_af} alternate functions, {len(err)} errors")
+    return 1 if err else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

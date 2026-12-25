@@ -76,8 +76,8 @@ instead of 5 s from the loss, and KILL is the first write of the new link. After
 FLIP and MOTOR_TEST are not sent. It does not depend on the page drawing.
 On the screen (`src/ui/KillOverlay.tsx`, above every page, message and dialog)
 there are two buttons, one beside each stick. On the other pages, and with the
-phone upright, they are at the ends of a bar with Land and the way back. Indoor
-drones (CAPS model, `src/link/killRule.ts`): 0.5 s of hold. Outdoor: 2 s, then a
+phone upright, they are at the ends of a bar with Land and the way back. Indoors
+(`flightArea`, `src/link/killRule.ts`): 0.5 s of hold. Outdoors: 2 s, then a
 confirmation in the air if the setting asks for it.
 
 Indoor models (no GPS) are detected from the drone's CAPS frame: every

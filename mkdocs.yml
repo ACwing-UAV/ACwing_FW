@@ -62,10 +62,12 @@ nav:
       - Flight core: firmware/flight-core.md
       - Attitude control and mixer: firmware/control.md
       - Writing a control law: firmware/control-api.md
+      - DShot motor outputs: firmware/dshot.md
       - RC receiver: firmware/rc.md
       - Sensors and expansion boards: firmware/sensors.md
       - Telemetry protocol: firmware/telemetry.md
       - Building and flashing: firmware/build.md
+      - STM32H743 firmware: firmware/h7.md
       - BLE telemetry: firmware/ble.md
       - ACwing Pilot protocol v2: firmware/protocol-v2.md
       - Link to the BLE bridge: firmware/bridge-link.md

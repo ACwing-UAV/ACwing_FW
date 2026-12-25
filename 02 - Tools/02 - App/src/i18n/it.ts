@@ -117,7 +117,8 @@ const it: Translation = {
     5: "batteria troppo bassa", 6: "home non impostata", 7: "la radio ELRS ha il controllo", 8: "il drone è armato", 9: "rimozione eliche non confermata",
     10: "il drone non è armato", 11: "è in corso una calibrazione", 12: "nessuna calibrazione in corso", 13: "il drone si sta muovendo",
     14: "valore fuori intervallo", 15: "impostazione sconosciuta", 16: "sensore non montato",
-    17: "cavo USB collegato a un computer, scollegalo", 18: "non consentito via USB (link di terra)", 19: "un altro dispositivo ha il controllo delle impostazioni", 20: "spinta insufficiente ora (batteria o peso)", 21: "uscite motori disabilitate in questo firmware (MOTORS_ENABLE = 0)", 22: "i motori brushed girano in un solo verso, quindi inverti i due fili di quel motore o monta un motore dell’altro verso"
+    17: "cavo USB collegato a un computer, scollegalo", 18: "non consentito via USB (link di terra)", 19: "un altro dispositivo ha il controllo delle impostazioni", 20: "spinta insufficiente ora (batteria o peso)", 21: "uscite motori disabilitate in questo firmware (MOTORS_ENABLE = 0)", 22: "i motori brushed girano in un solo verso, quindi inverti i due fili di quel motore o monta un motore dell’altro verso",
+    23: "non consentito indoor (Impostazioni, Sicurezza, Area di volo)", 24: "il volo indoor richiede il sensore di altezza ToF, che non risponde"
   },
   cmdError: { rejected: "Non eseguito: {why}", timeout: "Nessuna risposta dal drone", offline: "Non connesso", other: "Il drone ha rifiutato il comando" },
   settings: {
@@ -159,7 +160,7 @@ const it: Translation = {
     maxYawRate: "Velocità di imbardata max", maxClimb: "Salita / discesa max", maxHSpeed: "Velocità orizzontale max", beginner: "Modalità principiante",
     fsAppShort: "Link app perso per 1 s", fsAppLong: "Link app perso per 3 s", fsRadio: "Radio ELRS persa", fsGpsLost: "GPS perso",
     fsFlowLost: "Flusso ottico perso", battWarn: "Avviso sotto", battCrit: "Critico sotto", battEmerg: "Emergenza sotto",
-    gfMaxAlt: "Quota max", gfCeiling: "Soffitto indoor", gfMaxDist: "Distanza max da home", gfAction: "Al superamento",
+    gfMaxAlt: "Quota max", gfCeiling: "Soffitto indoor", gfMaxDist: "Distanza max da home", gfAction: "Al superamento", flightArea: "Area di volo",
     rthAlt: "Quota RTH", rthStickCancel: "Annulla RTH muovendo gli stick", armRequireChecks: "Arma solo con tutti i controlli verdi",
     compassPrimary: "Bussola principale",
   },
@@ -168,9 +169,10 @@ const it: Translation = {
     swRefused: "Rifiutato", swKill: "Motori spenti", modeMapOff: "Spento", modeMapHold: "Angle · Alt hold · Pos hold", modeMapAcro: "Acro · Angle · Alt hold", launchTossOnly: "Solo lancio verso l’alto", launchDropToo: "Lancio o caduta", ctlLawCascade: "Cascata PID integrata", ctlLawUser1: "Legge personalizzata 1", ctlLawUser2: "Legge personalizzata 2", ctlLawUser3: "Legge personalizzata 3",
     auto: "Automatico", logOff: "Spento", logArmed: "A ogni volo", logAlways: "Sempre",
     hover: "Hover", land: "Atterra", rth: "Ritorno a casa", useFlow: "Usa flusso ottico", altHold: "Alt hold", altHoldWarn: "Alt hold + avviso",
-    stopBack: "Fermati e torna indietro", compassFc: "Flight controller", compassGps: "Modulo GPS (più lontano dai motori)",
+    stopBack: "Fermati e torna indietro", areaAuto: "Automatica", areaIndoor: "Indoor", areaOutdoor: "Outdoor", compassFc: "Flight controller", compassGps: "Modulo GPS (più lontano dai motori)",
   },
   safety: {
+    areaHint: "Indoor il drone rifiuta ACRO, lancio a mano e flip, e si arma solo con il sensore di altezza ToF funzionante. Automatica: indoor quando il drone non ha la scheda GPS.",
     capacityHint: "0 = sconosciuta: nessun tempo di volo residuo", cellsHint: "Automatico: contate quando si collega la batteria",
     banner: "Le opzioni con etichetta GPS compaiono solo sui modelli outdoor. Sui modelli indoor sono nascoste e ogni “Ritorno a casa” diventa “Atterra”.",
     failsafe: "Azioni di failsafe", battery: "Batteria", cellsDetected: "{n}S rilevate automaticamente", perCell: "V/cella",

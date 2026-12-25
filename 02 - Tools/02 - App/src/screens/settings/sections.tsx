@@ -202,6 +202,7 @@ export function Safety() {
           )}
           <section className="card tight">
             <div className="row first" style={{ minHeight: 48 }}><h2>{t("safety.arming")}</h2></div>
+            <ParamSelect k="flightArea" hint={t("safety.areaHint")} />
             <ParamSwitch k="armRequireChecks" hint={t("safety.armHint")} />
             <Row label={t("safety.killConfirm")} hint={t("settings.savedLocal")}><Switch label={t("safety.killConfirm")} checked={st.killConfirm} onChange={(v) => appSettings.set({ killConfirm: v })} /></Row>
           </section>

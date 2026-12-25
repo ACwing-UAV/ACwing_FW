@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
 import { drone, type DroneState } from "../link/drone";
 import { KILL_SEND_MS, KILL_WAIT_MS, type KillState } from "../link/killSwitch";
-import { indoorDrone, killRule } from "../link/killRule";
+import { killRule } from "../link/killRule";
 import { ArmState } from "../protocol/ids";
 import { geometry, upright } from "./cockpitGeometry";
 import { go, useDrone, useRoute, useSettings, useViewport } from "./hooks";
@@ -77,7 +77,8 @@ export function KillOverlay() {
   const inCockpit = page === "cockpit";
   const beside = inCockpit && !upright(vp);
   const shown = live || (beside && s.link !== "idle");
-  const rule = killRule(indoorDrone(s.caps), inAir, st.killConfirm);
+  // before the CAPS frame the drone is not known: the longer, outdoor rule
+  const rule = killRule(!!s.caps && drone.indoorRules, inAir, st.killConfirm);
   const leftMs = useTimeLeft(s.kill);
   const asking = asked && armed && !active;
 

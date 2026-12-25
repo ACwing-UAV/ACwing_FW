@@ -7,6 +7,7 @@
  * Frames: NWU world, FLU body (as the firmware). Flight model: kinematic, with
  * first-order responses – enough for the UI, not for control design.
  */
+import { indoorRules } from "../link/indoorRules";
 import { encodeFrame, Reader } from "../protocol/frame";
 import * as M from "../protocol/messages";
 import { parseCommand } from "../protocol/commands";
@@ -228,6 +229,12 @@ export class SimDrone {
     this.out.push(ack);
   }
 
+  private areaIndoor = false;
+  /** indoor rules (firmware control/indoor_rules.c): the present setting on the ground, the one of the arming while armed */
+  private indoor() {
+    return this.armed ? this.areaIndoor : indoorRules(this.p("flightArea"), this.sensors);
+  }
+
   private exec(op: number, r: Reader): [number, number] {
     const ok: [number, number] = [AckResult.OK, Reason.NONE];
     const rej = (why: number): [number, number] => [AckResult.REJECTED, why];
@@ -243,7 +250,10 @@ export class SimDrone {
         const holdMode = this.mode === FlightMode.ALT_HOLD || this.mode === FlightMode.POS_HOLD;
         if (this.appInput && this.t - this.rcT < 0.5 && this.rc.throttle > (holdMode ? 100 : -900)) return rej(Reason.THROTTLE_NOT_LOW);
         if (this.battLevel >= BattWarn.CRITICAL || this.battMonitorLost) return rej(Reason.BATTERY_LOW);
+        if (this.indoor() && !(this.sensors & SENSOR.TOF)) return rej(Reason.NO_TOF);
+        if (this.indoor() && this.mode === FlightMode.ACRO) return rej(Reason.INDOOR);
         if (this.p("armRequireChecks") && !this.checks().ready) return rej(Reason.CHECKS_FAILING);
+        this.areaIndoor = this.indoor();     // the rules of the arming stay until the disarm
         this.armed = true;
         this.mahAtArm = this.usedMah;
         this.landedT = 0;
@@ -256,6 +266,7 @@ export class SimDrone {
         // autonomous flip (ADR 0012): the gate of the firmware, simplified (no T/W model: a low battery refuses)
         const axis = r.u8_();
         if (axis > 3) return [AckResult.INVALID, Reason.NONE];
+        if (this.indoor()) return rej(Reason.INDOOR);
         if (!this.armed || !this.inAir) return rej(Reason.NOT_ARMED);
         if (this.auto !== AutoAction.NONE || this.failsafe || this.p("beginner") || this.mode === FlightMode.ACRO) return rej(Reason.NONE);
         if (this.alt < this.p("flipMinH")) return rej(Reason.OUT_OF_RANGE);
@@ -267,6 +278,7 @@ export class SimDrone {
       case OP.LAUNCH: {
         // hand launch (ADR 0011): the ARM checks, the beginner rule, then armed with the motors stopped
         if (r.u8_() !== ARM_MAGIC[0] || r.u8_() !== ARM_MAGIC[1]) return [AckResult.INVALID, Reason.NONE];
+        if (this.indoor()) return rej(Reason.INDOOR);
         if (this.armed) return rej(Reason.ARMED);
         if (this.calRunning()) return rej(Reason.CALIBRATING);
         if (this.inAir) return rej(Reason.NOT_LANDED);
@@ -274,6 +286,7 @@ export class SimDrone {
         if (this.battLevel >= BattWarn.CRITICAL || this.battMonitorLost) return rej(Reason.BATTERY_LOW);
         if (this.battLevel >= BattWarn.LOW) return rej(Reason.THRUST_LOW);
         if (this.p("armRequireChecks") && !this.checks().ready) return rej(Reason.CHECKS_FAILING);
+        this.areaIndoor = false;             // refused above otherwise
         this.armed = true;
         this.mahAtArm = this.usedMah;
         this.landedT = 0;
@@ -326,6 +339,7 @@ export class SimDrone {
         if (m > FlightMode.POS_HOLD) return [AckResult.INVALID, Reason.NONE];
         if (m === FlightMode.POS_HOLD && !(this.sensors & (SENSOR.GNSS | SENSOR.FLOW))) return rej(Reason.SENSOR_MISSING);
         if (m === FlightMode.ACRO && this.p("beginner")) return rej(Reason.NONE);
+        if (m === FlightMode.ACRO && this.indoor()) return rej(Reason.INDOOR);
         this.mode = m;
         this.event(EventLevel.INFO, EventCode.MODE_CHANGED, `Mode ${m}`, m);
         return ok;

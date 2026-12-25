@@ -13,6 +13,17 @@ There is then no second way to stop the motors when the phone fails. The drone m
 2. **The app never disappears silently.** It sends LAND before the system suspends it.
 3. **Control is never given back by itself.** After an interruption the pilot takes it again with a deliberate action.
 
+**Owner decisions, 2026-12-25**
+
+| Topic | Decision |
+|---|---|
+| Motors after a processor failure | the 0.5 s time-out of the stock AM32 firmware is accepted (F6); it was 0.3 s |
+| Arming without a ToF height sensor | refused indoors (F11) |
+| ACRO, hand launch, flip | refused indoors (F11) |
+| KILL | two buttons, one beside each stick (A6) |
+| Weak link colour | the orange already in the palette, no new yellow (A8) |
+| Development board | NUCLEO-H753ZI |
+
 Residual risk, accepted: with the phone dead the drone reacts after 1 s and lands. From 2 m this takes about 5 s more (0.7 m/s, then 0.3 m/s below 1 m), with the propellers turning.
 
 ## 2. What the app did when this was written
@@ -56,10 +67,10 @@ On iOS a suspended app can keep its Bluetooth connection open. The drone must no
 - **A5 – KILL path.** Its own path, ahead of every queued write: write without response, every 40 ms, until the ACK or DISARMED, for up to 5 s. Pressed while the link is down, it stays pending and is **the first frame** after the reconnection. A pending kill older than 10 s is dropped with a message.
   - **Done** (`src/link/killSwitch.ts`, `writeLane.ts`). One KILL keeps one seq, so the ACK cache of the firmware answers its repetitions without executing them. It takes a new seq after an answer that is not OK (the cache would repeat BUSY for ever) and on a new link. After the ACK no KILL is written any more, and while it is active no ARM, TAKEOFF, LAUNCH, FLIP or MOTOR_TEST is. The link keeps the order of the writes, so a late KILL cannot stop a drone armed again.
   - **Firmware, H7, done** (`bridge_fc.c`): the bridge repeats a KILL until `KILL_ACK`; a generation already taken is acknowledged but not latched again, so a lost `KILL_ACK` cannot stop a drone armed again.
-- **A6 – KILL button.** Always visible in flight, at least 64 × 64 px, reachable with the left and the right thumb, never under a dialog. Indoor models: 0.5 s hold, no confirmation. Outdoor models keep today's rule.
-  - **Done** (`src/ui/KillOverlay.tsx`, `KillButton.tsx`; rule in `src/link/killRule.ts`): two buttons (owner, 2026-12-25), one beside each stick, in a bar at the bottom on the other pages and with the phone upright.
+- **A6 – KILL button.** Always visible in flight, at least 64 × 64 px, reachable with the left and the right thumb, never under a dialog: two buttons, one beside each stick. Indoors (`flightArea`, F11): 0.5 s hold, no confirmation. Outdoors today's rule.
+  - **Done** (`src/ui/KillOverlay.tsx`, `KillButton.tsx`; rule in `src/link/killRule.ts`): in a bar at the bottom on the other pages and with the phone upright.
 - **A7 – Pre-flight page, indoor.** Phone battery above 20 % (ARM refused below 10 %, LAND at 5 %); 5 s link test with no gap above 0.25 s; reminder to switch on Do Not Disturb; `fsAppShort` and `fsAppLong` equal to *land*.
-- **A8 – Link quality in flight.** Longest gap between FLIGHT frames in the last 5 s. Yellow above 0.25 s, red above 0.5 s with sound and vibration.
+- **A8 – Link quality in flight.** Longest gap between FLIGHT frames in the last 5 s. Orange (the warning colour of the palette) above 0.25 s, red above 0.5 s with sound and vibration.
 - **A9 – Browser.** A browser tab gives fewer guarantees than the native app. Indoor flight with propellers is for the native app; in the browser the page says so and asks for a confirmation.
 
 A background Bluetooth mode is **not** the answer: it would keep a link that nobody is watching.
@@ -75,10 +86,11 @@ A background Bluetooth mode is **not** the answer: it would keep a link that nob
   - A CRC and a counter on every serial frame.
 - **F4 – Bridge supervision.** The bridge sends its own heartbeat at 10 Hz, which does **not** count for F1. Missing for 0.5 s: the H7 resets it with `WB_NRST`, at most once every 3 s, while the landing goes on. Arming needs a healthy bridge.
 - **F5 – Crash and grab detection.** Motors off when the tilt stays above 70° for 0.3 s, or when the rate error is saturated for 0.5 s with thrust above hover. Disabled during FLIP. Thresholds are to be tuned from logs.
-- **F6 – Motors.** The ESC must stop when DShot frames stop. Measure the time on the bench; required below 0.3 s.
+- **F6 – Motors.** The ESC must stop when DShot frames stop. Measure the time on the bench; required: 0.5 s at most, the time-out of the stock AM32 firmware (it was 0.3 s; changed by the owner on 2026-12-25).
 - **F7 – LAND without height sensor.** Open-loop descent as today; limit it to 8 s indoors, then motors off.
 - **F8 – Control given back.** After a LAND caused by silence or by the app, only SET_MODE, TAKEOFF or KILL change the state. RC alone does not.
 - **F9 – Heading.** Indoors the magnetometer is not fused in flight.
+- **F11 – Indoor rules** (`flightArea`, firmware 0.18.0, done). Indoors the drone refuses ACRO, hand launch and flip, and arms only when the ToF answers. Automatic setting: indoor when no GNSS board is found. The rules of the arming stay until the disarm.
 - **F10 – Record** for each flight: longest app gap, number of gaps above 0.25 s, bridge resets, reason of the last landing.
 
 New event codes to assign (free numbers, firmware owner): `CRASH_STOP` (CRITICAL, tilt or saturation), `BRIDGE_RESET` (ERROR, count).

@@ -19,3 +19,4 @@ boot_test
 boot_img/
 bridge_test
 vert_test
+dshot_test
