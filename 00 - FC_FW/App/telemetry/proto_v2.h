@@ -100,7 +100,9 @@ enum {
     PV2_R_OTHER_LINK = 19,      /**< configuration change from the link that does not have control       */
     PV2_R_THRUST_LOW = 20,      /**< not enough thrust-to-weight now for the manoeuvre (ADR 0011/0012)    */
     PV2_R_MOTORS_DISABLED = 21, /**< MOTOR_TEST / motors calibration: firmware built with MOTORS_ENABLE = 0 */
-    PV2_R_FIXED_DIRECTION = 22  /**< MOTOR_REVERSE: brushed motors turn one way only (swap the wires or the motor) */
+    PV2_R_FIXED_DIRECTION = 22, /**< MOTOR_REVERSE: brushed motors turn one way only (swap the wires or the motor) */
+    PV2_R_INDOOR = 23,          /**< ACRO, LAUNCH or FLIP while the indoor rules apply (parameter flightArea)     */
+    PV2_R_NO_TOF = 24           /**< ARM while the indoor rules apply, without a ToF that answers                 */
 };
 
 /* ---------------- enums and bit masks ---------------- */

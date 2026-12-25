@@ -15,6 +15,7 @@
 #include "rc_switches.h"
 #include "launch.h"
 #include "flip.h"
+#include "indoor_rules.h"
 #include <string.h>
 #include <math.h>
 
@@ -35,6 +36,7 @@ static volatile uint16_t s_sensors;
 static volatile uint8_t s_checks_ready, s_batt_fail, s_calibrating;
 
 /* ---- flight state (owned by the flight-control context) ---- */
+static uint8_t  s_area_indoor;     /* indoor rules, as they were at the arming */
 static uint8_t  s_armed, s_mode = PV2_MODE_ANGLE, s_auto, s_failsafe, s_in_air;
 static uint8_t  s_fs_long, s_fs_short_hold;
 static uint8_t  s_took_off;
@@ -296,6 +298,14 @@ static uint8_t fs_action(int p_idx)
     return PV2_AUTO_HOLD;
 }
 
+/* the rules of the room (indoor_rules.h): the present setting on the ground, the one of the arming while armed */
+static uint8_t area_indoor(void)
+{
+    return s_armed ? s_area_indoor : indr_active(PARAM(P_FLIGHT_AREA), s_sensors);
+}
+/* the ToF answers: it measures, or it is below its minimum range (drone on the floor) */
+static uint8_t tof_ok(void) { return (uint8_t)(has(PV2_S_TOF) && s_have_v && (s_v.tof_valid || s_v.tof_ground)); }
+
 /* ---- arming: the checks and the state, shared by ARM and LAUNCH ---- */
 static uint8_t arm_refusal(uint32_t now, uint8_t est_running)
 {
@@ -306,6 +316,8 @@ static uint8_t arm_refusal(uint32_t now, uint8_t est_running)
     if (s_rc.have && age_ms(now, s_rc.t_ms) < FC_ARM_RC_FRESH_MS &&
         s_rc.thr > (hold_mode() ? 100 : -900)) return PV2_R_THROTTLE_NOT_LOW;
     if (s_batt_fail || batt_unusable()) return PV2_R_BATTERY_LOW;
+    const uint8_t room = indr_arm_refusal(area_indoor(), s_mode, tof_ok());
+    if (room) return room;                       /* whatever armRequireChecks says */
     /* never arm without a running attitude estimate, whatever armRequireChecks says */
     if (!est_running || (PARAM(P_ARM_REQUIRE_CHECKS) > 0.5f && !s_checks_ready)) return PV2_R_CHECKS_FAILING;
     return PV2_R_NONE;
@@ -313,6 +325,7 @@ static uint8_t arm_refusal(uint32_t now, uint8_t est_running)
 
 static void arm_now(uint32_t now)
 {
+    s_area_indoor = area_indoor();               /* before s_armed: from here until the disarm */
     s_armed = 1u;
     s_auto = PV2_AUTO_NONE; s_failsafe = 0u; s_fs_long = 0u;
     s_took_off = 0u; s_arm_ms = now; s_flight_ms = 0u;
@@ -400,6 +413,8 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
     }
     case PV2_OP_FLIP: {
         if (c->len < 1u || p[0] > FL_PITCH_BACK) { INVALID(PV2_R_NONE); return; }
+        const uint8_t room = indr_stunt_refusal(area_indoor());
+        if (room) { REJ(room); return; }
         const uint8_t why = flip_refusal();
         if (why) { REJ(why == FL_REFUSED ? PV2_R_NONE : why); return; }
         OK();
@@ -413,7 +428,8 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
         if (c->len < 2u || p[0] != PV2_ARM_MAGIC0 || p[1] != PV2_ARM_MAGIC1) { INVALID(PV2_R_NONE); return; }
         if (s_exec_radio) { REJ(PV2_R_NONE); return; }           /* never from the arm switch (ADR 0011 §3) */
         if (PARAM(P_BEGINNER) > 0.5f) { REJ(PV2_R_NONE); return; }   /* as ACRO */
-        uint8_t why = arm_refusal(now, est_running);
+        uint8_t why = indr_stunt_refusal(area_indoor());
+        if (!why) why = arm_refusal(now, est_running);
         if (!why) why = launch_refusal();
         if (why) { REJ(why); return; }
         const uint8_t drop = (uint8_t)(PARAM(P_LAUNCH_DROP) > 0.5f);
@@ -494,6 +510,7 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
         if (m == PV2_MODE_POS_HOLD && !pos_source()) { REJ(PV2_R_SENSOR_MISSING); return; }
         if (m == PV2_MODE_ALT_HOLD && !alt_sensor())                { REJ(PV2_R_SENSOR_MISSING); return; }
         if (m == PV2_MODE_ACRO && PARAM(P_BEGINNER) > 0.5f)         { REJ(PV2_R_NONE); return; }
+        { const uint8_t room = indr_mode_refusal(area_indoor(), m); if (room) { REJ(room); return; } }
         if (m != s_mode && (m == PV2_MODE_ALT_HOLD || m == PV2_MODE_POS_HOLD)) s_h_sp = s_v.h;
         s_mode = m;
         /* a mode change cancels an automatic action (also a kept failsafe action) */

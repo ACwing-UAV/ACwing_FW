@@ -10,6 +10,7 @@
 #include "tlm_ble.h"
 #include "app_link.h"
 #include "ack_cache.h"
+#include "indoor_rules.h"
 #include "fc_core.h"
 #include "imu_watch.h"
 #include "launch.h"
@@ -146,6 +147,7 @@ static void fc_setup(uint16_t sensors)
     fc_init(&c);
     params_defaults();
     { uint8_t why; (void)params_set(80, 0.42f, &why); }   /* hoverThr of the test vehicle (plant hover 0.40-0.42), as the app sets it */
+    { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor. The indoor rules (no ToF: no ARM) have their own test */
     fc_set_ground_info(1, 0, 0);
 }
 
@@ -165,6 +167,70 @@ static int drain_events(uint16_t code)
     fc_event_t e; int n = 0;
     while (fc_take_event(&e)) n += (e.code == code);
     return n;
+}
+
+/* indoor rules (indoor_rules.h) through the commands: default flightArea = auto */
+static fc_res_t arm_in(uint16_t sensors, float area, uint8_t tof_valid, uint8_t tof_ground)
+{
+    uint8_t why;
+    fc_setup(sensors);
+    (void)params_set(34, area, &why);
+    now += 1000;
+    fc_vert_t v; memset(&v, 0, sizeof v);
+    v.valid = 1; v.cos_tilt = 1; v.v_cell = 4.0f; v.tof_valid = tof_valid; v.tof_ground = tof_ground;
+    const uint8_t magic[2] = { 0xA5, 0x5A };
+    heartbeat();                          /* a silent app disarms on the ground */
+    return post(PV2_OP_ARM, 1, magic, 2, &v);
+}
+
+static void test_indoor_rules(void)
+{
+    const uint16_t base = PV2_S_IMU | PV2_S_BARO, tof = base | PV2_S_TOF;
+    const uint8_t acro = PV2_MODE_ACRO, angle = PV2_MODE_ANGLE, axis = 0, magic[2] = { 0xA5, 0x5A };
+    uint8_t why;
+    fc_res_t r;
+    CHECK(g_param_def[P_FLIGHT_AREA].id == 34 && g_param_def[P_FLIGHT_AREA].def == 0.0f, "flightArea: id 34, auto by default");
+    CHECK(indr_active(0, base) && !indr_active(0, base | PV2_S_GNSS), "auto: indoor without a GNSS board");
+    CHECK(indr_active(1, base | PV2_S_GNSS) && !indr_active(2, base), "indoor and outdoor set by hand");
+
+    r = arm_in(base, 0, 0, 0); CHECK(r.result == PV2_ACK_REJECTED && r.reason == PV2_R_NO_TOF, "auto, no ToF: ARM refused %d/%d", r.result, r.reason);
+    r = arm_in(base, 0, 1, 0); CHECK(r.reason == PV2_R_NO_TOF, "ToF not fitted: a stray flag does not count");
+    r = arm_in(tof, 0, 0, 0);  CHECK(r.reason == PV2_R_NO_TOF, "ToF fitted, no answer: ARM refused");
+    r = arm_in(tof, 0, 0, 1);  CHECK(r.result == PV2_ACK_OK, "ToF on the floor: ARM %d/%d", r.result, r.reason);
+    r = arm_in(tof, 0, 1, 0);  CHECK(r.result == PV2_ACK_OK, "ToF measures: ARM %d/%d", r.result, r.reason);
+    r = arm_in(base, 2, 0, 0); CHECK(r.result == PV2_ACK_OK, "outdoor, no ToF: ARM %d/%d", r.result, r.reason);
+    r = arm_in(base | PV2_S_GNSS, 0, 0, 0); CHECK(r.result == PV2_ACK_OK, "auto with a GNSS board: ARM");
+    r = arm_in(base | PV2_S_GNSS, 1, 0, 0); CHECK(r.reason == PV2_R_NO_TOF, "indoor by hand, with a GNSS board: ToF needed");
+
+    /* armRequireChecks = 0 does not open it */
+    fc_setup(base); (void)params_set(34, 0, &why); (void)params_set(50, 0, &why); now += 1000;
+    r = post(PV2_OP_ARM, 1, magic, 2, NULL); CHECK(r.reason == PV2_R_NO_TOF, "checks off: ToF still needed");
+
+    /* disarmed, indoors: the hand launch and ACRO */
+    fc_setup(tof); (void)params_set(34, 0, &why); now += 1000;
+    r = post(PV2_OP_LAUNCH, 1, magic, 2, NULL);  CHECK(r.reason == PV2_R_INDOOR, "LAUNCH refused %d/%d", r.result, r.reason);
+    r = post(PV2_OP_SET_MODE, 2, &acro, 1, NULL); CHECK(r.reason == PV2_R_INDOOR, "ACRO refused %d/%d", r.result, r.reason);
+    r = post(PV2_OP_SET_MODE, 3, &angle, 1, NULL); CHECK(r.result == PV2_ACK_OK, "ANGLE accepted");
+
+    /* ACRO chosen outdoors, then the drone is set to indoor: no ARM until the mode changes */
+    fc_setup(tof); now += 1000;
+    r = post(PV2_OP_SET_MODE, 1, &acro, 1, NULL); CHECK(r.result == PV2_ACK_OK, "outdoor: ACRO accepted");
+    (void)params_set(34, 1, &why);
+    fc_vert_t v; memset(&v, 0, sizeof v);
+    v.valid = 1; v.cos_tilt = 1; v.v_cell = 4.0f; v.tof_ground = 1;
+    r = post(PV2_OP_ARM, 2, magic, 2, &v); CHECK(r.reason == PV2_R_INDOOR, "ARM in ACRO indoors refused %d/%d", r.result, r.reason);
+
+    /* armed: the rules of the arming stay, whatever changes in flight */
+    r = arm_in(tof, 1, 0, 1);
+    (void)params_set(34, 2, &why);
+    r = post(PV2_OP_SET_MODE, 2, &acro, 1, &v); CHECK(r.reason == PV2_R_INDOOR, "armed indoors, then outdoor: ACRO still refused");
+    r = post(PV2_OP_FLIP, 3, &axis, 1, &v);     CHECK(r.reason == PV2_R_INDOOR, "FLIP refused %d/%d", r.result, r.reason);
+    r = post(PV2_OP_DISARM, 4, NULL, 0, &v);    CHECK(r.result == PV2_ACK_OK, "DISARM always");
+    r = post(PV2_OP_SET_MODE, 5, &acro, 1, &v); CHECK(r.result == PV2_ACK_OK, "disarmed: the new setting counts");
+    r = arm_in(base, 2, 0, 0);
+    (void)params_set(34, 1, &why);
+    r = post(PV2_OP_SET_MODE, 2, &acro, 1, &v); CHECK(r.result == PV2_ACK_OK, "armed outdoors: ACRO stays available");
+    fc_setup(0);
 }
 
 static void test_takeoff_land(void)
@@ -1605,6 +1671,7 @@ static void test_app(void)
     CHECK(PARAM(P_TAKEOFF_ALT) == 1.5f, "param from flash (%.2f)", PARAM(P_TAKEOFF_ALT));
     app_init(&ac);
 
+    { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor, this drone has no ToF */
     /* ARM: checks fail (accelerometer never calibrated) -> CHECKS_FAILING */
     f0 = s_nf;
     const uint8_t arm[2] = { 0xA5, 0x5A };
@@ -1764,6 +1831,7 @@ int main(void)
     s_bin = fopen("frames.bin", "wb");
     test_ack_cache();
     test_takeoff_rules();
+    test_indoor_rules();
     test_takeoff_land();
     test_touchdown_no_tof();
     test_imu_watch();

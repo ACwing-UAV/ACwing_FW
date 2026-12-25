@@ -1,0 +1,14 @@
+import { SENSOR } from "../protocol/ids";
+
+/** parameter flightArea */
+export const FlightArea = { AUTO: 0, INDOOR: 1, OUTDOOR: 2 } as const;
+
+/**
+ * Indoor rules of the firmware (control/indoor_rules.c): no ACRO, hand launch or flip, and arming needs the ToF.
+ * "Auto" = a drone without a GNSS board. The drone decides; the app only hides what it would refuse.
+ */
+export function indoorRules(area: number, sensors: number): boolean {
+  if (area === FlightArea.OUTDOOR) return false;
+  if (area === FlightArea.INDOOR) return true;
+  return !(sensors & SENSOR.GNSS);
+}

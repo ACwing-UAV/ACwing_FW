@@ -134,6 +134,10 @@ export enum Reason {
   MOTORS_DISABLED = 21,
   /** MOTOR_REVERSE on brushed motors: one direction only, the wires must be swapped (firmware >= 0.16.4) */
   FIXED_DIRECTION = 22,
+  /** ACRO, LAUNCH or FLIP while the indoor rules apply (parameter flightArea; firmware >= 0.18) */
+  INDOOR = 23,
+  /** ARM while the indoor rules apply, without a ToF that answers (firmware >= 0.18) */
+  NO_TOF = 24,
 }
 
 export enum FlightMode {
@@ -403,6 +407,8 @@ export const PARAMS: ParamDef[] = [
   { id: 106, key: "flipRate", def: 1400, min: 600, max: 2000, step: 50, unit: "°/s" },
   { id: 107, key: "flipMinH", def: 2, min: 1, max: 5, step: 0.1, unit: "m" },
   { id: 108, key: "flipMinTw", def: 1.6, min: 1.3, max: 2.5, step: 0.05 },
+  // indoor rules (firmware 0.18, control/indoor_rules.h): 0 auto = indoor without a GNSS board
+  { id: 34, key: "flightArea", def: 0, min: 0, max: 2, step: 1, options: [0, 1, 2] },
 ];
 
 export const PARAM_BY_KEY: Record<string, ParamDef> = Object.fromEntries(PARAMS.map((p) => [p.key, p]));
@@ -415,6 +421,7 @@ export const ACTION = {
   fsRadio: { 0: "hover", 1: "land", 2: "rth" },
   fsGpsLost: { 0: "useFlow", 1: "altHold", 2: "land" },
   fsFlowLost: { 0: "altHoldWarn", 1: "land" },
+  flightArea: { 0: "areaAuto", 1: "areaIndoor", 2: "areaOutdoor" },
   gfAction: { 0: "stopBack", 1: "hover", 2: "rth" },
   compassPrimary: { 0: "compassFc", 1: "compassGps" },
   battCells: { 0: "auto" },

@@ -9,6 +9,7 @@
  *  - while connected the app always sends either RC (25 Hz, cockpit open) or
  *    HEARTBEAT (5 Hz): silence for > 1 s is the app-link failsafe.
  */
+import { indoorRules } from "./indoorRules";
 import { StreamParser } from "../protocol/frame";
 import { decodeFrame, quatToEuler, type AckMsg, type CapsMsg, type FlightMsg, type PowerMsg, type NavMsg, type MotorsMsg, type SystemMsg, type StatusMsg, type ChecksMsg, type CalibMsg, type EventMsg } from "../protocol/messages";
 import { Cmd, type RcInput } from "../protocol/commands";
@@ -137,6 +138,10 @@ export class Drone {
   }
   get hasGps() {
     return this.has(SENSOR.GNSS);
+  }
+  /** ACRO, hand launch and flip are refused by the drone now */
+  get indoorRules() {
+    return indoorRules(this.param("flightArea"), this.s.caps?.sensors ?? 0);
   }
 
   /* ---- connection ---- */

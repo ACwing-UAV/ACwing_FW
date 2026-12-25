@@ -32,7 +32,8 @@ flowchart LR
   kill path, silence timers, bridge supervision, crash detection. Requirements
   and tests in
   [`HANDOVER_INDOOR.md`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/02%20-%20Tools/02%20-%20App/HANDOVER_INDOOR.md):
-  tests 1 to 11 must pass before the first free indoor flight.
+  tests 1 to 11 must pass before the first free indoor flight. Done: the indoor rules (0.18.0, `flightArea`): no ACRO,
+  hand launch or flip, and no arming without a ToF.
 - FLOW_TOF calibration: ToF offset, flow scale, axis-sign check. Then POS_HOLD
   on the flow velocity.
 - ACwing Pilot app: flight logs (BLE last flight, USB all logs, viewer,

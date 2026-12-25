@@ -301,7 +301,8 @@ have control) — 17…19 from firmware 0.6.0, §5.2; `20` THRUST_LOW (not enoug
 thrust-to-weight at the present cell voltage for the manoeuvre, firmware 0.11); `21` MOTORS_DISABLED (MOTOR_TEST or
 the motors calibration on a firmware built without motor outputs, `MOTORS_ENABLE` 0; firmware 0.16.2, before it
 `SENSOR_MISSING`); `22` FIXED_DIRECTION (MOTOR_REVERSE on brushed motors, which turn one way only: the
-wires of that motor must be swapped; firmware 0.16.4). The app translates each reason into the user's language
+wires of that motor must be swapped; firmware 0.16.4); `23` INDOOR (ACRO, LAUNCH or FLIP while the indoor rules
+apply) and `24` NO_TOF (ARM indoors without a ToF that answers), firmware 0.18.0, `flightArea` in §8. The app translates each reason into the user's language
 ("Not done: throttle is not at minimum").
 
 ### 0x0F CHECKS (2 + 4·n B)
@@ -343,9 +344,9 @@ INIT) and `0x02 N` (STATE decimation) keep their phase-2 format without seq.
 | `0x16` | RTH | – | `NO_GPS` without GNSS, `NO_HOME`, `NOT_ARMED` |
 | `0x17` | HOLD | – | in air: auto = HOLD (pause); on ground: no-op OK |
 | `0x18` | KILL | `4B 49 4C 4C` ("KILL") | **always executed**, any state, in flight too; motors off at once, disarm, EVENT 70 CRITICAL |
-| `0x19` | SET_MODE | `mode u8` | `INVALID` > 3; POS_HOLD without GNSS and FLOW → `SENSOR_MISSING`; ACRO with `beginner`=1 → `REJECTED/NONE` |
-| `0x1B` | FLIP | `axis u8` | autonomous flip (§7.8, firmware 0.13): `0` roll right, `1` roll left, `2` pitch forward, `3` pitch back; `INVALID` > 3; `NOT_ARMED` not in the air; `REJECTED/NONE` in ACRO, beginner, during an automatic action or a failsafe, or with the link not fresh; `SENSOR_MISSING` without altitude; `THRUST_LOW` below `flipMinTw` now; `OUT_OF_RANGE` below `flipMinH` or < 0.6 m to the ceiling; `NOT_STILL` tilted > 10°, rotating, moving; `BATTERY_LOW`; refused over USB |
-| `0x1A` | LAUNCH | `0xA5 0x5A` | hand launch (§7.7, firmware 0.11): the ARM checks, then `SENSOR_MISSING` without an altitude estimate, `THRUST_LOW` below T/W 1.5 now (1.7 with `launchDrop`) or without a battery reading, `REJECTED/NONE` with `beginner`=1 or from the radio; refused over USB |
+| `0x19` | SET_MODE | `mode u8` | `INVALID` > 3; POS_HOLD without GNSS and FLOW → `SENSOR_MISSING`; ACRO with `beginner`=1 → `REJECTED/NONE`; ACRO indoors → `INDOOR` |
+| `0x1B` | FLIP | `axis u8` | autonomous flip (§7.8, firmware 0.13): `0` roll right, `1` roll left, `2` pitch forward, `3` pitch back; `INVALID` > 3; `INDOOR` indoors; `NOT_ARMED` not in the air; `REJECTED/NONE` in ACRO, beginner, during an automatic action or a failsafe, or with the link not fresh; `SENSOR_MISSING` without altitude; `THRUST_LOW` below `flipMinTw` now; `OUT_OF_RANGE` below `flipMinH` or < 0.6 m to the ceiling; `NOT_STILL` tilted > 10°, rotating, moving; `BATTERY_LOW`; refused over USB |
+| `0x1A` | LAUNCH | `0xA5 0x5A` | hand launch (§7.7, firmware 0.11): `INDOOR` indoors; the ARM checks, then `SENSOR_MISSING` without an altitude estimate, `THRUST_LOW` below T/W 1.5 now (1.7 with `launchDrop`) or without a battery reading, `REJECTED/NONE` with `beginner`=1 or from the radio; refused over USB |
 | `0x20` | PARAM_GET | `id u16` | answer PARAM frame; `INVALID/UNKNOWN_PARAM` |
 | `0x21` | PARAM_SET | `id u16, value f32` | `INVALID/OUT_OF_RANGE` outside min…max; RAM only (flag dirty), answer PARAM |
 | `0x22` | PARAM_SAVE | – | write all params to flash, EVENT 60, then PARAM for every id (dirty cleared). Allowed armed? **No** → `REJECTED/ARMED` recommended (flash write stalls) — the app only saves from Settings |
@@ -551,7 +552,7 @@ deadband/expo/sensitivity):
 | POS_HOLD | climb rate, centre = hold | rate | horizontal velocity (maxHSpeed), centre = hold position |
 
 Beginner mode (`beginner`=1) halves maxTilt, maxYawRate, maxClimb, maxHSpeed
-and forbids ACRO. Indoor models cap horizontal speed at 2 m/s.
+and forbids ACRO. Indoors (`flightArea`) ACRO is refused. Indoor models cap horizontal speed at 2 m/s.
 
 **Horizontal position hold** — firmware 0.9.0 (`control/pos_ctrl.c`, `03 - Docs/theory/control-loops.md`). With the
 optical flow usable (ToF ≥ 80 mm, flow quality, no flow failsafe) and the altitude loop on, the angles come from a
@@ -744,6 +745,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 31 | gfCeiling | 2.5 | 1 | 4 | m | ToF models |
 | 32 | gfMaxDist | 150 | 20 | 500 | m | GNSS models |
 | 33 | gfAction | 0 | 0 | 2 | enum | 0 stop and move back, 1 hover, 2 RTH |
+| 34 | flightArea | 0 | 0 | 2 | enum | 0 auto (indoor when no GNSS board is found), 1 indoor, 2 outdoor. Indoor: ACRO, LAUNCH and FLIP refused, ARM only with a ToF that answers, whatever `armRequireChecks` says. Kept from ARM to DISARM — firmware 0.18.0 |
 | 40 | rthAlt | 30 | 5 | 60 | m | GNSS models |
 | 41 | rthStickCancel | 1 | 0 | 1 | bool | GNSS models |
 | 50 | armRequireChecks | 1 | 0 | 1 | bool | |

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SimDrone } from "./simDrone";
 import { Cmd } from "../protocol/commands";
-import { AckResult, AutoAction, CalState, CalType, FlightMode, Reason } from "../protocol/ids";
+import { Reader } from "../protocol/frame";
+import { ARM_MAGIC, AckResult, AutoAction, CalState, CalType, FlightMode, OP, PARAM_BY_KEY, Reason, SENSOR } from "../protocol/ids";
+import { FlightArea, indoorRules } from "../link/indoorRules";
 
 /** private state of the simulator, read by the tests */
 type Peek = { auto: number; armed: boolean; inAir: boolean; alt: number; vz: number; vN: number; vE: number; pitch: number; roll: number; heading: number; mode: number };
@@ -16,9 +18,15 @@ function fly(d: SimDrone, s: number, rc: { throttle: number; yaw?: number; pitch
   }
 }
 
+/** the small drone flown outdoors: the indoor rules refuse ACRO, launch and flip */
+function outdoorArea(d: SimDrone) {
+  d.command(Cmd.paramSet(200, PARAM_BY_KEY.flightArea.id, FlightArea.OUTDOOR));
+}
+
 function armIn(mode: number) {
   const d = new SimDrone("indoor");
   d.onSubscribe();
+  outdoorArea(d);
   let seq = 1;
   d.command(Cmd.setMode(seq++, mode));
   fly(d, 0.2, { throttle: -1000 });
@@ -110,6 +118,7 @@ describe("simulator: hand launch (ADR 0011)", () => {
   it("LAUNCH: armed with the motors stopped in the hand, then tossed: in the air, height held", () => {
     const d = new SimDrone("indoor");
     d.onSubscribe();
+    outdoorArea(d);
     fly(d, 0.2, { throttle: -1000 });
     d.command(Cmd.launch(1));
     const p = d as unknown as Peek;
@@ -131,6 +140,7 @@ describe("simulator: autonomous flip (ADR 0012)", () => {
   it("FLIP: refused on the ground and too low; in the air one turn, then back to the hold", () => {
     const d = new SimDrone("indoor");
     d.onSubscribe();
+    outdoorArea(d);
     let seq = 1;
     fly(d, 0.2, { throttle: -1000 });
     d.command(Cmd.arm(seq++));
@@ -182,5 +192,44 @@ describe("simulator: a failed calibration blocks nothing, as calib_mgr.c", () =>
     expect(p.calStart(CalType.GYRO, 0)).toEqual([AckResult.BUSY, Reason.CALIBRATING]);   // running: busy
     p.cal!.state = CalState.FAILED;                                                     // e.g. moved during the gyro
     expect(p.calStart(CalType.GYRO, 0)[0]).toBe(AckResult.OK);                          // "Retry"
+  });
+});
+
+describe("simulator: indoor rules, as indoor_rules.c", () => {
+  type Priv = Peek & { sensors: number; exec(op: number, r: Reader): [number, number] };
+  const start = (area: number) => {
+    const d = new SimDrone("indoor");
+    d.onSubscribe();
+    d.command(Cmd.paramSet(1, PARAM_BY_KEY.flightArea.id, area));
+    fly(d, 0.2, { throttle: -1000 });
+    return { d, p: d as unknown as Priv };
+  };
+  const run = (p: Priv, op: number, ...bytes: number[]) => p.exec(op, new Reader(Uint8Array.from(bytes)));
+
+  it("auto: indoor without a GNSS board", () => {
+    expect(indoorRules(FlightArea.AUTO, SENSOR.TOF)).toBe(true);
+    expect(indoorRules(FlightArea.AUTO, SENSOR.GNSS)).toBe(false);
+    expect(indoorRules(FlightArea.INDOOR, SENSOR.GNSS)).toBe(true);
+    expect(indoorRules(FlightArea.OUTDOOR, SENSOR.TOF)).toBe(false);
+  });
+  it("ACRO and LAUNCH refused; ARM accepted with the ToF, refused without", () => {
+    const { p } = start(FlightArea.AUTO);
+    expect(run(p, OP.SET_MODE, FlightMode.ACRO)).toEqual([AckResult.REJECTED, Reason.INDOOR]);
+    expect(run(p, OP.LAUNCH, ...ARM_MAGIC)).toEqual([AckResult.REJECTED, Reason.INDOOR]);
+    const all = p.sensors;
+    p.sensors = all & ~SENSOR.TOF;
+    expect(run(p, OP.ARM, ...ARM_MAGIC)).toEqual([AckResult.REJECTED, Reason.NO_TOF]);
+    p.sensors = all;
+    expect(run(p, OP.ARM, ...ARM_MAGIC)[0]).toBe(AckResult.OK);
+  });
+  it("armed: the setting changed in flight does not count until the disarm", () => {
+    const { d, p } = start(FlightArea.INDOOR);
+    d.command(Cmd.arm(2));
+    expect(p.armed).toBe(true);
+    d.command(Cmd.paramSet(3, PARAM_BY_KEY.flightArea.id, FlightArea.OUTDOOR));
+    expect(run(p, OP.FLIP, 0)).toEqual([AckResult.REJECTED, Reason.INDOOR]);
+    expect(run(p, OP.SET_MODE, FlightMode.ACRO)).toEqual([AckResult.REJECTED, Reason.INDOOR]);
+    expect(run(p, OP.DISARM)[0]).toBe(AckResult.OK);
+    expect(run(p, OP.SET_MODE, FlightMode.ACRO)[0]).toBe(AckResult.OK);
   });
 });
