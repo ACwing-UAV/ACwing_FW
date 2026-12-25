@@ -162,6 +162,28 @@ static void test_gate_and_memory(void)
     CHECK(warns == 1, "abnormal hover thrust: one warning (%d)", warns);
 }
 
+/* the descent without a height: starts at the estimate, follows the accelerometer down to 0.65 x, never above, and does
+ * not touch the estimate */
+static float descend(float a_up, float thrust, int steps)
+{
+    const hover_gate_t g = { 0u, 0u, 0.0f, thrust, 1.0f, 0.0f };
+    float th = hover_track_descent(1u, a_up);
+    CHECK(th == 0.40f, "starts at the estimate (%.3f)", th);
+    for (int k = 0; k < steps; ++k) { s_now += 4u; (void)hover_track_step(s_now, 1u, &g); th = hover_track_descent(0u, a_up); }
+    CHECK(hover_track_value() == 0.40f, "the estimate stays (%.3f)", hover_track_value());
+    return th;
+}
+static void test_descent(void)
+{
+    hover_track_init(); hover_track_arm(0.40f);
+    float th = descend(0.0f, 0.34f, 1000);     CHECK(fabsf(th - 0.34f) < 0.001f, "no acceleration at 0.34: that is the hover (%.3f)", th);
+    th = descend(6.0f, 0.34f, 1000);           CHECK(fabsf(th - 0.26f) < 0.001f, "never below 0.65 x (%.3f)", th);
+    th = descend(-4.0f, 0.34f, 1000);          CHECK(th == 0.40f, "never above the estimate (%.3f)", th);
+    (void)descend(6.0f, 0.34f, 1000);
+    th = descend(-11.0f, 0.34f, 1000);         CHECK(th == 0.40f, "free fall: nothing to measure (%.3f)", th);
+    th = descend(0.0f, 0.30f, 50 + 9);         CHECK(fabsf(th - 0.345f) < 0.012f, "0.25 s low-pass (%.3f)", th);
+}
+
 int main(void)
 {
     srand(2);
@@ -171,6 +193,7 @@ int main(void)
     test_mass_step();
     test_climb();
     test_gate_and_memory();
+    test_descent();
     printf("hover: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

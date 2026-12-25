@@ -75,6 +75,7 @@ static float      s_to_target;      /* TAKEOFF target height (h frame)         *
 static uint32_t   s_to_t0;
 static uint8_t    s_to_lifted, s_dbg_forced, s_landed, s_geofence, s_geofence_ev;
 static uint32_t   s_touch_ms, s_flow_bad_ms;
+static uint32_t   s_floor_ms;           /* ToF "on the floor" with little thrust, descent commanded */
 static uint32_t   s_desc_ms, s_sink_ms;  /* no ToF: descent commanded for, sinking for (#98) */
 static ctl_ref_t s_ref;             /* reference for the control law (ctl_api.h) */
 static fc_setpoint_t s_ref_sp;     /* its manager part, before the law            */
@@ -130,7 +131,7 @@ void fc_init(const fc_config_t *cfg)
     s_checks_ready = s_batt_fail = s_calibrating = 0u;
     g_fc_dbg_in_air = 0u; g_fc_dbg_no_alt = 0u;
     s_have_v = 0u; s_dbg_forced = 0u; s_landed = 0u; s_geofence = s_geofence_ev = 0u;
-    s_touch_ms = s_flow_bad_ms = 0u;
+    s_touch_ms = s_flow_bad_ms = s_floor_ms = 0u;
     s_desc_ms = s_sink_ms = 0u;
     s_lift_ms = s_now = 0u;
     hover_track_init();
@@ -238,7 +239,7 @@ static float ceiling_h(void) { return ceiling_h_kind(0); }
 static void lift_off(void)
 {
     s_lift_ms = s_now;
-    s_in_air = 1u; s_took_off = 1u; s_landed = 0u; s_touch_ms = 0u; s_land_idle = 0u;
+    s_in_air = 1u; s_took_off = 1u; s_landed = 0u; s_touch_ms = s_floor_ms = 0u; s_land_idle = 0u;
     s_desc_ms = s_sink_ms = 0u;
 }
 
@@ -254,7 +255,7 @@ static void touch_down(uint32_t now)
     if (s_auto == PV2_AUTO_LAND || s_auto == PV2_AUTO_RTH) event(PV2_EV_INFO, PV2_E_LANDED, 0);
     s_auto = PV2_AUTO_NONE;
     s_landed_ms = now;
-    s_touch_ms = 0u;
+    s_touch_ms = s_floor_ms = 0u;
     s_desc_ms = s_sink_ms = 0u;
 }
 static uint8_t hold_mode(void)    { return s_mode == PV2_MODE_ALT_HOLD || s_mode == PV2_MODE_POS_HOLD; }
@@ -866,7 +867,10 @@ static void air_ground(uint32_t now, uint32_t dt)
                                          s_sp.thrust < s_hover * (1.0f - FC_TOUCH_DTHR_K_NO_TOF));
     if (descending && near && fabsf(s_v.vz) < FC_TOUCH_VZ) s_touch_ms += dt;
     else s_touch_ms = 0u;
-    if (s_touch_ms > (tof ? FC_TOUCH_MS : FC_TOUCH_MS_NO_TOF)) touch_down(now);
+    /* the ToF sees the floor and the motors hold less than half the weight: down, also with a wrong vertical speed */
+    if (descending && has(PV2_S_TOF) && s_v.tof_ground && s_sp.thrust < FC_TOUCH_THR_K * s_hover) s_floor_ms += dt;
+    else s_floor_ms = 0u;
+    if (s_touch_ms > (tof ? FC_TOUCH_MS : FC_TOUCH_MS_NO_TOF) || s_floor_ms > FC_TOUCH_MS) touch_down(now);
 }
 
 /* ---- flow lost in POS_HOLD without GNSS (§6, fsFlowLost) ---- */
@@ -1012,9 +1016,13 @@ static void setpoints(uint32_t now, uint32_t dt_ms)
         } else if (s_in_air && (s_auto == PV2_AUTO_LAND || s_auto == PV2_AUTO_RTH)) {
             /* no altitude estimate: open-loop descent, from the collective at the start
              * to FC_LAND_OL_K x hover in FC_LAND_OL_RAMP_MS (touchdown in air_ground_no_alt) */
-            if (!s_land_ol) { s_land_ol = 1u; s_land_ol_t0 = now; s_land_ol_from = s_sp.thrust; }
+            const uint8_t first = (uint8_t)!s_land_ol;
+            if (first) { s_land_ol = 1u; s_land_ol_t0 = now; s_land_ol_from = s_sp.thrust; }
+            /* indoors the hover thrust is corrected with the accelerometer: one that is too high would climb to the
+             * ceiling, and the motors stop there after 8 s */
+            const float hov = s_area_indoor ? hover_track_descent(first, s_v.a_up) : s_hover;
             const float k = clampf((float)(now - s_land_ol_t0) / (float)FC_LAND_OL_RAMP_MS, 0.0f, 1.0f);
-            thr = s_land_ol_from + (FC_LAND_OL_K * s_hover - s_land_ol_from) * k;
+            thr = s_land_ol_from + (FC_LAND_OL_K * hov - s_land_ol_from) * k;
         } else if (s_in_air && (s_auto == PV2_AUTO_HOLD || s_auto == PV2_AUTO_FAILSAFE)) {
             thr = s_hover;                                   /* open-loop hover: drifts in height */
             s_land_ol = 0u;

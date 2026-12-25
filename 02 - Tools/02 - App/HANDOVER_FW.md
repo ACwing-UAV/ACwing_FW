@@ -603,6 +603,9 @@ available) — firmware 0.6.1, simulator alike:
   - LAND / RTH (and the failsafes that land) descend **open loop**: the
     collective ramps in 1 s from its value to 0.85 × hover and is kept for at
     most 20 s (8 s indoors, firmware 0.20.0), then LANDED and motors off.
+    Indoors the hover value of this descent is corrected with the
+    accelerometer, only downwards (firmware 0.22.0): the drone comes down also
+    when the learned hover is up to 30 % too high.
   - TAKEOFF stays refused (`SENSOR_MISSING`); a TAKEOFF that loses the
     estimate becomes HOLD.
 
@@ -643,7 +646,7 @@ takeoff; pitch/roll/yaw are honoured.
 ### 7.3 LAND
 
 Descend at `landSpeed` (default 0.7 m/s; slow to 0.3 m/s below 1 m when ToF is
-available), detect touchdown, EVENT 4, `flags.LANDED`, then **auto-disarm
+available), detect touchdown (after a hard contact in about 1.3 s, firmware 0.22.0; it was 6 s), EVENT 4, `flags.LANDED`, then **auto-disarm
 after `autoDisarm` s** (default 2) → EVENT 2. Any stick input does not cancel
 LAND (only KILL, a mode change or a new TAKEOFF).
 

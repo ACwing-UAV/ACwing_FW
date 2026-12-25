@@ -219,6 +219,7 @@ static void test_battery(void)
 }
 
 /* ------------------------------------------------------------ F7: without a height */
+static float s_acc_err, s_ceiling, s_thr_max;          /* m/s^2; m, 0 = none; most collective in the last 7 s, x the estimate */
 /* the true hover thrust is `k` x the estimate when both height sources die; returns the height at the motor stop */
 static float blind(uint8_t indoor, float hover, float h, float k, uint32_t *ms, float *v_contact, float *t_contact)
 {
@@ -229,7 +230,16 @@ static float blind(uint8_t indoor, float hover, float h, float k, uint32_t *ms, 
     s.pl.mass *= k;
     CHECK(ask(&s, PV2_OP_LAND, NULL, 0) == OK_NONE, "LAND without a height");
     const uint32_t t0 = s.t; s.contact = 0u;
-    while (s.t - t0 < 30000u && !s.n_disarmed) step_1ms(&s);
+    s_thr_max = 0.0f;
+    while (s.t - t0 < 30000u && !s.n_disarmed) {
+        s.a_sum += s_acc_err;
+        step_1ms(&s);
+        if (s_ceiling > 0.0f && s.pl.p[2] > s_ceiling) {         /* against the ceiling: it stops, the accelerometer sees it */
+            s.pl.p[2] = s_ceiling;
+            if (s.pl.v[2] > 0.0f) { s.a_sum -= s.pl.v[2] * 1e3f; s.pl.v[2] = 0.0f; }
+        }
+        if (s.t - t0 > 1010u && s.thrust > s_thr_max * hover) s_thr_max = s.thrust / hover;
+    }
     *ms = s.t_disarm - t0; *v_contact = s.contact ? s.v_contact : 0.0f; *t_contact = s.contact ? 1e-3f * (float)(s.t_contact - t0) : -1.0f;
     CHECK(s.n_disarmed == 1 && !s_motors && s.cause == PV2_DISARM_LANDED, "ends with the motors off (%d)", s.cause);
     return s.pl.p[2];
@@ -239,7 +249,7 @@ static void test_blind(void)
 {
     static const float frame[] = { HOVER, 0.51f };             /* Mech B1, the bench vehicle */
     for (int f = 0; f < 2; ++f) for (int i = 0; i < 2; ++i) {
-        static const float kk[] = { 1.10f, 1.0f, 0.95f, 0.92f, 0.90f, 0.88f, 0.86f, 0.85f, 0.84f, 0.82f };
+        static const float kk[] = { 1.30f, 1.10f, 1.0f, 0.95f, 0.90f, 0.85f, 0.80f, 0.75f, 0.70f };
         const float h = i ? 2.5f : 1.0f;
         for (unsigned j = 0; j < sizeof kk / sizeof kk[0]; ++j) {
             uint32_t ms; float v, t;
@@ -247,11 +257,63 @@ static void test_blind(void)
             if (s_verbose) printf("  hover %.3f, blind LAND from %.1f m, true hover %.2f x the estimate: floor at %5.2f s, %.2f m/s; motors off at %.2f s, height %.2f m (then falls at %.1f m/s)\n",
                                   frame[f], h, kk[j], t, v, ms * 1e-3, cut, sqrtf(2.0f * G0 * cut));
             CHECK(ms > 7990u && ms < 8020u, "8 s indoors (%u)", (unsigned)ms);
-            if (kk[j] >= 0.90f) CHECK(cut <= 0.0f && t > 0.0f, "hover known within 10 %%: on the floor before the limit (%.2f m)", cut);
+            CHECK(cut <= 0.0f && t > 0.0f && t < 6.5f, "estimate up to 43 %% too high: on the floor before the limit (%.2f m, %.2f s)", cut, t);
+            CHECK(v < 3.6f && s_thr_max < 0.852f, "impact %.2f m/s, never more than 0.85 x the estimate (%.3f)", v, s_thr_max);
         }
     }
+    /* a ceiling at 2.8 m, and an accelerometer that is wrong by 1 m/s^2 */
+    s_ceiling = 2.8f;
+    for (int e = -1; e < 2; ++e) for (int i = 0; i < 2; ++i) for (int k = 0; k < 3; ++k) {
+        uint32_t ms; float v, t; const float r = 0.7f + 0.15f * (float)k;
+        s_acc_err = (float)e;
+        const float cut = blind(1u, HOVER, i ? 2.5f : 1.0f, r, &ms, &v, &t);
+        if (s_verbose) printf("  ceiling 2.8 m, accelerometer off by %+d m/s^2, from %.1f m, true hover %.2f x the estimate: floor at %5.2f s, %.2f m/s\n", e, i ? 2.5 : 1.0, r, t, v);
+        CHECK(cut <= 0.0f && t > 0.0f && v < 3.6f, "accelerometer off by %d: on the floor (%.2f m, %.2f m/s)", e, cut, v);
+    }
+    /* one that is far off: no more thrust than before, no free fall */
+    s_acc_err = -4.0f; { uint32_t ms; float v, t; (void)blind(1u, HOVER, 2.5f, 1.0f, &ms, &v, &t); CHECK(s_thr_max < 0.852f && t > 0.0f, "reads 4 m/s^2 too low: 0.85 x the estimate (%.3f)", s_thr_max); }
+    s_acc_err = 6.0f;  { uint32_t ms; float v, t; (void)blind(1u, HOVER, 2.5f, 1.0f, &ms, &v, &t); CHECK(v < 5.0f, "reads 6 m/s^2 too high: 0.55 x the estimate at the least (%.2f m/s)", v); }
+    s_acc_err = 0.0f; s_ceiling = 0.0f;
     uint32_t ms; float v, t; (void)blind(0u, HOVER, 2.0f, 1.0f, &ms, &v, &t);
     CHECK(ms > 19990u && ms < 20020u, "outdoors 20 s, as before (%u)", (unsigned)ms);
+    (void)blind(0u, HOVER, 2.0f, 0.80f, &ms, &v, &t);
+    CHECK(s_thr_max > 0.849f && t < 0.0f, "outdoors the thrust is not corrected (%.3f)", s_thr_max);
+}
+
+/* ------------------------------------------------------------ a hard contact: the vertical speed estimate is wrong for seconds */
+static void test_hard_contact(void)
+{
+    static const float frame[] = { HOVER, 0.51f }, climb[] = { 1.0f, 2.0f, 3.0f };
+    for (int f = 0; f < 2; ++f) for (int c = 0; c < 3; ++c) for (int in = 0; in < 2; ++in) for (int i = 0; i < 2; ++i) {
+        sim_t s; sim_init(&s, frame[f], frame[f], BARO | TOF);
+        (void)set(34, in ? 1.0f : 2.0f); (void)set(6, climb[c]); (void)set(3, 10.0f);
+        arm(&s); takeoff(&s, i ? 250 : 100); run(&s, 7000);
+        s.contact = 0u; s.thr = -1000;
+        while (!s.contact && s.t < 30000u) { step_1ms(&s); if (!state().in_air) break; }
+        CHECK(s.contact && state().in_air, "not landed in the air (%.2f m)", s.pl.p[2]);
+        const uint32_t t0 = s.t; const float v = s.v_contact;
+        while (state().in_air && s.t - t0 < 8000u) step_1ms(&s);
+        if (s_verbose) printf("  hover %.3f, stick full down from %.1f m: floor at %.2f m/s, landed after %u ms\n", frame[f], i ? 2.5 : 1.0, v, (unsigned)(s.t - t0));
+        CHECK(!state().in_air && s.t - t0 < 1700u, "contact at %.2f m/s: landed after %u ms", v, (unsigned)(s.t - t0));
+        run(&s, 300); CHECK(s.thrust < 0.01f && s.pl.p[2] <= 0.0f, "idle");
+    }
+}
+
+/* the ToF says "floor" in the air (no return after a short reading): the stick full down does not stop the motors */
+static void test_false_floor(void)
+{
+    for (int c = 1; c < 6; ++c) {
+        sim_t s; fly(&s, 1u, 0, 0, 280); (void)set(6, (float)c); s.thr = -1000;
+        int bad = 0; const float h0 = s.pl.p[2];
+        for (int k = 0; k < 3000; ++k) {
+            s.est.have_tof = 1u; if (s.t % 32u == 31u) s.est.tof_h = 0.0f;
+            s.src = BARO; if (s.t % 32u == 0u) { s.est.tof_ground = 1u; s.est.tof_valid = 0u; s.est.tof_rx_age_s = 0.0f; }
+            step_1ms(&s);
+            if (s.contact && s.t - s.t_contact < 2u && s.pl.p[2] <= 0.0f) break;
+            bad += !state().in_air;
+        }
+        CHECK(!bad && s.pl.p[2] < h0 - 1.0f, "false floor, down at %d m/s: still flying (%d, %.2f m)", c, bad, s.pl.p[2]);
+    }
 }
 
 /* ------------------------------------------------------------ outdoors: as before, and the long action after a second loss */
@@ -286,6 +348,8 @@ int main(int argc, char **argv)
     test_on_the_floor();
     test_battery();
     test_blind();
+    test_hard_contact();
+    test_false_floor();
     test_outdoors();
     printf("land: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
