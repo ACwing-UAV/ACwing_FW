@@ -20,6 +20,7 @@ the tests that run without a board, and what each one proves.
 | Frames vs app decoders | `frames.bin` and `power_frames.bin` from the FC host tests, decoded by the app (`src/protocol`) | every v2 frame | byte-for-byte layout of CAPS, FLIGHT, POWER, NAV, MOTORS, SYSTEM, EVENT, PARAM, CALIB (battery too), ACK, CHECKS |
 | Python tools | `pytest` in `02 - Tools/01 - Python` | 33 | parity of the Python filters and parsers with MATLAB; flight-log decoder on a log written by the firmware code (`log_test` → `flightlog_sample.bin`), download client against an emulated drone |
 | Portable sources on the Cortex-M7 | `python3 Tests/target/build_m7.py` in `00 - FC_FW` | – | `App/` without `bsp/` compiles for the STM32H743 (ADR 0016) |
+| STM32H743 start-up | `make check` in `04 - FC_H7_FW` | 27 | pin table against the hardware pin map and ST's pin data, both boards built with the shared `App/`, bindings still missing, watchdog rule ([page](h7.md)) |
 | Firmware builds | CubeIDE / `arm-none-eabi-gcc` | – | the FC firmware (include paths and defines from `.cproject`) and the Flow firmware (`make`) |
 
 The C suites build with **AddressSanitizer and UBSan**, so an out-of-bounds

@@ -1,0 +1,85 @@
+/**
+ * @file  board_pins.h
+ * @brief Pins of the ACwing FC (STM32H743VIT6, LQFP-100): every signal of the hardware pin map.
+ *
+ * The CI (Tests/check_pins.py) compares this table with ACwing_FC_B_pinmap.csv, a copy from the hardware repository,
+ * and the alternate functions with pin_af.csv, from ST's pin data. A wrong or missing pin fails the build.
+ */
+#ifndef BOARD_PINS_H
+#define BOARD_PINS_H
+
+#define BOARD_NAME          "ACwing FC (rev B design)"
+#define BOARD_HSE_HZ        16000000u      /**< crystal */
+#define BOARD_HSE_BYPASS    0
+#define BOARD_CONSOLE       0              /**< USART3 goes to the BLE bridge: no text there */
+
+/** X(net, port, pin, function, alternate function, state set at start-up and by the fault handler: see pins.h) */
+#define BOARD_PINS(X) \
+    X(IMU2_SCK,     E, 2,  SPI4_SCK,            5,     KEEP) \
+    X(IMU2_CS,      E, 3,  GPIO,                NO_AF, HIGH) \
+    X(IMU_SYNC,     E, 4,  TIM15_CH1N,          4,     KEEP) \
+    X(IMU2_MISO,    E, 5,  SPI4_MISO,           5,     KEEP) \
+    X(IMU2_MOSI,    E, 6,  SPI4_MOSI,           5,     KEEP) \
+    X(IMU2_INT1,    C, 13, GPIO,                NO_AF, KEEP) \
+    X(QWA_FLT,      C, 14, GPIO,                NO_AF, KEEP) \
+    X(QWB_FLT,      C, 15, GPIO,                NO_AF, KEEP) \
+    X(HSE_IN,       H, 0,  RCC_OSC_IN,          NO_AF, KEEP) \
+    X(HSE_OUT,      H, 1,  RCC_OSC_OUT,         NO_AF, KEEP) \
+    X(QWA_EN,       C, 0,  GPIO,                NO_AF, LOW) \
+    X(QWB_EN,       C, 1,  GPIO,                NO_AF, LOW) \
+    X(VBUS_SNS,     C, 2,  ADC3_INP0,           NO_AF, KEEP) \
+    X(M5_MCU,       A, 0,  TIM5_CH1,            2,     LOW) \
+    X(M6_MCU,       A, 1,  TIM5_CH2,            2,     LOW) \
+    X(M7_MCU,       A, 2,  TIM5_CH3,            2,     LOW) \
+    X(M8_MCU,       A, 3,  TIM5_CH4,            2,     LOW) \
+    X(5V_SNS,       A, 4,  ADC1_INP18,          NO_AF, KEEP) \
+    X(VBAT_SNS,     A, 5,  ADC1_INP19,          NO_AF, KEEP) \
+    X(M1_MCU,       A, 6,  TIM3_CH1,            2,     LOW) \
+    X(M2_MCU,       A, 7,  TIM3_CH2,            2,     LOW) \
+    X(CUR_A,        C, 4,  ADC1_INP4,           NO_AF, KEEP) \
+    X(CUR_B,        C, 5,  ADC1_INP8,           NO_AF, KEEP) \
+    X(M3_MCU,       B, 0,  TIM3_CH3,            2,     LOW) \
+    X(M4_MCU,       B, 1,  TIM3_CH4,            2,     LOW) \
+    X(BUZZER,       E, 13, TIM1_CH3,            1,     LOW) \
+    X(SENS_SCL,     B, 10, I2C2_SCL,            4,     KEEP) \
+    X(SENS_SDA,     B, 11, I2C2_SDA,            4,     KEEP) \
+    X(TLM_A,        B, 12, UART5_RX,            14,    KEEP) \
+    X(WB_BOOT0,     B, 14, GPIO,                NO_AF, LOW) \
+    X(TLM_B,        B, 15, USART1_RX,           4,     KEEP) \
+    X(BLE_TX,       D, 8,  USART3_TX,           7,     KEEP) \
+    X(BLE_RX,       D, 9,  USART3_RX,           7,     KEEP) \
+    X(WB_NRST,      D, 10, GPIO,                NO_AF, OPEN) \
+    X(BLE_CTS,      D, 11, USART3_CTS,          7,     KEEP) \
+    X(BLE_RTS,      D, 12, USART3_RTS,          7,     KEEP) \
+    X(BARO_INT,     D, 13, GPIO,                NO_AF, KEEP) \
+    X(LED_DIN,      D, 14, TIM4_CH3,            2,     LOW) \
+    X(MAG_DRDY,     D, 15, GPIO,                NO_AF, KEEP) \
+    X(UART6_TX,     C, 6,  USART6_TX,           7,     KEEP) \
+    X(UART6_RX,     C, 7,  USART6_RX,           7,     KEEP) \
+    X(SD_D0,        C, 8,  SDMMC1_D0,           12,    KEEP) \
+    X(SD_D1,        C, 9,  SDMMC1_D1,           12,    KEEP) \
+    X(USB_DM,       A, 11, USB_OTG_FS_DM,       10,    KEEP) \
+    X(USB_DP,       A, 12, USB_OTG_FS_DP,       10,    KEEP) \
+    X(SWDIO,        A, 13, DEBUG_JTMS-SWDIO,    0,     KEEP) \
+    X(SWCLK,        A, 14, DEBUG_JTCK-SWCLK,    0,     KEEP) \
+    X(SD_D2,        C, 10, SDMMC1_D2,           12,    KEEP) \
+    X(SD_D3,        C, 11, SDMMC1_D3,           12,    KEEP) \
+    X(SD_CK_MCU,    C, 12, SDMMC1_CK,           12,    KEEP) \
+    X(RC_RX_MCU,    D, 0,  UART4_RX,            8,     KEEP) \
+    X(RC_TX_MCU,    D, 1,  UART4_TX,            8,     KEEP) \
+    X(SD_CMD,       D, 2,  SDMMC1_CMD,          12,    KEEP) \
+    X(SD_DET,       D, 3,  GPIO,                NO_AF, KEEP) \
+    X(AUX_TX_MCU,   D, 5,  USART2_TX,           7,     KEEP) \
+    X(AUX_RX_MCU,   D, 6,  USART2_RX,           7,     KEEP) \
+    X(IMU1_MOSI,    D, 7,  SPI1_MOSI,           5,     KEEP) \
+    X(IMU1_SCK,     B, 3,  SPI1_SCK,            5,     KEEP) \
+    X(IMU1_MISO,    B, 4,  SPI1_MISO,           5,     KEEP) \
+    X(IMU1_CS,      B, 5,  GPIO,                NO_AF, HIGH) \
+    X(QWB_SCL,      B, 6,  I2C4_SCL,            6,     KEEP) \
+    X(QWB_SDA,      B, 7,  I2C4_SDA,            6,     KEEP) \
+    X(QWA_SCL,      B, 8,  I2C1_SCL,            4,     KEEP) \
+    X(QWA_SDA,      B, 9,  I2C1_SDA,            4,     KEEP) \
+    X(IMU1_INT1,    E, 0,  GPIO,                NO_AF, KEEP) \
+    X(LED_STAT,     E, 1,  GPIO,                NO_AF, LOW)
+
+#endif /* BOARD_PINS_H */
