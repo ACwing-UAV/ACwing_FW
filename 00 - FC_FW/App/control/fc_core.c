@@ -112,6 +112,8 @@ static uint32_t s_kill_ms;
 /* Bluetooth bridge */
 static volatile uint16_t s_br_total;
 static uint16_t s_br_seen, s_br_arm;
+static volatile uint32_t s_app_ms;                /* last step of the AppTask */
+static volatile uint8_t  s_app_ever;
 
 /* motor test */
 static uint8_t  s_test_motor, s_test_pct;
@@ -140,7 +142,7 @@ void fc_init(const fc_config_t *cfg)
     cd_reset(&s_cd);
     memset(&s_radio, 0, sizeof s_radio); s_radio_took = 0u; s_exec_radio = 0u;
     s_test_motor = 0u;
-    s_kill_wait = s_kill_ever = 0u; s_br_total = s_br_seen = s_br_arm = 0u;
+    s_kill_wait = s_kill_ever = 0u; s_br_total = s_br_seen = s_br_arm = 0u; s_app_ever = 0u;
     s_checks_ready = s_batt_fail = s_calibrating = 0u;
     g_fc_dbg_in_air = 0u; g_fc_dbg_no_alt = 0u;
     s_have_v = 0u; s_dbg_forced = 0u; s_landed = 0u; s_geofence = s_geofence_ev = 0u;
@@ -219,6 +221,17 @@ void fc_raise_event(uint8_t level, uint16_t code, int32_t arg) { event(level, co
 
 static void disarm(uint8_t cause);
 void fc_imu_lost(void) { if (s_armed) disarm(PV2_DISARM_IMU); }
+
+void fc_control_bad(void) { if (s_armed) disarm(PV2_DISARM_CONTROL); }
+
+/* ---- the AppTask, which carries the commands of the app ---- */
+void fc_app_alive(uint32_t now) { s_app_ms = now; SPSC_BARRIER(); s_app_ever = 1u; }
+static uint32_t age_ms(uint32_t now, uint32_t t);
+static uint32_t app_task_silence(uint32_t now) { return s_app_ever ? age_ms(now, s_app_ms) : 0u; }
+uint8_t fc_app_stuck(uint32_t now)
+{
+    return (uint8_t)(!s_armed && !s_test_motor && app_task_silence(now) > FC_APP_STUCK_MS);
+}
 
 static uint8_t has(uint16_t bits) { return (uint8_t)((s_sensors & bits) != 0u); }
 /* GNSS usable for navigation. The GPS board found (PV2_S_GNSS, CAPS) is not enough: without a position estimate
@@ -718,7 +731,9 @@ static void app_link_failsafe(uint32_t now)
 {
     appl_armed(s_armed);
     /* a GAP disconnection counts as at least the short silence: earlier, never later */
-    const uint32_t sil = appl_silence_ms(now, FC_FS_SHORT_MS + 1u);
+    uint32_t sil = appl_silence_ms(now, FC_FS_SHORT_MS + 1u);
+    const uint32_t task = app_task_silence(now);     /* the frames arrive, but nobody executes the commands */
+    if (task > sil) sil = task;
     s_silence = sil;
     if (!s_armed) return;
     if (s_radio_ctrl) { s_failsafe &= (uint8_t)~PV2_FS_APP_LINK; return; }   /* the radio flies: the app link does not matter */

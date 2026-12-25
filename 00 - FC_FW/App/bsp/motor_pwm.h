@@ -19,4 +19,7 @@
 void motor_pwm_start(void);                       /**< every output at 0, then PWM on */
 void motor_pwm_set(unsigned motor, uint32_t cmp); /**< motor 0..MOTOR_PWM_OUTPUTS-1, compare 0..MOTORS_PWM_TOP */
 
+/** Pins to GPIO, low. Registers only: it runs in a fault, with a broken stack and no interrupts. */
+void motor_pwm_cut(void);
+
 #endif /* MOTOR_PWM_H */

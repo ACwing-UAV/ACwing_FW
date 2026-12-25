@@ -164,6 +164,18 @@ clears reaches `fc_service()` at the next service.
 - **Watchdog.** IWDG at 0.5 s, fed only by the ImuTask loop and frozen when the
   debugger halts the core. The flight core is also told "estimate not usable"
   when no gyro sample has arrived for 50 ms.
+- **AppTask watched** (`fc_app_alive()`, FW 0.27.0). RC and HEARTBEAT arrive in the BLE context, so with a stopped
+  AppTask the link looked healthy while LAND and DISARM were no longer executed. Now its silence counts as the silence
+  of the app: failsafe in the air, disarm on the ground. Disarmed and silent for 10 s (a flash save takes less) → the
+  IWDG is no longer fed.
+- **KILL before the queue** (FW 0.27.0). It is recognised where the frame arrives and executed at the next step of the
+  flight core, at most 4 ms later, also with the command queue full or the AppTask stopped.
+- **Faults** (`bsp/fault.c`, FW 0.27.0). The timer goes on making the PWM when the code stops. So a HardFault, an NMI, a
+  failed `configASSERT`, `Error_Handler`, a stack overflow or a task that cannot be created do the same thing: motor
+  pins low as GPIO, a record in RAM (`.noinit`, with a checksum), reset. If one of them happens in the air the drone
+  falls: a CPU that has failed cannot fly it. The next start sends EVENT 52 `FC_RESTARTED` at every connection until
+  the first ARM. The same event tells a watchdog reset, and a reset while armed (supply dip). With a debugger attached
+  the core halts at the place instead of the reset, with the motors already off.
 - **IMU watch** (`app/imu_watch.c`, FW 0.16.9, #106). No gyro sample for 50 ms means the IMU is lost. On the bench
   the sensor once stopped for good after I²C errors, and nothing noticed. When the IMU is lost:
   - EVENT 45 `IMU_LOST` (ERROR); CHECKS item IMU goes FAIL;

@@ -5,6 +5,7 @@
 #include "app_task.h"
 #include "board_pins.h"
 #include "drone_tlm.h"
+#include "fault.h"
 #include "stm32h7xx.h"
 #include <string.h>
 
@@ -24,5 +25,5 @@ void pilot_start(void (*mem_health)(uint16_t *heap, uint16_t *stack, char task[4
     for (unsigned i = 0; i < 3u; ++i) c.uid[i] = uid[i];
     c.get_init = drone_tlm_get_init;
     c.mem_health = mem_health;
-    app_task_start(&c);
+    if (app_task_start(&c) != 0) fault_stop(FAULT_HEAP);
 }

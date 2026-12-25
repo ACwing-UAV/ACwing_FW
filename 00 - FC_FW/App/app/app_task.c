@@ -158,6 +158,7 @@ static const char *ev_text(uint16_t code)
     case PV2_E_IMU_LOST:           return "IMU lost: restarting the sensor";
     case PV2_E_IMU_RECOVERED:      return "IMU back";
     case PV2_E_CRASH_STOP:         return "Crash or grab: motors stopped";
+    case PV2_E_FC_RESTARTED:       return "Flight controller restarted after an error";
     case PV2_E_BRIDGE_RESET:       return "Bluetooth module restarted";
     case PV2_E_CALIB_DONE:         return "Calibration saved";
     case PV2_E_CALIB_FAILED:       return "Calibration failed";
@@ -972,9 +973,18 @@ static void boot_confirm_step(uint32_t now)
     if (bc_step(&s_bc, &in, now)) bc_result(&s_bc, s_cfg.boot_confirm(), now);
 }
 
+/* the previous run ended with a fault, a watchdog reset or armed: told at every connection until the first ARM */
+static uint8_t s_flown;
+static void send_restart(uint32_t now)
+{
+    if (s_cfg.restart && !s_flown) send_event(PV2_EV_ERROR, PV2_E_FC_RESTARTED, (int32_t)s_cfg.restart, now);
+}
+
 void app_step(uint32_t now)
 {
     s_now = now;
+    fc_app_alive(now);
+    if (armed_now()) s_flown = 1u;
     boot_confirm_step(now);
     /* sensors found later (expansion board plugged in while disarmed) */
     const uint16_t sn = sensors_now();
@@ -1020,6 +1030,7 @@ void app_step(uint32_t now)
         send_caps();
         send_init();
         send_checks(1u);
+        send_restart(now);
         s_dest = DEST_ALL;
         tlm_ble_open_streams();
         s_t_flight = s_t_nav = s_t_motors = s_t_system = s_t_power = now;
@@ -1057,12 +1068,12 @@ static void AppTask(void *arg)
     }
 }
 
-void app_task_start(const app_task_cfg_t *cfg)
+int app_task_start(const app_task_cfg_t *cfg)
 {
     app_init(cfg);
     /* 832 B peak measured under load (issue #61: calibrations, PARAM_SAVE, USB log, motor test, arming) */
     static const osThreadAttr_t a = { .name = "app", .priority = osPriorityBelowNormal,
                                       .stack_size = 2048 };
-    (void)osThreadNew(AppTask, NULL, &a);
+    return osThreadNew(AppTask, NULL, &a) ? 0 : -1;
 }
 #endif

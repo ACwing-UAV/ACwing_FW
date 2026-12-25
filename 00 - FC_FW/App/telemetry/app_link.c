@@ -4,6 +4,7 @@
  */
 #include "app_link.h"
 #include "app_time.h"
+#include "bridge_link.h"
 #include "proto_v2.h"
 #include <string.h>
 
@@ -34,6 +35,8 @@ static apt_t             s_time;          /* writer's context only */
 static volatile uint32_t s_conn, s_old;
 static uint32_t          s_conn_seen;
 static volatile uint8_t  s_armed;
+static volatile uint32_t s_kills;         /* written by the BLE context only */
+static uint32_t          s_kills_taken;   /* by the flight core only */
 
 void appl_reset(void)
 {
@@ -43,6 +46,7 @@ void appl_reset(void)
     memset(&s_rc, 0, sizeof s_rc);
     apt_reset(&s_time);
     s_conn = s_conn_seen = s_old = 0u; s_armed = 0u;
+    s_kills = s_kills_taken = 0u;
 }
 
 /* ------------------------------------------------------------ BLE context */
@@ -67,6 +71,7 @@ static void stamp(uint32_t now_ms, uint32_t late)
 void appl_on_cmd_write(const uint8_t *d, uint16_t len, uint32_t now_ms)
 {
     if (!d || len == 0u) return;
+    if (bl_is_kill(d, len)) s_kills++;         /* the motors first: before any queue */
 
     const uint32_t late = late_ms(d, len, now_ms);
     if (late > APT_OLD_MS) { s_old++; return; }    /* held somewhere on the way: as if it had not arrived */
@@ -104,6 +109,14 @@ void appl_on_cmd_write(const uint8_t *d, uint16_t len, uint32_t now_ms)
 
 void appl_on_connect(void)    { s_conn++; }
 void appl_on_disconnect(void) { s_down = 1u; }
+
+uint8_t appl_kill_take(void)
+{
+    const uint32_t n = s_kills;
+    const uint8_t was = (uint8_t)(n != s_kills_taken);
+    s_kills_taken = n;
+    return was;
+}
 
 /* ------------------------------------------------------------ AppTask */
 int appl_pop(appl_cmd_t *out)

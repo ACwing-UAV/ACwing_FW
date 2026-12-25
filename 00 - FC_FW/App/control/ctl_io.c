@@ -118,7 +118,8 @@ float ctl_get_param(uint16_t id)
 }
 
 /* ------------------------------------------------------------------ ctl_api.h: setters */
-static float clamp01(float v) { return (v > 0.0f) ? ((v < 1.0f) ? v : 1.0f) : 0.0f; }
+/* not a number stays so: ctrl_loop.c stops the motors on it */
+static float clamp01(float v) { return (v < 0.0f) ? 0.0f : ((v > 1.0f) ? 1.0f : v); }
 
 void ctl_set_thrust_torque(float collective, const float torque[3])
 {
