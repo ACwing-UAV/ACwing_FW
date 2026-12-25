@@ -37,6 +37,8 @@ const it: Translation = {
     dir: { n: "N", e: "E", s: "S", w: "O" }, mag: "MAG",
     armed: "Armato", disarmed: "Disarmato", slideToDisarm: "Armato · scorri per disarmare", slideToDisarmAria: "Scorri per disarmare (solo a terra)",
     flightMode: "Modalità di volo", flight: "Volo", autoTakeoff: "Decollo auto", launch: "Lancio a mano", launchHold: "tieni premuto per iniziare", launchReady: "Lancialo verso l’alto dal palmo aperto · mano sotto il drone, mai sopra le eliche", flip: "Flip", flipHold: "tieni premuto per il flip", flipFwd: "avanti", flipBack: "indietro", flipLeft: "sinistra", flipRight: "destra", autoLand: "Atterraggio auto", rth: "RTH", rthLong: "Ritorno a casa",
+    rotateHint: "Ruota il telefono in orizzontale per volare. Fino ad allora gli stick touch restano al centro.",
+    centreSticks: "Comando in pausa: centra gli stick per riprendere",
     pause: "Pausa / hover", kill: "Stop motori", killHold: "tieni premuto 2 s", killConfirm: "Fermare i motori in volo? Il drone cadrà.",
     killYes: "Ferma i motori", relAlt: "Quota relativa", vSpeed: "Velocità verticale", gSpeed: "Velocità al suolo", home: "Home",
     homeDetail: "rotta {brg}° · RTH ≈ {eta}", motorsRpm: "Motori (RPM)", motorsOut: "Motori (uscita)", avgCell: "Cella media", used: "Consumati",

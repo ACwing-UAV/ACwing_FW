@@ -134,7 +134,8 @@ flowchart TB
   ImuTask. A stalled BLE stack, CPU2, AppTask or flash write cannot delay a
   failsafe.
 - **The app-link timer is refreshed only by CMD frames** (RC, HEARTBEAT or any
-  command). Each frame stores its arrival time from `HAL_GetTick()`.
+  command). Each frame stores its arrival time from the kernel tick,
+  the clock of the flight core.
   Connection events, notifications and link-layer traffic do not refresh it. A
   GAP disconnection can only start the failsafe earlier.
 - **Watchdog.** IWDG at 0.5 s, fed only by the ImuTask loop and frozen when the

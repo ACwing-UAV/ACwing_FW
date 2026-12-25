@@ -4,7 +4,7 @@
 flowchart LR
   P1["Phase 1<br/>attitude IEKF<br/><b>done, on the board</b>"] --> P2["Phase 2<br/>BLE, app protocol v2,<br/>altitude, Flow bridge,<br/>battery, flight log, USB<br/><b>BLE on the board;<br/>the rest host-tested</b>"]
   P2 --> P3["Phase 3<br/>control loops,<br/>motors, thrust model"]
-  P2 --> FC["ACwing FC rev A<br/>port"]
+  P2 --> FC["Port to STM32H743<br/>+ BLE bridge"]
   FC --> P3
 ```
 
@@ -69,20 +69,21 @@ flowchart LR
 - I²C Fast-mode Plus and 1920 Hz sampling (check the bus edges on a scope
   first).
 
-## Port to the ACwing FC rev A
+## Port to the STM32H743 and the BLE bridge
 
-When the first boards are built:
+The rev A board with the STM32WB55 is archived and was never built. The target is the new flight board: an
+**STM32H743** for the flight and an **STM32WB5MMG** for Bluetooth ([ADR 0016](../decisions/0016-h7-and-ble-bridge.md)).
+The WB55 NUCLEO stays as the bench until the H7 flies.
 
-- pin map and CubeMX configuration from the FC pin map in the hardware
-  repository;
-- IMU on SPI, with a new `bsp/` binding;
-- IIS2MDC compass and LPS22HB barometer on the sensor hub;
-- IMU axes remapped to the board axes, as noted in the FC README;
-- `APP_HW_REV` = 'A' (enables the battery ADC on PA5/PA4 and the W25Q log);
-- SPI1 binding of the W25Q128JV log flash (CS PE4), sharing the bus lock with
-  the IMU; `erase_chip` for a fast LOG_ERASE;
-- move the configuration pages below the CPU2 stack on the 512 KB part
-  (STM32WB55CEU6), if that part is chosen.
+- **Done:** the portable code of the [link between the two MCUs](../firmware/bridge-link.md), host-tested; the
+  portable sources of `App/` compiled for the Cortex-M7 in the CI.
+- `05 - BRIDGE_FW`: the bridge firmware on the WB5MMG.
+- `04 - FC_H7_FW`: start-up, clocks, RTOS and `bsp/` on a NUCLEO-H743, then on the flight board, with the pin map of
+  the hardware repository.
+- The files of `App/` that still include the HAL or the RTOS (list in `Tests/target/build_m7.py`).
+- DShot to the brushless ESCs, with the KILL latch read before every frame.
+- To be decided: the time of the app in the RC frame (ADR 0016 §5), without which acceptance test 10 does not fully
+  pass; the flash map and the updates of the two MCUs (ADR 0015 covers the WB55 only).
 
 ## Phase 3: control
 
@@ -93,7 +94,7 @@ When the first boards are built:
   closed loop (`ctrl_test`); to be tuned on the bench and the first flights.
 - Next: the hover-thrust estimate of ADR 0010 §2–5 (once accepted, #40); the
   motor power stage on the bench (`MOTORS_ENABLE`); DShot is not needed for the
-  brushed 8520 motors of the indoor frames.
+  brushed 8520 motors of the bench frames; the new flight board needs it.
 - A **thrust model** in the estimators: rejecting sustained accelerations in
   the IEKF acc update, and as an input of the altitude filter.
 - On the first flight logs (c4dynamics review, 2026-11), compare for the IEKF
