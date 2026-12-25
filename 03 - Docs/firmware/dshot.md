@@ -58,7 +58,8 @@ buffer of `dso_take()`.
 
 - **No repeated throttle.** The throttle is an argument and is not stored. `dso_take()` gives each frame **once**. If
   the control loop stops, there is no frame, and the ESC stops by its own time-out: 0.5 s in AM32, read in its
-  source code. Requirement F6 of `HANDOVER_INDOOR.md` asks for less than 0.3 s: **still open**.
+  source code. The owner accepted 0.5 s on
+  2026-12-25 (requirement F6 of `HANDOVER_INDOOR.md`, which asked for 0.3 s). To be measured on the bench.
 - **ARM only after 1.5 s of stop frames** without a break. The ESC needs about 1 s of them to arm. A pause of more than
   100 ms starts the count again, because the ESC may have timed out.
 - **KILL.** The latch is an argument of the step: that very frame is a stop, and the outputs disarm.
