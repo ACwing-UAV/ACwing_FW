@@ -14,6 +14,10 @@ const de: Translation = {
     reconnecting: "Verbindung verloren – verbinde neu… die Drohne führt ihren Failsafe aus", reconnectingShort: "Verbinde neu…", dropped: "Verbindung zu {name} verloren", reconnectTo: "Mit {name} neu verbinden",
     notConnected: "Nicht verbunden", reconnect: "Neu verbinden", disconnect: "Trennen",
   },
+  kill: {
+    notSent: "Motor‑Stopp nicht gesendet: Die Verbindung kam nicht zurück",
+    noAnswer: "Keine Antwort auf den Motor‑Stopp: Die Motoren laufen vielleicht noch. Erneut drücken",
+  },
   connect: {
     title: "Drohne verbinden", type: "Verbindungsart", bluetooth: "Bluetooth", usb: "USB", wifi: "WLAN",
     search: "Nach Drohnen suchen", searching: "Suche…", simulator: "Simulator", simOutdoor: "Outdoor‑Drohne (GPS)",

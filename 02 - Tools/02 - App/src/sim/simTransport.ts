@@ -30,9 +30,10 @@ export class SimTransport implements Transport {
     return `${this.drone.name} (simulator)`;
   }
 
-  async open(onData: (chunk: Uint8Array) => void, onClose?: (reason: string) => void) {
+  async open(onData: (chunk: Uint8Array) => void, onClose?: (reason: string) => void, onWritable?: () => void) {
     if (Date.now() < this.downUntil) throw new Error("drone not reachable");   // outage(): still off
     this.onClose = onClose ?? null;
+    onWritable?.();
     this.drone.onSubscribe();
     this.last = performance.now();
     this.timer = setInterval(() => {

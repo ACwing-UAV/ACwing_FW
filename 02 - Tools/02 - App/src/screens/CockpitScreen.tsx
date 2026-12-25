@@ -138,7 +138,7 @@ export function CockpitScreen() {
   const appMode = () => settingsRef.current.stickMode;
   const currentSettings = () => settingsRef.current;
 
-  const kill = () => (inAir && st.killConfirm ? setKillAsk(true) : run(drone.kill()));
+  const kill = () => (inAir && st.killConfirm ? setKillAsk(true) : drone.kill());
   const setMode = (m: number) => {
     setModePick(false);
     run(drone.setMode(m));
@@ -222,7 +222,7 @@ export function CockpitScreen() {
 
   const killDialog = killAsk && (
     <Confirm danger title={t("cockpit.kill")} body={t("cockpit.killConfirm")} yes={t("cockpit.killYes")}
-      onYes={() => { setKillAsk(false); run(drone.kill()); }} onNo={() => setKillAsk(false)} />
+      onYes={() => { setKillAsk(false); drone.kill(); }} onNo={() => setKillAsk(false)} />
   );
   // the motor stop with its text: control bar, and the "turn the phone" page while armed
   const killButton = (

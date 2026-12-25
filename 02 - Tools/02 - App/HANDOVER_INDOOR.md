@@ -15,7 +15,7 @@ There is then no second way to stop the motors when the phone fails. The drone m
 
 Residual risk, accepted: with the phone dead the drone reacts after 1 s and lands. From 2 m this takes about 5 s more (0.7 m/s, then 0.3 m/s below 1 m), with the propellers turning.
 
-## 2. What the app does today
+## 2. What the app did when this was written
 
 | Fact in the code | Consequence |
 |---|---|
@@ -54,6 +54,8 @@ On iOS a suspended app can keep its Bluetooth connection open. The drone must no
 - **A3 – Return.** RC does not restart by itself. The cockpit shows what the drone is doing and a **Resume control** button; the first RC frame after it has centred sticks. The same applies after a reconnection.
 - **A4 – No blind RC.** An RC frame is sent only if the page has drawn within the last 200 ms and the stick values are younger than 100 ms. Never send RC from a background task.
 - **A5 – KILL path.** Its own path, ahead of every queued write: write without response, every 40 ms, until the ACK or DISARMED, for up to 5 s. Pressed while the link is down, it stays pending and is **the first frame** after the reconnection. A pending kill older than 10 s is dropped with a message.
+  - **Done** (`src/link/killSwitch.ts`, `writeLane.ts`). One KILL keeps one seq, so the ACK cache of the firmware answers its repetitions without executing them. It takes a new seq after an answer that is not OK (the cache would repeat BUSY for ever) and on a new link. After the ACK no KILL is written any more, and while it is active no ARM, TAKEOFF, LAUNCH, FLIP or MOTOR_TEST is. The link keeps the order of the writes, so a late KILL cannot stop a drone armed again.
+  - **Firmware, H7:** the bridge repeats a KILL until `KILL_ACK`, and the latch in `bridge_fc.c` sets again on every frame, also on a generation already taken. If a `KILL_ACK` is lost, a repetition can follow an ARM on the wire. A generation already taken must be acknowledged but not latched (except after a restart of the bridge, which counts from the start again).
 - **A6 – KILL button.** Always visible in flight, at least 64 × 64 px, reachable with the left and the right thumb, never under a dialog. Indoor models: 0.5 s hold, no confirmation. Outdoor models keep today's rule.
 - **A7 – Pre-flight page, indoor.** Phone battery above 20 % (ARM refused below 10 %, LAND at 5 %); 5 s link test with no gap above 0.25 s; reminder to switch on Do Not Disturb; `fsAppShort` and `fsAppLong` equal to *land*.
 - **A8 – Link quality in flight.** Longest gap between FLIGHT frames in the last 5 s. Yellow above 0.25 s, red above 0.5 s with sound and vibration.

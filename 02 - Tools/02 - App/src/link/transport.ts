@@ -2,8 +2,9 @@
 export interface Transport {
   readonly kind: "ble" | "sim" | "usb";
   readonly deviceName: string;
-  /** Opens the link and starts delivering raw notification bytes. */
-  open(onData: (chunk: Uint8Array) => void, onClose: (reason: string) => void): Promise<void>;
+  /** Opens the link and starts delivering raw notification bytes. onWritable: write() works from now on; called as
+   *  early as the platform allows, before the notifications start (a KILL that waits goes out here). */
+  open(onData: (chunk: Uint8Array) => void, onClose: (reason: string) => void, onWritable?: () => void): Promise<void>;
   /** Writes one command, without response where the link allows it: the ACK frame of the drone is the confirmation.
    *  Rejects after timeoutMs if the platform can tell; it may also never settle (WriteLane gives up by itself). */
   write(bytes: Uint8Array, timeoutMs?: number): Promise<void>;

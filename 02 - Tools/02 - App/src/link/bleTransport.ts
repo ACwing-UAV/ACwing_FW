@@ -55,10 +55,11 @@ export class BleTransport implements Transport {
     return this.dev.name ?? this.dev.deviceId;
   }
 
-  async open(onData: (chunk: Uint8Array) => void, onClose: (reason: string) => void) {
+  async open(onData: (chunk: Uint8Array) => void, onClose: (reason: string) => void, onWritable?: () => void) {
     try {
       await BleClient.connect(this.dev.deviceId, () => onClose("disconnected"));
       await this.readProperties();
+      onWritable?.();
       await BleClient.startNotifications(this.dev.deviceId, BLE.service, BLE.tlm, (dv) =>
         onData(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength).slice()),
       );

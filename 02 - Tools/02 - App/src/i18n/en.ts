@@ -12,6 +12,10 @@ const en = {
     reconnecting: "Link lost – reconnecting… the drone keeps its failsafe", reconnectingShort: "Reconnecting…", dropped: "Connection to {name} lost", reconnectTo: "Reconnect to {name}",
     notConnected: "Not connected", reconnect: "Reconnect", disconnect: "Disconnect",
   },
+  kill: {
+    notSent: "Motor stop not sent: the link did not come back",
+    noAnswer: "No answer to the motor stop: the motors may still be running. Press again",
+  },
   connect: {
     title: "Connect your drone", type: "Connection type", bluetooth: "Bluetooth", usb: "USB", wifi: "Wi‑Fi",
     search: "Search for drones", searching: "Searching…", simulator: "Simulator", simOutdoor: "Outdoor drone (GPS)",

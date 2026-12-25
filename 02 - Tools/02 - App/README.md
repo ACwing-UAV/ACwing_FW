@@ -18,7 +18,8 @@ download) and what the app still has to build for it are in
 **[HANDOVER_APP.md](HANDOVER_APP.md)**.
 Indoor flight without a radio receiver (screen lock, calls, app switch, kill
 path, failsafes) is in **[HANDOVER_INDOOR.md](HANDOVER_INDOOR.md)**. In the app
-only A4 (no blind RC, below) is done: not ready for free indoor flight.
+only A4 (no blind RC) and A5 (motor stop path), below, are done: not ready for
+free indoor flight.
 
 UI languages: English (default), Italiano, Français, Deutsch, Español
 (Settings › General).
@@ -66,6 +67,13 @@ up. The Bluetooth plugin has a queue of its own and gets the same limit, which
 iOS and Android obey; in a browser a write that hangs there holds everything
 until the link closes. A LAND, a DISARM or a KILL also takes back the orders
 that would undo it (a HOLD without an answer yet would stop the landing).
+
+**Motor stop** (`src/link/killSwitch.ts`). KILL is sent every 40 ms until the
+drone confirms it (ACK, or DISARMED in the telemetry), for 5 s at most. With the
+link down it waits: the app looks for the same drone for 10 s from the press
+instead of 5 s from the loss, and KILL is the first write of the new link. After
+10 s it is dropped and the app says so. While it is active ARM, TAKEOFF, LAUNCH,
+FLIP and MOTOR_TEST are not sent. It does not depend on the page drawing.
 
 Indoor models (no GPS) are detected from the drone's CAPS frame: every
 GPS-only item (RTH, home, distance geofence, GPS failsafe, GPS compass)
