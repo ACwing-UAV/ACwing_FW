@@ -27,6 +27,12 @@
 #include "calib.h"
 #include "imu_lsm6dsv16x.h"
 
+/* rest: the stillness limits, and every 240 Hz gyro mean within EST_REST_BAND of the average (a hand is not that calm) */
+#define EST_REST_S       1.0f
+#define EST_REST_MAX_S   4.0f    /**< then the average starts again, with half the weight */
+#define EST_REST_BAND    0.0087f /**< rad/s, 0.5 deg/s                                    */
+#define EST_REST_SIGMA   3.5e-4f /**< rad/s, 0.02 deg/s: bias uncertainty after it        */
+
 #define EST_F_RUNNING    0x01u
 #define EST_F_MAG_NEW    0x02u
 #define EST_F_ACC_GATED  0x04u
@@ -91,6 +97,10 @@ struct est_s {
      *  Set by the flight core during a flip (ADR 0012), where neither measures the gravity or the field. The
      *  stillness detector, the acc window and the callbacks run as usual. */
     uint8_t      vector_hold;
+    uint8_t      mag_hold;           /**< see est_mag_hold() */
+    float        rest_sum[3];        /**< gyro at rest, for est_mag_hold()       */
+    float        win_s;              /**< s, last acc window                     */
+    uint16_t     rest_n;             /**< windows in rest_sum; 0 = it moves      */
 
     /** step accumulators */
     float    dth[3], gsum[3];
@@ -118,6 +128,14 @@ struct est_s {
 };
 
 void est_init(est_t *e, const est_config_t *cfg, est_cb_t on_state, est_cb_t on_init, void *user);
+/**
+ * 1: the running filter ignores the magnetometer and the heading propagates on the gyro (indoors from ARM to DISARM,
+ * HANDOVER_INDOOR F9). When it starts after EST_REST_S at rest the gyro bias is set from the mean gyro: a compass that
+ * was turned by iron before the arming leaves up to 2.5 deg/s in the bias, and nothing would correct it any more.
+ * The yaw covariance grows meanwhile, so the first samples after the hold set the heading again.
+ * The bias step is not in the filter trace: record traces disarmed or outdoors.
+ */
+void est_mag_hold(est_t *e, uint8_t on);
 /** dt_sample: IMU sample period measured by the MCU (s) */
 void est_process(est_t *e, const imu_event_t *ev, size_t n, float dt_sample);
 

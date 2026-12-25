@@ -59,6 +59,37 @@ static void on_step(est_t *e, float h)
     e->k = 0;
 }
 
+/* average of the gyro while the board is at rest */
+static void rest_average(est_t *e, float h_win)
+{
+    const float *w = e->gyro_mean;
+    const float dev = fabsf(vec3_norm(e->acc_mean) - e->f.nom_acc) / e->f.nom_acc;
+    uint8_t rest = (uint8_t)(dev < e->cfg.still_acc_tol && vec3_norm(w) < e->cfg.still_gyro_thr);
+    for (int i = 0; rest && e->rest_n && i < 3; ++i)
+        rest = (uint8_t)(fabsf(w[i] - e->rest_sum[i] / (float)e->rest_n) < EST_REST_BAND);
+    if (!rest) { e->rest_n = 0u; memset(e->rest_sum, 0, sizeof e->rest_sum); return; }
+    for (int i = 0; i < 3; ++i) e->rest_sum[i] += w[i];
+    e->rest_n++;
+    if ((float)e->rest_n * h_win >= EST_REST_MAX_S) {
+        const float k = (float)(e->rest_n / 2u) / (float)e->rest_n;
+        e->rest_n /= 2u;
+        for (int i = 0; i < 3; ++i) e->rest_sum[i] *= k;
+    }
+}
+
+void est_mag_hold(est_t *e, uint8_t on)
+{
+    if (on && !e->mag_hold && e->running) {
+        const float h = (e->win_s > 0.0f) ? e->win_s : 1.0f;
+        if (e->f.cfg.estimate_bias && (float)e->rest_n * h >= EST_REST_S) {
+            float b[3];
+            for (int i = 0; i < 3; ++i) b[i] = e->rest_sum[i] / (float)e->rest_n;
+            iekf_set_bias(&e->f, b, EST_REST_SIGMA * EST_REST_SIGMA);
+        }
+    }
+    e->mag_hold = on;
+}
+
 static void on_acc_window(est_t *e, float h_win)
 {
     if (accwin_mean(&e->win, e->acc_mean) == 0) e->have_acc_mean = 1;
@@ -70,6 +101,8 @@ static void on_acc_window(est_t *e, float h_win)
     e->gwin_n = 0;
 
     if (!e->running || !e->have_acc_mean) return;
+    e->win_s = h_win;
+    rest_average(e, h_win);
 
     if (e->cfg.still_time_s > 0.0f) {
         /* RAW gyro, not corrected with the estimated bias: after a large error the
@@ -123,7 +156,7 @@ static void on_mag(est_t *e, const float m_sensor[3])
         const float wxu = (nm > 1e-6f) ? vec3_norm(wxy) / nm : 0.0f;  /* |omega x u| */
         const float sd  = wxu * e->cfg.mag_latency_std_s;
         e->flags |= EST_F_MAG_NEW;
-        if (e->vector_hold) return;
+        if (e->vector_hold || e->mag_hold) return;
         const float mv[4] = { y[0], y[1], y[2], sd*sd };
         trace_put(e, EST_OP_MAG, mv, 4, 0);
         if (iekf_update_mag_ex(&e->f, y, sd*sd)) e->flags |= EST_F_MAG_GATED;

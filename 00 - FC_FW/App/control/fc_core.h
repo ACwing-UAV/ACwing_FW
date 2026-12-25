@@ -183,6 +183,8 @@ void    fc_service(uint32_t now_ms, uint8_t est_running, const fc_vert_t *v);
 void    fc_setpoint(fc_setpoint_t *out);         /**< last setpoints, same context */
 /** 1 during a flip: the estimator must skip its accelerometer and magnetometer updates (same context) */
 uint8_t fc_vector_hold(void);
+/** 1 from ARM to DISARM with the indoor rules of the arming: no magnetometer updates (same context) */
+uint8_t fc_mag_hold(void);
 
 /* ---- BattTask ---- */
 int     fc_batt_signal(const fc_batt_sig_t *s);   /**< 0 = queued, -1 = full   */

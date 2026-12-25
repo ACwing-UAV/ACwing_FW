@@ -135,6 +135,9 @@ int  iekf_update_mag(iekf_t *f, const float mag[3]);
 int  iekf_update_mag_ex(iekf_t *f, const float mag[3], float extra_var);
 void iekf_get_quat(const iekf_t *f, float q[4]);
 
+/** The gyro bias measured by other means (gyro at rest): b, variance var, no correlation with the attitude. */
+void iekf_set_bias(iekf_t *f, const float b[3], float var);
+
 /** Re-initialisation of the attitude away from rest (estimator reset after a
  * failsafe, re-init in the air, hand launch): R <- R0, the attitude block of P
  * set to p0_att*I with no attitude-bias correlation (an HONEST p0_att: as large

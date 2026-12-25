@@ -255,6 +255,27 @@ static void test_indoor_rules(void)
     fc_setup(0);
 }
 
+/* no magnetometer from ARM to DISARM with the indoor rules of the arming (HANDOVER_INDOOR F9) */
+static void test_mag_hold(void)
+{
+    uint8_t why;
+    CHECK(!fc_mag_hold(), "disarmed: the magnetometer counts");
+    fc_res_t r = arm_in(PV2_S_IMU | PV2_S_BARO | PV2_S_TOF, 1, 0, 1);
+    CHECK(r.result == PV2_ACK_OK && fc_mag_hold(), "armed indoors: hold");
+    (void)params_set(34, 2, &why); now += 4; fc_service(now, 1, NULL);
+    CHECK(fc_mag_hold(), "flightArea changed while armed: the rules of the arming");
+    r = post(PV2_OP_DISARM, 2, NULL, 0, NULL);
+    CHECK(r.result == PV2_ACK_OK && !fc_mag_hold(), "DISARM: the magnetometer counts again");
+    r = arm_in(PV2_S_IMU | PV2_S_BARO | PV2_S_TOF, 1, 0, 1);
+    r = post(PV2_OP_KILL, 3, "KILL", 4, NULL);
+    CHECK(!fc_mag_hold(), "KILL too");
+    r = arm_in(PV2_S_IMU | PV2_S_BARO, 2, 0, 0);
+    CHECK(r.result == PV2_ACK_OK && !fc_mag_hold(), "armed outdoors: as before");
+    (void)params_set(34, 1, &why); now += 4; fc_service(now, 1, NULL);
+    CHECK(!fc_mag_hold(), "also when flightArea changes");
+    fc_setup(0);
+}
+
 static void test_takeoff_land(void)
 {
     fc_setup(PV2_S_IMU | PV2_S_BARO);
@@ -1869,6 +1890,7 @@ int main(void)
     test_ack_cache();
     test_takeoff_rules();
     test_indoor_rules();
+    test_mag_hold();
     test_takeoff_land();
     test_touchdown_no_tof();
     test_imu_watch();

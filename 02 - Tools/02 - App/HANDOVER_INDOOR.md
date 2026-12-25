@@ -94,6 +94,7 @@ A background Bluetooth mode is **not** the answer: it would keep a link that nob
 - **F7 – LAND without height sensor.** Open-loop descent as today; limit it to 8 s indoors, then motors off.
 - **F8 – Control given back.** After a LAND caused by silence or by the app, only SET_MODE, TAKEOFF or KILL change the state. RC alone does not.
 - **F9 – Heading.** Indoors the magnetometer is not fused in flight.
+  - **Done** (firmware 0.21.0), from ARM to DISARM with the indoor rules of the arming. The heading then runs on the gyro and drifts, some degrees in 5 to 10 minutes. The position hold and the sticks do not need a right heading, only one that does not swing. ARM with the drone at rest for at least 1 s: the gyro bias is measured there.
 - **F11 – Indoor rules** (`flightArea`, firmware 0.18.0, done). Indoors the drone refuses ACRO, hand launch and flip, and arms only when the ToF answers. Automatic setting: indoor when no GNSS board is found. The rules of the arming stay until the disarm.
 - **F10 – Record** for each flight: longest app gap, number of gaps above 0.25 s, bridge resets, reason of the last landing.
 

@@ -170,7 +170,7 @@ is merely supported: the app hides every feature whose sensor bit is 0.
 | 9 | i32 | altRel | cm above takeoff point, + up |
 | 13 | i16 | vz | cm/s, + up |
 | 15 | u16 | groundSpeed | cm/s |
-| 17 | u16 | heading | cdeg 0…35999, 0 = north, clockwise (compass heading) |
+| 17 | u16 | heading | cdeg 0…35999, 0 = north, clockwise (compass heading). Indoors, from ARM to DISARM, from the gyro alone: it drifts (firmware 0.21.0) |
 | 19 | u16 | homeDist | m, `0xFFFF` = n/a (no GNSS or no home) |
 | 21 | u16 | homeBearing | cdeg, direction **from the drone to home**, clockwise from north |
 | 23 | u16 | rthEta | s, `0xFFFF` = n/a |
@@ -749,7 +749,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 31 | gfCeiling | 2.5 | 1 | 4 | m | ToF models |
 | 32 | gfMaxDist | 150 | 20 | 500 | m | GNSS models |
 | 33 | gfAction | 0 | 0 | 2 | enum | 0 stop and move back, 1 hover, 2 RTH |
-| 34 | flightArea | 0 | 0 | 2 | enum | 0 auto (indoor when no GNSS board is found), 1 indoor, 2 outdoor. Indoor: ACRO, LAUNCH and FLIP refused, ARM only with a ToF that answers, whatever `armRequireChecks` says. Kept from ARM to DISARM — firmware 0.18.0 |
+| 34 | flightArea | 0 | 0 | 2 | enum | 0 auto (indoor when no GNSS board is found), 1 indoor, 2 outdoor. Indoor: ACRO, LAUNCH and FLIP refused, ARM only with a ToF that answers, whatever `armRequireChecks` says. Kept from ARM to DISARM — firmware 0.18.0. Magnetometer not used while armed — firmware 0.21.0 |
 | 40 | rthAlt | 30 | 5 | 60 | m | GNSS models |
 | 41 | rthStickCancel | 1 | 0 | 1 | bool | GNSS models |
 | 50 | armRequireChecks | 1 | 0 | 1 | bool | |
