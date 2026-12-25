@@ -1,12 +1,17 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { onGripLoss } from "../input/gripLoss";
 import { haptic } from "../input/haptics";
 
-/** Touch / mouse stick. Returns x right, y up in -1..1. Each axis can spring back to centre or stay. */
-export function Stick({ value, onChange, springX = true, springY = true, size, label, tags }: {
+/** Touch / mouse stick. Returns x right, y up in -1..1. Each axis can spring back to centre or stay when the finger is
+ * lifted. When the grip is lost in any other way (pointer cancelled or its capture lost, window without focus, page
+ * hidden, phone turned, stick removed from the screen) both axes go to neutral, y to `restY`, whatever the springs: a
+ * position that nobody holds any more is never kept. */
+export function Stick({ value, onChange, springX = true, springY = true, restY = 0, size, label, tags }: {
   value: { x: number; y: number };
   onChange: (v: { x: number; y: number }) => void;
   springX?: boolean;
   springY?: boolean;
+  restY?: number;
   size: number;
   label: string;
   tags?: { top?: string; bottom?: string };
@@ -33,12 +38,24 @@ export function Stick({ value, onChange, springX = true, springY = true, size, l
     onChange({ x: springX ? 0 : value.x, y: springY ? 0 : value.y });
     force((n) => n + 1);
   };
+  const lost = () => {
+    active.current = null;
+    onChange({ x: 0, y: restY });
+  };
+  const lostRef = useRef(lost);
+  lostRef.current = lost;
+  useEffect(() => {
+    const off = onGripLoss(() => lostRef.current());
+    return () => { off(); lostRef.current(); };
+  }, []);
 
   return (
     <div ref={ref} className="stick" role="img" aria-label={label} style={{ width: size, height: size }}
       onPointerDown={(e) => { active.current = e.pointerId; ref.current!.setPointerCapture(e.pointerId); move(e.clientX, e.clientY); }}
       onPointerMove={(e) => { if (active.current === e.pointerId) move(e.clientX, e.clientY); }}
-      onPointerUp={release} onPointerCancel={release}>
+      onPointerUp={(e) => { if (active.current === e.pointerId) release(); }}
+      onPointerCancel={(e) => { if (active.current === e.pointerId) lost(); }}
+      onLostPointerCapture={(e) => { if (active.current === e.pointerId) lost(); }}>
       {tags?.top && <span className="tag" style={{ top: 4 }}>{tags.top}</span>}
       {tags?.bottom && <span className="tag" style={{ bottom: 4 }}>{tags.bottom}</span>}
       <span className="knob" style={{ left: size / 2 + value.x * r, top: size / 2 - value.y * r }} />

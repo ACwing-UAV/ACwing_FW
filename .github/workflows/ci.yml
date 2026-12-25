@@ -1,11 +1,12 @@
 # Continuous integration: the test suites that keep firmware, app and PC tools
 # in agreement on the protocol and on the flight behaviour.
 #   firmware  host tests of 00 - FC_FW (flight core, AppTask, links, battery, log, IEKF, control loops, hover
-#             estimate, RC input, position hold, GNSS input), ASan/UBSan; the 1-D design estimates of ADR 0011/0012;
+#             estimate, RC input, position hold, GNSS input, BLE-bridge link), ASan/UBSan; the 1-D design estimates of ADR 0011/0012;
 #             the portable drivers include no HAL and no RTOS (ADR 0005)
 #   firmware-target  cross-build of the STM32WB55 firmware with arm-none-eabi-gcc from the CubeIDE project
 #             (.cproject include paths, defines and sources), Debug and Release on the bench board (90 % of RAM or
-#             FLASH), and the rev A flight board (80 % of RAM)
+#             FLASH), and the rev A flight board (80 % of RAM); the portable App/ sources compiled for the
+#             Cortex-M7 of the next board (ADR 0016)
 #   firmware-h7  04 - FC_H7_FW (STM32H743): pin table against the hardware pin map, host test, NUCLEO and flight board
 #             built with the shared App/, FLASH and RAM report
 #   app       ACwing Pilot: typecheck, unit tests (protocol, simulator, log decoder), production build
@@ -45,6 +46,12 @@ jobs:
           if grep -rnE '#include *[<"](stm32|main\.h|cmsis_os|FreeRTOS|task\.h|queue\.h|semphr\.h)' .; then
             echo "a driver depends on the HAL or the RTOS: move the binding to bsp/"; exit 1
           fi
+      - name: One clock in App/ (the kernel tick; HAL_GetTick starts earlier and delayed the failsafes)
+        working-directory: "00 - FC_FW/App"
+        run: |
+          if grep -rnE 'HAL_GetTick *\(' --include='*.[ch]' --exclude-dir=third_party .; then
+            echo "use osKernelGetTickCount(): app_link and the flight core compare these times"; exit 1
+          fi
       - name: The control-law example of the docs compiles against ctl_api.h
         run: python3 "00 - FC_FW/Tests/host/doc_example.py"
       - name: Design estimates of the ADRs (flip, hand launch)
@@ -67,6 +74,9 @@ jobs:
       - name: Flash map of ADR 0015 (bootloader, slots, configuration pages) consistent everywhere
         working-directory: "00 - FC_FW"
         run: python3 Tests/target/check_layout.py
+      - name: Portable App/ sources compile for the Cortex-M7 (STM32H743, ADR 0016)
+        working-directory: "00 - FC_FW"
+        run: python3 Tests/target/build_m7.py
       - name: imgtool (MCUboot image signing)
         run: pip install imgtool==2.5.0
       - name: Bootloader (MCUboot, development key), at most its 28 KB

@@ -40,7 +40,8 @@ ACwing_FW/
 │   │   ├── telemetry/              frame format and CRC (telemetry.h), UART + DMA transport;
 │   │   │                           tlm_ble: BLE queues HI/LO + link state; proto_v2 (app protocol ids and
 │   │   │                           layouts), app_link (CMD receive side), ack_cache, usb_link (USB byte
-│   │   │                           stream), spsc (all host-testable)
+│   │   │                           stream), bridge_* (link H7 <-> BLE bridge, ADR 0016), spsc
+│   │   │                           (all host-testable)
 │   │   └── third_party/            ST lsm6dsv16x-pid driver (BSD-3), CMSIS-DSP headers and library,
 │   │                               ST USB device library 2.11.6 (st_usb, SLA0044) and the HAL PCD/USB
 │   │                               and LL ADC files (st_hal_usb_adc, BSD-3), kept out of CubeMX's reach

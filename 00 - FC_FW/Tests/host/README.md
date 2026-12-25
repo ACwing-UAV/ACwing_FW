@@ -25,6 +25,9 @@ with the app decoders (`02 - Tools/02 - App/src/protocol`), parse it with the
 app's `StreamParser` and `decodeFrame()` and re-encode each frame with the
 matching `encode*()`: the bytes must be identical.
 
+`bridge_test` covers the link between the flight MCU and the BLE bridge (ADR 0016): both ends, with two clocks, on a
+simulated wire that loses, corrupts and cuts frames; KILL, age limits, telemetry window, supervision.
+
 `power_test` covers the battery chain: estimator (`control/battery.c`),
 BattTask signals and heartbeat, battery failsafes in the flight core, the
 BATTERY calibration, CHECKS item 1, the POWER frame and the migration of the
