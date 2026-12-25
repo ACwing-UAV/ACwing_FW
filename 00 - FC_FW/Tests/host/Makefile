@@ -11,7 +11,7 @@ SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry
        $(APP)/control/att_ctrl.c $(APP)/control/mixer.c $(APP)/control/motors.c $(APP)/app/ctrl_loop.c \
        $(APP)/filters/hover_est/hover_est.c $(APP)/control/hover_track.c $(APP)/app/imu_watch.c \
        $(APP)/control/rc_input.c $(APP)/drivers/rc/rc_crsf.c $(APP)/drivers/rc/rc_sbus.c $(APP)/drivers/rc/rc_ibus.c \
-       $(APP)/drivers/rc/rc_dsm.c $(APP)/control/input_arb.c $(APP)/control/radio_fs.c $(APP)/control/cal_sticks.c $(APP)/control/rc_switches.c $(APP)/control/pos_ctrl.c $(APP)/control/launch.c $(APP)/control/flip.c $(APP)/control/ctl_io.c $(APP)/control/ctl_law_cascade.c \
+       $(APP)/drivers/rc/rc_dsm.c $(APP)/control/input_arb.c $(APP)/control/radio_fs.c $(APP)/control/cal_sticks.c $(APP)/control/rc_switches.c $(APP)/control/pos_ctrl.c $(APP)/control/launch.c $(APP)/control/flip.c $(APP)/control/indoor_rules.c $(APP)/control/ctl_io.c $(APP)/control/ctl_law_cascade.c \
        $(APP)/drivers/vl53l1x/vl53l1x.c $(APP)/drivers/flow_bridge/flow_bridge.c \
        $(APP)/drivers/ublox/ubx.c $(APP)/app/gnss_nav.c $(APP)/app/boot_confirm.c \
        host_stubs.c test_main.c
@@ -42,7 +42,7 @@ HOVER_SRC = $(APP)/filters/hover_est/hover_est.c $(APP)/control/hover_track.c $(
 # fc_core with the cascade law, the mixer and the altitude filter on the vertical plants of plant6.h
 VERT_SRC = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c $(APP)/app/params.c \
            $(addprefix $(APP)/control/,fc_core.c alt_ctrl.c att_ctrl.c mixer.c hover_track.c rc_input.c input_arb.c radio_fs.c \
-             cal_sticks.c rc_switches.c pos_ctrl.c launch.c flip.c ctl_io.c ctl_law_cascade.c) \
+             cal_sticks.c rc_switches.c pos_ctrl.c launch.c flip.c indoor_rules.c ctl_io.c ctl_law_cascade.c) \
            $(APP)/filters/hover_est/hover_est.c $(APP)/filters/altitude_kf/alt_est.c \
            $(addprefix $(APP)/drivers/rc/,rc_crsf.c rc_sbus.c rc_ibus.c rc_dsm.c) test_vert.c
 

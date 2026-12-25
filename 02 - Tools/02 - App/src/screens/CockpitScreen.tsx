@@ -35,6 +35,7 @@ export function CockpitScreen() {
   const holdMode = !f || f.mode === FlightMode.ALT_HOLD || f.mode === FlightMode.POS_HOLD;
   const radio = f?.input === InputSource.ELRS;
   const beginner = drone.param("beginner") > 0.5;
+  const indoor = drone.indoorRules;
   const compact = vp.compactCockpit;
   const connected = s.link !== "idle";
   // no fresh data (silent or closed link): the attitude shown is old, grey it out
@@ -145,7 +146,7 @@ export function CockpitScreen() {
   };
 
   const modes = [
-    { m: FlightMode.ACRO, dis: beginner || battLock },
+    { m: FlightMode.ACRO, dis: beginner || battLock || indoor },
     { m: FlightMode.ANGLE, dis: battLock },
     { m: FlightMode.ALT_HOLD, dis: battLock },
     { m: FlightMode.POS_HOLD, dis: (!gps && !flow) || battLock },
@@ -195,7 +196,7 @@ export function CockpitScreen() {
   const actions = (
     <div className="ck-actions">
       <button className="btn" onClick={() => run(drone.takeoff(drone.param("takeoffAlt")))} disabled={!armed || inAir || battLock} title={lockTitle}><Icon name="up" size={18} />{t("cockpit.autoTakeoff")}</button>
-      {armed && inAir && !battLock && (
+      {armed && inAir && !battLock && !indoor && (
         <div className="ck-flip" role="group" aria-label={t("cockpit.flip")}>
           <span className="small muted">{t("cockpit.flip")}</span>
           {([[2, "up", "cockpit.flipFwd"], [3, "down", "cockpit.flipBack"], [1, "arrowL", "cockpit.flipLeft"], [0, "arrowR", "cockpit.flipRight"]] as const).map(([ax, icon, key]) => (
@@ -205,7 +206,7 @@ export function CockpitScreen() {
           ))}
         </div>
       )}
-      {!armed && connected && (
+      {!armed && connected && !indoor && (
         <HoldButton ms={1500} onHold={() => run(drone.launch())} className="btn" label={`${t("cockpit.launch")}, ${t("cockpit.launchHold")}`}>
           <Icon name="up" size={18} />{t("cockpit.launch")}
         </HoldButton>

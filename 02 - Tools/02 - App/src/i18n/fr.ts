@@ -96,7 +96,8 @@ const fr: Translation = {
     5: "batterie trop faible", 6: "le Home n'est pas défini", 7: "la radio ELRS a la main", 8: "le drone est armé", 9: "retrait des hélices non confirmé",
     10: "le drone n'est pas armé", 11: "une calibration est en cours", 12: "aucune calibration en cours", 13: "le drone bouge",
     14: "valeur hors plage", 15: "réglage inconnu", 16: "capteur absent",
-    17: "un câble USB vers un ordinateur est branché, débranchez-le", 18: "interdit via USB (liaison sol)", 19: "un autre appareil contrôle les réglages", 20: "poussée insuffisante maintenant (batterie ou masse)", 21: "sorties moteurs désactivées dans ce firmware (MOTORS_ENABLE = 0)", 22: "les moteurs à balais tournent dans un seul sens, donc inversez les deux fils de ce moteur ou montez un moteur de l’autre sens"
+    17: "un câble USB vers un ordinateur est branché, débranchez-le", 18: "interdit via USB (liaison sol)", 19: "un autre appareil contrôle les réglages", 20: "poussée insuffisante maintenant (batterie ou masse)", 21: "sorties moteurs désactivées dans ce firmware (MOTORS_ENABLE = 0)", 22: "les moteurs à balais tournent dans un seul sens, donc inversez les deux fils de ce moteur ou montez un moteur de l’autre sens",
+    23: "interdit en intérieur (Réglages, Sécurité, Zone de vol)", 24: "le vol en intérieur exige le capteur de hauteur ToF, qui ne répond pas"
   },
   cmdError: { rejected: "Non effectué : {why}", timeout: "Pas de réponse du drone", offline: "Non connecté", other: "Le drone a refusé la commande" },
   settings: {
@@ -138,7 +139,7 @@ const fr: Translation = {
     maxYawRate: "Vitesse de lacet max", maxClimb: "Montée / descente max", maxHSpeed: "Vitesse horizontale max", beginner: "Mode débutant",
     fsAppShort: "Liaison app perdue 1 s", fsAppLong: "Liaison app perdue 3 s", fsRadio: "Radio ELRS perdue", fsGpsLost: "GPS perdu",
     fsFlowLost: "Flux optique perdu", battWarn: "Alerte sous", battCrit: "Critique sous", battEmerg: "Urgence sous",
-    gfMaxAlt: "Altitude max", gfCeiling: "Plafond intérieur", gfMaxDist: "Distance max du Home", gfAction: "En cas de dépassement",
+    gfMaxAlt: "Altitude max", gfCeiling: "Plafond intérieur", gfMaxDist: "Distance max du Home", gfAction: "En cas de dépassement", flightArea: "Zone de vol",
     rthAlt: "Altitude RTH", rthStickCancel: "Annuler le RTH en bougeant les manches", armRequireChecks: "Armer seulement si tous les contrôles sont verts",
     compassPrimary: "Boussole principale",
   },
@@ -147,9 +148,10 @@ const fr: Translation = {
     swRefused: "Refusé", swKill: "Moteurs coupés", modeMapOff: "Désactivé", modeMapHold: "Angle · Alt hold · Pos hold", modeMapAcro: "Acro · Angle · Alt hold", launchTossOnly: "Lancer vers le haut seulement", launchDropToo: "Lancer ou lâcher", ctlLawCascade: "Cascade PID intégrée", ctlLawUser1: "Loi personnalisée 1", ctlLawUser2: "Loi personnalisée 2", ctlLawUser3: "Loi personnalisée 3",
     auto: "Automatique", logOff: "Désactivé", logArmed: "À chaque vol", logAlways: "Toujours",
     hover: "Stationnaire", land: "Atterrir", rth: "Retour au point de départ", useFlow: "Utiliser le flux optique", altHold: "Alt hold", altHoldWarn: "Alt hold + alerte",
-    stopBack: "S'arrêter et reculer", compassFc: "Contrôleur de vol", compassGps: "Module GPS (plus loin des moteurs)",
+    stopBack: "S'arrêter et reculer", areaAuto: "Automatique", areaIndoor: "Intérieur", areaOutdoor: "Extérieur", compassFc: "Contrôleur de vol", compassGps: "Module GPS (plus loin des moteurs)",
   },
   safety: {
+    areaHint: "En intérieur, le drone refuse ACRO, le lancer à la main et le flip, et ne s’arme qu’avec le capteur de hauteur ToF en état de marche. Automatique : intérieur quand le drone n’a pas de carte GPS.",
     capacityHint: "0 = inconnue : pas de temps de vol restant", cellsHint: "Automatique : comptés au branchement de la batterie",
     banner: "Les options marquées GPS n'apparaissent que sur les modèles extérieurs. Sur les modèles intérieurs, elles sont masquées et tout « Retour au point de départ » devient « Atterrir ».",
     failsafe: "Actions de failsafe", battery: "Batterie", cellsDetected: "{n}S détecté automatiquement", perCell: "V/cell.",
