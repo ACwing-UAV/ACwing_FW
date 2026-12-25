@@ -18,6 +18,10 @@
  * Below the ToF minimum range (~40 mm: landed, the lens is 11 mm above the
  * floor) the reading means "on the ground" (tof_ground).
  *
+ * Validity: `valid` needs a baro sample or a used ToF sample in the last ALT_FRESH_S; the estimate then only
+ * integrates the accelerometer. After a loss the sources must be back for ALT_FRESH_S. tof_valid and tof_ground
+ * expire when no ToF sample arrives for ALT_FRESH_S.
+ *
  * alt_est_zero() sets the reference (FLIGHT.altRel = 0 at the take-off point).
  * Host-testable: no HAL, no RTOS.
  */
@@ -25,6 +29,8 @@
 #define ALT_EST_H
 
 #include <stdint.h>
+
+#define ALT_FRESH_S 0.3f       /**< a source older than this does not count        */
 
 typedef struct {
     float sigma_acc;        /**< m/s^2, vertical acceleration noise             */
@@ -47,6 +53,7 @@ typedef struct {
     uint8_t  baro_ok;
     float    baro_alt;       /**< last baro altitude (m, p_ref based)            */
     float    pressure;       /**< last Pa                                        */
+    float    baro_age_s;     /**< since the last good baro sample                */
     /** ToF */
     float    ground;         /**< floor level in the h frame                     */
     float    tof_h;          /**< last height above the floor (m)                */
@@ -55,7 +62,10 @@ typedef struct {
     uint8_t  tof_rejects;
     float    tof_age_s;      /**< since the last valid ToF sample                */
     uint8_t  have_tof;       /**< a ToF sample was used at least once            */
-    uint8_t  valid;          /**< an altitude source is initialised              */
+    float    tof_rx_age_s;   /**< since the last ToF sample, used or not         */
+    uint8_t  valid;          /**< an altitude source is initialised and fresh    */
+    uint8_t  lost;           /**< it was valid, then every source stopped        */
+    float    gap_s, back_s;  /**< duration of the loss; sources back since       */
 } alt_est_t;
 
 void alt_est_default_cfg(alt_est_cfg_t *c);

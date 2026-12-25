@@ -26,7 +26,7 @@ flowchart LR
     N -- yes --> INF["reject, R × 4 for 0.5 s"]
   end
   U --> OUT["t̂_h → collective centre, alt_ctrl feed-forward,<br/>airborne test, open-loop LAND"]
-  U --> EV{"outside 0.35…0.75?"}
+  U --> EV{"outside 0.69…1.47 × hoverThr,<br/>or > 0.75?"}
   EV -- once --> E44["EVENT 44 WARN"]
 ```
 
@@ -74,7 +74,7 @@ S = H^2 P + R,\qquad K = \frac{P H}{S},\qquad \hat t_h \leftarrow \hat t_h + K\,
 P \leftarrow (1 - K H)\,P
 $$
 
-The estimate is clamped to 0.25…0.85 and $P \ge 10^{-8}$.
+The estimate is clamped to 0.08…0.85 (the range of `hoverThr`) and $P \ge 10^{-8}$.
 
 **Gate.** An innovation with $\mathrm{NIS} = y^2/S > 9$ (3σ) is rejected, and $R$ is inflated ×4 for 0.5 s: an
 impact, a hand catch or a gust gives a burst of large innovations, and the inflation keeps the samples just after
@@ -84,10 +84,13 @@ it from pulling the estimate.
 
 | Symbol | Value | Meaning |
 |---|---|---|
-| $\sqrt q$ | 0.012 s$^{-1/2}$ | how fast $t_h$ may change |
+| $\sqrt q$ | 0.0235 $\hat t_h$ s$^{-1/2}$ (0.012 at 0.51) | how fast $t_h$ may change |
 | $\sqrt R$ | 2 m/s² | vibration with the props on, after the 10 Hz low-pass (to be taken from the flight logs) |
-| $\sigma_0$ | 0.1 | initial 1σ around the seed |
+| $\sigma_0$ | 0.196 × seed (0.1 at 0.51) | initial 1σ around the seed |
 | update | 50 Hz | |
+
+$\lvert H\rvert$ goes with $1/t_h$, so with $\sqrt q$ and $\sigma_0$ proportional to $t_h$ the time constant and the
+relative error are the same on every frame. The numbers below are for $t_h$ = 0.51.
 
 Near hover $t_c \approx t_h$, so $\lvert H\rvert \approx g/t_h \approx 19$ m/s². For a random walk observed at
 $f_s$ = 50 Hz, the steady-state variance and time constant are approximately (continuous-time limit,
@@ -107,7 +110,7 @@ so the filter follows a step of the mass within about 2 s and settles to ±1.3 %
 - At every arm the filter starts from the parameter `hoverThr` (80), or from the value of an earlier flight of at
   least 20 s in the same power cycle (`HT_KEEP_MS`).
 - The estimate is used at once. Only after 50 updates may it raise EVENT 44 or seed the next flight.
-- EVENT 44 WARN is sent once when it leaves 0.35…0.75 (wrong tray parameter, a lost propeller, a payload too heavy).
+- EVENT 44 WARN is sent once when it leaves 0.69…1.47 × `hoverThr` or rises above 0.75 (0.35…0.75 at 0.51; wrong tray parameter, a lost propeller, a payload too heavy).
 - CHECKS item 13 warns when hovering needs more than 80 % of the available thrust at the present voltage.
 
 ## Validation (`make hover_test`)
