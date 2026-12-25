@@ -104,6 +104,15 @@ static uint8_t           s_batt_level, s_batt_present, s_batt_lock, s_batt_stale
 static volatile uint32_t s_batt_hb_ms;
 static volatile uint8_t  s_batt_hb_set;
 
+/* KILL latched by the receive interrupt */
+static uint8_t  s_kill_wait;         /* its copy has not come out of the command queue yet */
+static uint8_t  s_kill_ever;
+static uint32_t s_kill_ms;
+
+/* Bluetooth bridge */
+static volatile uint16_t s_br_total;
+static uint16_t s_br_seen, s_br_arm;
+
 /* motor test */
 static uint8_t  s_test_motor, s_test_pct;
 static uint32_t s_test_until;
@@ -131,6 +140,7 @@ void fc_init(const fc_config_t *cfg)
     cd_reset(&s_cd);
     memset(&s_radio, 0, sizeof s_radio); s_radio_took = 0u; s_exec_radio = 0u;
     s_test_motor = 0u;
+    s_kill_wait = s_kill_ever = 0u; s_br_total = s_br_seen = s_br_arm = 0u;
     s_checks_ready = s_batt_fail = s_calibrating = 0u;
     g_fc_dbg_in_air = 0u; g_fc_dbg_no_alt = 0u;
     s_have_v = 0u; s_dbg_forced = 0u; s_landed = 0u; s_geofence = s_geofence_ev = 0u;
@@ -157,6 +167,7 @@ void fc_init(const fc_config_t *cfg)
 int  fc_batt_signal(const fc_batt_sig_t *b) { return spsc_push(&s_batq, b); }
 void fc_batt_heartbeat(uint32_t now)       { s_batt_hb_ms = now; SPSC_BARRIER(); s_batt_hb_set = 1u; }
 
+void fc_bridge_resets(uint16_t total)  { s_br_total = total; }
 void fc_set_sensors(uint16_t sensors) { s_sensors = sensors; }
 void fc_setpoint(fc_setpoint_t *out)  { *out = s_sp; }
 uint8_t fc_mag_hold(void)             { return (uint8_t)(s_armed && s_area_indoor); }
@@ -290,7 +301,7 @@ static void disarm(uint8_t cause)
     ln_cancel(&s_ln); memset(&s_lno, 0, sizeof s_lno);
     fl_cancel(&s_fl); memset(&s_flo, 0, sizeof s_flo);
     if (was) hover_track_disarm(s_flight_ms);
-    if (was) event(PV2_EV_INFO, PV2_E_FLIGHT_RECORD, fr_pack(&s_rec, 0u));    /* no bridge on this board */
+    if (was) event(PV2_EV_INFO, PV2_E_FLIGHT_RECORD, fr_pack(&s_rec, (uint16_t)(s_br_total - s_br_arm)));
     if (was) event(PV2_EV_INFO, PV2_E_DISARMED, cause);
 }
 
@@ -354,6 +365,7 @@ static void arm_now(uint32_t now)
     s_auto = PV2_AUTO_NONE; s_failsafe = 0u; s_fs_long = 0u;
     ll_release(&s_ll);
     fr_arm(&s_rec);
+    s_br_arm = s_br_total;
     s_took_off = 0u; s_arm_ms = now; s_flight_ms = 0u;
     s_landed = 0u; s_geofence_ev = 0u;
     s_land_idle = 0u; s_air_thr = 0u; s_air_thr_ms = 0u; s_land_ol = 0u;
@@ -407,6 +419,39 @@ static void result(const fc_cmd_t *c, uint8_t res, uint8_t why)
     (void)spsc_push(&s_resq, &r);
 }
 
+/* the commands that can start a motor or a manoeuvre */
+static uint8_t is_start(uint8_t op)
+{
+    return (uint8_t)(op == PV2_OP_ARM || op == PV2_OP_LAUNCH || op == PV2_OP_TAKEOFF || op == PV2_OP_FLIP || op == PV2_OP_MOTOR_TEST);
+}
+
+/* motors off and disarmed, in any state */
+static void kill_now(void)
+{
+    if (s_cfg.motors_arm) s_cfg.motors_arm(0u);     /* motors off before anything else */
+    disarm(PV2_DISARM_KILL);
+    event(PV2_EV_CRITICAL, PV2_E_MOTOR_KILLED, 0);
+}
+
+static void kill_latch(uint32_t now)
+{
+    if (s_kill_wait && (now - s_kill_ms) >= FC_KILL_WAIT_MS) s_kill_wait = 0u;
+    if (!s_cfg.kill_take || !s_cfg.kill_take()) return;
+    /* the app repeats the KILL until its ACK: only the first one is an event, unless something was armed meanwhile */
+    const uint8_t again = (uint8_t)(s_kill_ever && !s_armed && !s_test_motor && (now - s_kill_ms) < FC_KILL_WAIT_MS);
+    s_kill_wait = s_kill_ever = 1u;
+    s_kill_ms = now;
+    if (!again) kill_now();
+}
+
+static void bridge_events(void)
+{
+    const uint16_t n = s_br_total;
+    if (n == s_br_seen) return;
+    s_br_seen = n;
+    event(PV2_EV_ERROR, PV2_E_BRIDGE_RESET, n);
+}
+
 static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
 {
 #define OK()        result(c, PV2_ACK_OK, PV2_R_NONE)
@@ -429,6 +474,14 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
         s_cfg.usb_host && s_cfg.usb_host()) {
         if ((c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH) && s_armed) { REJ(PV2_R_ARMED); return; }
         REJ(PV2_R_USB_CONNECTED); return;
+    }
+
+    /* older than a KILL already executed */
+    if (s_kill_wait && is_start(c->op)) { REJ(PV2_R_NONE); return; }
+
+    if (is_start(c->op) && c->op != PV2_OP_FLIP && s_cfg.board_refusal) {
+        const uint8_t why = s_cfg.board_refusal();
+        if (why) { REJ(why); return; }
     }
 
     switch (c->op) {
@@ -530,11 +583,9 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
         if (c->len < 4u || p[0] != 0x4Bu || p[1] != 0x49u || p[2] != 0x4Cu || p[3] != 0x4Cu) {
             INVALID(PV2_R_NONE); return;
         }
-        if (s_cfg.motors_arm) s_cfg.motors_arm(0u);     /* motors off before anything else */
-        test_stop();
         OK();
-        disarm(PV2_DISARM_KILL);
-        event(PV2_EV_CRITICAL, PV2_E_MOTOR_KILLED, 0);
+        if (s_kill_wait) { s_kill_wait = 0u; return; }   /* done by kill_latch(); nothing could start since */
+        kill_now();
         return;
     }
     case PV2_OP_SET_MODE: {
@@ -1347,6 +1398,8 @@ void fc_service(uint32_t now, uint8_t est_running, const fc_vert_t *v)
     update_sticks(now);
     if (s_armed) fr_silence(&s_rec, (uint8_t)!s_radio_ctrl, appl_silence_ms(now, 0u));
 
+    kill_latch(now);
+    bridge_events();
     fc_cmd_t c;
     while (spsc_pop(&s_cmdq, &c)) exec(&c, now, est_running);
     radio_switches(now, est_running);

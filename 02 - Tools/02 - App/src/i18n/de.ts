@@ -217,7 +217,7 @@ const de: Translation = {
     1: "Scharfgeschaltet", 2: "Gesichert", 3: "Start", 4: "Gelandet", 5: "Flugmodus geändert", 6: "Rückkehr zum Startpunkt", 7: "Home gesetzt",
     20: "App‑Verbindung verloren: Failsafe", 21: "Funkverbindung verloren: Failsafe", 22: "Akku‑Failsafe", 23: "Geofence erreicht",
     24: "GPS verloren", 25: "Optischer Fluss verloren", 30: "Akku schwach", 31: "Akku kritisch", 32: "Akku leer: Landung",
-    40: "Kompassstörung", 41: "Starke Vibration", 42: "Motor oder ESC heiß", 43: "ELRS‑Funk hat die Kontrolle", 44: "Schwebeschub ungewöhnlich", 45: "IMU ausgefallen: Sensor wird neu gestartet", 46: "IMU wieder aktiv", 47: "Aufprall oder Festhalten erkannt: Motoren gestoppt", 48: "Flug: längste Funkstille der App {s} s, {n} über 0,25 s. {why}",
+    40: "Kompassstörung", 41: "Starke Vibration", 42: "Motor oder ESC heiß", 43: "ELRS‑Funk hat die Kontrolle", 44: "Schwebeschub ungewöhnlich", 45: "IMU ausgefallen: Sensor wird neu gestartet", 46: "IMU wieder aktiv", 47: "Aufprall oder Festhalten erkannt: Motoren gestoppt", 48: "Flug: längste Funkstille der App {s} s, {n} über 0,25 s. {why}", 49: "Bluetooth‑Modul der Drohne neu gestartet ({n})",
     50: "Kalibrierung gespeichert", 51: "Kalibrierung fehlgeschlagen", 60: "Einstellungen gespeichert", 70: "Motoren gestoppt",
   },
   reasons: {
@@ -226,7 +226,7 @@ const de: Translation = {
     10: "die Drohne ist nicht scharf", 11: "eine Kalibrierung läuft", 12: "keine Kalibrierung aktiv", 13: "die Drohne bewegt sich",
     14: "Wert außerhalb des Bereichs", 15: "unbekannte Einstellung", 16: "Sensor nicht verbaut",
     17: "ein USB-Kabel zu einem Computer ist angeschlossen, bitte abziehen", 18: "über USB nicht erlaubt (Bodenverbindung)", 19: "ein anderes Gerät steuert die Einstellungen", 20: "zu wenig Schub jetzt (Akku oder Gewicht)", 21: "Motorausgänge in dieser Firmware deaktiviert (MOTORS_ENABLE = 0)", 22: "Bürstenmotoren drehen nur in eine Richtung, also die zwei Drähte dieses Motors tauschen oder einen Motor der anderen Drehrichtung einbauen",
-    23: "in Innenräumen nicht erlaubt (Einstellungen, Sicherheit, Flugbereich)", 24: "Innenflug braucht den ToF‑Höhensensor, er antwortet nicht"
+    23: "in Innenräumen nicht erlaubt (Einstellungen, Sicherheit, Flugbereich)", 24: "Innenflug braucht den ToF‑Höhensensor, er antwortet nicht", 25: "das Bluetooth‑Modul der Drohne antwortet nicht"
   },
   cmdError: { rejected: "Nicht ausgeführt: {why}", timeout: "Keine Antwort von der Drohne", offline: "Nicht verbunden", other: "Die Drohne hat den Befehl abgelehnt" },
   settings: {

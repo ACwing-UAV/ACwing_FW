@@ -3,8 +3,8 @@ CC      ?= gcc
 TLM      = ../../00\ -\ FC_FW/App/telemetry
 CFLAGS   = -std=gnu11 -O1 -g -Wall -Wextra -Wno-unused-parameter -Werror -fsanitize=address,undefined -fno-sanitize-recover=all
 INC      = -I../app -I$(TLM) -I../../00\ -\ FC_FW/App/app
-SRC      = test_bridge_app.c ../app/evt_time.c ../app/link_tx.c ../app/ble_pipe.c
-SHARED   = $(foreach f,bridge_link bridge_wb bridge_fc bridge_sup telemetry,$(TLM)/$(f).c)
+SRC      = test_bridge_app.c ../app/evt_time.c ../app/ble_pipe.c
+SHARED   = $(foreach f,bridge_link bridge_wb bridge_fc bridge_sup bridge_tx telemetry,$(TLM)/$(f).c)
 
 run: bridge_app_test
 	./bridge_app_test

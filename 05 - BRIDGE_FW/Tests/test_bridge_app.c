@@ -1,5 +1,5 @@
 /**
- * The bridge application on the PC: phone -> stamp in the interrupt -> BLE thread -> ble_pipe -> link_tx -> a wire with
+ * The bridge application on the PC: phone -> stamp in the interrupt -> BLE thread -> ble_pipe -> bridge_tx -> a wire with
  * flow control -> bridge_fc.c of the flight MCU. The link itself (losses, damage, priorities) is tested in
  * 00 - FC_FW/Tests/host/test_bridge.c.
  */
@@ -7,7 +7,7 @@
 #include "ble_pipe.h"
 #include "bridge_fc.h"
 #include "evt_time.h"
-#include "link_tx.h"
+#include "bridge_tx.h"
 #include "proto_v2.h"
 #include "tlm_ble.h"
 #include <stdio.h>
@@ -27,13 +27,15 @@ static bl_status_t ST = { .fw = { 0, 1, 0 } };
 static const uint8_t *w_p;
 static uint16_t w_n;
 static int s_cts, s_stops, s_wakes;
+static int s_healthy = 1;
+static uint16_t w_next(uint32_t now, uint8_t *out, uint16_t cap) { return bwb_next(&B, now, s_healthy ? &ST : NULL, out, cap); }
 static void w_start(const uint8_t *p, uint16_t n) { CHECK(w_n == 0u, "a frame starts while another is on the wire"); w_p = p; w_n = n; }
 static void w_stop(void) { w_n = 0u; s_stops++; }
 static void wake(void) { s_wakes++; }
 static void wire_ms(void)
 {
     for (int k = 0; k < 200 && s_cts; ++k) {
-        if (!w_n) { ltx_step(&X, &B, T, &ST); if (!w_n) return; }
+        if (!w_n) { ltx_step(&X, T); if (!w_n) return; }
         bfc_rx(&H, w_p++, 1u, T);
         if (--w_n == 0u) ltx_done(&X);
     }
@@ -74,7 +76,7 @@ static void ble_thread(void)
 }
 static void run(uint32_t ms)
 {
-    while (ms--) { ble_thread(); ltx_step(&X, &B, T, &ST); wire_ms(); T++; }
+    while (ms--) { ble_thread(); ltx_step(&X, T); wire_ms(); T++; }
 }
 
 static const uint8_t KILL[6] = { PV2_OP_KILL, 1, 'K', 'I', 'L', 'L' }, LAND[2] = { PV2_OP_LAND, 2 };
@@ -83,7 +85,7 @@ static const uint8_t ARM[4] = { PV2_OP_ARM, 3, 0xA5, 0x5A }, RC[11] = { PV2_OP_R
 static void reset(uint32_t t0)
 {
     static const bfc_cfg_t cfg = { on_cmd, peek, consume };
-    static const ltx_port_t port = { w_start, w_stop };
+    static const ltx_port_t port = { w_next, w_start, w_stop };
     T = t0;
     bwb_init(&B); bfc_init(&H, &cfg); ltx_init(&X, &port);
     memset(&E, 0, sizeof E); memset(s_n, 0, sizeof s_n);
@@ -148,7 +150,7 @@ static void test_wire_blocked(void)
         for (uint32_t at = 0; at < 20u; ++at) {
             reset(100000u);
             phone(RC, sizeof RC); ble_thread();
-            ltx_step(&X, &B, T, &ST);
+            ltx_step(&X, T);
             for (uint32_t i = 0; i < at && w_n; ++i) bfc_rx(&H, w_p++, 1u, T), --w_n;   /* at bytes, then CTS stops */
             if (!w_n) ltx_done(&X);
             s_cts = 0;
@@ -201,7 +203,8 @@ static void test_status(void)
     tlm_ble_set_state(TLM_BLE_READY); ble_pipe_status(&ST);
     CHECK(ST.ble_state == TLM_BLE_READY && ST.mtu == 23u, "disconnected: MTU 23 again");
     const uint32_t n = H.status_seq;
-    for (int i = 0; i < 500; ++i) { ltx_step(&X, &B, T, NULL); while (w_n) bfc_rx(&H, w_p++, 1u, T), --w_n; ltx_done(&X); T++; }
+    s_healthy = 0;
+    for (int i = 0; i < 500; ++i) { ltx_step(&X, T); while (w_n) bfc_rx(&H, w_p++, 1u, T), --w_n; ltx_done(&X); T++; }
     CHECK(H.status_seq == n, "not healthy: no STATUS");
 }
 

@@ -77,6 +77,9 @@
 #define FC_LAND_OL_MS        20000u
 #define FC_HOLD_OL_K         0.15f   /**< hold modes without an estimate: hover x (1 +- this) at full stick */
 #define FC_GF_BRAKE_A        2.5f    /**< m/s^2: manual modes slow down below the ceiling */
+/** after a latched KILL: ARM, TAKEOFF, LAUNCH, FLIP and MOTOR_TEST are refused until the KILL comes out of the command queue
+ *  (all that was queued before it is older), at most for this long (the queue was full, or the KILL is a repetition) */
+#define FC_KILL_WAIT_MS      1000u
 #define FC_INDOOR_HSPEED     2.0f    /**< m/s: maxHSpeed cap of the indoor models (HANDOVER_FW §8) */
 
 /* ---- battery (§6): signals from the BattTask ---- */
@@ -112,6 +115,12 @@ typedef struct {
     /** 1 while a USB host is connected: ARM, TAKEOFF and MOTOR_TEST are refused
      *  (USB_CONNECTED, ADR 0009); may be NULL (no USB) */
     uint8_t (*usb_host)(void);
+    /** a reason of the board (PV2_R_*) to refuse ARM, LAUNCH, TAKEOFF and MOTOR_TEST, 0 = none; e.g. NO_BRIDGE while the
+     *  Bluetooth bridge does not answer (F4). May be NULL. */
+    uint8_t (*board_refusal)(void);
+    /** 1 once for every KILL latched in the receive interrupt (bridge_fc.h bfc_kill_take): disarmed at this step, without
+     *  waiting for the command queue. The same KILL also comes as a command, for its ACK. May be NULL. */
+    uint8_t (*kill_take)(void);
 } fc_config_t;
 
 /** published state (AppTask builds FLIGHT / MOTORS from it) */
@@ -207,6 +216,8 @@ void    fc_imu_lost(void);
 void    fc_snapshot(fc_state_t *out);
 /** ground information computed by the AppTask (atomic byte stores) */
 void    fc_set_ground_info(uint8_t checks_ready, uint8_t battery_fail, uint8_t calibrating);
+/** resets of the Bluetooth bridge since the start (any task): EVENT BRIDGE_RESET, and the record of the flight */
+void    fc_bridge_resets(uint16_t total);
 uint8_t fc_is_core_op(uint8_t op);                /**< ops executed by the core */
 
 /* ---- bench test hooks (debugger Live Expressions) ----

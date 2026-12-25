@@ -48,7 +48,7 @@ void link_uart_init(void)
     LL_APB2_GRP1_EnableClock(LL_APB2_GRP1_PERIPH_USART1);
 
     /* before the UART drives them: while the flight MCU starts, its pins float */
-    pin(LL_GPIO_PIN_9,  LL_GPIO_PULL_NO);
+    pin(LL_GPIO_PIN_9,  LL_GPIO_PULL_UP);       /* high while the UART is off for a moment (link_uart_stop) */
     pin(LL_GPIO_PIN_10, LL_GPIO_PULL_UP);
     pin(LL_GPIO_PIN_11, LL_GPIO_PULL_DOWN);     /* CTS not connected = send */
     pin(LL_GPIO_PIN_12, LL_GPIO_PULL_NO);
@@ -74,6 +74,8 @@ void link_uart_init(void)
     LL_USART_Enable(USART1);
     LL_USART_ClearFlag_CM(USART1);
     LL_USART_EnableIT_CM(USART1);
+    LL_USART_ClearFlag_IDLE(USART1);
+    LL_USART_EnableIT_IDLE(USART1);             /* the character match can come before the DMA has stored that byte */
 
     irq(DMA1_Channel1_IRQn);
     irq(DMA1_Channel2_IRQn);
@@ -99,7 +101,12 @@ void USART1_IRQHandler(void)
         g_uart_errors++;
     }
     LL_USART_ClearFlag_CM(USART1);
+    LL_USART_ClearFlag_IDLE(USART1);
     drain();
+    if (LL_USART_IsEnabledIT_TC(USART1) && LL_USART_IsActiveFlag_TC(USART1)) {
+        LL_USART_DisableIT_TC(USART1);
+        link_uart_on_tx_done();
+    }
 }
 
 void DMA1_Channel1_IRQHandler(void)
@@ -121,13 +128,21 @@ void link_uart_start(const uint8_t *data, uint16_t n)
 
 void link_uart_stop(void)
 {
+    const uint32_t irq_off = __get_PRIMASK();
+    __disable_irq();
     LL_DMA_DisableChannel(DMA1, TX_CH);
     LL_DMA_ClearFlag_TC2(DMA1);                 /* no end for a frame that was cut */
+    LL_USART_DisableIT_TC(USART1);
+    /* The UART holds one byte that CTS stopped: it can be the last 00, and it would complete the old frame. Only
+     * switching the UART off discards it. A frame being received is lost: its CRC says so. */
+    LL_USART_Disable(USART1);
+    LL_USART_Enable(USART1);
+    if (!irq_off) __enable_irq();
 }
 
 void DMA1_Channel2_IRQHandler(void)
 {
     if (!LL_DMA_IsActiveFlag_TC2(DMA1)) return;
     LL_DMA_ClearFlag_TC2(DMA1);
-    link_uart_on_tx_done();
+    LL_USART_EnableIT_TC(USART1);               /* the DMA has ended, the last byte has not left yet */
 }

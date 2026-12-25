@@ -302,7 +302,8 @@ thrust-to-weight at the present cell voltage for the manoeuvre, firmware 0.11); 
 the motors calibration on a firmware built without motor outputs, `MOTORS_ENABLE` 0; firmware 0.16.2, before it
 `SENSOR_MISSING`); `22` FIXED_DIRECTION (MOTOR_REVERSE on brushed motors, which turn one way only: the
 wires of that motor must be swapped; firmware 0.16.4); `23` INDOOR (ACRO, LAUNCH or FLIP while the indoor rules
-apply) and `24` NO_TOF (ARM indoors without a ToF that answers), firmware 0.18.0, `flightArea` in §8. The app translates each reason into the user's language
+apply) and `24` NO_TOF (ARM indoors without a ToF that answers), firmware 0.18.0, `flightArea` in §8; `25` NO_BRIDGE (ARM, LAUNCH, TAKEOFF,
+MOTOR_TEST while the Bluetooth module does not answer), firmware 0.25.0, only on boards with a separate module. The app translates each reason into the user's language
 ("Not done: throttle is not at minimum").
 
 ### 0x0F CHECKS (2 + 4·n B)
@@ -989,6 +990,7 @@ calibrated).
 | 46 | INFO | IMU_RECOVERED | outage ms | samples flowing again for 100 ms after a recovery; the estimator restarts (keep the drone still ~2 s) — firmware 0.16.9 |
 | 47 | CRITICAL | CRASH_STOP | rule << 8 \| value | crash or grab detected, motors off and DISARMED (cause 8). Rule 1 tilt (value in deg), 2 blocked (torque in %), 3 spin (yaw rate in rad/s) — firmware 0.19.0 |
 | 48 | INFO | FLIGHT_RECORD | packed | at every disarm, before DISARMED: bits 0–15 longest silence of the phone in ms, 16–23 silences above 0.25 s, 24–27 why the last landing began (0 none, 1 stick, 2 ordered, 3 app silent, 4 radio, 5 battery, 6 flow lost, 7 launch or flip not recovered), 28–30 bridge resets — firmware 0.24.0 |
+| 49 | ERROR | BRIDGE_RESET | resets since the start | the Bluetooth module did not answer for 0.5 s and was reset. The app sees it only if the link comes back; the flight log always has it — firmware 0.25.0 |
 | 50 | INFO | CALIB_DONE | type | after CAL_SAVE |
 | 51 | ERROR | CALIB_FAILED | type | |
 | 60 | INFO | PARAMS_SAVED | – | |

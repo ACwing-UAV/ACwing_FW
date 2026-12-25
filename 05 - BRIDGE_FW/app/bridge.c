@@ -5,7 +5,7 @@
 #include "ble_pipe.h"
 #include "bridge_sup.h"
 #include "evt_time.h"
-#include "link_tx.h"
+#include "bridge_tx.h"
 #include "link_uart.h"
 #include "tlm_ble.h"
 #include "main.h"
@@ -65,16 +65,20 @@ void __wrap_hci_user_evt_proc(void)
 }
 
 /* ------------------------------------------------------------ threads */
+static uint16_t next_frame(uint32_t now, uint8_t *out, uint16_t cap)
+{
+    return bwb_next(&s_b, now, blive_ok(&s_live, now) ? &s_st : NULL, out, cap);
+}
+
 static void link_thread(void *arg)
 {
     (void)arg;
     link_uart_init();
     for (;;) {
         (void)osThreadFlagsWait(FLAG_LINK, osFlagsWaitAny, 1u);
-        const uint32_t now = osKernelGetTickCount();
         ble_pipe_status(&s_st);
         s_st.rssi = s_rssi;
-        ltx_step(&s_tx, &s_b, now, blive_ok(&s_live, now) ? &s_st : NULL);
+        ltx_step(&s_tx, osKernelGetTickCount());
     }
 }
 
@@ -108,7 +112,7 @@ static void health_thread(void *arg)
 
 void bridge_start(uint8_t reset_cause)
 {
-    static const ltx_port_t port = { link_uart_start, link_uart_stop };
+    static const ltx_port_t port = { next_frame, link_uart_start, link_uart_stop };
     static const osThreadAttr_t al = { .name = "link", .priority = osPriorityRealtime, .stack_size = 1024 };
     static const osThreadAttr_t ah = { .name = "health", .priority = osPriorityBelowNormal, .stack_size = 1024 };
     s_st.reset_cause = reset_cause;

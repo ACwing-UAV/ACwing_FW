@@ -85,7 +85,8 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
   [flight loop](../firmware/architecture.md#the-flight-loop) without HAL and RTOS; the H7 runs that loop on
   one IMU over SPI, without motors (simulated only, no board yet).
 - `05 - BRIDGE_FW`: the bridge firmware is written, with host tests; to be run on a board.
-- The H7 end of the link: USART3, reset and supervision of the bridge, no arming without it (F3, F4).
+- The H7 end of the link is written, with host tests: USART3, reset and supervision of the bridge, no arming without it,
+  KILL from the receive interrupt (F3, F4). To be run on the two NUCLEO boards.
 - `04 - FC_H7_FW`: start-up, clocks, RTOS and `bsp/` on a NUCLEO-H743, then on the flight board, with the pin map of
   the hardware repository.
 - The files of `App/` that still include the HAL or the RTOS (list in `Tests/target/build_m7.py`).

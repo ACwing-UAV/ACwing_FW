@@ -4,7 +4,8 @@ The Bluetooth end of the next flight board: phone ↔ this MCU ↔ serial link �
 [Link to the BLE bridge](../03%20-%20Docs/firmware/bridge-link.md); why:
 [ADR 0016](../03%20-%20Docs/decisions/0016-h7-and-ble-bridge.md).
 
-**It has never run on hardware.** The STM32H743 firmware does not have its end of the serial port yet.
+**It has never run on hardware.** The other end is in [`04 - FC_H7_FW`](../04%20-%20FC_H7_FW/README.md), which has the wiring
+between the two NUCLEO boards.
 
 ## Build
 
@@ -21,7 +22,6 @@ make flash                # STM32CubeProgrammer CLI over SWD
 |---|---|
 | `app/bridge` | the threads, and the functions placed in front of the ST stack |
 | `app/evt_time` | when each event of the radio arrived, taken in the interrupt |
-| `app/link_tx` | one frame at a time on the wire; one that does not leave within 5 ms is cut and made invalid |
 | `app/ble_pipe` | joins the GATT service of the flight firmware to the link |
 | `bsp/` | clocks, USART1 with DMA, peripherals of the ST stack, interrupts |
 | `Tests/` | host tests, checks on the linked image |

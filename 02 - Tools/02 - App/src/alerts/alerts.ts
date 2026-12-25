@@ -64,6 +64,10 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
     const v = translate(lang, k, { s: (r.longestMs / 1000).toFixed(2), n: r.gaps, why });
     if (v !== k) return r.bridgeResets ? v + translate(lang, "alerts.bridgeResets", { n: r.bridgeResets }) : v;
   }
+  if (e.code === EventCode.BRIDGE_RESET) {
+    const v = translate(lang, k, { n: e.arg ?? 1 });
+    if (v !== k) return v;
+  }
   if (e.code === EventCode.FLIP_DONE && e.arg !== undefined) {
     const v = translate(lang, k, { cm: e.arg });
     if (v !== k) return v;

@@ -1,7 +1,7 @@
 /**
- * @file  link_tx.c
+ * @file  bridge_tx.c
  */
-#include "link_tx.h"
+#include "bridge_tx.h"
 #include <string.h>
 
 void ltx_init(ltx_t *x, const ltx_port_t *port)
@@ -12,25 +12,22 @@ void ltx_init(ltx_t *x, const ltx_port_t *port)
 
 void ltx_done(ltx_t *x) { x->busy = 0u; }
 
-void ltx_step(ltx_t *x, bwb_t *b, uint32_t now, const bl_status_t *st)
+void ltx_step(ltx_t *x, uint32_t now)
 {
     if (x->busy) {
         if ((now - x->t0_ms) < LTX_STUCK_MS) return;
-        x->port.stop();
         x->stuck++;
+        x->port.stop();
         x->cut = 1u;
         x->busy = 0u;
     }
-    const uint16_t n = bwb_next(b, now, st, &x->buf[1], BL_WIRE_MAX);
+    const uint16_t n = x->port.next(now, &x->buf[1], BL_WIRE_MAX);
     if (!n) return;
+    const uint16_t skip = x->cut ? 0u : 1u;
+    x->buf[0] = LTX_SPOIL;
+    x->cut = 0u;
     x->t0_ms = now;
     x->busy = 1u;                           /* before start(): the frame may end at once */
     x->sent++;
-    if (x->cut) {
-        x->cut = 0u;
-        x->buf[0] = LTX_SPOIL;
-        x->port.start(x->buf, (uint16_t)(n + 1u));
-    } else {
-        x->port.start(&x->buf[1], n);
-    }
+    x->port.start(&x->buf[skip], (uint16_t)(n + 1u - skip));
 }

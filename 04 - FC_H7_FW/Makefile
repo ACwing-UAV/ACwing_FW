@@ -1,4 +1,4 @@
-# ACwing FC firmware for the STM32H743 (start-up only: it does not fly)
+# ACwing FC firmware for the STM32H743 (it does not fly yet)
 #   make BOARD=nucleo_h743      build/nucleo_h743/ACwing_FC_H7.elf .bin, with the FLASH and RAM report
 #   make BOARD=fc_b             the flight board (default)
 #   make IMU_ODR=1920 ...       IMU samples at 1920 Hz instead of 960 (app/imu_app.h); its own folder in build/
@@ -51,8 +51,11 @@ APP_OBJ = $(APP_SRC:$(FC)/%.c=$(BUILD)/fc/%.o)
 OWN_OBJ = $(OWN_SRC:%.c=$(BUILD)/%.o)
 SYS_OBJ = $(patsubst %.c,$(BUILD)/%.o,$(SYS_SRC:$(FC)/%=fc/%)) $(BUILD)/startup.o
 
-# Not in the image, or the build fails: motor outputs, and the function that gives commands to the flight core (app/no_arm.h)
-FORBIDDEN = motor_pwm|dshot|HAL_TIM|fc_post$$
+# Not in the image, or the build fails: motor outputs. The refusal to arm is in app/no_arm.h, with its test
+FORBIDDEN = motor_pwm|dshot|HAL_TIM
+
+# interrupts of the link: a wrong name leaves the empty default handler, and nothing else would say so
+HANDLERS = DMA1_Stream1_IRQHandler DMA1_Stream2_IRQHandler $(if $(filter fc_b,$(BOARD)),USART3_IRQHandler,USART2_IRQHandler)
 
 all: $(ELF:.elf=.bin) $(BUILD)/unbound.txt $(BUILD)/no_motors.txt
 
@@ -88,8 +91,9 @@ $(BUILD)/no_motors.txt: $(ELF)
 	@$(PREFIX)nm $< > $@.nm
 	@grep -qE ' T fc_service$$' $@.nm && grep -qE ' T ctrl_rate_step$$' $@.nm || \
 	  { echo "FAIL the flight core or the control loop is not in the image"; exit 1; }
+	@for h in $(HANDLERS); do grep -qE " T $${h}$$" $@.nm || { echo "FAIL no $$h: the interrupt stops the board"; exit 1; }; done
 	@! grep -E ' ($(FORBIDDEN))' $@.nm || { echo "FAIL this image must not contain them (app/no_arm.h)"; exit 1; }
-	@echo "no motor output, no command input in the image" | tee $@
+	@echo "no motor output in the image" | tee $@
 
 pins:
 	python3 Tests/check_pins.py

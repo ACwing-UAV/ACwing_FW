@@ -144,7 +144,7 @@ static void test_ack_cache(void)
 static void fc_setup(uint16_t sensors)
 {
     appl_reset();
-    const fc_config_t c = { sensors, 4, 0, NULL, NULL, NULL, 0, NULL };
+    const fc_config_t c = { sensors, 4, 0, NULL, NULL, NULL, 0, NULL, NULL, NULL };
     fc_init(&c);
     params_defaults();
     { uint8_t why; (void)params_set(80, 0.42f, &why); }   /* hoverThr of the test vehicle (plant hover 0.40-0.42), as the app sets it */
@@ -1443,7 +1443,7 @@ static void test_launch_usb(void)
     fc_state_t s; fc_res_t r;
     for (int checks = 0; checks < 2; ++checks) {
         fc_setup(PV2_S_IMU | PV2_S_BARO);
-        const fc_config_t c = { PV2_S_IMU | PV2_S_BARO, 4, 0, NULL, NULL, NULL, 0, pc_connected };
+        const fc_config_t c = { PV2_S_IMU | PV2_S_BARO, 4, 0, NULL, NULL, NULL, 0, pc_connected, NULL, NULL };
         fc_init(&c);
         fc_set_ground_info(1, 0, 0);
         { uint8_t why; (void)params_set(50, (float)checks, &why); }
@@ -1475,7 +1475,7 @@ static void test_launch_core(void)
     const uint8_t mg[2] = { 0xA5, 0x5A };
     fc_state_t s; fc_setpoint_t sp; fc_res_t r;
     fc_setup(PV2_S_IMU | PV2_S_BARO);
-    const fc_config_t usb = { PV2_S_IMU | PV2_S_BARO, 4, 0, NULL, NULL, NULL, 0, pc_connected };
+    const fc_config_t usb = { PV2_S_IMU | PV2_S_BARO, 4, 0, NULL, NULL, NULL, 0, pc_connected, NULL, NULL };
     fc_init(&usb);
     fc_set_ground_info(1, 0, 0);
     now = 1000;
@@ -1870,7 +1870,7 @@ static void test_app(void)
         fsh_est_write(&e);
         fsh_apply_t a; while (fsh_apply_take(&a)) {}
     }
-    { const fc_config_t c = { 0, 4, 0, NULL, NULL, NULL, 0, NULL }; fc_init(&c); }
+    { const fc_config_t c = { 0, 4, 0, NULL, NULL, NULL, 0, NULL, NULL, NULL }; fc_init(&c); }
     app_task_cfg_t ac; memset(&ac, 0, sizeof ac);
     ac.hw_rev = 'N'; ac.n_motors = 4; ac.uid[0] = 0x12345678; ac.get_init = fake_init;
     app_init(&ac);
@@ -2086,12 +2086,126 @@ static void test_ble_priority(void)
     CHECK(tlm_ble_push_hi(f, (uint16_t)na) == 0, "HI accepted with LO full (%d LO frames)", lo);
 }
 
+/* ------------------------------------------------------------ flight board with a BLE bridge */
+static uint8_t  s_refuse, s_latch;
+static uint32_t s_motor_off, s_test_off;
+static uint8_t board_refusal(void) { return s_refuse; }
+static uint8_t kill_take(void) { const uint8_t k = s_latch; s_latch = 0u; return k; }
+static void    arm_cb(uint8_t on) { if (!on) s_motor_off++; }
+static void    test_cb(uint8_t m, float duty) { (void)duty; if (!m) s_test_off++; }
+
+static void bridge_setup(void)
+{
+    fc_setup(PV2_S_IMU | PV2_S_BARO);
+    const fc_config_t c = { PV2_S_IMU | PV2_S_BARO, 4, 1, arm_cb, test_cb, NULL, 0, NULL, board_refusal, kill_take };
+    fc_init(&c);
+    fc_set_ground_info(1, 0, 0);
+    s_refuse = s_latch = 0u;
+    s_motor_off = s_test_off = 0u;
+    now += 2000;
+}
+
+static void ground(fc_vert_t *v) { memset(v, 0, sizeof *v); v->valid = 1; v->cos_tilt = 1; v->v_cell = 4.1f; v->f_g = 1.0f; }
+static void idle(uint32_t ms, const fc_vert_t *v) { while (ms) { ms -= 4; now += 4; heartbeat(); fc_service(now, 1, v); } }
+static uint8_t armed_core(void) { fc_state_t s; fc_snapshot(&s); return s.armed; }
+static void put(uint8_t op, const void *p, uint8_t n)
+{
+    fc_cmd_t c; memset(&c, 0, sizeof c);
+    c.op = op; c.len = n; if (n) memcpy(c.p, p, n);
+    (void)fc_post(&c);
+}
+
+static void test_board_refusal(void)
+{
+    static const uint8_t mg[2] = { 0xA5, 0x5A }, h[2] = { 100, 0 }, mt[5] = { 1, 8, 0xD0, 0x07, 0x50 };
+    fc_vert_t v; ground(&v);
+    bridge_setup(); idle(100, &v);
+    s_refuse = PV2_R_NO_BRIDGE;
+    fc_res_t r = post(PV2_OP_ARM, 1, mg, 2, &v);   CHECK(r.result == PV2_ACK_REJECTED && r.reason == PV2_R_NO_BRIDGE, "ARM %u/%u", r.result, r.reason);
+    r = post(PV2_OP_LAUNCH, 2, mg, 2, &v);         CHECK(r.reason == PV2_R_NO_BRIDGE, "LAUNCH %u/%u", r.result, r.reason);
+    r = post(PV2_OP_TAKEOFF, 3, h, 2, &v);         CHECK(r.reason == PV2_R_NO_BRIDGE, "TAKEOFF %u/%u", r.result, r.reason);
+    r = post(PV2_OP_MOTOR_TEST, 4, mt, 5, &v);     CHECK(r.reason == PV2_R_NO_BRIDGE, "MOTOR_TEST %u/%u", r.result, r.reason);
+    r = post(PV2_OP_KILL, 5, "KILL", 4, &v);       CHECK(r.result == PV2_ACK_OK, "KILL always");
+    s_refuse = 0u;
+    r = post(PV2_OP_ARM, 6, mg, 2, &v);            CHECK(r.result == PV2_ACK_OK && armed_core(), "bridge back: ARM %u/%u", r.result, r.reason);
+    s_refuse = PV2_R_NO_BRIDGE;
+    idle(1000, &v);                                CHECK(armed_core(), "the bridge lost after ARM does not disarm (F1 decides)");
+    r = post(PV2_OP_DISARM, 7, NULL, 0, &v);       CHECK(r.result == PV2_ACK_OK, "DISARM always");
+}
+
+static void test_kill_latch(void)
+{
+    static const uint8_t mg[2] = { 0xA5, 0x5A }, mt[5] = { 1, 8, 0xD0, 0x07, 0x50 };
+    fc_vert_t v; ground(&v);
+    bridge_setup(); idle(100, &v);
+    fc_res_t r = post(PV2_OP_ARM, 1, mg, 2, &v);
+    CHECK(r.result == PV2_ACK_OK && armed_core(), "armed %u/%u", r.result, r.reason);
+    idle(200, &v); (void)drain_events(0);
+
+    /* the latch acts at this step, before the ARM already queued; its own command comes later */
+    s_latch = 1u; s_motor_off = 0u;
+    put(PV2_OP_ARM, mg, 2);
+    now += 4; fc_service(now, 1, &v);
+    CHECK(!armed_core() && s_motor_off > 0u, "disarmed by the latch, not armed again by the older ARM");
+    CHECK(drain_events(PV2_E_MOTOR_KILLED) == 1, "one event");
+    while (fc_take_result(&r)) { }
+    idle(300, &v);
+    r = post(PV2_OP_ARM, 2, mg, 2, &v); CHECK(r.result == PV2_ACK_REJECTED && !armed_core(), "still waiting for the KILL command");
+    s_latch = 1u; idle(4, &v);          CHECK(drain_events(PV2_E_MOTOR_KILLED) == 0, "a repetition is not another event");
+    r = post(PV2_OP_KILL, 3, "KILL", 4, &v);
+    CHECK(r.result == PV2_ACK_OK && drain_events(PV2_E_MOTOR_KILLED) == 0, "its command: only the ACK");
+    r = post(PV2_OP_ARM, 4, mg, 2, &v); CHECK(r.result == PV2_ACK_OK && armed_core(), "an ARM after it %u/%u", r.result, r.reason);
+
+    /* a KILL a moment after: armed again, so it is a new one */
+    s_latch = 1u; idle(4, &v);
+    CHECK(!armed_core() && drain_events(PV2_E_MOTOR_KILLED) == 1, "KILL right after the new ARM");
+    /* the command never comes (queue full): 1 s */
+    idle(980, &v);
+    r = post(PV2_OP_ARM, 5, mg, 2, &v); CHECK(r.result == PV2_ACK_REJECTED, "0.98 s: refused");
+    idle(40, &v);
+    r = post(PV2_OP_ARM, 6, mg, 2, &v); CHECK(r.result == PV2_ACK_OK, "1 s: accepted %u/%u", r.result, r.reason);
+    r = post(PV2_OP_DISARM, 7, NULL, 0, &v);
+
+    /* the motor test stops too */
+    idle(100, &v);
+    r = post(PV2_OP_MOTOR_TEST, 8, mt, 5, &v); CHECK(r.result == PV2_ACK_OK, "MOTOR_TEST %u/%u", r.result, r.reason);
+    s_test_off = 0u; s_latch = 1u; idle(4, &v);
+    CHECK(s_test_off > 0u, "KILL stops the motor test");
+}
+
+static int32_t event_arg(uint16_t code, int *n)
+{
+    fc_event_t e; int32_t a = -1; *n = 0;
+    while (fc_take_event(&e)) if (e.code == code) { a = e.arg; ++*n; }
+    return a;
+}
+
+static void test_bridge_resets(void)
+{
+    static const uint8_t mg[2] = { 0xA5, 0x5A };
+    int n;
+    fc_vert_t v; ground(&v);
+    bridge_setup(); idle(100, &v); (void)drain_events(0);
+    fc_bridge_resets(2u); idle(100, &v);
+    int32_t a = event_arg(PV2_E_BRIDGE_RESET, &n);
+    CHECK(n == 1 && a == 2, "BRIDGE_RESET %d times, %d", n, (int)a);
+    fc_res_t r = post(PV2_OP_ARM, 1, mg, 2, &v); CHECK(r.result == PV2_ACK_OK, "armed");
+    fc_bridge_resets(5u); idle(100, &v);
+    r = post(PV2_OP_DISARM, 2, NULL, 0, &v);
+    a = event_arg(PV2_E_FLIGHT_RECORD, &n);
+    CHECK(n == 1 && ((a >> 28) & 7) == 3, "record: %d resets in this flight", (int)((a >> 28) & 7));
+    fc_setup(0);
+}
+
 int main(void)
 {
     s_bin = fopen("frames.bin", "wb");
     test_ack_cache();
     test_takeoff_rules();
     test_indoor_rules();
+    test_board_refusal();
+    test_kill_latch();
+    test_bridge_resets();
     test_mag_hold();
     test_takeoff_land();
     test_touchdown_no_tof();

@@ -215,7 +215,7 @@ const en = {
     1: "Armed", 2: "Disarmed", 3: "Takeoff", 4: "Landed", 5: "Flight mode changed", 6: "Returning to home", 7: "Home set",
     20: "App link lost: failsafe", 21: "Radio link lost: failsafe", 22: "Battery failsafe", 23: "Geofence reached",
     24: "GPS lost", 25: "Optical flow lost", 30: "Battery low", 31: "Battery critical", 32: "Battery empty: landing",
-    40: "Compass interference", 41: "High vibration", 42: "Motor or ESC hot", 43: "ELRS radio has control", 44: "Hover thrust abnormal", 45: "IMU lost: restarting the sensor", 46: "IMU back", 47: "Crash or grab detected: motors stopped", 48: "Flight: longest silence of the app {s} s, {n} above 0.25 s. {why}",
+    40: "Compass interference", 41: "High vibration", 42: "Motor or ESC hot", 43: "ELRS radio has control", 44: "Hover thrust abnormal", 45: "IMU lost: restarting the sensor", 46: "IMU back", 47: "Crash or grab detected: motors stopped", 48: "Flight: longest silence of the app {s} s, {n} above 0.25 s. {why}", 49: "Bluetooth module of the drone restarted ({n})",
     50: "Calibration saved", 51: "Calibration failed", 60: "Settings saved", 70: "Motors stopped",
   },
   reasons: {
@@ -224,7 +224,7 @@ const en = {
     10: "the drone is not armed", 11: "a calibration is running", 12: "no calibration running", 13: "the drone is moving",
     14: "value out of range", 15: "unknown setting", 16: "sensor not fitted",
     17: "a USB cable to a computer is connected, unplug it", 18: "not allowed over USB (ground link)", 19: "another device has control of the settings", 20: "not enough thrust now (battery or weight)", 21: "motor outputs disabled in this firmware (MOTORS_ENABLE = 0)", 22: "brushed motors turn one way only, so swap the two wires of that motor or fit a motor of the other direction",
-    23: "not allowed indoors (Settings, Safety, Flight area)", 24: "indoor flight needs the ToF height sensor, and it does not answer"
+    23: "not allowed indoors (Settings, Safety, Flight area)", 24: "indoor flight needs the ToF height sensor, and it does not answer", 25: "the Bluetooth module of the drone does not answer"
   },
   cmdError: { rejected: "Not done: {why}", timeout: "No answer from the drone", offline: "Not connected", other: "The drone refused the command" },
   settings: {

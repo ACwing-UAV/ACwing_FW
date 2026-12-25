@@ -217,7 +217,7 @@ const es: Translation = {
     1: "Armado", 2: "Desarmado", 3: "Despegue", 4: "Aterrizado", 5: "Modo de vuelo cambiado", 6: "Volviendo a casa", 7: "Home fijado",
     20: "Enlace de la app perdido: failsafe", 21: "Enlace de radio perdido: failsafe", 22: "Failsafe de batería", 23: "Geovalla alcanzada",
     24: "GPS perdido", 25: "Flujo óptico perdido", 30: "Batería baja", 31: "Batería crítica", 32: "Batería agotada: aterrizando",
-    40: "Interferencia de brújula", 41: "Vibración alta", 42: "Motor o ESC caliente", 43: "La radio ELRS tiene el control", 44: "Empuje de estacionario anómalo", 45: "IMU perdida: reiniciando el sensor", 46: "IMU de nuevo activa", 47: "Choque o agarre detectado: motores parados", 48: "Vuelo: silencio más largo de la app {s} s, {n} de más de 0,25 s. {why}",
+    40: "Interferencia de brújula", 41: "Vibración alta", 42: "Motor o ESC caliente", 43: "La radio ELRS tiene el control", 44: "Empuje de estacionario anómalo", 45: "IMU perdida: reiniciando el sensor", 46: "IMU de nuevo activa", 47: "Choque o agarre detectado: motores parados", 48: "Vuelo: silencio más largo de la app {s} s, {n} de más de 0,25 s. {why}", 49: "Módulo Bluetooth del dron reiniciado ({n})",
     50: "Calibración guardada", 51: "Calibración fallida", 60: "Ajustes guardados", 70: "Motores parados",
   },
   reasons: {
@@ -226,7 +226,7 @@ const es: Translation = {
     10: "el dron no está armado", 11: "hay una calibración en curso", 12: "no hay calibración en curso", 13: "el dron se está moviendo",
     14: "valor fuera de rango", 15: "ajuste desconocido", 16: "sensor no instalado",
     17: "hay un cable USB conectado a un ordenador, desconéctalo", 18: "no permitido por USB (enlace de tierra)", 19: "otro dispositivo controla los ajustes", 20: "empuje insuficiente ahora (batería o peso)", 21: "salidas de motor desactivadas en este firmware (MOTORS_ENABLE = 0)", 22: "los motores con escobillas giran en un solo sentido, así que intercambia los dos cables de ese motor o monta un motor del otro sentido",
-    23: "no permitido en interiores (Ajustes, Seguridad, Zona de vuelo)", 24: "el vuelo en interiores necesita el sensor de altura ToF, y no responde"
+    23: "no permitido en interiores (Ajustes, Seguridad, Zona de vuelo)", 24: "el vuelo en interiores necesita el sensor de altura ToF, y no responde", 25: "el módulo Bluetooth del dron no responde"
   },
   cmdError: { rejected: "No realizado: {why}", timeout: "Sin respuesta del dron", offline: "No conectado", other: "El dron rechazó el comando" },
   settings: {

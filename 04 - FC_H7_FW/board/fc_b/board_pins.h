@@ -12,6 +12,8 @@
 #define BOARD_HSE_HZ        16000000u      /**< crystal */
 #define BOARD_HSE_BYPASS    0
 #define BOARD_CONSOLE       0              /**< USART3 goes to the BLE bridge: no text there */
+#define BOARD_HW_REV        'B'            /**< letter shown by the app */
+#define BOARD_LINK_USART    3              /**< to the BLE bridge */
 
 /** X(net, port, pin, function, alternate function, state set at start-up and by the fault handler: see pins.h) */
 #define BOARD_PINS(X) \

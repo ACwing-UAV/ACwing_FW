@@ -4,9 +4,9 @@ On the next flight board the flight firmware runs on an **STM32H743**, which has
 **STM32WB5MMG**, carries the Bluetooth connection with the phone. This page describes the serial link between the
 two. Why it is made this way: [ADR 0016](../decisions/0016-h7-and-ble-bridge.md).
 
-**Status.** The portable code of both ends is written and tested on the PC, with the two ends connected through a
-simulated wire. The firmware of the bridge is written too (`05 - BRIDGE_FW`, see its README). The serial port on the H7 is
-still to do. Nothing here has run on hardware.
+**Status.** Both ends are written: the bridge in `05 - BRIDGE_FW`, the flight end in `04 - FC_H7_FW`. They are tested on the
+PC through a simulated wire, from the write of the phone to its answer. Nothing here has run on hardware, and the two serial
+port drivers have not run anywhere.
 
 ```mermaid
 flowchart LR
@@ -22,6 +22,7 @@ flowchart LR
 | `bridge_wb.c/.h` | the bridge end: priorities, KILL repeated until acknowledged, downlink buffer |
 | `bridge_fc.c/.h` | the flight end: KILL latch, age → time of the phone, downlink within the window |
 | `bridge_sup.c/.h` | supervision: the reset of the bridge (flight MCU) and the "am I healthy" rule (bridge) |
+| `bridge_tx.c/.h` | the sender of both ends: one frame at a time, cut if it does not leave within 5 ms |
 
 No HAL, no RTOS, no allocation. The app protocol ([protocol v2](protocol-v2.md)) does not change: its bytes travel
 inside the frames.
@@ -62,8 +63,9 @@ not latch again: they could stop a drone armed again meanwhile. The same generat
 new one, because a bridge that restarted counts from the start.
 
 A KILL overtakes the command queue. So the bridge **drops the ARM, TAKEOFF, LAUNCH, FLIP and MOTOR_TEST written before
-it**: otherwise they would reach the flight MCU after the KILL and start the motors again. The flight MCU must do the
-same with the commands already in its own queue when the latch is set.
+it**: otherwise they would reach the flight MCU after the KILL and start the motors again. The flight core does the same
+with the commands already in its own queues: after a latch it refuses these five until the KILL comes out of the queue too,
+or for 1 s ([flight core](flight-core.md#bluetooth-bridge)).
 
 **Age.** The bridge notes when a write arrived, and puts in the frame how long it waited. The flight MCU subtracts
 it from its own time. The two clocks are never compared, so they need no synchronisation. The result is the time
@@ -88,9 +90,13 @@ Both ends apply the limits. STATUS and CREDIT never restart the silence timers.
     The bridge firmware must take the time in the interrupt of the radio core (IPCC), not in the BLE thread.
 
 **On the wire.** The age is written when a frame starts. With CTS, an H7 that does not read can hold it halfway, and its
-age is then wrong. So the bridge cuts a frame that has not left within 5 ms, and puts one byte `FF` before the next one.
+age is then wrong. The opposite direction has the same problem. So both ends cut a frame that has not left within 5 ms, and put one byte `FF` before the next one.
 Without that byte, a frame cut just before its last `00` would be complete: the next `00` would close it, and an old RC
-would look fresh (found by `bridge_app_test`).
+would look fresh (found by `bridge_app_test`). The UART also holds one byte that CTS has stopped, perhaps that last `00`:
+the drivers switch the UART off for a moment to discard it.
+
+**In reception** the drivers read the DMA memory at every `00` and also at every pause: the interrupt of the `00` can come
+before the DMA has stored it, and the frame, perhaps a KILL, would wait for the next one.
 
 ## Downlink
 
@@ -110,7 +116,7 @@ KILL_ACK does not need the window.
   answered a command within the last 0.3 s. A STATUS sent by a timer alone would hide a blocked thread.
 - **Flight MCU.** `bsup_step()`: no STATUS for 0.5 s → `WB_NRST` low for 10 ms with `WB_BOOT0` low, at most once
   every 3 s. Also at every start of the flight MCU. `bsup_healthy()` is a condition for arming. The resets are
-  counted. The landing goes on by itself: it depends on the silence of the phone, not on the bridge.
+  counted: EVENT 49 `BRIDGE_RESET`, and the record of the flight. The landing goes on by itself: it depends on the silence of the phone, not on the bridge.
 
 If the BLE thread or the radio core is blocked, the reset comes at most 0.86 s after the block (checked on the PC).
 
@@ -145,5 +151,6 @@ RAM: 1.7 KB in the bridge, 0.4 KB in the flight MCU.
 
 ## Tests
 
-`make bridge_test` in `00 - FC_FW/Tests/host` for the link, `make check` in `05 - BRIDGE_FW` for the bridge: see
+`make bridge_test` in `00 - FC_FW/Tests/host` for the link, `make check` in `05 - BRIDGE_FW` for the bridge and in
+`04 - FC_H7_FW` for the flight end (`link_test`): see
 [Testing](testing.md).

@@ -4,18 +4,21 @@
  */
 #include "no_arm.h"
 #include "fc_core.h"
+#include "proto_v2.h"
 #include <string.h>
 
-static uint8_t cable(void) { return 1u; }
+static uint8_t no_motors(void) { return PV2_R_MOTORS_DISABLED; }
 
 static void refuse(void) { fc_set_ground_info(0u, 1u, 1u); }     /* checks not ready, battery failed, calibrating */
 
-void no_arm_init(void)
+void no_arm_init(uint8_t (*kill_take)(void), void (*on_event)(const fc_event_t *e))
 {
     fc_config_t c;
     memset(&c, 0, sizeof c);
     c.n_motors = 4u;
-    c.usb_host = cable;
+    c.board_refusal = no_motors;
+    c.kill_take = kill_take;
+    c.on_event = on_event;
     fc_init(&c);
     refuse();
 }

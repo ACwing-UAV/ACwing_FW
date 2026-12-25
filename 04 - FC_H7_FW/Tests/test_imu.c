@@ -6,6 +6,9 @@
 #include "imu_app.h"
 #include "imu_model.h"
 #include "app_link.h"
+#include "drone_tlm.h"
+#include "telemetry.h"
+#include "tlm_ble.h"
 #include "ext_sens.h"
 #include "no_arm.h"
 #include "calib_mgr.h"
@@ -59,7 +62,7 @@ static uint8_t wait_samples(uint32_t ms, uint32_t *edge)
 
 static void set_up(void)
 {
-    static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_any, now_ms, cycles, wait_samples, feed, 400000000u };
+    static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_any, now_ms, cycles, wait_samples, feed, 400000000u, drone_tlm_state, drone_tlm_init_frame };
     static const float none[3];
     cal_set_t c;
     memset(&g_m, 0, sizeof g_m);
@@ -75,7 +78,7 @@ static void set_up(void)
     cal_set_defaults(&c, none);
     (void)fsh_apply_post(PV2_CAL_GYRO, &c);
     (void)fsh_apply_post(PV2_CAL_ACCEL, &c);
-    no_arm_init();
+    no_arm_init(NULL, NULL);
     imu_app_init(&b);
 }
 
@@ -310,6 +313,43 @@ static void test_no_int1(void)
     check_attitude(0.0f, 0.0f, "without INT1");
 }
 
+/* ================================================================ telemetry */
+static uint32_t s_type[4];
+static void take_frames(void)                        /* the LO queue gives whole frames, one per call or more */
+{
+    uint8_t d[2048];
+    const uint16_t n = tlm_ble_peek(d, sizeof d);
+    tlm_ble_consume(n);
+    for (uint32_t i = 0; i + 6u <= n; i += d[i + 3u] + 6u) {
+        CHECK(d[i] == TLM_SYNC0 && d[i + 1u] == TLM_SYNC1, "frame limit");
+        if (d[i] != TLM_SYNC0) return;
+        if (d[i + 2u] < 4u) s_type[d[i + 2u]]++;
+    }
+}
+static void tlm_for(double s)
+{
+    const double end = g_m.us + s * 1e6;
+    while (g_m.us < end) { floop_step(); drone_tlm_step(now_ms(), 0, 0u); take_frames(); }
+}
+static void test_telemetry(void)
+{
+    uint8_t f[TLM_FRAME_MAX];
+    set_up();
+    tlm_ble_reset();
+    tlm_ble_set_state(TLM_BLE_STREAMING);
+    tlm_ble_open_streams();
+    loop_begin();
+    tlm_for(4.0);
+    memset(s_type, 0, sizeof s_type);
+    tlm_for(10.0);
+    CHECK(s_type[TLM_TYPE_STATE] > 570u && s_type[TLM_TYPE_STATE] < 620u, "STATE at 60 Hz: %u in 10 s", (unsigned)s_type[TLM_TYPE_STATE]);
+    CHECK(s_type[TLM_TYPE_STATUS] >= 98u && s_type[TLM_TYPE_STATUS] <= 102u, "STATUS at 10 Hz: %u", (unsigned)s_type[TLM_TYPE_STATUS]);
+    CHECK(s_type[TLM_TYPE_INIT] >= 9u && s_type[TLM_TYPE_INIT] <= 11u, "INIT at 1 Hz: %u", (unsigned)s_type[TLM_TYPE_INIT]);
+    CHECK(tlm_ble_dropped() == 0u, "none refused");
+    CHECK(drone_tlm_get_init(f, sizeof f) > 6u && f[2] == TLM_TYPE_INIT && drone_tlm_get_init(f, 5u) == 0u, "INIT for a new phone");
+    tlm_ble_reset();
+}
+
 /* ================================================================ no arming */
 static uint8_t s_arm_calls;
 static void motors_arm_cb(uint8_t on) { s_arm_calls = (uint8_t)(s_arm_calls + on); }
@@ -362,7 +402,7 @@ static void test_no_arm(void)
 {
     for (unsigned a = 0; a < 3u; ++a) {                              /* auto, indoor, outdoor */
         params_defaults();
-        no_arm_init();
+        no_arm_init(NULL, NULL);
         CHECK(!try_to_arm(1u, (float)a), "armed with the lock, area %u", a);
     }
     /* the same commands arm a normal flight core: the test above looks at something */
@@ -389,6 +429,7 @@ int main(void)
     test_lost_for_good();
     test_bus_errors();
     test_no_int1();
+    test_telemetry();
     test_no_arm();
     printf("imu, %u Hz: %d checks, %d failed\n", (unsigned)IMU_ODR, s_checks, s_fail);
     return s_fail ? 1 : 0;
