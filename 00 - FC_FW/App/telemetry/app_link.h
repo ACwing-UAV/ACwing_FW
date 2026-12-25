@@ -40,7 +40,12 @@ typedef struct {
 
 void     appl_reset(void);
 
-/* ---- BLE context (one producer) ---- */
+/** A stamp may be this much newer than the reader's 'now' (read just before the
+ * frame arrived). More means two clocks. */
+#define APPL_AHEAD_MAX_MS 20u
+
+/* ---- BLE context (one producer) ----
+ * now_ms: the flight core's clock (osKernelGetTickCount on the target). */
 void     appl_on_cmd_write(const uint8_t *data, uint16_t len, uint32_t now_ms);
 void     appl_on_connect(void);
 void     appl_on_disconnect(void);
@@ -54,7 +59,9 @@ uint8_t  appl_ever(void);                      /**< 1 once any CMD frame arrived
 uint32_t appl_last_ms(void);                   /**< time of the last CMD frame   */
 uint8_t  appl_link_down(void);                 /**< GAP disconnected since then  */
 /** Silence seen by the failsafe: now - last CMD frame, at least 'down_floor_ms'
- * while the link is reported down; UINT32_MAX if nothing ever arrived. */
+ * while the link is reported down; UINT32_MAX if nothing ever arrived, or if the
+ * stamp is more than APPL_AHEAD_MAX_MS newer than now_ms: then the two times come
+ * from different clocks, and a silence of 0 would hide a lost link. */
 uint32_t appl_silence_ms(uint32_t now_ms, uint32_t down_floor_ms);
 /** Latest RC values and their arrival time. Returns 1 with a consistent copy,
  * 0 if no RC ever arrived (out untouched). */

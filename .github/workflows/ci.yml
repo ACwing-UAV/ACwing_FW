@@ -43,6 +43,12 @@ jobs:
           if grep -rnE '#include *[<"](stm32|main\.h|cmsis_os|FreeRTOS|task\.h|queue\.h|semphr\.h)' .; then
             echo "a driver depends on the HAL or the RTOS: move the binding to bsp/"; exit 1
           fi
+      - name: One clock in App/ (the kernel tick; HAL_GetTick starts earlier and delayed the failsafes)
+        working-directory: "00 - FC_FW/App"
+        run: |
+          if grep -rnE 'HAL_GetTick *\(' --include='*.[ch]' --exclude-dir=third_party .; then
+            echo "use osKernelGetTickCount(): app_link and the flight core compare these times"; exit 1
+          fi
       - name: The control-law example of the docs compiles against ctl_api.h
         run: python3 "00 - FC_FW/Tests/host/doc_example.py"
       - name: Design estimates of the ADRs (flip, hand launch)
