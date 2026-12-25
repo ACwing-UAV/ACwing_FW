@@ -664,8 +664,8 @@ would cancel HOLD at once) — firmware 0.6.1.
 
 ### 7.6 KILL
 
-Immediate motor stop (also in flight: the app asks for a 2 s hold and a
-confirmation). Disarm, EVENT 70 CRITICAL.
+Immediate motor stop, also in flight. The app asks for a 0.5 s hold with an
+indoor model; with an outdoor one for 2 s and, in the air, a confirmation. Disarm, EVENT 70 CRITICAL.
 
 ### 7.7 LAUNCH (hand launch) — firmware 0.11, ADR 0011
 

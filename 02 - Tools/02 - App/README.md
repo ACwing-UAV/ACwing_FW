@@ -18,7 +18,7 @@ download) and what the app still has to build for it are in
 **[HANDOVER_APP.md](HANDOVER_APP.md)**.
 Indoor flight without a radio receiver (screen lock, calls, app switch, kill
 path, failsafes) is in **[HANDOVER_INDOOR.md](HANDOVER_INDOOR.md)**. In the app
-only A4 (no blind RC) and A5 (motor stop path), below, are done: not ready for
+only A4 (no blind RC), A5 (motor stop path) and A6 (its buttons) are done: not ready for
 free indoor flight.
 
 UI languages: English (default), Italiano, Français, Deutsch, Español
@@ -56,7 +56,7 @@ window without focus, page hidden, phone turned; pointer cancelled or captured
 elsewhere; stick no longer on screen), and the finger has to press again. The
 same events cancel a hold button. In ANGLE / ACRO the neutral throttle is the
 centre in the air and the bottom on the ground. The page that asks to turn the
-phone keeps the motor stop while the drone is armed.
+phone keeps the motor stop and Land; while armed it cannot be skipped.
 
 **One write at a time** (`src/link/writeLane.ts`). Every write to the drone goes
 through one lane: KILL, then LAND / DISARM, then the other commands, then the
@@ -74,6 +74,11 @@ link down it waits: the app looks for the same drone for 10 s from the press
 instead of 5 s from the loss, and KILL is the first write of the new link. After
 10 s it is dropped and the app says so. While it is active ARM, TAKEOFF, LAUNCH,
 FLIP and MOTOR_TEST are not sent. It does not depend on the page drawing.
+On the screen (`src/ui/KillOverlay.tsx`, above every page, message and dialog)
+there are two buttons, one beside each stick. On the other pages, and with the
+phone upright, they are at the ends of a bar with Land and the way back. Indoor
+drones (CAPS model, `src/link/killRule.ts`): 0.5 s of hold. Outdoor: 2 s, then a
+confirmation in the air if the setting asks for it.
 
 Indoor models (no GPS) are detected from the drone's CAPS frame: every
 GPS-only item (RTH, home, distance geofence, GPS failsafe, GPS compass)

@@ -46,7 +46,7 @@ export function HelpScreen() {
             [t("cockpit.autoLand"), t("help.land", { v: fx(drone.param("landSpeed")), s: fx(drone.param("autoDisarm"), 0) })],
             [t("cockpit.rthLong"), gps ? t("help.rth", { alt: fx(drone.param("rthAlt"), 0) }) : t("help.indoorRth")],
             [t("cockpit.pause"), t("help.hold")],
-            [t("cockpit.kill"), t("help.kill")],
+            [t("kill.label"), t("help.kill")],
           ].map(([k, v], i) => (
             <div key={k} className={`row${i === 0 ? " first" : ""}`}><span className="label" style={{ width: vp.phone ? 110 : 180, flex: "none" }}>{k}</span><span className="grow muted">{v}</span></div>
           ))}

@@ -56,6 +56,7 @@ export function Stick({ value, onChange, springX = true, springY = true, restY =
       onPointerUp={(e) => { if (active.current === e.pointerId) release(); }}
       onPointerCancel={(e) => { if (active.current === e.pointerId) lost(); }}
       onLostPointerCapture={(e) => { if (active.current === e.pointerId) lost(); }}>
+      <span className="ring" />
       {tags?.top && <span className="tag" style={{ top: 4 }}>{tags.top}</span>}
       {tags?.bottom && <span className="tag" style={{ bottom: 4 }}>{tags.bottom}</span>}
       <span className="knob" style={{ left: size / 2 + value.x * r, top: size / 2 - value.y * r }} />

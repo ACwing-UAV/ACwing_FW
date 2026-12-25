@@ -27,6 +27,8 @@
   --crit: #ff5c5c;
   --crit-bg: #2b1218;
   --crit-text: #ff9a9a;
+  /* text on a solid --crit (KILL): 6.3:1 at night, 5.8:1 by day */
+  --crit-ink: #0d0f17;
   --hud-line: #eef0f7;
   /* the aircraft symbol on the horizon: orange at night, ink by day (orange on the light ground is under 3:1) */
   --hud-mark: #ff7a3d;
@@ -69,6 +71,7 @@
   --crit: #c42127;
   --crit-bg: #fde8e8;
   --crit-text: #a3141a;
+  --crit-ink: #ffffff;
   --hud-line: #12161b;
   --hud-mark: #12161b;
   --sky-zenith: #c7d9ea;
@@ -195,7 +198,7 @@ label.choice.sel { border-color: var(--accent); }
 .dot.fail { border-radius: 1px; background: var(--crit); transform: rotate(45deg) scale(0.85); }
 .dot.na { background: var(--line-3); }
 .chip { height: 30px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; font-family: var(--font); font-weight: 600; font-size: 13px; border: none; }
-.chip.armed { background: var(--crit); color: var(--bg); }
+.chip.armed { border: 1.5px solid var(--warn); color: var(--warn); background: var(--warn-bg); }
 .chip.disarmed { background: var(--surface); color: var(--text-2); border: 1px solid var(--line-2); }
 .chip.mode { border: 1.5px solid var(--text); color: var(--text); background: transparent; }
 .chip.auto { background: var(--accent); color: var(--accent-ink); }
@@ -267,6 +270,22 @@ label.choice.sel { border-color: var(--accent); }
 .progress > span { display: block; height: 100%; background: var(--accent); border-radius: 5px; transition: width 0.2s; }
 
 /* ---------- cockpit ---------- */
+/* one geometry for two layers, the cockpit and the KILL buttons; --stick, --ck-gap and --ck-in: cockpitGeometry.ts */
+.cockpit, .kill-layer {
+  --kill: 64px;
+  --ck-l: calc(36px + var(--safe-l));
+  --ck-r: calc(36px + var(--safe-r));
+  --ck-base: calc(24px + var(--safe-b));
+  --kill-l: calc(var(--ck-l) + var(--stick) + var(--ck-gap));
+  --kill-r: calc(var(--ck-r) + var(--stick) + var(--ck-gap));
+  --mid-l: calc(var(--kill-l) + var(--kill) + var(--ck-in));
+  --mid-r: calc(var(--kill-r) + var(--kill) + var(--ck-in));
+}
+.cockpit.compact, .kill-layer.compact {
+  --ck-l: max(4vw, calc(var(--safe-l) + 8px));
+  --ck-r: max(4vw, calc(var(--safe-r) + 8px));
+  --ck-base: max(14px, var(--safe-b));
+}
 .cockpit { position: fixed; inset: 0; overflow: hidden; background-color: var(--bg); background-image: linear-gradient(rgba(127, 127, 127, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(127, 127, 127, 0.07) 1px, transparent 1px); background-size: 64px 64px; user-select: none; -webkit-user-select: none; touch-action: none; }
 .ck-top { position: absolute; left: 0; right: 0; top: 0; padding: calc(8px + var(--safe-t)) calc(16px + var(--safe-r)) 8px calc(16px + var(--safe-l)); display: flex; align-items: center; gap: 14px; background: color-mix(in srgb, var(--bg) 88%, transparent); border-bottom: 1px solid var(--line); flex-wrap: nowrap; }
 .ck-top .name { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
@@ -297,16 +316,18 @@ label.choice.sel { border-color: var(--accent); }
 .cockpit > .hud.horizon { z-index: -1; }
 .ck-compass { position: absolute; pointer-events: none; line-height: 0; }
 .tape { position: absolute; left: 50%; top: 76px; transform: translateX(-50%); width: min(520px, 46vw); pointer-events: none; }
-.ck-bottom { position: absolute; left: 270px; right: 270px; bottom: calc(24px + var(--safe-b)); display: flex; flex-direction: column; gap: 8px; }
+.ck-bottom { position: absolute; left: var(--mid-l); right: var(--mid-r); bottom: var(--ck-base); display: flex; flex-direction: column; gap: 8px; }
 .ck-status { padding: 10px 14px; border-radius: 8px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.stick-wrap { position: absolute; bottom: calc(24px + var(--safe-b)); display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.stick-wrap.l { left: calc(36px + var(--safe-l)); }
-.stick-wrap.r { right: calc(36px + var(--safe-r)); }
+.stick-wrap { position: absolute; bottom: var(--ck-base); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.stick-wrap.l { left: var(--ck-l); }
+.stick-wrap.r { right: var(--ck-r); }
 .stick { width: 180px; height: 180px; border-radius: 50%; border: 1.5px solid var(--line-3); background: color-mix(in srgb, var(--surface-2) 75%, transparent); position: relative; touch-action: none; }
 .stick::before, .stick::after { content: ""; position: absolute; background: var(--line-2); }
 .stick::before { left: 50%; top: 14px; bottom: 14px; width: 1px; }
 .stick::after { top: 50%; left: 14px; right: 14px; height: 1px; }
 .stick .knob { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--text); border: 4px solid var(--surface); box-shadow: 0 0 0 1.5px var(--line-3); z-index: 1; }
+/* a little outside the circle counts too */
+.stick .ring { position: absolute; inset: -16px; border-radius: 50%; }
 .stick .tag { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--muted); }
 .stick-caption { font-size: 12px; color: var(--muted); }
 .override { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); }
@@ -315,25 +336,72 @@ label.choice.sel { border-color: var(--accent); }
 .cockpit.compact .ck-right { display: none; }
 .cockpit.compact .hud { width: 260px; top: 50%; }
 .cockpit.compact .tape { display: none; }
-.cockpit.compact .stick { width: 140px; height: 140px; }
 .cockpit.compact .stick .knob { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
-.cockpit.compact .stick-wrap { bottom: calc(14px + var(--safe-b)); }
-.cockpit.compact .stick-wrap.l { left: calc(48px + var(--safe-l)); }
-.cockpit.compact .stick-wrap.r { right: calc(48px + var(--safe-r)); }
 .cockpit.compact .stick-caption { display: none; }
-.cockpit.compact .ck-bottom { left: calc(200px + var(--safe-l)); right: calc(200px + var(--safe-r)); bottom: calc(16px + var(--safe-b)); }
-.cockpit.compact .ck-top { padding-top: calc(4px + var(--safe-t)); padding-bottom: 4px; gap: 8px; }
+.cockpit.compact .ck-top { height: 48px; padding: 0 var(--ck-r) 0 var(--ck-l); gap: 10px; }
+.cockpit.compact .ck-top .chip { white-space: nowrap; }
 .cockpit.compact .ck-top .name, .cockpit.compact .ck-top .full { display: none; }
-.cockpit.compact .batt { padding: 3px 8px; }
-.cockpit.compact .batt b { font-size: 14px; }
-.ck-mini { position: absolute; top: 60px; left: calc(200px + var(--safe-l)); right: calc(200px + var(--safe-r)); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); text-align: center; }
+.cockpit.compact .batt { padding: 3px 0; border: 0; background: none; gap: 6px; }
+.cockpit.compact .batt b { font-size: 16px; }
+.cockpit.compact .override { width: max-content; max-width: calc(100% - var(--ck-l) - var(--ck-r) - 152px); padding: 8px 12px; }
+.ck-mini { position: absolute; top: 56px; left: calc(var(--ck-l) + 76px); right: calc(var(--ck-r) + 76px); display: flex; justify-content: center; gap: 88px; text-align: center; }
 .ck-mini .k { font-size: 11px; color: var(--muted); }
 .ck-mini .v { font-family: var(--display); font-weight: 700; font-size: 20px; }
-.ck-side { position: absolute; top: 60px; display: flex; flex-direction: column; gap: 6px; }
-.ck-side.l { left: calc(40px + var(--safe-l)); }
-.ck-side.r { right: calc(40px + var(--safe-r)); }
-.ck-side .btn.icon { width: 46px; min-height: 46px; background: color-mix(in srgb, var(--surface) 92%, transparent); }
 .ck-modepick { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); z-index: 10; background: var(--surface); border: 1px solid var(--line-2); border-radius: 10px; padding: 6px; display: flex; gap: 4px; }
+
+/* phone: what is needed now, between the two KILL buttons; the status above it */
+.ck-mid { position: absolute; left: var(--mid-l); right: var(--mid-r); bottom: var(--ck-base); height: 64px; display: flex; gap: 8px; align-items: center; }
+.ck-mid .ck-arm { flex: 1; min-width: 0; }
+.ck-mid .slide .lbl { padding: 0 10px 0 46px; line-height: 1.1; }
+.ck-mid .slide.armed .lbl { padding: 0 46px 0 10px; }
+.ck-slot { position: absolute; left: calc(var(--ck-l) + var(--stick) + 18px); right: calc(var(--ck-r) + var(--stick) + 18px); bottom: calc(var(--ck-base) + 76px); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ck-slot .ck-status { max-width: 100%; min-height: 30px; padding: 4px 12px; }
+.ck-slot .ck-status .txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act { flex: 1; min-width: 0; height: 64px; padding: 0 4px; border-radius: 14px; border: 1.5px solid var(--line-3); background: var(--surface); color: var(--text); font-weight: 700; font-size: 15px; line-height: 1.1; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
+.act:disabled { color: var(--muted); border-color: var(--line-2); cursor: not-allowed; }
+.act.primary { background: var(--select); border-color: var(--select); color: var(--select-ink); }
+.act.stop { background: var(--crit); border-color: var(--crit); color: var(--crit-ink); }
+.ck-rotate { align-items: center; justify-content: center; padding: 24px; text-align: center; gap: 16px; }
+.ck-rotate h2 { margin: 0; font-size: 24px; line-height: 1.2; }
+.ck-rotate p { margin: 0; max-width: 300px; font-size: 16px; color: var(--text-2); }
+@media (max-width: 739px) { .act { padding: 0 1px; font-family: var(--display); font-size: 14px; } }
+
+/* ---------- motor stop (KillOverlay) ---------- */
+/* above everything: dialogs (60) and messages (50) too. The layer itself takes no touches */
+.kill-layer { position: fixed; inset: 0; z-index: 70; pointer-events: none; }
+.kill-layer > * { pointer-events: auto; }
+.kill { position: absolute; z-index: 1; bottom: var(--ck-base); width: var(--kill); height: var(--kill); padding: 0; border-radius: 14px; border: 2px solid var(--crit); background: var(--crit); color: var(--crit-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.kill.l { left: var(--kill-l); }
+.kill.r { right: var(--kill-r); }
+.kill-name { font-weight: 700; font-size: 14px; line-height: 1.1; text-align: center; }
+.kill small { margin-top: 3px; font-family: var(--display); font-weight: 600; font-size: 11px; line-height: 1; white-space: nowrap; }
+.kill.idle { background: var(--surface); border-color: var(--line-3); color: var(--text-2); cursor: default; }
+.kill-ring { position: absolute; inset: -12px; width: 84px; height: 84px; pointer-events: none; }
+.kill-mid { position: absolute; left: var(--mid-l); right: var(--mid-r); bottom: var(--ck-base); height: 64px; display: flex; gap: 8px; justify-content: center; }
+/* it covers what the cockpit has there: a finger between two buttons must not land the drone */
+.kill-layer.beside .kill-mid { border-radius: 14px; background: var(--bg); box-shadow: 0 0 0 10px var(--bg); }
+.kill-slot { position: absolute; left: calc(var(--ck-l) + var(--stick) + 18px); right: calc(var(--ck-r) + var(--stick) + 18px); bottom: calc(var(--ck-base) + 78px); display: flex; justify-content: center; }
+.kill-banner { width: 100%; max-width: 640px; padding: 10px 14px; border-radius: 12px; border: 1.5px solid var(--crit); background: var(--crit-bg); color: var(--text); display: flex; align-items: center; gap: 12px; }
+.kill-banner > div:first-child { flex: 1; min-width: 0; }
+.kill-banner b { display: block; font-size: 17px; line-height: 1.2; }
+.kill-banner span { display: block; margin-top: 3px; font-size: 14px; line-height: 1.35; color: var(--text-2); }
+.kill-banner .cnt { flex: none; font: 700 30px/1 var(--display); text-align: center; }
+.kill-banner .cnt small { display: block; margin-top: 3px; font: 500 12px var(--font); }
+/* the flight bar: any page but the cockpit with its sticks */
+.kill-layer.flightbar { --bar-pad: max(12px, var(--safe-b)); inset: auto 0 0 0; padding: 8px max(16px, calc(var(--safe-r) + 8px)) var(--bar-pad) max(16px, calc(var(--safe-l) + 8px)); display: flex; justify-content: space-between; gap: 18px; background: var(--bg); border-top: 1.5px solid var(--line-3); pointer-events: auto; }
+.kill-layer.flightbar .kill { position: relative; inset: auto; flex: none; }
+.kill-layer.flightbar .kill-mid { position: static; flex: 1; min-width: 0; }
+.kill-layer.flightbar .act { max-width: 220px; }
+.kill-layer.flightbar .kill-slot { left: 16px; right: 16px; bottom: calc(100% + 12px); }
+:root[data-bottom="bar"] { --bar-h: calc(74px + max(12px, var(--safe-b))); }
+:root[data-bottom="bar"] .page { padding-bottom: var(--bar-h); }
+:root[data-bottom="bar"] .savebar { bottom: var(--bar-h); }
+:root[data-bottom="bar"] .toasts { bottom: calc(var(--bar-h) + 12px); }
+:root[data-bottom="bar"] .modal-back { padding-bottom: calc(var(--bar-h) + 12px); }
+/* cockpit: one message at a time, on the status line, and it takes no touches */
+:root[data-bottom="sticks"] .toasts { width: min(520px, calc(100% - 380px)); bottom: calc(max(14px, var(--safe-b)) + 76px); }
+:root[data-bottom="sticks"] .toast { pointer-events: none; padding: 7px 12px; }
+:root[data-bottom="sticks"] .toast:not(:last-child) { display: none; }
 
 /* ---------- connect ---------- */
 .devcard { padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); display: flex; align-items: center; gap: 12px; }
@@ -390,13 +458,10 @@ details.acc > div { padding: 12px 0; }
 .ck-bar .ck-modes button[aria-pressed="true"] { background: var(--select); color: var(--select-ink); }
 .ck-bar .ck-arm { flex: 1 1 200px; min-width: 180px; }
 .ck-bar .ck-arm .slide { height: 52px; }
-/* also outside the cockpit ("turn the phone" page): a long hold must not scroll or select text */
-.ck-kill { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.ck-bar .ck-kill { min-height: 52px; padding: 0 14px; }
 .ck-batt .kpi { background: color-mix(in srgb, var(--surface) 92%, transparent); }
 /* phone landscape tapes */
-.ck-ctape { position: absolute; top: 60px; }
-.ck-ctape.l { left: calc(100px + var(--safe-l)); }
-.ck-ctape.r { right: calc(100px + var(--safe-r)); }
+.ck-ctape { position: absolute; top: 58px; }
+.ck-ctape.l { left: var(--ck-l); }
+.ck-ctape.r { right: var(--ck-r); }
 .ck-ctape .vtape-now { left: 4px; right: 12px; height: 30px; font-size: 18px; }
 .ck-ctape .vtape-label { font-size: 11px; bottom: 4px; }
