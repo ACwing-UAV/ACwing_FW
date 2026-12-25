@@ -18,8 +18,8 @@ download) and what the app still has to build for it are in
 **[HANDOVER_APP.md](HANDOVER_APP.md)**.
 Indoor flight without a radio receiver (screen lock, calls, app switch, kill
 path, failsafes) is in **[HANDOVER_INDOOR.md](HANDOVER_INDOOR.md)**. In the app
-A1 to A9 are written, except the native `inactive` state of A2. What only a phone can show (screen lock, calls, real
-link) is not tested yet: not ready for free indoor flight.
+A1 to A9 are written. What only a phone can show (screen lock, calls, real link) is not tested yet: not ready for free
+indoor flight.
 
 UI languages: English (default), Italiano, Français, Deutsch, Español
 (Settings › General).
@@ -89,17 +89,22 @@ to take back. Outdoors RC is back with the link.
 **App covered or left** (`src/link/flightGuard.ts`). Indoors, in the
 background with the drone in the air: LAND at once and twice more, 40 ms apart,
 then neither RC nor HEARTBEAT, so that the failsafe of the drone is the back-up.
-Only covered (window without focus): neutral sticks and HOLD, unless the drone
+Only covered (window without focus): neutral sticks and HOLD three times, unless the drone
 already does something by itself. Armed on the ground: DISARM. Nothing with the
 ELRS radio in control, because the firmware executes a LAND or a HOLD of the app
 even then, and nothing while a motor stop is under way. **Outdoors**, in the
 air, covered or left: neutral sticks and HOLD at once (three times), then, in the
 background, silence and the failsafe set in the drone (`fsAppShort`, `fsAppLong`);
 moving a stick ends the hover, without a button. Without a position from the
-optical flow the hover keeps the height and drifts with the wind. The state comes from `src/link/appLife.ts`: page events,
-plus the `pause` / `resume` events of the iOS shell. A call banner or the control
-centre may cause no `blur` in the native apps: that needs `@capacitor/app`, which
-is not installed.
+optical flow the hover keeps the height and drifts with the wind.
+
+**In the native apps** the system itself says when the app loses the screen or the
+touches (`src/link/appLife.ts`, plugin `@capacitor/app`): home gesture, app
+switcher, lock button, control centre, notification shade. Then HOLD, indoors and
+outdoors, as in the browser. With the notifications open the drone goes on hovering
+until the pilot comes back. The background follows only when the app is really left:
+indoors LAND, then silence.
+The two systems use different names for these moments: the table is in the file.
 
 **One write at a time** (`src/link/writeLane.ts`). Every write to the drone goes
 through one lane: KILL, then LAND / DISARM, then the other commands, then the
@@ -152,24 +157,126 @@ behind a tunnel) or use the native builds.
 
 ## Native apps (Capacitor)
 
+The projects in `ios/` and `android/` are versioned. `npx cap sync` copies the web build into them.
+
 ```bash
-npx cap add ios        # once
-npx cap add android    # once
-npm run cap:ios        # build, sync, open Xcode
+npm ci                 # first: the native projects read the plugins from node_modules
+npm run cap:ios        # build, sync, open Xcode (Mac)
 npm run cap:android    # build, sync, open Android Studio
 ```
 
-- App id `com.acwing.pilot`, name **ACwing Pilot**; icons in `public/icons/`
-  (white ACwing mark on #0E1116).
-- iOS: add `NSBluetoothAlwaysUsageDescription` to `Info.plist` ("ACwing Pilot
-  connects to your drone over Bluetooth.").
-- `@capacitor-community/keep-awake` 8.x keeps the screen on (9.x needs Capacitor 9). Run `npm install` before
-  `cap sync`: without the plugin the native app falls back to the Wake Lock API of the web view.
-- The phone battery is not readable in the iOS web view: the pilot confirms it by hand (`@capacitor/device` would
-  read it).
-- Android: the `@capacitor-community/bluetooth-le` plugin adds the
-  `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT` permissions; the app scans with
-  `neverForLocation`.
+Every change of the app is built on GitHub (`.github/workflows/app-native.yml`): an Android APK that can be
+installed, and an iOS build for the simulator that only proves that the project compiles.
+
+### Android: install the APK
+
+1. On GitHub, signed in: **Actions › app-native ›** the newest green run of `main` **› Artifacts ›
+   acwing-pilot-debug-apk**. It is kept for 30 days.
+2. Unzip it and copy `acwing-pilot-debug.apk` to the phone (USB, cloud, or download it with the phone).
+3. Open it on the phone. Android asks once to allow the app that opens it (Files, Chrome) to install unknown apps.
+4. Start **ACwing Pilot**, press **Connect** and allow **Nearby devices**. On Android 11 and earlier the permission is
+   called **Location** and the location of the phone must be on: those versions need it to find Bluetooth devices.
+
+To update: every build on GitHub is signed with a new test key, so Android refuses to install one over the other.
+Uninstall the old app first. The settings of the app and the logs saved on the phone are lost; those of the drone are
+not. A fixed key would solve it: it has to be a secret of the owner, not a file in this repository.
+
+### iPhone: with a Mac and a free Apple ID
+
+No payment. The app works for **7 days**, then it has to be installed again
+([limits of a free account](https://developer.apple.com/support/compare-memberships/): 7 days, 3 devices, 3 apps on
+each device).
+
+**What you need**
+
+| | Version |
+|---|---|
+| Xcode, from the Mac App Store | 26 or later. It must know the iOS of your iPhone: an iPhone with iOS 27 wants Xcode 27 |
+| macOS | 15.6 for Xcode 26.0 to 26.3; 26.2 for Xcode 26.4 to 26.6; 26.6 for Xcode 27 ([table](https://developer.apple.com/support/xcode/)) |
+| iPhone | iOS 15 or later with Xcode 26, iOS 17 or later with Xcode 27 |
+| Node.js, from [nodejs.org](https://nodejs.org) | 24 (LTS), the version in `.nvmrc` |
+| | an Apple ID, a USB cable, about 40 GB free on the Mac |
+
+**Once: prepare the Mac**
+
+1. Open Xcode once. Accept the licence, and let it install the **iOS** platform when it asks.
+2. **Xcode › Settings › Accounts › +  › Apple ID**: sign in. A team with your name and "(Personal Team)" appears.
+3. In the same window select the team, **Manage Certificates… › + › Apple Development**.
+4. Open the **Terminal** app and type these lines, one at a time:
+
+   ```bash
+   cd ~/Documents
+   git clone https://github.com/ACwing-UAV/ACwing_FW.git
+   cd "ACwing_FW/02 - Tools/02 - App"
+   npm ci
+   ```
+
+5. Tell the project who signs. This finds the code of your team in the certificate of step 3 and writes it, with an app
+   id of your own, in `ios/local.xcconfig`. Git ignores that file, so there is nothing to commit:
+
+   ```bash
+   TEAM=$(security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject | grep -oE 'OU ?= ?[A-Z0-9]{10}' | tail -c 11)
+   echo "DEVELOPMENT_TEAM = $TEAM" > ios/local.xcconfig
+   echo "PRODUCT_BUNDLE_IDENTIFIER = com.acwing.pilot.$TEAM" >> ios/local.xcconfig
+   cat ios/local.xcconfig
+   ```
+
+   The first line must show ten letters and digits after `=`. An app id belongs to one team only: with your own one,
+   Apple does not refuse it, and `com.acwing.pilot` stays free for a future paid account.
+
+**Install**
+
+6. In the Terminal, in the same folder: `npm run cap:ios`. Xcode opens the project.
+7. Connect the iPhone with the cable, unlock it and tap **Trust** on it.
+8. In the bar at the top of Xcode: scheme **App**, and next to it your **iPhone** (not a simulator).
+9. The first time, the iPhone needs Developer Mode: on the iPhone **Settings › Privacy & Security › Developer Mode**,
+   switch it on, restart, confirm. The entry appears only after the iPhone has been connected to Xcode.
+10. Press **▶** in Xcode. The first build takes some minutes. If the Mac asks for the password for the "Apple
+    Development" key: it is the password of the Mac, then **Always Allow**.
+11. If the iPhone says **Untrusted Developer**: on the iPhone, with internet, **Settings › General › VPN & Device
+    Management ›** your Apple ID **› Trust**. Press ▶ again.
+12. Start ACwing Pilot from the home screen, without the cable, and allow **Bluetooth**.
+
+**After 7 days**, or for a new version: the app no longer opens. In the Terminal go to the folder, `git pull`,
+`npm ci`, then steps 6, 7 and 10. Do not delete the app first: its settings and logs stay. Install it again the day
+before you fly, not at the field.
+
+**If something goes wrong**
+
+- *No team, or `DEVELOPMENT_TEAM =` is empty*: repeat steps 3 and 5. To choose the team by hand: in Xcode click
+  **App** (blue icon) **› target App › Signing & Capabilities › Team**. Xcode then writes it in the project file. Read
+  it with `git diff ios`, put it in `ios/local.xcconfig`, and undo with `git checkout -- ios`.
+- *"Failed to register bundle identifier"*: add some letters to `PRODUCT_BUNDLE_IDENTIFIER` in `ios/local.xcconfig`.
+- *Xcode offers "Update to recommended settings"*: do not accept, it changes the project file.
+- *"No such module 'Capacitor'"*: wait for the packages (**File › Packages › Resolve Package Versions**); `npm ci` must
+  have run.
+
+### iPhone: TestFlight
+
+With the [Apple Developer Program](https://developer.apple.com/support/enrollment/) (99 USD a year) the app is
+installed from Apple's TestFlight app, without a cable; a build works for
+[90 days](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview). From the Mac:
+**Product › Archive › Distribute App**. From GitHub without a Mac the owner has to give, as repository secrets, never
+as files: an App Store Connect API key (key, key id, issuer id), a distribution certificate with its password, and a
+provisioning profile for `com.acwing.pilot`; and to create the app once in App Store Connect. That job is not written.
+
+### What the shells do
+
+- **Life of the app** (`src/link/appLife.ts`, plugin `@capacitor/app`): see "App covered or left" above.
+- **Screen on:** `@capacitor-community/keep-awake` 8.x (9.x needs Capacitor 9).
+- **Phone battery:** `@capacitor/device`, read every 10 s. No confirmation by hand, unlike Safari.
+- **Landscape only**, both ways round: the phone cannot turn the cockpit upright in flight. Android tablets may ignore
+  it; the page then asks to turn, as in the browser.
+- **Android** (`MainActivity.java`, `FlightScreen.java`): full screen without system bars; swipes from the left and
+  right edge go to the sticks, not to "back"; the back button does nothing in flight (`src/input/backButton.ts`). The
+  home gesture at the bottom cannot be taken: in full screen the first swipe shows the bars, the second one leaves.
+- **iOS** (`FlightViewController.swift`): an edge swipe goes to the page first, the system needs a second one.
+- **Permissions.** iOS: Bluetooth. Android 12 and later: `BLUETOOTH_SCAN` (`neverForLocation`) and
+  `BLUETOOTH_CONNECT`, no location. Android 7 to 11: location, only for the scan.
+- **No Bluetooth in the background** (iOS `bluetooth-central`, Android foreground service), on purpose. A link that
+  nobody watches is not control: it could only delay the failsafe of the drone, which starts with the silence. The last
+  orders do not need it: they go out before the background.
+- Nothing that signs is versioned: `.gitignore` lists keys, certificates and profiles.
 
 ## Look and feel
 

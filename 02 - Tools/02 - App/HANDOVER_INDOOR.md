@@ -44,7 +44,7 @@ On iOS a suspended app can keep its Bluetooth connection open. The drone must no
 |---|---|---|---|
 | 1 | Screen timeout | wake lock from the pre-flight page to disarm: it must not happen | – |
 | 2 | Lock button | background: neutral sticks, then LAND | LAND; if nothing arrives, silence timers |
-| 3 | Incoming call, banner only | `inactive`: neutral sticks, HOLD | HOLD |
+| 3 | Incoming call, banner only | `inactive`: neutral sticks, HOLD; nothing if the app keeps the touches | HOLD |
 | 4 | Call answered, or full-screen call | background: LAND | LAND |
 | 5 | Other app, home gesture | background: LAND | LAND |
 | 6 | Notification or control centre pulled down | `inactive`: HOLD; page returns: pilot taps **Resume** | HOLD |
@@ -58,13 +58,14 @@ On iOS a suspended app can keep its Bluetooth connection open. The drone must no
 ## 4. Requirements for the app
 
 - **A1 – Wake lock.** Held from the pre-flight page until disarm, and requested again when the page returns. Native plugin on iOS and Android, Screen Wake Lock API in the browser. **If it cannot be obtained, ARM is disabled** and the reason is shown.
-  - **Done** (`src/preflight/screenKeeper.ts`), to be tested on phones. ARM is disabled indoors only; the lock is asked for with every drone. Bluefy has no Wake Lock API: no indoor arming there.
+  - **Done** (`src/preflight/screenKeeper.ts`), to be tested on phones. ARM is disabled indoors only; the lock is asked for with every drone. Bluefy has no Wake Lock API: no indoor arming there. The native apps use the KeepAwake plugin.
 - **A2 – Life cycle.** One module (`src/link/flightGuard.ts`) listens to the native app state and to `visibilitychange` / `pagehide`.
   - `inactive`: sticks to neutral, then HOLD.
   - `hidden` or `background`, in air: sticks to neutral, then LAND, sent first in the queue, 3 times, 40 ms apart, without waiting for the ACK. RC and HEARTBEAT then **stop**: silence is the back-up.
   - on the ground and armed: DISARM.
   - **Done for page events** (`src/link/flightGuard.ts`, `appLife.ts`), indoors. **Outdoors** (owner, 2026-12-25): in both states neutral sticks and HOLD at once, then the failsafe set in the drone; the sticks give control back. LAND goes out before the neutral RC, because the phone may stop the page right after the event. Nothing is sent with the ELRS radio in control: the firmware executes LAND, HOLD and DISARM of the app even then.
-  - **Missing:** the native `inactive` state (`@capacitor/app`, event `appStateChange`). Until then cases 3 and 6 depend on a `blur` event of the web view, to be checked on the phones.
+  - **Native apps, done** (`appLife.ts`, `@capacitor/app`), to be tested on phones. When the app loses the screen or the touches: HOLD, indoors too (confirmed by the owner, 2026-12-25). In the background: indoors LAND, then silence. iOS: `willResignActive`, then `didEnterBackground`. Android: `onPause` or loss of the focus, then `onStop`. HOLD is sent three times, as outdoors, because one that overtakes the neutral sticks is cancelled by the drone.
+  - **What each system leaves after that moment.** iOS: the page runs normally until the background; after it Apple grants a few seconds, without a promise for the web view. Android: `onPause` does not stop the page; after `onStop` its timers may be slowed to one a second, so the two repetitions may come late, not the first order. If no LAND gets out, the silence does: the drone lands after 1 s (firmware 0.20.0). The Bluetooth stacks take the write from the app and send it on their own. That the frame is really on the air is proven only by the drone: tests 2 to 5.
   - **Needs firmware 0.20.0 (F8).** Up to 0.19, with `fsAppShort` = 0, the short failsafe replaces the LAND of the app with a HOLD after 1 s of silence and the drone lands again at 3 s: test 5 cannot pass.
 - **A3 – Return.** RC does not restart by itself. The cockpit shows what the drone is doing and a **Resume control** button; the first RC frame after it has centred sticks. The same applies after a reconnection.
   - **Done** (`src/link/controlLease.ts`, `src/ui/ResumePanel.tsx`), indoors only. Resume = SET_MODE with the mode in FLIGHT, then RC after its ACK. It works with the firmware of today and with F8 (the simulator tests both, `SimDrone.landKept`). Outdoors RC is back with the link.
@@ -75,7 +76,7 @@ On iOS a suspended app can keep its Bluetooth connection open. The drone must no
 - **A6 – KILL button.** Always visible in flight, at least 64 × 64 px, reachable with the left and the right thumb, never under a dialog: two buttons, one beside each stick. Indoors (`flightArea`, F11): 0.5 s hold, no confirmation. Outdoors today's rule.
   - **Done** (`src/ui/KillOverlay.tsx`, `KillButton.tsx`; rule in `src/link/killRule.ts`): in a bar at the bottom on the other pages and with the phone upright.
 - **A7 – Pre-flight page, indoor.** Phone battery above 20 % (ARM refused below 10 %, LAND at 5 %); 5 s link test with no gap above 0.25 s; reminder to switch on Do Not Disturb; `fsAppShort` and `fsAppLong` equal to *land*.
-  - **Done** (`src/preflight/`). Below 20 % the pilot may accept a short flight. Where the phone does not tell its battery (Safari, iOS app) the pilot confirms it, and there is no LAND at 5 %. LAND at 5 % is not sent while charging, with the ELRS radio in control or during a KILL.
+  - **Done** (`src/preflight/`). Below 20 % the pilot may accept a short flight. The native apps read it with `@capacitor/device`. Where the browser does not tell its battery (Safari, Firefox) the pilot confirms it, and there is no LAND at 5 %. LAND at 5 % is not sent while charging, with the ELRS radio in control or during a KILL.
 - **A8 – Link quality in flight.** Longest gap between FLIGHT frames in the last 5 s. Orange (the warning colour of the palette) above 0.25 s, red above 0.5 s with sound and vibration.
   - **Done** (`src/link/linkQuality.ts`, `src/ui/LinkBadge.tsx`), indoor drones only. A state ends 2 s after its gap has left the 5 s window.
 - **A9 – Browser.** A browser tab gives fewer guarantees than the native app. Indoor flight with propellers is for the native app; in the browser the page says so and asks for a confirmation.
@@ -115,9 +116,9 @@ Propellers off, except test 12. Each test 10 times, all must pass.
 |---|---|---|
 | 1 | Armed for 10 min without touching the screen | screen on, no gap above 0.25 s |
 | 2 | Lock button | LAND starts within 0.3 s |
-| 3 | Incoming call, not answered | HOLD within 0.3 s, Resume works |
+| 3 | Incoming call, not answered; notifications or control centre pulled down | HOLD within 0.3 s and Resume works; if a call banner does not take the touches: nothing changes, sticks and KILL work |
 | 4 | Incoming call, answered | LAND within 0.3 s |
-| 5 | Home gesture, then back after 2 s | LAND goes on, RC does not restart by itself |
+| 5 | Home gesture, app switcher, then back after 2 s | LAND goes on, RC does not restart by itself |
 | 6 | App killed by the system; phone switched off | neutral at 0.25 s, LAND at 1 s ± 0.1 s |
 | 7 | KILL during a reconnection | motors off within 0.2 s of the link coming back |
 | 8 | KILL with the telemetry at 50 Hz | motors off within 0.15 s of the end of the hold |

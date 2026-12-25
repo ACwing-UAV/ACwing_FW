@@ -1,29 +1,67 @@
 /**
  * Is the app in front of the pilot? One small interface over what the platform says (HANDOVER_INDOOR.md, A2).
  *
- *  - background: the page is hidden or goes away: `visibilitychange`, `pagehide`, and the `pause` event that the iOS
- *    shell of Capacitor sends to the document without any plugin;
- *  - inactive: still on the screen, but something else has the touches: window `blur`;
- *  - active: `visibilitychange`, `pageshow`, `focus`, `resume` (iOS shell), and a touch.
+ *  - background: nobody sees the app, and the system may stop the page at any moment;
+ *  - inactive: something else has the screen or the touches (control centre, notification shade, full-screen call; window
+ *    `blur`), often only for a moment. On the way to the background (home gesture, lock button) this usually comes first;
+ *  - active.
  *
- * Missing: the native state. A call banner or the control centre on iOS (willResignActive) and Android's onPause may
- * not cause a `blur` in the web view. `@capacitor/app` (event appStateChange) reports them: it becomes another AppLife
- * here, and flightGuard.ts does not change.
+ * The two systems name these moments differently. The App plugin reports:
+ *
+ *              inactive                                    background
+ *  iOS         appStateChange false (willResignActive)     pause (didEnterBackground)
+ *  Android     pause (onPause)                             appStateChange false (onStop)
  */
+import { App } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
+
 export type AppState = "active" | "inactive" | "background";
 /** Tells every change, returns the function that stops it. The same state may be told more than once. */
 export type AppLife = (tell: (s: AppState) => void) => () => void;
 
-export const webLife: AppLife = (tell) => {
+type Hook = [EventTarget, string, () => void];
+const listen = (hooks: Hook[]) => {
+  hooks.forEach(([target, type, fn]) => target.addEventListener(type, fn));
+  return () => hooks.forEach(([target, type, fn]) => target.removeEventListener(type, fn));
+};
+
+/** What every page can hear */
+const pageHooks = (tell: (s: AppState) => void): Hook[] => {
   const hidden = () => document.visibilityState === "hidden";
   const active = () => { if (!hidden()) tell("active"); };
-  const inactive = () => tell("inactive");
-  const background = () => tell("background");
-  const visibility = () => tell(hidden() ? "background" : "active");
-  const on: [EventTarget, string, () => void][] = [
-    [document, "visibilitychange", visibility], [document, "pause", background], [document, "resume", active],
-    [window, "pagehide", background], [window, "pageshow", active], [window, "blur", inactive], [window, "focus", active], [window, "pointerdown", active],
+  return [
+    [document, "visibilitychange", () => tell(hidden() ? "background" : "active")],
+    [window, "pagehide", () => tell("background")], [window, "pageshow", active],
+    [window, "blur", () => tell("inactive")], [window, "focus", active], [window, "pointerdown", active],
   ];
-  on.forEach(([target, type, fn]) => target.addEventListener(type, fn));
-  return () => on.forEach(([target, type, fn]) => target.removeEventListener(type, fn));
 };
+
+/** Browser. `pause` and `resume` come from the Capacitor shells, if the App plugin is missing there. */
+export const webLife: AppLife = (tell) => listen([
+  ...pageHooks(tell),
+  [document, "pause", () => tell("background")],
+  [document, "resume", () => { if (document.visibilityState !== "hidden") tell("active"); }],
+]);
+
+/** the part of the App plugin that is needed here */
+export interface AppEvents {
+  addListener(event: "appStateChange", fn: (s: { isActive: boolean }) => void): Promise<{ remove(): Promise<void> }>;
+  addListener(event: "pause", fn: () => void): Promise<{ remove(): Promise<void> }>;
+}
+
+/** iOS and Android. The page events stay: they are the only sign of the Android notification shade (loss of the focus). */
+export const nativeLife = (app: AppEvents, platform: string): AppLife => (tell) => {
+  const [stateLost, paused]: AppState[] = platform === "ios" ? ["inactive", "background"] : ["background", "inactive"];
+  const handles = [
+    app.addListener("appStateChange", ({ isActive }) => tell(isActive ? "active" : stateLost)),
+    app.addListener("pause", () => tell(paused)),
+  ];
+  const stop = listen(pageHooks(tell));
+  return () => {
+    stop();
+    handles.forEach((h) => void h.then((l) => l.remove()).catch(() => undefined));
+  };
+};
+
+export const appLife = (): AppLife =>
+  Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("App") ? nativeLife(App, Capacitor.getPlatform()) : webLife;

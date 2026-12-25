@@ -1,7 +1,8 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
-// Native shells for iOS and Android. `npx cap add ios` / `npx cap add android`
-// create the ios/ and android/ projects (not versioned until the first release).
+// Native shells for iOS and Android. The projects in ios/ and android/ are versioned, because they carry settings of
+// ours (permissions, orientation, screen edges). `npx cap sync` copies the web build and this file into them; what it
+// writes is ignored by their .gitignore, except the lists of the plugins.
 const config: CapacitorConfig = {
   appId: "com.acwing.pilot",
   appName: "ACwing Pilot",

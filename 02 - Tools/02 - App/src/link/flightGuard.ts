@@ -2,7 +2,7 @@
  * What the app does with the drone when the pilot can no longer see or touch it (HANDOVER_INDOOR.md, A2).
  *
  *   indoors    in the air                                            armed on the ground
- *  inactive    sticks to neutral, HOLD                               DISARM
+ *  inactive    sticks to neutral, HOLD three times                   DISARM
  *  background  LAND, sticks to neutral, LAND twice more,             DISARM three times
  *              then no RC and no HEARTBEAT: silence is the back-up
  *
@@ -57,7 +57,7 @@ export class FlightGuard {
     if (!indoor) {
       if (inAir) this.hover();
     } else if (next === "background") this.leave(inAir);
-    else if (inAir) this.pause(flight.auto);
+    else if (inAir) this.hover();
     else this.drone.order(OP.DISARM)();
   }
 
@@ -66,16 +66,12 @@ export class FlightGuard {
     this.drone.awayFor(this.now() - this.since);
   }
 
-  private pause(auto: number) {
-    this.drone.takeAway();
-    if (auto === AutoAction.NONE) this.drone.holdOnce();
-  }
-
   private hover() {
     this.drone.takeAway();
     this.repeat(() => {
-      const { flight, killing } = this.drone.view();
-      if (this.state !== "active" && !killing && (flight?.auto === AutoAction.NONE || flight?.auto === AutoAction.HOLD)) this.drone.holdOnce();
+      const { flight, indoor, killing } = this.drone.view();
+      const wanted = indoor ? this.state === "inactive" : this.state !== "active";   // indoors the background lands: no HOLD after LAND
+      if (wanted && !killing && (flight?.auto === AutoAction.NONE || flight?.auto === AutoAction.HOLD)) this.drone.holdOnce();
     });
   }
 

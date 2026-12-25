@@ -1,0 +1,4 @@
+// Identity of the app. ios/local.xcconfig (ignored by git) can replace the bundle id and give the team that signs:
+// README.md, "iPhone: with a Mac and a free Apple ID".
+PRODUCT_BUNDLE_IDENTIFIER = com.acwing.pilot
+#include? "local.xcconfig"
