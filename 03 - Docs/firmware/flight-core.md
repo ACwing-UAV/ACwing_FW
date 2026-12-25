@@ -237,7 +237,7 @@ and the app centres the stick when it switches to ACRO / ANGLE in the air.
 | ACRO / ANGLE, pilot | stick → 0 … hover … 1; above the ceiling limited by the vertical loop (climb ≤ √(2·2.5·d)), EVENT 23 |
 | touched down (any mode) | idle until disarm or until the stick has been at the bottom |
 | no altitude estimate, HOLD / failsafe hover | learned hover, open loop |
-| no altitude estimate, LAND / RTH | ramp to 0.85 × hover in 1 s, then LANDED and motors off after 20 s (8 s indoors) |
+| no altitude estimate, LAND / RTH | ramp to 0.85 × hover in 1 s (indoors a hover corrected with the accelerometer), then LANDED and motors off after 20 s (8 s indoors) |
 | no altitude estimate, ALT_HOLD / POS_HOLD, pilot | hover × (1 ± 0.15 · stick) |
 | height lost in TAKEOFF before the lift-off | aborted, EVENT 8, idle |
 
@@ -250,21 +250,30 @@ the drone is on the floor, so the core disarms instead of idling on. The time
 is 20 s outdoors, where the drone may be high above a field, and 8 s with the
 indoor rules (firmware 0.20.0).
 
-Height where the motors stop after the 8 s, `land_test -v`, simulated at a hover of
-0.195 (Mech B1, **assumed** plant; the bench vehicle gives the same within 5 cm), no ceiling in the plant:
+Indoors the hover thrust of this descent is corrected with the accelerometer (firmware 0.23.0,
+`hover_track_descent()`): the collective over the specific force it gives is the true hover thrust, low-passed with
+0.25 s. The value starts at the estimate, never goes above it and never below 0.65 × of it. So the drone never gets more
+thrust than before, and a hover estimate that is too high does not make it climb. Against the ceiling the measured
+force is the weight, the value falls and the drone comes down.
 
-| True hover / estimate | from 1.0 m | from 2.5 m |
-|---|---|---|
-| 1.00 | on the floor after 1.7 s | on the floor after 2.5 s, at 2.2 m/s |
-| 0.92 | 3.0 s | 4.2 s |
-| 0.88 | 5.8 s | 7.8 s |
-| 0.86 | stops at 1.9 m | stops at 3.5 m |
-| 0.85 | stops at 3.9 m | stops at 5.5 m |
+Landing without a height, `land_test -v`, simulated at a hover of 0.195 (Mech B1, **assumed** plant; the bench vehicle
+gives the same within 0.02 s and 0.02 m/s), time to the floor and speed there. "Before" is 0.20.0, no ceiling in the plant:
 
-With an estimate more than about 13 % too high the drone climbs: in a room it is against the ceiling when the motors
-stop, and a fall from 2.5 m ends at 7 m/s.
+| True hover / estimate | from 1.0 m | before | from 2.5 m | before |
+|---|---|---|---|---|
+| 1.30 | 0.9 s, 2.2 m/s | the same | 1.4 s, 3.5 m/s | the same |
+| 1.00 | 1.7 s, 1.6 m/s | 1.7 s, 1.5 m/s | 2.4 s, 2.6 m/s | 2.5 s, 2.2 m/s |
+| 0.90 | 2.2 s, 1.8 m/s | 3.9 s, 0.9 m/s | 2.9 s, 2.7 m/s | 5.3 s, 1.2 m/s |
+| 0.85 | 2.6 s, 1.9 m/s | motors stop at 3.9 m | 3.2 s, 2.8 m/s | motors stop at 5.5 m |
+| 0.80 | 3.0 s, 2.2 m/s | climbs | 3.6 s, 3.0 m/s | climbs |
+| 0.70 | 4.2 s, 2.8 m/s | climbs | 4.7 s, 3.4 m/s | climbs |
 
-An open-loop descent needs a good hover thrust. In the host plant it reaches
+The price is a faster contact when the estimate is right or up to 13 % too high; a drone that climbs to a ceiling of
+2.5 m falls from there at 7 m/s. An accelerometer that is wrong by 1 m/s² still gives a landing (at most 3.5 m/s from
+2.5 m). A softer factor for the corrected value (0.88 or 0.90) lands 0.2 … 0.3 m/s slower, but with an accelerometer that
+reads 1 m/s² too low the drone goes to the ceiling again. Outdoors nothing is corrected.
+
+Outdoors an open-loop descent needs a good hover thrust. In the host plant it reaches
 the floor from 1.75 m with a hover value from 30 % too low (3.2 m/s) to 15 %
 too high (0.6 m/s); at 20 % too high it climbs. In the host flights that
 had a height the estimate is within 1 %; without any height sensor it is the parameter
@@ -302,7 +311,13 @@ details are in [Battery and failsafes](battery.md#failsafes).
     10 s no-takeoff auto-disarm restarts.
 - **LAND** descends at `landSpeed`, slowing to 0.3 m/s below 1 m when the ToF
   is valid. Touchdown is detected when a descent is commanded and the vertical
-  speed stays below 0.12 m/s for 0.7 s close to the floor (ToF). Without ToF
+  speed stays below 0.12 m/s for 0.7 s close to the floor (ToF). Since firmware
+  0.23.0 it is also detected, whatever the vertical speed, when the ToF says
+  "on the floor" and the collective stays below 0.5 × the hover thrust for
+  0.7 s: a contact at 1 m/s or more can saturate the accelerometer (16 g), and
+  the estimated speed is then wrong for seconds (landed 5.9 s after a contact at
+  2 m/s in simulation, now 1.3 s). In the air that thrust for that time is a
+  fall at 3.4 m/s. Without ToF
   there is no height above the floor, so for 1 s the drone must also stay put
   with the collective below 0.706 × the hover thrust, after having sunk
   (vz < −0.2 m/s for 0.2 s) since the descent was commanded, or after 5 s of

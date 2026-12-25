@@ -16,6 +16,7 @@ static float       s_ring[RING];       /* vertical collective of the last steps 
 static uint8_t     s_ri;
 static uint32_t    s_last_ms;
 static uint8_t     s_have_last;
+static float       s_desc;             /* hover_track_descent() */
 
 static float param_or_default(float param)
 {
@@ -89,6 +90,16 @@ uint8_t hover_track_step(uint32_t now, uint8_t armed, const hover_gate_t *g)
     if (!model_holds(g) || t_c <= HT_MIN_TC_K * s_he.th) return 0u;
     (void)hover_est_update(&s_he, g->a_up, t_c, dt);
     return warn_once();
+}
+
+float hover_track_descent(uint8_t start, float a_up)
+{
+    if (start) { s_desc = s_he.th; return s_desc; }
+    const float t_c = ring_delayed(), f = 1.0f + a_up / 9.80665f;
+    if (f > HT_DESC_MIN_FG && t_c > HT_MIN_TC_K * s_he.th) s_desc += (HT_STEP_MS * 1e-3f / HT_DESC_TAU_S) * (t_c / f - s_desc);
+    if (s_desc > s_he.th) s_desc = s_he.th;
+    if (s_desc < HT_DESC_MIN_K * s_he.th) s_desc = HT_DESC_MIN_K * s_he.th;
+    return s_desc;
 }
 
 float hover_track_value(void) { return s_he.th; }

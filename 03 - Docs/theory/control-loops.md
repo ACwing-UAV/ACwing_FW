@@ -290,9 +290,11 @@ Gate, numbers and validation: [ADR 0012](../decisions/0012-autonomous-flip.md).
 ### LAND and RTH
 
 With an altitude estimate: descent at `landSpeed` (0.7 m/s), 0.3 m/s below 1 m when a ToF sees the floor;
-touchdown when $\lvert v_z\rvert$ < 0.12 m/s for 0.7 s near the floor (ToF); without ToF for 1 s with the collective under 0.706 $\hat t_h$, after the drone has sunk (or 5 s of descent commanded), then disarm. Without GNSS and home, RTH
+touchdown when $\lvert v_z\rvert$ < 0.12 m/s for 0.7 s near the floor (ToF), or when the ToF says "floor" and the collective is under 0.5 $\hat t_h$ for 0.7 s; without ToF for 1 s with the collective under 0.706 $\hat t_h$, after the drone has sunk (or 5 s of descent commanded), then disarm. Without GNSS and home, RTH
 lands in place. **Without** an altitude estimate: open-loop descent, the collective ramps in 1 s to 0.85 $\hat t_h$
-and stays there for 20 s, then LANDED and motors off.
+and stays there for 20 s, then LANDED and motors off. With the indoor rules it stays for 8 s, and $\hat t_h$ is replaced
+by the low-passed $T\cos\theta / f$, with $f$ the specific force in g, limited to 0.65 … 1 × $\hat t_h$
+([numbers](../firmware/flight-core.md#manual-collective-acro--angle)).
 
 ### HOLD (pause)
 

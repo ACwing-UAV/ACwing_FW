@@ -44,6 +44,10 @@
 #define FC_TOUCH_VZ          0.12f   /**< |vz| below this ...                      */
 #define FC_TOUCH_MS          700u    /**< ... for this long (descent commanded)    */
 #define FC_TOUCH_MS_NO_TOF   1000u
+/** with ToF also: "on the floor" from the ToF and the collective under this x hover for FC_TOUCH_MS with a descent
+ *  commanded, whatever the vertical speed estimate says. A hard contact saturates the accelerometer (16 g) and leaves
+ *  the estimate at about -1.4 m/s for seconds. In the air half the hover thrust for 0.7 s is a fall at 3.4 m/s. */
+#define FC_TOUCH_THR_K       0.5f
 /** without ToF also: collective this far below the hover thrust, x hover (issue #98; 0.15 at a hover of 0.51). A drone that does not sink although
  *  the collective is well under the hover is held up by something: the ground. The vertical loop gets there on the
  *  ground within ~2 s at the slowest landSpeed (P + I of alt_ctrl), not in a steady descent. */
@@ -66,7 +70,7 @@
 /* ---- in air / on ground without an altitude estimate (§6) ---- */
 #define FC_AIR_THR_K         0.8f    /**< collective > 0.8 x hover ...              */
 #define FC_AIR_MS            300u    /**< ... this long: airborne                   */
-#define FC_LAND_OL_K         0.85f   /**< open-loop LAND: 0.85 x hover ...          */
+#define FC_LAND_OL_K         0.85f   /**< open-loop LAND: 0.85 x hover (indoors hover_track_descent) ... */
 #define FC_LAND_OL_RAMP_MS   1000u   /**< ... reached in 1 s ...                    */
 /** ... for at most 20 s, then LANDED and motors off. Not shorter when a ToF is fitted ("indoor" in this firmware):
  *  that says nothing about the height, and a motor cut in the air is worse than some seconds on the floor */
