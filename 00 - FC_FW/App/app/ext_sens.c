@@ -19,6 +19,7 @@ static flow_t            s_flow;
 static m10_t             s_gnss;
 static iis2mdc_t         s_mag;
 static uint8_t           s_gnss_ok;
+static uint32_t          s_tof_last, s_mag_last;   /* last sample, or the probe time */
 static uint32_t          s_gnss_last;          /* last NAV-PVT, or the probe time */
 static uint32_t          s_next_probe, s_tof_err, s_flow_err, s_gnss_err, s_mag_err;
 /* GNSS latest-value slot (seqlock, one writer: ExtTask) */
@@ -63,8 +64,10 @@ static void gnss_store(const ubx_pvt_t *p, uint32_t now)
     s_gseq++;
 }
 
-/* a lost device: probe again in 5 s */
-static void lost(uint8_t *ok, uint32_t now) { *ok = 0; s_next_probe = now + EXT_PROBE_MS; }
+static uint32_t probe_ms(void) { return s_bus.find ? EXT_FIND_MS : EXT_PROBE_MS; }
+
+/* a lost device: probe again, not at once */
+static void lost(uint8_t *ok, uint32_t now) { *ok = 0; s_next_probe = now + probe_ms(); }
 
 static void gnss_step(uint32_t now)
 {
@@ -94,21 +97,28 @@ static void mag_step(uint32_t now)
     if (r > 0) {
         const ext_sample_t s = { .kind = EXT_MAG, .mag = { m[0], m[1], m[2] }, .t_ms = now };
         (void)spsc_push(&s_q, &s);
+        s_mag_last = now;
+    } else if (now - s_mag_last > EXT_SILENT_MS) lost(&s_mag.ok, now);
+}
+
+static void probe(uint32_t now)
+{
+    const uint16_t here = s_bus.find ? s_bus.find() : 0xFFFFu;
+    if (!s_tof.ok && (here & PV2_S_TOF) && vl53_init(&s_tof, &s_bus.tof, EXT_TOF_BUDGET_MS) == 0) { s_tof_err = 0; s_tof_last = now; }
+    if (!s_flow.ok && (here & PV2_S_FLOW) && flow_init(&s_flow, &s_bus.flow) == 0) s_flow_err = 0;
+    if (fitted(&s_bus.gnss) && !s_gnss_ok && (here & PV2_S_GNSS) && m10_init(&s_gnss, &s_bus.gnss, now) == 0) {
+        s_gnss_ok = 1; s_gnss_err = 0; s_gnss_last = now;
     }
+    if (fitted(&s_bus.mag) && !s_mag.ok && (here & PV2_S_MAG_GPS) && iis2mdc_init(&s_mag, &s_bus.mag) == 0) { s_mag_err = 0; s_mag_last = now; }
 }
 
 void ext_step(uint32_t now)
 {
-    /* probe the missing devices at the first step and every 5 s */
+    /* probe the missing devices at the first step and then regularly */
     if ((!s_probed || (int32_t)(now - s_next_probe) >= 0) && missing()) {
         s_probed = 1;
-        s_next_probe = now + EXT_PROBE_MS;
-        if (!s_tof.ok && vl53_init(&s_tof, &s_bus.tof, EXT_TOF_BUDGET_MS) == 0) s_tof_err = 0;
-        if (!s_flow.ok && flow_init(&s_flow, &s_bus.flow) == 0) s_flow_err = 0;
-        if (fitted(&s_bus.gnss) && !s_gnss_ok && m10_init(&s_gnss, &s_bus.gnss, now) == 0) {
-            s_gnss_ok = 1; s_gnss_err = 0; s_gnss_last = now;
-        }
-        if (fitted(&s_bus.mag) && !s_mag.ok && iis2mdc_init(&s_mag, &s_bus.mag) == 0) s_mag_err = 0;
+        s_next_probe = now + probe_ms();
+        probe(now);
         publish();
     }
 
@@ -117,13 +127,14 @@ void ext_step(uint32_t now)
         const int32_t r = vl53_poll(&s_tof, &v);
         if (r < 0) {
             s_err++;
-            if (++s_tof_err > EXT_ERR_LIMIT) { s_tof.ok = 0; s_next_probe = now + EXT_PROBE_MS; }
+            if (++s_tof_err > EXT_ERR_LIMIT) lost(&s_tof.ok, now);
         } else {
             s_tof_err = 0;
             if (r > 0) {
                 const ext_sample_t s = { .kind = EXT_TOF, .status = v.status, .tof_mm = v.mm, .t_ms = now };
                 (void)spsc_push(&s_q, &s);
-            }
+                s_tof_last = now;
+            } else if (now - s_tof_last > EXT_SILENT_MS) lost(&s_tof.ok, now);
         }
     }
     if (s_flow.ok) {
@@ -131,7 +142,7 @@ void ext_step(uint32_t now)
         const int32_t r = flow_read(&s_flow, &f);
         if (r < 0) {
             s_err++;
-            if (++s_flow_err > EXT_ERR_LIMIT) { s_flow.ok = 0; s_next_probe = now + EXT_PROBE_MS; }
+            if (++s_flow_err > EXT_ERR_LIMIT) lost(&s_flow.ok, now);
         } else {
             /* every frame goes up, also without new motion: the FC needs the
              * sensor status and SQUAL on the ground too (below the PMW3901
@@ -184,16 +195,13 @@ static void ExtTask(void *arg)
     }
 }
 
-void ext_sens_start(void)
+void *ext_sens_start(void)
 {
-    ext_buses_t b;
-    ext_i2c_tof_bus(&b.tof, VL53L1X_ADDR_7BIT);
-    ext_i2c_flow_bus(&b.flow, FLOW_BRIDGE_ADDR_7BIT);
-    ext_i2c_flow_bus(&b.gnss, M10_ADDR_7BIT);         /* 8-bit registers: 0xFD / 0xFE / 0xFF */
-    ext_i2c_flow_bus(&b.mag, IIS2MDC_ADDR_7BIT);
+    ext_buses_t b = { 0 };
+    ext_i2c_buses(&b);
     ext_init(&b);
     static const osThreadAttr_t a = { .name = "ext", .priority = osPriorityBelowNormal,
                                       .stack_size = 1024 };   /* + the 64-byte DDC chunk and the NAV-PVT */
-    (void)osThreadNew(ExtTask, NULL, &a);
+    return osThreadNew(ExtTask, NULL, &a);
 }
 #endif

@@ -3,6 +3,7 @@
 # Then: imu1 at rest 6 s, unplugged 2 s, back, supply lost for a moment, unplugged until the watchdog resets the board.
 include $ORIGIN/LSM6DSV16X.cs
 include $ORIGIN/I2CSensors.cs
+include $ORIGIN/QwiicFlow.cs
 mach create
 machine LoadPlatformDescription $ORIGIN/imu.repl
 logLevel 3

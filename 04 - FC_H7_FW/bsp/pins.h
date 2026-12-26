@@ -31,6 +31,7 @@ void pin_pull(pin_t p, pin_pull_t pull);
 /** Drives a pin by hand as open drain, to free an I2C bus: released (high through the pull-up) or low. It stays open drain
  *  when pin_to_peripheral() gives it back. */
 void pin_open_drain(pin_t p, uint8_t released);
+void pin_input(pin_t p);
 uint8_t pin_read(pin_t p);
 /** Input with an interrupt on the rising edge. Returns its line, 0..15 (the vector is up to the caller). */
 unsigned pin_irq_rising(pin_t p);

@@ -6,14 +6,15 @@
  *
  * With FLASH_TEST=1 it also exercises the configuration flash (flash_test.h) and erases what is saved there.
  *
- * Tasks: imu (the flight loop, imu_task.h), sens (barometer and compass, sens_task.h), link (the BLE bridge, link_task.h), app
- * (the protocol, pilot.h), sup (feeds the watchdog when the others are alive), led (1 Hz: all good; 5 Hz: read g_boot), report
+ * Tasks: imu (the flight loop, imu_task.h), sens (barometer and compass, sens_task.h), ext (Qwiic ports, ext_sens.h), link (the
+ * BLE bridge, link_task.h), app (the protocol, pilot.h), sup (feeds the watchdog when the others are alive), led (1 Hz: all good; 5 Hz: read g_boot), report
  * (figures of tick, stacks and heap once per second, in g_boot and on the console of the NUCLEO).
  */
 #include "batt_board.h"
 #include "cfg_store.h"
 #include "clock.h"
 #include "console.h"
+#include "ext_sens.h"
 #include "fault.h"
 #include "fc_core.h"
 #include "flash_test.h"
@@ -24,6 +25,7 @@
 #include "nvm.h"
 #include "pilot.h"
 #include "pins.h"
+#include "qwiic_board.h"
 #include "selftest.h"
 #include "sens_task.h"
 #include "watch.h"
@@ -33,8 +35,8 @@
 #include "task.h"
 #include "stm32h7xx.h"
 
-enum { T_SUP, T_LED, T_REPORT, T_IMU, T_LINK, T_SENS, T_APP, T_N };
-static const char *const s_name[T_N] = { "sup", "led", "report", "imu", "link", "sens", "app" };
+enum { T_SUP, T_LED, T_REPORT, T_IMU, T_LINK, T_SENS, T_EXT, T_APP, T_N };
+static const char *const s_name[T_N] = { "sup", "led", "report", "imu", "link", "sens", "ext", "app" };
 
 /** Everything the debugger needs to see, in one place */
 typedef struct {
@@ -149,6 +151,7 @@ static void report_task(void *arg)
         report_line();
         imu_report();
         sens_report();
+        qwiic_report();
 #if BATT_ENABLE && !FLASH_TEST
         batt_board_report();
 #endif
@@ -238,6 +241,8 @@ int main(void)
     start_task(T_REPORT, report_task, "report", 1024u, osPriorityLow);
     imu_task_start(&s_task[T_IMU], imu_alive);
     sens_task_start(&s_task[T_SENS]);
+    s_task[T_EXT] = ext_sens_start();
+    if (!s_task[T_EXT]) fault_stop(FAULT_HEAP);
     link_task_start(&s_task[T_LINK], link_alive);
 #if FLASH_TEST                                       /* the only writer of the flash: the app cannot save meanwhile */
     const osThreadAttr_t ft = { .name = "flash", .stack_size = 4096u, .priority = osPriorityBelowNormal };

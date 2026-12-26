@@ -19,6 +19,8 @@ On the STM32H743 they are on their own bus, read by `drivers/lps22df` and `drive
 
 ## Expansion bus (Qwiic)
 
+The picture is the STM32WB55. The STM32H743 has two ports with the same task: [Qwiic ports](h7.md#qwiic-ports).
+
 ```mermaid
 flowchart LR
   subgraph FC["ACwing FC (or the bench, I²C1 D14/D15)"]
@@ -31,10 +33,10 @@ flowchart LR
   I2C -- "0x1E" --> MAG["IIS2MDC<br/>ACwing GPS"]
 ```
 
-The ExtTask probes the devices at boot and every 5 s while one is missing, so
+The ExtTask probes the devices at boot and every 5 s (1 s on the STM32H743) while one is missing, so
 the Flow board can be plugged in later; a new sensor bit makes the AppTask send
-CAPS again. It polls them every 10 ms. After 50 consecutive bus errors a
-device is declared lost and probed again. Every bridge frame goes up, even
+CAPS again. It polls them every 10 ms. After 50 consecutive bus errors,
+or 0.5 s in which the ToF or the compass answers without a new sample, a device is declared lost and probed again. Every bridge frame goes up, even
 without new motion, so that the FC knows the sensor is alive on the ground
 too. The ToF is read by the FC directly, so it works whether the bridge is
 programmed or not. The bridge firmware is described in
@@ -60,6 +62,7 @@ sequenceDiagram
 
 - **Solution:** NAV-PVT into a latest-value slot (`ext_gnss_read`, seqlock), with its reception time. Usable =
   3D (or GNSS + DR) fix, `gnssFixOK`, position valid, younger than 2 s (`gnss_nav.c`).
+- **Receiver of the GPS board rev C:** a Teseo-LIV4F at 0x3A, not a u-blox: it needs a new driver.
 - **Compass:** raw samples into the ExtTask queue (`EXT_MAG`, sensor axes, 1.5 mG/LSB). Not used yet: the mounting
   matrix, the calibration and the choice between the GPS compass (primary) and the FC compass (cross-check and
   fallback) come with the horizontal estimator.

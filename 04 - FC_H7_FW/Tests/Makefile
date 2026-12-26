@@ -31,7 +31,7 @@ LINK    = test_link.c ../app/bridge_app.c ../app/no_arm.c \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 
-run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test batt_test sens_test
+run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test batt_test sens_test qwiic_test
 	./watch_test
 	./journal_test
 	./link_test
@@ -41,6 +41,7 @@ run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test ds
 	./dshot_tim_test
 	./batt_test
 	./sens_test
+	./qwiic_test
 watch_test: test_watch.c ../app/watch.c ../app/watch.h
 	$(CC) $(CFLAGS) -I../app test_watch.c ../app/watch.c -o $@
 journal_test: $(JRN) flash_model.h $(wildcard ../app/*.h $(APP)/*/*.h)
@@ -62,7 +63,10 @@ batt_test: test_batt.c ../bsp/adc_meas.c ../app/cur_sum.c ../app/batt_board.c $(
 sens_test: test_sens.c ../app/sens_app.c ../app/sens_app.h $(wildcard $(APP)/drivers/*/*.h)
 	$(CC) $(CFLAGS) -I../app $(addprefix -I$(APP)/,telemetry drivers/common drivers/imu_lsm6dsv16x drivers/lps22df drivers/iis2mdc third_party/st_lsm6dsv16x) \
 	  test_sens.c ../app/sens_app.c $(APP)/drivers/lps22df/lps22df.c $(APP)/drivers/iis2mdc/iis2mdc.c -lm -o $@
+qwiic_test: test_qwiic.c ../app/qwiic.c ../app/qwiic.h $(APP)/app/ext_sens.c $(wildcard $(APP)/app/*.h $(APP)/drivers/*/*.h)
+	$(CC) $(CFLAGS) -DHOST_TEST -I../app $(addprefix -I$(APP)/,app control telemetry drivers/common drivers/vl53l1x drivers/flow_bridge drivers/ublox drivers/iis2mdc) \
+	  test_qwiic.c ../app/qwiic.c $(addprefix $(APP)/,app/ext_sens.c drivers/vl53l1x/vl53l1x.c drivers/flow_bridge/flow_bridge.c drivers/ublox/m10.c drivers/ublox/ubx.c drivers/iis2mdc/iis2mdc.c) -lm -o $@
 clean:
 	rm -rf build
-	rm -f watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test batt_test sens_test
+	rm -f watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test batt_test sens_test qwiic_test
 .PHONY: run clean

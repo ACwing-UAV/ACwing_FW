@@ -6,5 +6,6 @@ Tests/motors_test
 Tests/dshot_tim_test
 Tests/batt_test
 Tests/sens_test
+Tests/qwiic_test
 Tests/build
 Tests/journal_test

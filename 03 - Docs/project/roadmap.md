@@ -92,6 +92,8 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
   bench image only, tested on the PC. To be seen on an oscilloscope, then with an ESC.
 - Barometer and compass of the flight board are read, and the axes of its sensors are turned into the body axes
   ([Barometer and compass](../firmware/h7.md#barometer-and-compass)): host tests and emulator only.
+- The two Qwiic ports are written ([Qwiic ports](../firmware/h7.md#qwiic-ports)): ToF, flow and GPS compass on the PC and in the
+  emulator. Next: a driver for the Teseo-LIV4F, and the GPS compass in the estimator.
 - The flash map and the configuration storage of the H7 are written and host-tested
   ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)); to be run on the NUCLEO-H753ZI.
 - The time of the app in RC and HEARTBEAT is done (ADR 0016 §5, firmware 0.26.0): old frames held in the phone or in the

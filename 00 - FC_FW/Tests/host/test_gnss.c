@@ -253,7 +253,7 @@ static void test_mag(void)
 static void test_ext(void)
 {
     ext_buses_t b = { { no16w, no16r, NULL, NULL }, { no8w, no8r, NULL, NULL },
-                      { g_wr, g_rd, NULL, NULL }, { m_wr, m_rd, NULL, NULL } };
+                      { g_wr, g_rd, NULL, NULL }, { m_wr, m_rd, NULL, NULL }, NULL };
     g_head = g_tail = 0; g_present = 0; g_ack = 1; m_present = 0; m_reset();
     ext_init(&b);
     uint32_t now = 0;
@@ -319,9 +319,9 @@ static void test_ext(void)
     }
 
     /* the receiver goes silent: lost after 2 s, found again at the next probe */
-    for (int k = 0; k < 230; ++k, now += 10) ext_step(now);
+    for (int k = 0; k < 230; ++k, now += 10) { if (k % 2 == 0) m_sample(100, -50, 400); ext_step(now); }
     CHECK(!(ext_sensors() & PV2_S_GNSS) && (ext_sensors() & PV2_S_MAG_GPS), "GNSS lost after 2 s of silence (%04X)", ext_sensors());
-    for (int k = 0; k < 510; ++k, now += 10) ext_step(now);
+    for (int k = 0; k < 510; ++k, now += 10) { if (k % 2 == 0) m_sample(100, -50, 400); ext_step(now); }
     CHECK(ext_sensors() & PV2_S_GNSS, "probed again");
 
     /* the compass stops answering: lost after 50 errors */

@@ -26,19 +26,19 @@ make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 
 | Folder | Content |
 |---|---|
-| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), barometer and compass (`sens_app`, its task `sens_task`), battery and ESC currents (`batt_board`, `cur_sum`), no arming (`no_arm`), or DShot outputs and arming (`motor_out`, `with_motors`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`) |
-| `bsp/` | ADC of the battery (`adc_meas`), timers and DMA of the motor outputs (`dshot_tim`), SPI and DMA of the IMU, its interrupt, I2C2 of the barometer and the compass (`i2c_sens`), serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
+| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), barometer and compass (`sens_app`, its task `sens_task`), Qwiic ports (`qwiic`, `qwiic_board`), battery and ESC currents (`batt_board`, `cur_sum`), no arming (`no_arm`), or DShot outputs and arming (`motor_out`, `with_motors`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`) |
+| `bsp/` | ADC of the battery (`adc_meas`), timers and DMA of the motor outputs (`dshot_tim`), SPI and DMA of the IMU, its interrupt, the three I2C buses (`i2c_bus`), serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
 | `board/` | one pin table for each board; for the flight board also the copy of the hardware pin map |
 | `rtos/` | `FreeRTOSConfig.h` |
 | `vendor/` | files of ST and FreeRTOS, unchanged |
-| `Tests/` | pin check, flash map check, check of the missing bindings, host tests, simulated IMU, barometer and compass, Renode script |
+| `Tests/` | pin check, flash map check, check of the missing bindings, host tests, simulated IMU, barometer, compass and Flow board, Renode script |
 
 The shared code is compiled from `../00 - FC_FW/App`, and the FreeRTOS kernel, CMSIS-RTOS2 and CMSIS-Core from
 `../00 - FC_FW`: there is no second copy. Three files of `App/` are left out: `app_main.c` and
 `tlm_uart.c` include the HAL of the STM32WB55, and `control_hooks.c` has empty control functions that the linker would take in
 place of the real ones. The final image contains only the parts of `App/` that the firmware uses. All the rest is
-compiled and linked together as one object, to find what is missing: `unbound.txt` lists the 2 functions that still need
-code for this chip.
+compiled and linked together as one object, to find what is missing: `unbound.txt` lists the functions that still need
+code for this chip: none today.
 
 ## Vendored files
 
@@ -144,6 +144,31 @@ manual UM3239). **Disconnect the USB cable before wiring.**
 
 The compass is used only if it answers at the start: connect it, then reset.
 
+## Qwiic ports on the NUCLEO
+
+The two ports of the flight board, for the ACwing Flow (ToF and flow) and the compass of the GPS board. Any device works on either
+port, and both boards can share one. A VL53L1X breakout alone is enough for the ToF. **Disconnect the USB cable before wiring.**
+
+| Port | SCL | SDA |
+|---|---|---|
+| A, I2C1 | D15, PB8 | D14, PB9 |
+| B, I2C4 | D1, PB6 | D0, PB7 |
+
+- Supply from 3V3 and GND of the NUCLEO, never 5 V. Wires of 20 cm or shorter.
+- **Never plug or unplug the supply of the Flow board under power** (its capacitors charge at once). For a test pull SDA only.
+- **2.2 kΩ from SCL and from SDA to 3V3, on each port in use:** the Flow board has no resistors, the FC does. Most commercial
+  breakouts have them: then none.
+- Labels from the pin table of ST's Arduino core: check them on UM2407.
+
+| Field of the `qwiic` line | Good value |
+|---|---|
+| `tof`, `flow`, `compass`, `gnss` | port and `ok`. `-`: never seen. `LOST`: it stopped, a new search every second |
+| `tof_mm` | height in mm, 65535 = no valid range |
+| `flow_q` | quality of the floor, %; 0 below 80 mm |
+| `fix`, `sats` | only with a u-blox M10. The Teseo-LIV4F of the GPS board has **no driver yet** |
+| `err` | 0; grows when a cable is pulled |
+| `off_a`, `off_b` | short circuits seen by the regulators of the flight board; always 0 here |
+
 ## BLE bridge on the NUCLEO
 
 A **NUCLEO-WB55** with the firmware of `05 - BRIDGE_FW` (`make BOARD=nucleo_wb55`) takes the place of the module. USART3 of the
@@ -190,7 +215,7 @@ motor pins are still in the safe state; if not, it stops and resets. `make check
 ## Motors on the bench
 
 `make BOARD=nucleo_h743 MOTORS_ENABLE=1` (folder `build/nucleo_h743_motors`). The first console line says
-`MOTOR OUTPUTS ON: PROPELLERS OFF`. **Never for flight:** this firmware has no distance sensor yet and has never run on hardware. Rules and reasons: [DShot](../03%20-%20Docs/firmware/dshot.md).
+`MOTOR OUTPUTS ON: PROPELLERS OFF`. **Never for flight:** this firmware has never run on hardware. Rules and reasons: [DShot](../03%20-%20Docs/firmware/dshot.md).
 
 | Output | STM32 pin | NUCLEO label |
 |---|---|---|
@@ -204,7 +229,7 @@ else of its supply.
 1. **Oscilloscope, no ESC.** Stop frames start by themselves, also without IMU and bridge: 16 pulses of 1.25 µs, 3.33 µs apart. On
    M1 with a motor test at 10 % some pulses are 2.5 µs.
 2. **ESC and one motor, no propeller, supply limited in current.** The motor test needs the bridge and the app.
-3. **ARM** needs also the IMU, a frame profile and the outdoor rules: indoors the ToF is missing.
+3. **ARM** needs also the IMU, a frame profile and the outdoor rules: indoors also the ToF, on a Qwiic port.
 
 | Field of the `motors` line | Good value |
 |---|---|
@@ -263,6 +288,7 @@ was removed before the first save: the test erases everything when it starts.
 | IMU unplugged for good | one watchdog reset after 5 s, then `NOT FOUND`, no other reset |
 | barometer and compass | 50 Hz each, right values, I2C2 in use |
 | barometer unplugged 3 s | `LOST`, found again; compass and flight loop go on |
+| Flow board and GPS compass, on port A and then on port B | found, 1200 and 800 mm read, I2C1 and I2C4 in use |
 | 70 saves of the configuration, three sector erases | all read back, the other tasks run |
 | reset in the middle of the saves | last configuration read; with one word of it damaged, the one before |
 | flight board image | the eight motor pins are outputs at 0 |
@@ -272,10 +298,10 @@ was removed before the first save: the test erases everything when it starts.
 The simulated sensors are in `Tests/renode/`. The emulator does the SPI transfers in no time and does not model the wires, the SPI
 mode, the chip select, the DMA memory rules or errors: the CPU load and `max_us` seen there mean nothing.
 
-**Not tested anywhere:** the serial port to the bridge (the emulator has no DMA on it), the IMU, barometer and compass drivers with real sensors, an I2C line held low, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
+**Not tested anywhere:** the serial port to the bridge (the emulator has no DMA on it), the IMU, barometer and compass drivers and the Qwiic ports with real sensors, the regulators of the ports, an I2C line held low, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
 reset, the start on the internal clock.
 
 ## Next
 
-1. The Qwiic ports.
+1. GPS board: Teseo-LIV4F driver, its compass in the estimator.
 2. Drivers: second IMU, microSD, USB, bootloader.
