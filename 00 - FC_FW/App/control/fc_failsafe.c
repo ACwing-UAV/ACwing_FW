@@ -3,6 +3,7 @@
  * @brief Flight core: failsafes (HANDOVER_FW §6). Each one decides an automatic action and says why.
  */
 #include "fc_int.h"
+#include "motor_select.h"
 #include "spsc.h"
 
 /* the pilot in control is connected (stick-cancel of HOLD / RTH) */
@@ -219,4 +220,36 @@ void fci_battery(uint32_t now)
         if (fc.autom != PV2_AUTO_LAND) { fc.autom = PV2_AUTO_LAND; fc.touch_ms = 0u; fr_cause(&fc.rec, FR_BATTERY); }
     }
     if (fc.batt_lock) { fc.autom = PV2_AUTO_LAND; fr_cause(&fc.rec, FR_BATTERY); }          /* nothing but KILL overrides it */
+}
+
+/* ================================================================ one ESC of two */
+/* a new sample of the currents; unknown when the board does not measure them */
+static void esc_currents(ew_in_t *in)
+{
+    uint32_t ms = 0u;
+    in->fresh = (uint8_t)(g_fc_cfg.esc_amps && g_fc_cfg.esc_amps(in->amps, &ms) && ms != fc.esc_ms);
+    if (in->fresh) fc.esc_ms = ms;
+}
+
+/* X8 and octo X: the motors of the other ESC still fly the drone, with half the thrust (esc_watch.h, ml_without_esc()). The mixer
+ * changes to them at this step, and the drone lands at once, whatever else asks for something */
+void fci_esc_failsafe(uint8_t est_running, uint32_t dt)
+{
+    if (!fc.armed || !fc.in_air) { ew_reset(&fc.ew); return; }
+    if (!fc.esc_lost) {
+        ew_in_t in;
+        memset(&in, 0, sizeof in);
+        in.judge = (uint8_t)(est_running && fc.have_v && fc.autom != PV2_AUTO_LAUNCH && fc.autom != PV2_AUTO_FLIP);
+        esc_currents(&in);
+        in.thrust = fc.sp.thrust; in.hover = fc.hover; in.f_g = fc.v.f_g;
+        const int8_t e = ew_step(&fc.ew, &in, dt);
+        if (e < 0 || !ml_can_lose((uint8_t)e)) return;
+        ml_lose((uint8_t)e);
+        fc.esc_lost = 1u;
+        fc.fs_short_hold = 0u;
+        if (fc.autom != PV2_AUTO_LAND) fc.touch_ms = 0u;
+        fci_event(PV2_EV_CRITICAL, PV2_E_ESC_LOST, e);
+    }
+    fc.autom = PV2_AUTO_LAND;
+    fr_cause(&fc.rec, FR_ESC);
 }

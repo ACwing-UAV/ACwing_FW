@@ -85,6 +85,7 @@ uint8_t ctl_vel_valid(void);                /**< the horizontal velocity is meas
 void    ctl_get_vel_body(float v[2]);       /**< m/s, body x forward, y left                                    */
 float   ctl_get_hover_thrust(void);         /**< normalised collective that holds a hover (estimate, ADR 0010)  */
 float   ctl_get_cell_voltage(void);         /**< V per cell under load, 0 = unknown                             */
+float   ctl_get_thrust_share(void);         /**< 1; less when some motors are lost: the highest collective is that much lower */
 void    ctl_get_level_trim(float trim[2]);  /**< rad: roll, pitch of the LEVEL calibration, to subtract         */
 float   ctl_get_param(uint16_t id);         /**< any parameter by its id (HANDOVER_FW §8); NaN if unknown       */
 

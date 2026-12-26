@@ -113,7 +113,7 @@ uint8_t checks_build(const checks_in_t *in, pv2_check_t *it, uint8_t *ready, uin
     if (!in->frame_ok)
         put(&it[n++], PV2_CHK_THRUST, PV2_CK_FAIL, 0);          /* no frame profile: nothing to compare with */
     else if (in->layout != 0)
-        put(&it[n++], PV2_CHK_THRUST, PV2_CK_FAIL, in->layout); /* motor_select.h: ML_BAD, ML_RESTART */
+        put(&it[n++], PV2_CHK_THRUST, PV2_CK_FAIL, in->layout); /* motor_select.h: ML_BAD, ML_RESTART, ML_ESC_LOST */
     else if (!in->batt_monitor || in->batt_stale || !in->batt_present || !(in->batt_cell_v > 2.5f))
         put(&it[n++], PV2_CHK_THRUST, PV2_CK_NA, 0);
     else {

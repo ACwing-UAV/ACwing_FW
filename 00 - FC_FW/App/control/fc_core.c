@@ -214,6 +214,7 @@ void fc_service(uint32_t now, uint8_t est_running, const fc_vert_t *v)
     fci_tof_failsafe(dt);
     fci_flow_failsafe(dt);
     fci_battery(now);
+    fci_esc_failsafe(est_running, dt);
     fci_crash_service(est_running, dt);
 
     fci_stick_cancel();

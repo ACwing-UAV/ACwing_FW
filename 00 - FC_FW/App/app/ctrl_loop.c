@@ -13,6 +13,7 @@
  *     motor test (MOTOR_TEST, disarmed only) owns the outputs: this file must not overwrite them;
  *   - motors_off (armed in the hand, hand launch) and a rate step without a command: duty 0;
  *   - a number that is not one: motors off, disarm after CTRL_BAD_STEPS;
+ *   - after the loss of an ESC (motor_select.h ml_left()) the command goes to the motors left, the others get a stop;
  *   - the stall watchdog (ctrl_service): no rate step for CTRL_STALL_MS while armed -> motors off.
  * Everything runs in the ImuTask, the task that also runs fc_service() and feeds the watchdog: no lock.
  */
@@ -104,6 +105,19 @@ static uint8_t bad_step(uint8_t bad)
     return 1u;
 }
 
+/* the motors that are there: all, or those of the ESC left */
+static void outputs(const ml_left_t *left, const float *duty)
+{
+    float out[MOTORS_N];
+    ml_now_t now = *ml_now();
+    if (left) { now.layout = &left->layout; memcpy(now.out, left->out, sizeof now.out); }
+    ml_route(&now, duty, out, MOTORS_N);
+    motors_set(out);
+    for (unsigned i = 0; left && i < MIXER_MOTORS; ++i) s_pct[i] = 0u;
+    for (unsigned i = 0; i < now.layout->n; ++i)
+        s_pct[left ? left->motor[i] - 1u : i] = (uint8_t)(duty[i] * 100.0f + 0.5f);
+}
+
 void ctrl_rate_step(const ctrl_rate_in_t *in)
 {
     s_rate_steps++;
@@ -120,14 +134,14 @@ void ctrl_rate_step(const ctrl_rate_in_t *in)
     if (s_r.motors_off || c.kind == CTL_CMD_NONE) { outputs_zero(); return; }
     /* a law with its own allocation knows the quad X only: on another layout it drives nothing */
     if (c.kind == CTL_CMD_MOTORS && s_mix.layout->id != ML_QUAD_X) { (void)bad_step(1u); return; }
+    const ml_left_t *const left = ml_left();
+    mixer_cfg_t mix = s_mix;
+    if (left) { mix.layout = &left->layout; c.collective *= left->gain; }
     mixer_out_t mo;
-    if (c.kind == CTL_CMD_MOTORS) mixer_direct(c.motor, s_vcell, &s_mix, &mo);
-    else                          mixer_run(c.collective, c.torque, s_vcell, &s_mix, &mo);
+    if (c.kind == CTL_CMD_MOTORS) mixer_direct(c.motor, s_vcell, &mix, &mo);
+    else                          mixer_run(c.collective, c.torque, s_vcell, &mix, &mo);
     if (bad_step((uint8_t)(!all_finite(mo.duty, MIXER_MOTORS) || !all_finite(in->gyro, 3u) || s_q_bad))) return;
-    float out[MOTORS_N];
-    ml_route(ml_now(), mo.duty, out, MOTORS_N);
-    motors_set(out);
-    for (unsigned i = 0; i < MIXER_MOTORS; ++i) s_pct[i] = (uint8_t)(mo.duty[i] * 100.0f + 0.5f);
+    outputs(left, mo.duty);
 }
 
 uint8_t ctrl_service(uint32_t now)

@@ -105,7 +105,7 @@ enum {
     PV2_R_NO_TOF = 24,          /**< ARM while the indoor rules apply, without a ToF that answers                 */
     PV2_R_NO_BRIDGE = 25,       /**< ARM, LAUNCH, TAKEOFF, MOTOR_TEST: the Bluetooth bridge does not answer (F4)     */
     PV2_R_NO_FRAME = 26,        /**< ARM, LAUNCH: no frame profile chosen, or no number of cells (control/frame.h)   */
-    PV2_R_MOTOR_LAYOUT = 27     /**< ARM, MOTOR_TEST, PARAM_SET: layout or outputs not possible, or restart needed   */
+    PV2_R_MOTOR_LAYOUT = 27     /**< ARM, MOTOR_TEST, PARAM_SET: layout or outputs not possible, restart needed, or an ESC lost */
 };
 
 /* ---------------- enums and bit masks ---------------- */
@@ -173,6 +173,7 @@ enum {
     PV2_E_BRIDGE_RESET = 49,         /**< firmware 0.25 (ERROR): the Bluetooth bridge did not answer and was reset; arg = resets since the start */
     PV2_E_NO_STICKS = 53,            /**< firmware 0.28 (ERROR): the app sends no RC but its link works; arg = PV2_AUTO_* started (HOLD, then LAND) */
     PV2_E_TOF_LOST = 54,             /**< firmware 0.28 (ERROR): indoors, no height from the ToF for 2 s: landing     */
+    PV2_E_ESC_LOST = 55,             /**< firmware 0.33 (CRITICAL): one ESC of two stopped, landing at once on the other; arg 0 = A, 1 = B */
     PV2_E_CALIB_DONE = 50, PV2_E_CALIB_FAILED = 51,
     PV2_E_PARAMS_SAVED = 60, PV2_E_MOTOR_KILLED = 70
 };

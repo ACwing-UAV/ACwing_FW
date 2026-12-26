@@ -295,6 +295,7 @@ export enum EventCode {
   BRIDGE_RESET = 49, // firmware 0.25 (ERROR): the Bluetooth module did not answer and was reset; arg = resets since the start
   NO_STICKS = 53, // firmware 0.28 (ERROR): HEARTBEAT but no RC in the air; arg = AutoAction started: HOLD, then LAND after fsHoverTime
   TOF_LOST = 54, // firmware 0.28 (ERROR): indoors, no height from the ToF for 2 s: landing
+  ESC_LOST = 55, // firmware 0.33 (CRITICAL): one ESC of two stopped (X8, octo X), landing at once on the other; arg 0 = A, 1 = B
   CALIB_DONE = 50,
   CALIB_FAILED = 51,
   FC_RESTARTED = 52, // firmware 0.27 (ERROR): the previous run ended badly; arg = reason << 24 | address (restart.h)

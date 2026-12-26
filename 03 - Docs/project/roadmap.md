@@ -44,7 +44,8 @@ Each line is one issue with its steps. Nothing of the current firmware has flown
   flip.
 - **Frames with 6 and 8 motors** ([`HANDOVER_FRAMES.md`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/02%20-%20Tools/02%20-%20App/HANDOVER_FRAMES.md)):
   layouts, mixer and output maps done (firmware 0.30.0, [Control](../firmware/control.md#motor-layout), host-tested only).
-  The two currents of the ESCs (FR7) are read on the STM32H743. Next: the loss of one ESC (FR6), on X8 and octo X, seen from its current.
+  The two currents of the ESCs (FR7) are read on the STM32H743. The loss of one ESC (FR6, firmware 0.33.0) is seen from its current on X8 and octo X, and the drone
+  [lands at once](../firmware/control.md#loss-of-one-esc): simulation only. Next: the bench, propellers off.
 - FLOW_TOF calibration: ToF offset, flow scale, axis-sign check. Then POS_HOLD
   on the flow velocity.
 - ACwing Pilot app: flight logs (BLE last flight, USB all logs, viewer,

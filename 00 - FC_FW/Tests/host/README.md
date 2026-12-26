@@ -40,6 +40,9 @@ writes the reference again: see `03 - Docs/firmware/testing.md`.
 `crash_test` flies the flight core on a 6-DOF plant and checks the crash detection both ways: normal and rough flights
 must not stop the motors, crashes and grabs must. `./crash_test -v` prints the margins.
 
+`esc_test` stops one ESC of two in flight on a 6-DOF plant with eight motors (X8, octo X): the drone must land on the other one,
+and a broken current wire must change nothing. `./esc_test -v` prints the runs.
+
 `power_test` covers the battery chain: estimator (`control/battery.c`),
 BattTask signals and heartbeat, battery failsafes in the flight core, the
 BATTERY calibration, CHECKS item 1, the POWER frame and the migration of the
