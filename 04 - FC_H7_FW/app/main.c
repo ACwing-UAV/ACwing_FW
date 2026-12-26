@@ -129,7 +129,7 @@ static __attribute__((unused)) void mem_health(uint16_t *heap, uint16_t *stack, 
         if (g_boot.stack_free[i] && g_boot.stack_free[i] < g_boot.stack_free[least]) least = i;     /* 0 = not measured yet */
     *heap = (uint16_t)xPortGetMinimumEverFreeHeapSize();                                             /* 32 KB in all */
     *stack = (uint16_t)g_boot.stack_free[least];
-    strncpy(task, s_name[least], 4u);
+    memcpy(task, s_name[least], 4u);          /* not terminated in the frame */
 }
 
 static void report_task(void *arg)

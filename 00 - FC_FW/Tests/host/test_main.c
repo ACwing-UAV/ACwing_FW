@@ -39,6 +39,7 @@
 #include <math.h>
 
 extern int      g_flash_fail, g_flash_writes;
+extern void   (*g_flash_during)(void);
 extern uint16_t g_ext_sensors;
 void host_flash_erase(void);
 
@@ -189,6 +190,38 @@ static int drain_events(uint16_t code)
     fc_event_t e; int n = 0;
     while (fc_take_event(&e)) n += (e.code == code);
     return n;
+}
+
+/* the internal flash and the arming exclude each other: an erase stops the CPU for some 22 ms */
+static void test_flash_or_armed(void)
+{
+    static const uint8_t magic[2] = { 0xA5, 0x5A };
+    fc_setup(PV2_S_IMU);
+    now += 1000;
+    heartbeat();
+    fc_vert_t v; memset(&v, 0, sizeof v);
+    v.valid = 1; v.cos_tilt = 1; v.v_cell = 4.0f;
+    CHECK(fc_flash_begin() == 0, "disarmed: the flash may be written");
+    fc_res_t r = post(PV2_OP_ARM, 1, magic, 2, &v);
+    CHECK(r.result == PV2_ACK_REJECTED && r.reason == PV2_R_CHECKS_FAILING, "ARM during the write refused %d/%d", r.result, r.reason);
+    fc_flash_end();
+    r = post(PV2_OP_ARM, 2, magic, 2, &v);
+    CHECK(r.result == PV2_ACK_OK, "ARM after the write %d/%d", r.result, r.reason);
+    CHECK(fc_flash_begin() == -1, "armed: no write");
+    r = post(PV2_OP_DISARM, 3, NULL, 0, &v);
+    r = post(PV2_OP_ARM, 4, magic, 2, &v);
+    CHECK(r.result == PV2_ACK_OK, "a refused write does not block the next ARM %d/%d", r.result, r.reason);
+}
+
+static int s_during;                         /* 1 = ARM refused while the page was being written, -1 = accepted */
+static void during_write(void)
+{
+    static const uint8_t magic[2] = { 0xA5, 0x5A };
+    fc_vert_t v; memset(&v, 0, sizeof v);
+    v.valid = 1; v.cos_tilt = 1; v.v_cell = 4.0f;
+    fc_set_ground_info(1, 0, 0);             /* nothing else refuses */
+    const fc_res_t r = post(PV2_OP_ARM, 99, magic, 2, &v);
+    s_during = (r.result == PV2_ACK_REJECTED && r.reason == PV2_R_CHECKS_FAILING) ? 1 : -1;
 }
 
 /* indoor rules (indoor_rules.h) through the commands: default flightArea = auto */
@@ -2015,7 +2048,10 @@ static void test_app(void)
 
     /* PARAM_SAVE: ACK, EVENT 60, full list paced */
     f0 = s_nf;
+    s_during = 0; g_flash_during = during_write;
     cmd(PV2_OP_PARAM_SAVE, 12, NULL, 0); app_run(400, &v, 1);
+    g_flash_during = NULL;
+    CHECK(s_during == 1, "PARAM_SAVE keeps ARM out while it writes (%d)", s_during);
     a = find_ack(f0, PV2_OP_PARAM_SAVE, 12, NULL);
     CHECK(a && a->result == PV2_ACK_OK, "save ack");
     CHECK(find_event(f0, PV2_E_PARAMS_SAVED) == 1, "event 60");
@@ -2467,6 +2503,7 @@ int main(void)
     test_frame_profile();
     s_bin = fopen("frames.bin", "wb");
     test_ack_cache();
+    test_flash_or_armed();
     test_takeoff_rules();
     test_indoor_rules();
     test_board_refusal();

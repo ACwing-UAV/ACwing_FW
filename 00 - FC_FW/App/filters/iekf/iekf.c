@@ -4,42 +4,13 @@
  */
 #include "iekf.h"
 #include "so3.h"
-#include "arm_math.h"
+#include "iekf_cov.h"
 #include <string.h>
 #include <math.h>
 
 #define NX IEKF_NX
 
 static void condition_covariance(iekf_t *f);
-
-/* ---- CMSIS-DSP wrappers (dst always distinct from the sources) ---------- */
-static void mmul(float *C, const float *A, uint16_t ar, uint16_t ac,
-                 const float *B, uint16_t bc)
-{
-    arm_matrix_instance_f32 mA, mB, mC;
-    arm_mat_init_f32(&mA, ar, ac, (float32_t *)A);
-    arm_mat_init_f32(&mB, ac, bc, (float32_t *)B);
-    arm_mat_init_f32(&mC, ar, bc, C);
-    (void)arm_mat_mult_f32(&mA, &mB, &mC);
-}
-
-static void mtrans(float *At, const float *A, uint16_t r, uint16_t c)
-{
-    arm_matrix_instance_f32 mA, mT;
-    arm_mat_init_f32(&mA, r, c, (float32_t *)A);
-    arm_mat_init_f32(&mT, c, r, At);
-    (void)arm_mat_trans_f32(&mA, &mT);
-}
-
-static void symmetrize(float *P)
-{
-    for (int r = 0; r < NX; ++r)
-        for (int c = r + 1; c < NX; ++c) {
-            const float m = 0.5f * (P[r*NX + c] + P[c*NX + r]);
-            P[r*NX + c] = m;
-            P[c*NX + r] = m;
-        }
-}
 
 /* ------------------------------------------------------------------------ */
 void iekf_default_config(iekf_config_t *c)
@@ -110,24 +81,8 @@ void iekf_propagate_dtheta(iekf_t *f, const float dtheta[3], float h)
 
     /* F does not depend on R_hat (group-affine propagation): it depends on the
      * measured rate and on the bias estimate, through phi = dtheta - b*h */
-    memset(f->wF, 0, sizeof f->wF);
-    for (int i = 0; i < NX; ++i) f->wF[i*NX + i] = 1.0f;
-    for (int r = 0; r < 3; ++r) {
-        for (int c = 0; c < 3; ++c) f->wF[r*NX + c] = E[c*3 + r];   /* exp(-phi) = E' */
-        if (f->cfg.estimate_bias) f->wF[r*NX + 3 + r] = -h;
-    }
-
-    /* P = F P F' + Q */
-    mmul(f->wA, f->wF, NX, NX, f->P, NX);
-    mtrans(f->wB, f->wF, NX, NX);
-    mmul(f->P, f->wA, NX, NX, f->wB, NX);
-
-    const float qg = f->cfg.sigma_gyro * f->cfg.sigma_gyro * h;
-    const float qb = f->cfg.estimate_bias ? f->cfg.sigma_bias * f->cfg.sigma_bias * h : 0.0f;
-    for (int i = 0; i < 3; ++i) {
-        f->P[i*NX + i]             += qg;
-        f->P[(i + 3)*NX + (i + 3)] += qb;
-    }
+    cov_propagate(f->P, E, h, f->cfg.sigma_gyro * f->cfg.sigma_gyro * h, f->cfg.sigma_bias * f->cfg.sigma_bias * h,
+                  (uint8_t)(f->cfg.estimate_bias != 0));
     condition_covariance(f);
 }
 
@@ -149,7 +104,7 @@ static void reset_covariance(iekf_t *f, const float dth[3])
     mat3_mul(J, A, T);
     mat3_mul(T, Jt, A);
     for (int r = 0; r < 3; ++r)
-        for (int c = 0; c < 3; ++c) f->P[r*NX + c] = A[3*r + c];
+        for (int c = r; c < 3; ++c) f->P[r*NX + c] = f->P[c*NX + r] = A[3*r + c];
     if (f->cfg.estimate_bias) {
         for (int c = 0; c < 3; ++c) {          /* columns of the P_ab block */
             const float b0 = f->P[0*NX + 3 + c], b1 = f->P[1*NX + 3 + c], b2 = f->P[2*NX + 3 + c];
@@ -162,12 +117,11 @@ static void reset_covariance(iekf_t *f, const float dth[3])
     }
 }
 
-/* Single-precision numerical hygiene: exact symmetry and a diagonal never
- * below a minimum floor (the Joseph form guarantees P >= 0 in exact arithmetic,
- * not in float32). The bias block stays zero when not estimated. */
+/* Single-precision numerical hygiene: a diagonal never below a minimum floor (the
+ * Joseph form guarantees P >= 0 in exact arithmetic, not in float32). iekf_cov.c
+ * keeps P symmetric. The bias block stays zero when not estimated. */
 static void condition_covariance(iekf_t *f)
 {
-    symmetrize(f->P);
     for (int i = 0; i < 3; ++i)
         if (f->P[i*NX + i] < IEKF_P_ATT_MIN) f->P[i*NX + i] = IEKF_P_ATT_MIN;
     if (f->cfg.estimate_bias)
@@ -193,7 +147,7 @@ static void tangent_part(float e[3], const float u[3])
  *   YAW_ONLY : keeps only the component along a -> the measurement touches only yaw
  * The gain is no longer optimal, but the Joseph form keeps P consistent with
  * ANY gain: the covariance stays correct. */
-static void project_gain(iekf_t *f, proj_t proj)
+static void project_gain(const iekf_t *f, proj_t proj, float K[NX * 3])
 {
     if (proj == PROJ_NONE) return;
     float a[3];
@@ -202,9 +156,9 @@ static void project_gain(iekf_t *f, proj_t proj)
     for (int blk = 0; blk < 2; ++blk) {
         if (blk == 1 && !f->cfg.estimate_bias) break;
         for (int col = 0; col < 3; ++col) {
-            float *k0 = &f->wK[(3*blk + 0)*3 + col];
-            float *k1 = &f->wK[(3*blk + 1)*3 + col];
-            float *k2 = &f->wK[(3*blk + 2)*3 + col];
+            float *k0 = &K[(3*blk + 0)*3 + col];
+            float *k1 = &K[(3*blk + 1)*3 + col];
+            float *k2 = &K[(3*blk + 2)*3 + col];
             const float d = a[0]*(*k0) + a[1]*(*k1) + a[2]*(*k2);
             if (proj == PROJ_TILT_ONLY) {
                 *k0 -= d*a[0]; *k1 -= d*a[1]; *k2 -= d*a[2];
@@ -226,16 +180,9 @@ static void project_gain(iekf_t *f, proj_t proj)
 static float vector_update(iekf_t *f, const float y[3], const float yhat[3], float r,
                            float nis_gate, float *infl, proj_t proj)
 {
-    float S0[9], S3[9], Si[9], S[9], innov[3], dx[NX];
+    float S0[9], S3[9], Si[9], M[NX * 3], K[NX * 3], innov[3], dx[NX];
 
-    memset(f->wH, 0, sizeof f->wH);
-    so3_skew(yhat, S);
-    for (int rr = 0; rr < 3; ++rr)
-        for (int c = 0; c < 3; ++c) f->wH[rr*NX + c] = S[rr*3 + c];
-
-    mtrans(f->wHt, f->wH, 3, NX);                 /* H'           6x3 */
-    mmul(f->wPHt, f->P, NX, NX, f->wHt, 3);       /* P H'         6x3 */
-    mmul(S0, f->wH, 3, NX, f->wPHt, 3);           /* H P H'       3x3 */
+    cov_innovation(f->P, yhat, M, S0);            /* M = P H', S0 = H P H', H = [[yhat]x 0] */
     for (int i = 0; i < 3; ++i) innov[i] = y[i] - yhat[i];
     if (f->cfg.tangent_innov) tangent_part(innov, yhat);
 
@@ -265,11 +212,11 @@ static float vector_update(iekf_t *f, const float y[3], const float yhat[3], flo
         for (int i = 0; i < 3; ++i) S3[i*3 + i] += re;
         if (mat3_inv(S3, Si)) return nis;
     }
-    mmul(f->wK, f->wPHt, NX, 3, Si, 3);           /* K = P H' S^-1 6x3 */
-    project_gain(f, proj);
+    for (int i = 0; i < NX; ++i) mat3t_vec(Si, &M[3*i], &K[3*i]);       /* K = P H' S^-1 */
+    project_gain(f, proj, K);
 
     for (int i = 0; i < NX; ++i)
-        dx[i] = f->wK[i*3]*innov[0] + f->wK[i*3 + 1]*innov[1] + f->wK[i*3 + 2]*innov[2];
+        dx[i] = vec3_dot(&K[3*i], innov);
 
     /* Retraction onto SO(3) */
     float E[9], Rn[9];
@@ -281,18 +228,7 @@ static float vector_update(iekf_t *f, const float y[3], const float yhat[3], flo
         f->b[0] += dx[3]; f->b[1] += dx[4]; f->b[2] += dx[5];
     }
 
-    /* Joseph form: P = (I-KH) P (I-KH)' + re K K'  (valid for any K) */
-    mmul(f->wA, f->wK, NX, 3, f->wH, NX);         /* KH */
-    for (int i = 0; i < NX*NX; ++i) f->wA[i] = -f->wA[i];
-    for (int i = 0; i < NX; ++i) f->wA[i*NX + i] += 1.0f;
-    mmul(f->wB, f->wA, NX, NX, f->P, NX);         /* (I-KH) P */
-    mtrans(f->wF, f->wA, NX, NX);                 /* (I-KH)'  (wF reused) */
-    mmul(f->P, f->wB, NX, NX, f->wF, NX);
-    for (int rr = 0; rr < NX; ++rr)
-        for (int c = 0; c < NX; ++c)
-            f->P[rr*NX + c] += re * (f->wK[rr*3]*f->wK[c*3] + f->wK[rr*3 + 1]*f->wK[c*3 + 1]
-                                   + f->wK[rr*3 + 2]*f->wK[c*3 + 2]);
-    symmetrize(f->P);
+    cov_joseph(f->P, K, M, yhat, re);
 
     /* Error reset: after R <- R*exp(dtheta) the error is defined w.r.t. the NEW
      * estimate, delta' ~ delta - dtheta - 1/2 [dtheta]x delta, hence

@@ -64,10 +64,17 @@ static void dma_setup(void)
     RX->FCR = TX->FCR = 0u;                     /* direct mode, bytes */
     RX->PAR = (uint32_t)&U->RDR;
     RX->M0AR = (uint32_t)s_rx;
-    RX->NDTR = RX_SIZE;
     TX->PAR = (uint32_t)&U->TDR;
     TX->M0AR = (uint32_t)s_tx;
-    RX->CR = DMA_COMMON | DMA_SxCR_CIRC | DMA_SxCR_HTIE | DMA_SxCR_TCIE;
+}
+
+/* A transfer error switches the stream off (RM0433, DMA_SxCR.EN): without TEIE the reception would stop for ever, and
+ * with it every command of the app and the link time */
+static void rx_start(void)
+{
+    s_pos = 0u;
+    RX->NDTR = RX_SIZE;
+    RX->CR = DMA_COMMON | DMA_SxCR_CIRC | DMA_SxCR_HTIE | DMA_SxCR_TCIE | DMA_SxCR_TEIE;
     RX->CR |= DMA_SxCR_EN;
 }
 
@@ -104,8 +111,8 @@ static void irq(IRQn_Type n)
 
 void link_uart_init(void)
 {
-    s_pos = 0u;
     dma_setup();
+    rx_start();
     uart_setup();
     pins_setup();
     irq(DMA1_Stream1_IRQn);
@@ -127,8 +134,15 @@ static void drain(void)
 
 void DMA1_Stream1_IRQHandler(void)
 {
-    DMA1->LIFCR = FLAGS_RX;
+    const uint32_t f = DMA1->LISR & FLAGS_RX;
+    DMA1->LIFCR = f;
     drain();
+    if (f & DMA_LISR_TEIF1) {
+        g_uart_errors++;
+        stream_stop(RX);
+        DMA1->LIFCR = FLAGS_RX;
+        rx_start();                             /* the frame in progress is lost: its CRC says so */
+    }
 }
 
 /* ------------------------------------------------------------ transmission */

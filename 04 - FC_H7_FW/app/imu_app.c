@@ -103,7 +103,8 @@ static int32_t fifo_read(uint8_t *raw, uint16_t len) { return imu_spi_read(IMU_F
 void imu_app_loop_init(void)
 {
     const floop_board_t board = {
-        .now_ms = s_b.now_ms, .cycles = s_b.cycles, .wait_samples = s_b.wait_samples, .fifo_read = fifo_read,
+        .now_ms = s_b.now_ms, .cycles = s_b.cycles, .idle_cycles = s_b.idle_cycles,
+        .wait_samples = s_b.wait_samples, .fifo_read = fifo_read,
         .imu_restart = imu_restart, .wdg_feed = s_b.wdg_feed, .on_state = s_b.on_state, .on_init = s_b.on_init
     };
     est_config_t ec;

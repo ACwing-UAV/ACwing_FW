@@ -34,6 +34,7 @@ typedef struct {
     void     (*delay_ms)(uint32_t ms);         /**< the watchdog is fed inside               */
     uint32_t (*now_ms)(void);
     uint32_t (*cycles)(void);
+    uint32_t (*idle_cycles)(void);
     uint8_t  (*wait_samples)(uint32_t timeout_ms, uint32_t *edge_cyc);
     void     (*wdg_feed)(void);
     uint32_t cycles_hz;

@@ -73,19 +73,23 @@ void imu_i2c_make_bus(sensor_bus_t *bus, I2C_HandleTypeDef *hi2c, uint8_t addr7)
     bus->handle   = NULL;
 }
 
+static int restart_bus(void);
+
+/* A read that never ended, or that did not start, leaves the HAL handle busy: every later read would fail, for 0.2 s,
+ * until imu_watch.c restarts the IMU. The bus restarts at once, before the lock is released: the DMA must not write in
+ * buf any more, and the IMU keeps its configuration and its FIFO. An error that the HAL reports leaves the handle ready. */
 int32_t imu_i2c_read_dma(uint8_t reg, uint8_t *buf, uint16_t len, uint32_t timeout_ms)
 {
     if (imu_i2c_lock()) return -1;
     s_waiter = osThreadGetId();
     (void)osThreadFlagsClear(FLAG_DMA_DONE | FLAG_DMA_ERR);
-    if (HAL_I2C_Mem_Read_DMA(s_hi2c, s_addr8, reg, I2C_MEMADD_SIZE_8BIT, buf, len) != HAL_OK) {
-        imu_i2c_unlock();
-        return -1;
-    }
-    uint32_t f = osThreadFlagsWait(FLAG_DMA_DONE | FLAG_DMA_ERR, osFlagsWaitAny, timeout_ms);
+    uint32_t f = osFlagsError;
+    if (HAL_I2C_Mem_Read_DMA(s_hi2c, s_addr8, reg, I2C_MEMADD_SIZE_8BIT, buf, len) == HAL_OK)
+        f = osThreadFlagsWait(FLAG_DMA_DONE | FLAG_DMA_ERR, osFlagsWaitAny, timeout_ms);
+    const uint8_t stuck = (uint8_t)((f & osFlagsError) != 0u);
+    if (stuck) (void)restart_bus();
     imu_i2c_unlock();
-    if ((int32_t)f < 0 || (f & FLAG_DMA_ERR)) return -1;
-    return 0;
+    return (stuck || (f & FLAG_DMA_ERR)) ? -1 : 0;
 }
 
 /* ---- bus recovery (#106) ----
@@ -103,10 +107,8 @@ static void half_bit(void)                       /* ~5 us: 100 kHz, slow enough 
     for (volatile uint32_t i = 0; i < n / 4u; ++i) { __NOP(); }
 }
 
-int imu_i2c_recover(void)
+static int restart_bus(void)                     /* with the bus lock */
 {
-    if (!s_hi2c) return -1;
-    const int locked = (imu_i2c_lock() == 0);
     (void)HAL_I2C_DeInit(s_hi2c);                /* stops the peripheral and its DMA, pins back to analog */
 
     GPIO_InitTypeDef g = { 0 };
@@ -132,8 +134,16 @@ int imu_i2c_recover(void)
     int ok = HAL_I2C_Init(s_hi2c) == HAL_OK;
     ok = ok && HAL_I2CEx_ConfigAnalogFilter(s_hi2c, I2C_ANALOGFILTER_ENABLE) == HAL_OK;
     ok = ok && HAL_I2CEx_ConfigDigitalFilter(s_hi2c, 0) == HAL_OK;
-    if (locked) imu_i2c_unlock();
     return ok ? 0 : -1;
+}
+
+int imu_i2c_recover(void)
+{
+    if (!s_hi2c) return -1;
+    const int locked = (imu_i2c_lock() == 0);
+    const int r = restart_bus();
+    if (locked) imu_i2c_unlock();
+    return r;
 }
 
 void imu_i2c_rx_cplt_isr(I2C_HandleTypeDef *hi2c)

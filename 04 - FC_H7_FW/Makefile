@@ -26,7 +26,7 @@ endif
 
 # App/ without: bsp/ and the ST libraries (STM32WB55), two files that include the HAL, and the empty (weak) control
 # functions: the linker would take them from the library and leave out the real ones of ctrl_loop.c
-APP_DIRS := $(shell find -L $(APP) -type d -not -path '*/bsp*' -not -path '*/st_usb*' -not -path '*/st_hal*' -not -path '*/cmsis_dsp/Lib*')
+APP_DIRS := $(shell find -L $(APP) -type d -not -path '*/bsp*' -not -path '*/st_usb*' -not -path '*/st_hal*')
 APP_SRC  := $(filter-out %/app_main.c %/tlm_uart.c %/control_hooks.c,$(sort $(foreach d,$(APP_DIRS),$(wildcard $(d)/*.c))))
 OWN_SRC   = $(wildcard app/*.c bsp/*.c)
 SYS_SRC   = vendor/cmsis_device_h7/Source/system_stm32h7xx.c vendor/freertos_cm7/port.c \
@@ -39,13 +39,11 @@ ASM       = vendor/cmsis_device_h7/Source/startup_stm32h743xx.s
 INC  = -Irtos -Iapp -Ibsp -Iboard/$(BOARD) -Ivendor/cmsis_device_h7/Include -Ivendor/freertos_cm7 \
        -I$(FC)/Drivers/CMSIS/Include -I$(FC)/Drivers/CMSIS/RTOS2/Include -I$(RTOS)/include -I$(RTOS)/CMSIS_RTOS_V2 $(addprefix -I,$(APP_DIRS)) -I$(APP)/bsp
 MCU  = -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard
-CFLAGS  = $(MCU) -std=gnu11 -Og -g3 -Wall -ffunction-sections -fdata-sections -MMD -MP \
-          -DSTM32H743xx -DARM_MATH_CM7 -DMOTORS_ENABLE=0 -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) $(INC)
+CFLAGS  = $(MCU) -std=gnu11 -O2 -g3 -Wall -ffunction-sections -fdata-sections -MMD -MP \
+          -DSTM32H743xx -DMOTORS_ENABLE=0 -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) $(INC)
 OWN_FLAGS = -Wextra -Wno-unused-parameter -Werror
 LDFLAGS = $(MCU) -TSTM32H743xI.ld --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections -Wl,-Map=$(ELF:.elf=.map) \
           -Wl,--print-memory-usage -Wl,--no-warn-rwx-segments
-# CMSIS-DSP of the Cortex-M4F: the same instruction set with the single-precision FPU, valid on the M7 (not the fastest)
-DSP     = $(APP)/third_party/cmsis_dsp/Lib/libarm_cortexM4lf_math.a
 
 APP_OBJ = $(APP_SRC:$(FC)/%.c=$(BUILD)/fc/%.o)
 OWN_OBJ = $(OWN_SRC:%.c=$(BUILD)/%.o)
@@ -76,7 +74,7 @@ $(BUILD)/libapp.a: $(APP_OBJ)
 	@rm -f $@; $(PREFIX)ar rcs $@ $^
 $(ELF): $(OWN_OBJ) $(SYS_OBJ) $(BUILD)/libapp.a STM32H743xI.ld
 	@echo "== $(BOARD)"
-	$(CC) $(OWN_OBJ) $(SYS_OBJ) $(BUILD)/libapp.a $(DSP) -lm $(LDFLAGS) -o $@
+	$(CC) $(OWN_OBJ) $(SYS_OBJ) $(BUILD)/libapp.a -lm $(LDFLAGS) -o $@
 	$(PREFIX)size $@
 %.bin: %.elf
 	$(PREFIX)objcopy -O binary $< $@
@@ -85,7 +83,7 @@ $(ELF): $(OWN_OBJ) $(SYS_OBJ) $(BUILD)/libapp.a STM32H743xI.ld
 $(BUILD)/unbound.txt: $(APP_OBJ) $(ELF) unbound.txt Tests/check_unbound.py
 	$(CC) $(MCU) -r -nostdlib -o $(BUILD)/app_all.o $(APP_OBJ)
 	python3 Tests/check_unbound.py --prefix $(PREFIX) --app $(BUILD)/app_all.o --expected unbound.txt --out $@ \
-	  --defs $(OWN_OBJ) $(SYS_OBJ) $(DSP)
+	  --defs $(OWN_OBJ) $(SYS_OBJ)
 
 $(BUILD)/no_motors.txt: $(ELF)
 	@$(PREFIX)nm $< > $@.nm

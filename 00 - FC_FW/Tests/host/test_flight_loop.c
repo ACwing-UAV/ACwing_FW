@@ -61,6 +61,28 @@ static int s_fail, s_pass;
 #define T_END   43.0
 #define WIN_S   0.5
 
+/* ================================================================ performance image (Tests/target/perf_fw.py) */
+#ifdef FLOOP_PERF
+#define SYST ((volatile uint32_t *)0xE000E010u)      /* QEMU counts 64 ns per instruction, SysTick 40 ns per tick */
+typedef struct { uint64_t sum; uint32_t n, max, t0; } perf_t;
+static perf_t s_perf_est, s_perf_fc;
+static void perf_in(perf_t *p) { p->t0 = SYST[2]; }
+static void perf_out(perf_t *p)
+{
+    const uint32_t d = (p->t0 - SYST[2]) & 0xFFFFFFu;
+    p->sum += d; p->n++;
+    if (d > p->max) p->max = d;
+}
+static void perf_print(const char *name, const perf_t *p)
+{
+    printf("PERF %s calls %u mean %u max %u\n", name, (unsigned)p->n, (unsigned)((p->sum * 5u / 8u) / (p->n ? p->n : 1u)),
+           (unsigned)((uint64_t)p->max * 5u / 8u));
+}
+#define PERF(p, call) do { perf_in(p); call; perf_out(p); } while (0)
+#else
+#define PERF(p, call) call
+#endif
+
 /* ================================================================ record */
 #define KINDS(X) X(feed) X(delay) X(led) X(irq) X(wait) X(level) X(dma) X(imu_init) X(i2c_recover) X(imu_off) \
     X(est_init) X(est) X(att_step) X(rate_step) X(pwm) X(alt_pred) X(alt_baro) X(alt_tof) X(fc) X(ctrl_srv) X(event) \
@@ -95,6 +117,9 @@ static void put(int kind, const int32_t *i, int ni, const float *f, int nf, cons
     const uint32_t t = (uint32_t)s_us;
     if (kind != K_feed) iwdg_poll();                 /* a feed before this call comes first */
     s_n[kind]++; s_total[kind]++;
+#ifdef FLOOP_PERF
+    return;                                          /* the record must not count as firmware */
+#endif
     hash(&kind, sizeof kind); hash(&t, sizeof t);
     hash(i, (size_t)ni * sizeof *i);
     if (!s_trace) return;
@@ -176,7 +201,9 @@ static void windows(void)
 {
     while (s_us >= s_next_win) {
         char line[2048];
+#ifndef FLOOP_PERF
         window_line(line, sizeof line);
+#endif
         if (s_ref_out) fprintf(s_ref_out, "%s\n", line);
         if (s_ref_in)  compare_window(line);
         memset(s_n, 0, sizeof s_n);
@@ -517,6 +544,7 @@ osStatus_t osMessageQueueGet(osMessageQueueId_t q, void *m, uint8_t *p, uint32_t
     longjmp(s_end, 1);                               /* one turn of the TelemetryTask is enough: the STATUS frame */
 }
 
+uint32_t    ulTaskGetIdleRunTimeCounter(void) { return g_dwt.CYCCNT; }      /* load 0 % */
 size_t      xPortGetMinimumEverFreeHeapSize(void) { return 0; }
 UBaseType_t uxTaskGetNumberOfTasks(void) { return 0; }
 UBaseType_t uxTaskGetSystemState(TaskStatus_t *t, UBaseType_t n, uint32_t *r) { (void)t; (void)n; (void)r; return 0; }
@@ -637,7 +665,7 @@ void __wrap_est_process(est_t *e, const imu_event_t *ev, size_t n, float dt)
     const uint8_t hold = e->vector_hold;
     uint32_t types = 0;
     for (size_t i = 0; i < n; ++i) types = types * 5u + ev[i].type;
-    __real_est_process(e, ev, n, dt);
+    PERF(&s_perf_est, __real_est_process(e, ev, n, dt));
     iekf_get_quat(&e->f, s_q);
     memcpy(s_omega, e->omega, sizeof s_omega);
     float f[1 + 4 + 3 + 3] = { dt };
@@ -698,7 +726,7 @@ void __wrap_fc_service(uint32_t now, uint8_t run, const fc_vert_t *v)
                             v->a_w[0], v->a_w[1], v->a_w[2], v->w, v->v_cell, v->w_b[0], v->w_b[1], v->w_b[2] };
         REC_F(fc, f, 17, (int32_t)now, run, v->valid, v->tof_valid, v->tof_ground, v->flow_q, v->flow_usable, v->gyro_sat);
     } else REC(fc, (int32_t)now, run);
-    __real_fc_service(now, run, v);
+    PERF(&s_perf_fc, __real_fc_service(now, run, v));
 }
 /* a flip takes a flight of its own: here only the hand-over of its flag to the estimator */
 uint8_t __wrap_fc_vector_hold(void);
@@ -719,7 +747,9 @@ void __wrap_fc_imu_lost(void);
 void __wrap_fc_imu_lost(void) { REC(imu_lost, 0); __real_fc_imu_lost(); }
 void __real_fsh_est_write(const fsh_est_t *s);
 void __wrap_fsh_est_write(const fsh_est_t *s);
-void __wrap_fsh_est_write(const fsh_est_t *s) { s_pub = *s; REC_B(publish, s, sizeof *s, 0); __real_fsh_est_write(s); }
+/* the CPU load is left out, here and in the log: the old loop gave its own share, now it is that of all the tasks
+ * (tested in 04 - FC_H7_FW/Tests/test_imu.c) */
+void __wrap_fsh_est_write(const fsh_est_t *s) { s_pub = *s; s_pub.cpu_pct = 0.0f; REC_B(publish, &s_pub, sizeof s_pub, 0); __real_fsh_est_write(s); }
 int __wrap_fsh_cal_push(const cal_sample_t *c);
 int __wrap_fsh_cal_push(const cal_sample_t *c)
 {
@@ -735,7 +765,14 @@ void __wrap_batt_read(batt_state_t *b)
     b->cell_v = 4.1f - 0.005f * (float)(now_ms() / 1000u);
 }
 int __wrap_log_q_put(uint8_t src, uint8_t type, const void *p, uint8_t n);
-int __wrap_log_q_put(uint8_t src, uint8_t type, const void *p, uint8_t n) { REC_B(log, p, n, src, type, n); return 0; }
+int __wrap_log_q_put(uint8_t src, uint8_t type, const void *p, uint8_t n)
+{
+    uint8_t b[255];
+    memcpy(b, p, n);
+    if (type == LR_EST) b[offsetof(log_est_t, cpu_pct)] = 0u;
+    REC_B(log, b, n, src, type, n);
+    return 0;
+}
 
 /* ================================================================ the STATUS frame at the end (counters of the loop) */
 static void check_status(void)
@@ -825,7 +862,17 @@ int main(int argc, char **argv)
     if (argc > 2 && strcmp(argv[1], "--trace") == 0) s_trace = fopen(path, "w");
     else if (argc > 2)                               s_ref_out = fopen(path, "w");
     else                                             s_ref_in = fopen(path, "r");
+#ifdef FLOOP_PERF
+    if (s_ref_in) fclose(s_ref_in);
+    s_ref_in = NULL;
+#ifdef FLOOP_PROFILE
+    SYST[1] = 1999u;     SYST[2] = 0u; SYST[0] = 7u;                 /* a sample every 1250 instructions */
+#else
+    SYST[1] = 0xFFFFFFu; SYST[2] = 0u; SYST[0] = 5u;
+#endif
+#else
     if (!s_trace && !s_ref_out && !s_ref_in) { printf("cannot open %s\n", path); return 1; }
+#endif
     if (s_ref_out) {
         fprintf(s_ref_out, "# time, order hash, calls:");
         for (int k = 0; k < K_COUNT; ++k) fprintf(s_ref_out, " %s", s_kind[k]);
@@ -840,6 +887,17 @@ int main(int argc, char **argv)
     if (setjmp(s_end) == 0) s_imu_task(NULL);
     s_next_win = 1e18;                                               /* the compared part is over */
     check_scenario();
+#ifdef FLOOP_PERF
+    perf_print("est_process", &s_perf_est);          /* attitude filter, height filter, control loops and motors */
+    perf_print("fc_service", &s_perf_fc);            /* flight core and outer loop */
+    printf("PERF seconds %u failed %d\n", (unsigned)T_END, s_fail);
+#ifdef FLOOP_PROFILE
+    SYST[0] = 0u;
+    extern uint16_t g_perf_bin[0x10000];
+    for (unsigned i = 0; i < 0x10000u; ++i) if (g_perf_bin[i]) printf("BIN %x %u\n", i << 4, (unsigned)g_perf_bin[i]);
+#endif
+    exit(s_fail ? 1 : 0);
+#endif
     check_status();
     if (s_trace) fclose(s_trace);
     if (s_ref_out) fclose(s_ref_out);

@@ -44,7 +44,7 @@ ACwing_FW/
 │   │   │                           frames of the app), ack_cache, usb_link (USB byte
 │   │   │                           stream), bridge_* (link H7 <-> BLE bridge, ADR 0016), spsc
 │   │   │                           (all host-testable)
-│   │   └── third_party/            ST lsm6dsv16x-pid driver (BSD-3), CMSIS-DSP headers and library,
+│   │   └── third_party/            ST lsm6dsv16x-pid driver (BSD-3),
 │   │                               ST USB device library 2.11.6 (st_usb, SLA0044) and the HAL PCD/USB
 │   │                               and LL ADC files (st_hal_usb_adc, BSD-3), kept out of CubeMX's reach
 │   ├── Core/                       CubeMX-generated: main.c, interrupts, HAL MSP, FreeRTOS config, startup,
