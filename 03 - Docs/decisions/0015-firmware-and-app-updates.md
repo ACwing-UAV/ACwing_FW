@@ -234,7 +234,8 @@ This is documented in a guide and not offered by the app.
    - the bridge firmware (bootloader entry, full version);
    - the AN4221 client in the FC, host-tested against a simulated C011 bootloader;
    - one SWD flash of the bridge.
-6. **ACwing FC:** slot 1 on the W25Q (the same for every revision), together with the port to rev A of #18.
+6. **ACwing FC:** slot 1 on the W25Q (the same for every revision), together with the port to the flight board. The rev A board of this plan was never built: the path for the STM32H743 and
+   the bridge is still to be decided (#197).
 
 Each phase opens its issue of checks on the board.
 

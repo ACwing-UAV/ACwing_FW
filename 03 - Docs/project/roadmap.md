@@ -8,23 +8,19 @@ flowchart LR
   FC --> P3
 ```
 
-## On the board, next
+## Open work
 
-- Run the acceptance tests of `HANDOVER_FW.md` §16 with the ACwing Pilot app
-  (see [ACwing Pilot protocol v2](../firmware/protocol-v2.md)).
-- A mode-0 capture with firmware 0.6 to re-baseline the IEKF comparison with
-  the tangential innovation ([Validation](../tools/validation.md#results)).
-- Hand test of TAKEOFF / LAND on the bench
-  ([Flight core](../firmware/flight-core.md#testing-on-the-bench)).
-- ACwing Flow: program the bridge, then check the LED, CAPS and the flow axis
-  signs `APP_FLOW_SIGN_*`
-  ([ACwing Flow bridge](../firmware/flow-bridge.md#on-the-first-board)).
-- Tune the altitude filter ($\sigma_a$, $\sigma_b$) and the height loop on the
-  first flights ([Altitude Kalman filter](../theory/altitude-kf.md#limits-and-next-steps)).
-- USB CDC on the Nucleo USB_USER port: enumeration, DTR, `acwing-tools log list/get`
-  with the RAM log, the PC telemetry over USB, ARM refused with the cable in ([Flight log and USB](../firmware/logging.md#status-and-limits)).
-- Battery chain with a bench supply on A0 (`APP_BATT_ADC 1`): levels,
-  events, LAND, calibration ([Battery](../firmware/battery.md#testing)).
+Each line is one issue with its steps. Nothing of the current firmware has flown yet.
+
+| Scope | Issues |
+|---|---|
+| Bench, propellers off, in this order | [#186](https://github.com/ACwing-UAV/ACwing_FW/issues/186) settings, arming, outputs, CPU and memory<br>[#187](https://github.com/ACwing-UAV/ACwing_FW/issues/187) failsafes, landing, crash stop, faults<br>[#189](https://github.com/ACwing-UAV/ACwing_FW/issues/189) attitude filter, gyro scale, compass<br>[#188](https://github.com/ACwing-UAV/ACwing_FW/issues/188) hand launch and flip |
+| App on real phones | [#184](https://github.com/ACwing-UAV/ACwing_FW/issues/184) flying with the native app<br>[#185](https://github.com/ACwing-UAV/ACwing_FW/issues/185) themes, texts, throttle inputs, reconnection |
+| Other boards | [#190](https://github.com/ACwing-UAV/ACwing_FW/issues/190) NUCLEO-H753ZI and Bluetooth bridge<br>[#191](https://github.com/ACwing-UAV/ACwing_FW/issues/191) ACwing Flow and GPS<br>[#192](https://github.com/ACwing-UAV/ACwing_FW/issues/192) radio receiver |
+| PC tools | [#31](https://github.com/ACwing-UAV/ACwing_FW/issues/31) MATLAB tools with real MATLAB |
+| Flights, propellers on | [#193](https://github.com/ACwing-UAV/ACwing_FW/issues/193) thrust stand, tethered hover, tuning, position hold<br>[#194](https://github.com/ACwing-UAV/ACwing_FW/issues/194) hand launch and flip<br>[#195](https://github.com/ACwing-UAV/ACwing_FW/issues/195) estimators on the flight logs |
+| To write | [#196](https://github.com/ACwing-UAV/ACwing_FW/issues/196) drivers of the flight board<br>[#197](https://github.com/ACwing-UAV/ACwing_FW/issues/197) firmware updates of the two MCUs<br>[#198](https://github.com/ACwing-UAV/ACwing_FW/issues/198) navigation with GPS<br>[#42](https://github.com/ACwing-UAV/ACwing_FW/issues/42) autotuning<br>[#199](https://github.com/ACwing-UAV/ACwing_FW/issues/199) app on the USB cable<br>[#201](https://github.com/ACwing-UAV/ACwing_FW/issues/201) firmware clean-up |
+| To decide | [#200](https://github.com/ACwing-UAV/ACwing_FW/issues/200) height limit and KILL hold outdoors, long falls |
 
 ## Firmware features
 
@@ -72,9 +68,6 @@ flowchart LR
 - Verify the magnetometer latency $\bar\tau$ on the bench, with a constant-rate
   rotation about the vertical. The internal filter delay of the LIS2MDL is not
   modelled.
-- Read the LSM6DSV16X `INTERNAL_FREQ_FINE` register at start-up, so the true
-  ODR is used from the first sample instead of the nominal one during the
-  first 2 s.
 - I²C Fast-mode Plus and 1920 Hz sampling (check the bus edges on a scope
   first).
 
@@ -109,8 +102,8 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
   at 240 Hz, quad-X mixer with airmode, thrust curve and battery compensation
   (ADR 0010 §1), stall watchdog, tuning parameters in the app. Host-tested in
   closed loop (`ctrl_test`); to be tuned on the bench and the first flights.
-- Next: the hover-thrust estimate of ADR 0010 §2–5 (once accepted, #40); the
-  motor power stage on the bench (`MOTORS_ENABLE`); DShot is not needed for the
+- **Done too:** the hover-thrust estimate of ADR 0010, the motor power stage on the bench (`MOTORS_ENABLE`).
+- Next: the thrust stand and the first tethered hover. DShot is not needed for the
   brushed 8520 motors of the bench frames; the new flight board needs it.
 - A **thrust model** in the estimators: rejecting sustained accelerations in
   the IEKF acc update, and as an input of the altitude filter.
