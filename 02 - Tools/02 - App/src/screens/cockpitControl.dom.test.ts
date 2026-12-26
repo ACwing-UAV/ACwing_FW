@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { drone } from "../link/drone";
-import { ArmState, FlightMode } from "../protocol/ids";
+import { ArmState, AutoAction, FlightMode } from "../protocol/ids";
 import { appSettings } from "../settings/appSettings";
 import { SimTransport } from "../sim/simTransport";
 import { HoldButton } from "../ui/kit";
@@ -57,6 +57,57 @@ afterEach(async () => {
   host.remove();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe("the cockpit is left in flight (another page, link up)", () => {
+  type Air = { auto: AutoAction; alt: number; vz: number; inAir: boolean; fw: [number, number, number] };
+  const air = () => link.drone as unknown as Air;
+  const go = async (hash: string) => { location.hash = hash; await act(async () => { dispatchEvent(new Event("hashchange")); }); };
+  const climbing = async () => {
+    const send = (p: Promise<unknown>, ms: number) => Promise.all([p, run(ms)]);
+    await send(drone.arm(), 200);
+    await send(drone.takeoff(1.2), 5000);
+    await send(drone.setMode(FlightMode.ANGLE), 200);
+    await deflect();
+    expect(air().inAir).toBe(true);
+    expect(air().auto).toBe(AutoAction.NONE);
+  };
+
+  it("neutral sticks at once, hover, LAND after fsHoverTime", async () => {
+    await climbing();
+    await go("#/settings");
+    await run(150);
+    expect(sim().rc).toEqual(CENTRED);
+    await run(700);
+    expect(air().auto).toBe(AutoAction.HOLD);
+    await run(3500);
+    expect(air().auto).toBe(AutoAction.HOLD);
+    await run(1500);
+    expect(air().auto).toBe(AutoAction.LAND);
+    await run(9000);
+    expect(air().inAir).toBe(false);
+  });
+
+  it("back in the cockpit during the hover: the pilot flies again", async () => {
+    await climbing();
+    await go("#/settings");
+    await run(1500);
+    expect(air().auto).toBe(AutoAction.HOLD);
+    await go("#/cockpit");
+    await run(500);
+    expect(air().auto).toBe(AutoAction.NONE);
+    await run(8000);
+    expect(air().inAir).toBe(true);
+  });
+
+  it("firmware before 0.28.0: the app orders the HOLD", async () => {
+    await climbing();
+    air().fw = [0, 27, 0];
+    drone.getSnapshot().caps!.fw = [0, 27, 0];
+    await go("#/settings");
+    await run(300);
+    expect(air().auto).toBe(AutoAction.HOLD);
+  });
 });
 
 describe("no RC keeps an old deflection", () => {

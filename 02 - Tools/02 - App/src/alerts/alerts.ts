@@ -6,7 +6,7 @@
 import { drone, type EventEntry } from "../link/drone";
 import { appSettings, type AppSettings } from "../settings/appSettings";
 import { LANGS, translate } from "../i18n";
-import { EventCode, EventLevel, OP } from "../protocol/ids";
+import { AutoAction, EventCode, EventLevel, OP } from "../protocol/ids";
 import { GAP_MS, unpackFlightRecord } from "../link/flightRecord";
 import { toast } from "../ui/kit";
 import { haptic } from "../input/haptics";
@@ -74,6 +74,7 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
     const v = translate(lang, k, { n: e.arg ?? 1 });
     if (v !== k) return v;
   }
+  if (e.code === EventCode.NO_STICKS && e.arg === AutoAction.LAND) return translate(lang, "alerts.noSticksLand");
   if (e.code === EventCode.FLIP_DONE && e.arg !== undefined) {
     const v = translate(lang, k, { cm: e.arg });
     if (v !== k) return v;

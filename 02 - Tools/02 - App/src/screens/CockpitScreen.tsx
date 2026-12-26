@@ -144,7 +144,7 @@ export function CockpitScreen() {
       cancelAnimationFrame(raf);
       offGrip();
       detach();
-      drone.setRc(null);
+      drone.closeSticks();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

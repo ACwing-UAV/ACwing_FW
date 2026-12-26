@@ -82,7 +82,8 @@ range.
 The setting is read at the arming and kept until the disarm. **A bench board without a ToF and without a GNSS board
 does not arm until `flightArea` is 2.** The 2 m/s and `gfCeiling` limits follow it since firmware
 0.20.0. Before, they applied to every drone with a ToF and no GNSS: such a drone set to outdoor has now only `gfMaxAlt`
-and `maxHSpeed`. `gfCeiling` is measured from the floor that the ToF sees; without a reading only `gfMaxAlt` is left.
+and `maxHSpeed`. `gfCeiling` is measured from the floor that the ToF sees; without a reading, from the floor that it saw last, or
+from the point of the arming (firmware 0.28.0; before, only `gfMaxAlt` was left).
 
 ### Heading indoors
 
@@ -213,9 +214,38 @@ counted from the last frame) the drone lands by itself, or returns if `fsAppLong
 | app silent, outdoors (`fsAppShort` = 0) | `fsAppLong`: LAND or RTH |
 | radio lost (`fsRadio` = 0), indoors too | LAND |
 | app covered, link up | LAND ordered by the app (`flightGuard.ts`) |
+| no sticks from the app, link up ([below](#no-sticks-with-the-link-up)) | LAND |
 | pilot (HOLD), link up | no limit: the pilot has the controls |
 
 A LAND that runs is not replaced: before, outdoors, 1 s of silence turned a LAND of the pilot into a hover.
+
+### No sticks with the link up
+
+`App/control/rc_gone.c`, firmware 0.28.0. The app-link failsafe counts any frame. An app that sends HEARTBEAT but no RC
+(cockpit left for another page, for instance) looked healthy, and in ACRO / ANGLE the drone kept the last collective
+without end: in simulation it climbed or fell for as long as the page stayed there.
+
+| Time from the last RC, in the air, app in control, no automatic action | Effect |
+|---|---|
+| 0.25 s | stale: neutral sticks, as above |
+| 0.5 s | HOLD, EVENT 53 (`arg` = HOLD) |
+| RC again during this hover | the pilot flies again |
+| `fsHoverTime` (5 s) | LAND, EVENT 53 (`arg` = LAND) |
+
+- A HOLD ordered by the pilot still has no limit. An automatic take-off is flown to its end, then the time starts.
+- If the app falls silent altogether, its own failsafe acts and this one waits.
+- The app sends one neutral RC frame when the cockpit closes (`Drone.closeSticks`), so the 0.5 s are flown with the
+  collective at the hover. **Opening the settings in flight therefore starts a hover, and a landing after 5 s.**
+
+### ToF lost indoors
+
+`App/control/tof_watch.c`, firmware 0.28.0. Indoors the drone does not arm without a ToF, but until 0.27 nothing happened when
+it was lost in flight: the ceiling became `gfMaxAlt` (above the real one) and the height was the one of the barometer alone.
+
+- The floor stays where the ToF saw it last: `gfCeiling` still holds, with the drift of the barometer as its error. In
+  simulation, stick up at 1 m/s: 2.56 m reached with `gfCeiling` = 2 m, 2.38 m with the ToF working.
+- Without a reading for 2 s the drone lands, EVENT 54. Shorter gaps (dark or shiny floor) do nothing. Outdoors the
+  barometer is enough.
 
 ### Indoors: the landing is not given back
 
@@ -255,7 +285,7 @@ silence exceeds 1 s.
 |---|---|
 | 0–15 | longest silence of the phone, ms (saturates at 65535) |
 | 16–23 | number of silences above 0.25 s |
-| 24–27 | why the last landing began: 0 none, 1 put down with the stick, 2 LAND or RTH ordered, 3 app silent, 4 radio failsafe, 5 battery, 6 optical flow lost, 7 launch or flip not recovered |
+| 24–27 | why the last landing began: 0 none, 1 put down with the stick, 2 LAND or RTH ordered, 3 app silent, 4 radio failsafe, 5 battery, 6 optical flow lost, 7 launch or flip not recovered, 8 ToF lost indoors, 9 no sticks from the app |
 | 28–30 | resets of the Bluetooth bridge in this flight (always 0 on the WB55, which has none) |
 
 - The first cause counts: a LAND ordered by the pilot stays "ordered" when the phone falls silent after it.
@@ -365,6 +395,9 @@ details are in [Battery and failsafes](battery.md#failsafes).
     the takeoff is aborted with EVENT 8 "Takeoff aborted: no lift-off" (WARN, a
     firmware extension). The drone stays armed at idle on the ground, and the
     10 s no-takeoff auto-disarm restarts.
+- **A floor that is not the one of the take-off** (firmware 0.28.0): after a touchdown the ground level follows the height
+  estimate for 2 s, motors at idle. Before, a landing without a height sensor on a surface 0.5 m higher counted as
+  in the air again at once, and the drone kept its motors on.
 - **LAND** descends at `landSpeed`, slowing to 0.3 m/s below 1 m when the ToF
   is valid. Touchdown is detected when a descent is commanded and the vertical
   speed stays below 0.12 m/s for 0.7 s close to the floor (ToF). Since firmware

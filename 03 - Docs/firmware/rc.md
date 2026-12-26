@@ -93,6 +93,11 @@ flowchart LR
 | SBUS | the failsafe flag, or no frame for 250 ms | 100 − % of frames the receiver lost (over 100 frames) |
 | i-BUS, DSM | no frame for 250 ms (set the receiver failsafe to "no pulses") | 100 while frames arrive |
 
+The channels of a frame that says "failsafe" are presets of the receiver, not the pilot: they are not used (firmware 0.28.0;
+before, the drone flew them for 0.25 s). An **i-BUS or DSM receiver that holds the last values** sends frames that look
+good: the firmware cannot tell, and the radio failsafe never starts. Set it to "no pulses", and test it before a flight:
+transmitter off, propellers removed, CHECKS item 6 must warn.
+
 The AppTask reports it: CAPS sensor bit 9 once a receiver has been seen, the SYSTEM frame link fields (LQ, RSSI,
 SNR, packet rate, transmitter power), CHECKS item 6 (WARN below 70 % or with the link lost).
 

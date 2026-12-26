@@ -126,7 +126,7 @@ than 256 bytes are free in the HI ring, so a list never pushes out an ACK.
 | Commands | ACK cache of 32 entries: a repeat gets the cached ACK and is not executed again. ARM, DISARM, KILL, SET_MODE, TAKEOFF, LAND, HOLD, PARAM_*, CAL_*, MOTOR_TEST (behind `MOTORS_ENABLE`), STREAM_RATES, REQUEST, SET_NAME | RTH → `NO_GPS`. MOTOR_REVERSE → `REJECTED/FIXED_DIRECTION` (brushed motors turn one way only), MOTOR_REMAP → `UNSUPPORTED` |
 | Parameters | the full ids.ts table; A/B flash pages with seq + CRC32; save allowed only when disarmed | – |
 | Calibrations | ACCEL (6 positions), LEVEL, GYRO, COMPASS (ellipsoid fit, 36-sector coverage), BATTERY (voltage and current scales), each with one backup per type (CAL_RESTORE) | FLOW_TOF → `UNSUPPORTED` while the board is present. STICKS, MOTORS → `SENSOR_MISSING`; BATTERY too without CAPS CURRENT |
-| Failsafes | app link (RC stale 0.25 s, short 1 s, long 3 s with EVENT 20, link back 0.5 s, ground disarm 3 s), geofence ceiling (gfMaxAlt, gfCeiling with ToF), flow lost in POS_HOLD, battery (LOW / CRITICAL → LAND / EMERGENCY → locked LAND, events 30/31/32/22) | GNSS lost (`fsGpsLost`), distance geofence: the GNSS is read (ADR 0014) but not a navigation source yet. Battery RTH needs GNSS navigation: LAND instead |
+| Failsafes | app link (RC stale 0.25 s, short 1 s, long 3 s with EVENT 20, link back 0.5 s, ground disarm 3 s), geofence ceiling (gfMaxAlt, gfCeiling with ToF), flow lost in POS_HOLD, no RC with the link up (0.5 s: HOLD, `fsHoverTime`: LAND), ToF lost indoors (LAND), battery (LOW / CRITICAL → LAND / EMERGENCY → locked LAND, events 30/31/32/22) | GNSS lost (`fsGpsLost`), distance geofence: the GNSS is read (ADR 0014) but not a navigation source yet. Battery RTH needs GNSS navigation: LAND instead |
 
 ## Parameters and flash
 
@@ -231,6 +231,8 @@ described in
 | EVENT | 48 FLIGHT_RECORD (INFO) | at every disarm: longest silence, gaps, reason of the last landing ([layout](flight-core.md#record-of-the-flight)) |
 | EVENT | 49 BRIDGE_RESET (ERROR) | the Bluetooth module of the drone did not answer and was reset; arg = resets since the start ([bridge](flight-core.md#bluetooth-bridge)) |
 | EVENT | 52 FC_RESTARTED (ERROR) | the previous run ended with a fault, a watchdog reset or armed: arg = reason << 24 \| address ([faults](architecture.md#safety-isolation)) |
+| EVENT | 53 NO_STICKS (ERROR) | HEARTBEAT without RC in the air: hover, then landing ([rule](flight-core.md#no-sticks-with-the-link-up)) |
+| EVENT | 54 TOF_LOST (ERROR) | indoors, no ToF reading for 2 s: landing ([rule](flight-core.md#tof-lost-indoors)) |
 | EVENT | 33 BATTERY_MONITOR_LOST (ERROR) | the BattTask stopped: battery unknown, ARM refused |
 | PARAM | 23 battCapacity (mAh, 0 = unknown) | coulomb counting and POWER.remain |
 | PARAM | 24 battCells (0 = detect) | forces the cell count |
