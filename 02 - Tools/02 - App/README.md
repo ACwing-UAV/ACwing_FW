@@ -30,7 +30,7 @@ UI languages: English (default), Italiano, Français, Deutsch, Español
 |---|---|
 | `#/connect` | Connect (Bluetooth, simulator), pre-flight checks, slide to arm |
 | `#/preflight` | Indoor drones: phone, screen, failsafe, link test, then slide to arm |
-| `#/cockpit` | Flight: HUD, virtual sticks (Mode 1/2), flight modes, arm, auto takeoff (1 m default), auto land, RTH (GPS models), pause, motor kill |
+| `#/cockpit` | Flight: HUD, virtual sticks (Mode 1/2), flight modes, arm, auto takeoff (1 m default), auto land, pause, motor kill |
 | `#/telemetry` | All telemetry, charts, messages, CSV export of the flight log |
 | `#/settings/<general\|controls\|safety\|calibration\|connection\|alerts\|about>` | Settings |
 | `#/calib/<1…8>` | Calibration wizards: accelerometer, level trim, gyroscope, compass, optical flow + ToF, battery, motors, ELRS sticks |
@@ -38,7 +38,7 @@ UI languages: English (default), Italiano, Français, Deutsch, Español
 | `#/logs`, `#/logs/view/<key>` | Flight logs: last flight over Bluetooth, all logs over USB, logs on this device, viewer (charts, events), export `.bin` / CSV |
 
 Every screen has a phone layout and a tablet/PC layout. Inputs: touch sticks,
-keyboard (W/S, A/D, arrows, T takeoff, L land, H RTH, Space pause), gamepad
+keyboard (W/S, A/D, arrows, T takeoff, L land, Space pause), gamepad
 (Gamepad API); the ELRS radio always overrides the app. The throttle follows
 the source moved last (`ThrottleArbiter` in `src/input/controls.ts`): in ANGLE /
 ACRO the touch stick rests at the bottom, the keyboard and a gamepad at the
@@ -140,8 +140,8 @@ phone upright, they are at the ends of a bar with Land and the way back. Indoors
 confirmation in the air if the setting asks for it.
 
 Indoor models (no GPS) are detected from the drone's CAPS frame: every
-GPS-only item (RTH, home, distance geofence, GPS failsafe, GPS compass)
-disappears and "Return to home" becomes "Land".
+GPS-only item (home, GPS failsafe, GPS compass)
+disappears. "Return to home" is on no model until the firmware flies it (`RTH_FLOWN`).
 
 ## Run
 

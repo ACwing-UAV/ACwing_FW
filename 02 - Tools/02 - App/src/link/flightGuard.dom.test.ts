@@ -12,7 +12,7 @@ import { appSettings } from "../settings/appSettings";
 import { SimTransport } from "../sim/simTransport";
 import type { SimModel } from "../sim/simDrone";
 
-type Peek = { t: number; rcT: number; lastAppMsg: number; armed: boolean; inAir: boolean; auto: number; elrsActive: boolean; landKept: boolean; fw: number[]; rc: { pitch: number; throttle: number } };
+type Peek = { t: number; rcT: number; lastAppMsg: number; armed: boolean; inAir: boolean; auto: number; elrsActive: boolean; landKept: boolean; gpsNav: boolean; fw: number[]; rc: { pitch: number; throttle: number } };
 type Write = { op: number; seq: number; at: number };
 let root: Root, host: HTMLElement, link: SimTransport, writes: Write[], visibility: "visible" | "hidden" = "visible";
 const sim = () => link.drone as unknown as Peek;
@@ -315,6 +315,7 @@ describe("outdoors: hover at once", () => {
 
   it.each(cases)("%s during an RTH: it goes on", async (_name, go) => {
     await fly("outdoor");
+    sim().gpsNav = true;                                          // the firmware to come: today RTH is refused
     await send(drone.rth(), 300);
     writes = [];
     await go();

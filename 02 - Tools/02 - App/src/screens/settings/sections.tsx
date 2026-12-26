@@ -4,7 +4,7 @@ import { useState } from "react";
 import { LANGS, translate, useT, type Lang } from "../../i18n";
 import { drone } from "../../link/drone";
 import { appSettings } from "../../settings/appSettings";
-import { CalType, CheckId, SENSOR, Model } from "../../protocol/ids";
+import { CalType, CheckId, SENSOR, Model, RTH_FLOWN } from "../../protocol/ids";
 import { useDrone, useSettings, useViewport } from "../../ui/hooks";
 import { Icon, Mark } from "../../ui/icons";
 import { Confirm, Dot, GpsBadge, Row, Seg, SliderRow, Switch, useCommand } from "../../ui/kit";
@@ -44,7 +44,7 @@ export function General() {
         <section className="card accent">
           <h2>{t("general.preview", { lang: cur.native })}</h2>
           <div className="grid two" style={{ gap: 8 }}>
-            {["cockpit.autoTakeoff", "cockpit.autoLand", "cockpit.rthLong", "connect.slideToArm"].map((k) => (
+            {["cockpit.autoTakeoff", "cockpit.autoLand", "cockpit.pause", "connect.slideToArm"].map((k) => (
               <span key={k} className="btn" style={{ cursor: "default", whiteSpace: "normal", textAlign: "center" }} lang={st.lang}>{translate(st.lang, k)}</span>
             ))}
           </div>
@@ -189,7 +189,7 @@ export function Safety() {
           <section className="card tight">
             <div className="row first" style={{ minHeight: 48, justifyContent: "space-between" }}><h2>{t("safety.battery")}</h2>{cells > 0 && <span className="small muted">{t("safety.cellsDetected", { n: cells })}</span>}</div>
             <ParamNumber k="battWarn" hint={t("safety.alert")} suffix={t("safety.perCell")} />
-            <ParamNumber k="battCrit" hint={gps ? t("safety.rthOrLand") : t("actions.land")} suffix={t("safety.perCell")} />
+            <ParamNumber k="battCrit" hint={RTH_FLOWN && gps ? t("safety.rthOrLand") : t("actions.land")} suffix={t("safety.perCell")} />
             <ParamNumber k="battEmerg" hint={t("safety.landNow")} suffix={t("safety.perCell")} />
             <ParamNumber k="battCapacity" hint={t("safety.capacityHint")} suffix="mAh" />
             <ParamSelect k="battCells" hint={t("safety.cellsHint")} />
@@ -200,10 +200,8 @@ export function Safety() {
             <div className="row first" style={{ minHeight: 48 }}><h2>{t("safety.geofence")}</h2></div>
             <ParamSlider k="gfMaxAlt" hint={t("safety.altAll")} />
             <ParamSlider k="gfCeiling" hint={t("safety.tofHint")} />
-            <ParamSlider k="gfMaxDist" />
-            <ParamSelect k="gfAction" />
           </section>
-          {visible("rthAlt") && (
+          {RTH_FLOWN && visible("rthAlt") && (
             <section className="card tight">
               <div className="row first" style={{ minHeight: 48, gap: 10 }}><h2>{t("safety.rth")}</h2><GpsBadge /></div>
               <ParamSlider k="rthAlt" />

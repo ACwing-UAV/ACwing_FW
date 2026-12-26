@@ -1,6 +1,6 @@
 import { useT } from "../../i18n";
 import { drone } from "../../link/drone";
-import { PARAM_BY_KEY, ACTION } from "../../protocol/ids";
+import { PARAM_BY_KEY, ACTION, RTH_FLOWN } from "../../protocol/ids";
 import { useDrone } from "../../ui/hooks";
 import { GpsBadge, Row, SliderRow, Switch, toast, useCommand } from "../../ui/kit";
 import { fmt } from "../../ui/format";
@@ -42,14 +42,18 @@ export function ParamSelect({ k, hint }: { k: string; hint?: string }) {
   const visible = useVisible();
   if (!visible(k)) return null;
   const id = `p-${k}`;
-  const gps = drone.hasGps;
+  // "Return to home" is offered only where the drone flies it; elsewhere it lands, and a drone set to it shows "Land"
+  const noRth = !RTH_FLOWN || (!drone.hasGps && !!drone.getSnapshot().caps);
+  const names = ACTION[k] ?? {};
+  const land = (d.options ?? []).find((o) => names[o] === "land");
+  const now = Math.round(drone.param(k));
+  const value = noRth && names[now] === "rth" ? land ?? now : now;
   return (
     <Row label={<label htmlFor={id}>{t(`params.${k}`)}</label>} hint={hint} badge={badgeFor(k)}>
-      <select id={id} className="select" style={{ maxWidth: 200 }} value={Math.round(drone.param(k))} onChange={(e) => run(drone.setParam(k, +e.target.value))}>
+      <select id={id} className="select" style={{ maxWidth: 200 }} value={value} onChange={(e) => run(drone.setParam(k, +e.target.value))}>
         {(d.options ?? []).map((o) => {
           const name = ACTION[k]?.[o];
-          // without GPS, "Return to home" is not available: the firmware lands instead
-          if (name === "rth" && !gps && drone.getSnapshot().caps) return null;
+          if (name === "rth" && noRth) return null;
           // options without a name show the value and the unit (e.g. "3S")
           return <option key={o} value={o}>{name ? t(`actions.${name}`) : `${o}${d.unit ?? ""}`}</option>;
         })}

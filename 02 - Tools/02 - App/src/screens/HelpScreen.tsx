@@ -1,3 +1,4 @@
+import { RTH_FLOWN } from "../protocol/ids";
 import { useT } from "../i18n";
 import { drone } from "../link/drone";
 import { useDrone, useSettings, useViewport } from "../ui/hooks";
@@ -44,7 +45,7 @@ export function HelpScreen() {
             [t("cockpit.armed"), t("help.arm")],
             [t("cockpit.autoTakeoff"), t("help.takeoff", { alt: fx(drone.param("takeoffAlt")) })],
             [t("cockpit.autoLand"), t("help.land", { v: fx(drone.param("landSpeed")), s: fx(drone.param("autoDisarm"), 0) })],
-            [t("cockpit.rthLong"), gps ? t("help.rth", { alt: fx(drone.param("rthAlt"), 0) }) : t("help.indoorRth")],
+            ...(RTH_FLOWN ? [[t("cockpit.rthLong"), gps ? t("help.rth", { alt: fx(drone.param("rthAlt"), 0) }) : t("help.indoorRth")]] : []),
             [t("cockpit.pause"), t("help.hold")],
             [t("kill.label"), t("help.kill")],
           ].map(([k, v], i) => (

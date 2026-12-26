@@ -66,6 +66,9 @@ export class SimDrone {
   /** motor layout read at start, as ml_boot() of the firmware: [motorLayout, motorOut1..8] */
   private layout: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
   private get nMotors() { return LAYOUTS[this.layout[0]].length; }
+  /** no firmware flies by GPS yet (gnss() of fc_core.c is 0): RTH is refused, a failsafe set to it lands. A test may set it */
+  gpsNav = false;
+  private canRth() { return this.gpsNav && !!(this.sensors & SENSOR.GNSS) && this.homeSet; }
 
   // ---- flight state ----
   private t = 0;
@@ -370,8 +373,7 @@ export class SimDrone {
         if (this.keepsLand()) this.landLocked = true;
         return ok;
       case OP.RTH:
-        if (!(this.sensors & SENSOR.GNSS)) return rej(Reason.NO_GPS);
-        if (!this.homeSet) return rej(Reason.NO_HOME);
+        if (!this.canRth()) return rej(Reason.NO_GPS);
         if (!this.armed || !this.inAir) return rej(Reason.NOT_ARMED);
         this.auto = AutoAction.RTH;
         this.event(EventLevel.INFO, EventCode.RTH_STARTED, "Return to home");
@@ -888,7 +890,7 @@ export class SimDrone {
       const landing = this.hoverEnds() && this.auto === AutoAction.LAND;
       if (silent > (keep || !this.hoverEnds() ? 3 : this.p("fsHoverTime")) && !this.fsLong) {
         const a = this.p("fsAppLong");
-        if (!keep && !landing) this.auto = a === 2 && this.sensors & SENSOR.GNSS ? AutoAction.RTH : a === 0 ? AutoAction.HOLD : AutoAction.LAND;   // 0: up to 0.21
+        if (!keep && !landing) this.auto = a === 2 && this.canRth() ? AutoAction.RTH : a === 0 ? AutoAction.HOLD : AutoAction.LAND;   // 0: up to 0.21
         this.failsafe |= FS.APP_LINK;
         this.fsLong = true;
         this.event(EventLevel.ERROR, EventCode.FAILSAFE_APP_LINK, "App link lost");
@@ -920,7 +922,7 @@ export class SimDrone {
       if (this.battLevel >= BattWarn.CRITICAL && !(this.failsafe & FS.BATTERY)) {
         this.failsafe |= FS.BATTERY;
         if (this.auto !== AutoAction.LAND && this.auto !== AutoAction.RTH)
-          this.auto = this.sensors & SENSOR.GNSS && this.homeSet ? AutoAction.RTH : AutoAction.LAND;
+          this.auto = this.canRth() ? AutoAction.RTH : AutoAction.LAND;
         this.event(EventLevel.ERROR, EventCode.FAILSAFE_BATTERY, "Battery failsafe", this.auto);
       }
       if (this.battLevel >= BattWarn.EMERGENCY) {
@@ -1017,14 +1019,6 @@ export class SimDrone {
           tgtVN += 0.4;
         }
       }
-      // geofence
-      if (this.outdoor && Math.hypot(this.posN, this.posE) > this.p("gfMaxDist") && this.auto === AutoAction.NONE) {
-        const d = Math.hypot(this.posN, this.posE);
-        tgtVN = (-this.posN / d) * 2;
-        tgtVE = (-this.posE / d) * 2;
-        if (!(this.failsafe & FS.GEOFENCE)) this.event(EventLevel.WARN, EventCode.GEOFENCE_BREACH, "Geofence reached");
-        this.failsafe |= FS.GEOFENCE;
-      } else this.failsafe &= ~FS.GEOFENCE;
       if (this.alt >= this.ceiling().m && tgtVz > 0) tgtVz = 0;
     }
 
@@ -1473,7 +1467,7 @@ export class SimDrone {
       { id: CheckId.FLOW, state: this.sensors & SENSOR.FLOW ? CheckState.OK : CheckState.NA, value: 82 },
       { id: CheckId.RADIO, state: this.elrsLinked ? CheckState.OK : CheckState.NA, value: this.elrsLinked ? 100 : 0 },
       { id: CheckId.EKF, state: CheckState.OK, value: 0 },
-      { id: CheckId.FAILSAFE, state: CheckState.OK, value: Math.round(this.p("gfMaxDist")) },
+      { id: CheckId.FAILSAFE, state: CheckState.OK, value: Math.round(this.p(gnss ? "gfMaxDist" : "gfMaxAlt")) },
       // 10 throttle low on the active input (§7.1), as checks.c: only RC younger than 0.5 s counts
       { id: CheckId.THROTTLE, state: this.appInput && this.t - this.rcT < 0.5 && this.rc.throttle > (this.mode === FlightMode.ALT_HOLD || this.mode === FlightMode.POS_HOLD ? 100 : -900) ? CheckState.FAIL : CheckState.OK, value: 0 },
       // value: low byte = calibrations required (bit = CalType - 1), high byte = recommended

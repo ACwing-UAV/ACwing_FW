@@ -305,7 +305,7 @@ label.choice.sel { border-color: var(--accent); }
 .ck-modes button { min-height: 44px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--surface-2); font-family: var(--font); font-weight: 600; font-size: 14px; cursor: pointer; }
 .ck-modes button[aria-pressed="true"] { background: var(--select); border-color: var(--select); color: var(--select-ink); }
 .ck-modes button:disabled { opacity: 0.4; }
-.ck-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.ck-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; gap: 6px; }
 .ck-flip { grid-column: span 2; display: flex; align-items: center; gap: 6px; }
 .ck-flip > span { flex: 1; }
 .ck-actions .ck-flip .btn { min-height: 44px; flex: 0 0 44px; }
