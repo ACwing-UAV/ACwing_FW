@@ -55,7 +55,7 @@ static fl_res_t run_flip(float mass, float vcell, uint8_t axis, ev_t ev)
     for (int i = 0; i < 4; ++i) pl.T[i] = th_hover;                   /* hovering */
     att_gains_t g; att_gains_default(&g);
     att_ctrl_t ac; att_ctrl_init(&ac, &g);
-    mixer_cfg_t mc = { 0.05f, 1.0f };
+    mixer_cfg_t mc = { 0.05f, 1.0f, 1.0f, NULL };
     fl_t f; fl_out_t o; memset(&o, 0, sizeof o);
     fl_start(&f, axis, 1400.0f * D2R);
     const float hover_n = mass * G0 / (4.0f * pl.tmax);               /* the flight core's estimate (at 4.2 V) */
@@ -82,7 +82,7 @@ static fl_res_t run_flip(float mass, float vcell, uint8_t axis, ev_t ev)
         }
         float torque[3];
         att_ctrl_rate(&ac, pl.w, 1u, torque);
-        mixer_out_t mo; mixer_quadx(coll, torque, vcell, &mc, &mo);
+        mixer_out_t mo; mixer_run(coll, torque, vcell, &mc, &mo);
         memcpy(duty, mo.duty, sizeof duty);
         plant_step(&pl, duty, 1e-3f);
         {   /* the rotation actually done by the plant, about the flip axis */

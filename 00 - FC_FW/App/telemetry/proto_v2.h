@@ -103,7 +103,9 @@ enum {
     PV2_R_FIXED_DIRECTION = 22, /**< MOTOR_REVERSE: brushed motors turn one way only (swap the wires or the motor) */
     PV2_R_INDOOR = 23,          /**< ACRO, LAUNCH or FLIP while the indoor rules apply (parameter flightArea)     */
     PV2_R_NO_TOF = 24,          /**< ARM while the indoor rules apply, without a ToF that answers                 */
-    PV2_R_NO_BRIDGE = 25        /**< ARM, LAUNCH, TAKEOFF, MOTOR_TEST: the Bluetooth bridge does not answer (F4)     */
+    PV2_R_NO_BRIDGE = 25,       /**< ARM, LAUNCH, TAKEOFF, MOTOR_TEST: the Bluetooth bridge does not answer (F4)     */
+    PV2_R_NO_FRAME = 26,        /**< ARM, LAUNCH: no frame profile chosen, or no number of cells (control/frame.h)   */
+    PV2_R_MOTOR_LAYOUT = 27     /**< ARM, MOTOR_TEST, PARAM_SET: layout or outputs not possible, or restart needed   */
 };
 
 /* ---------------- enums and bit masks ---------------- */
@@ -140,7 +142,7 @@ enum { PV2_INPUT_NONE = 0, PV2_INPUT_APP = 1, PV2_INPUT_ELRS = 2 };
 #define PV2_S_FLASH_LOG  (1u << 11)
 
 enum { PV2_MODEL_INDOOR = 0, PV2_MODEL_OUTDOOR = 1 };
-enum { PV2_FRAME_QUAD_X = 0, PV2_FRAME_HEXA_X = 1, PV2_FRAME_OCTO_X = 2 };
+enum { PV2_FRAME_QUAD_X = 0, PV2_FRAME_HEXA_X = 1, PV2_FRAME_OCTO_X = 2, PV2_FRAME_Y6 = 3, PV2_FRAME_X8 = 4 };
 enum { PV2_BATT_OK = 0, PV2_BATT_LOW = 1, PV2_BATT_CRITICAL = 2, PV2_BATT_EMERGENCY = 3 };
 enum { PV2_EV_INFO = 0, PV2_EV_WARN = 1, PV2_EV_ERROR = 2, PV2_EV_CRITICAL = 3 };
 

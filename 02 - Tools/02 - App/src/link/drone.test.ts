@@ -166,7 +166,7 @@ describe("app session against the simulator (real bytes, 20-byte notifications)"
     await d.connect(t);
     await until(() => !!d.getSnapshot().caps && !!d.getSnapshot().params[70]);
     expect(d.param("battCapacity")).toBe(0);
-    expect(d.param("battCells")).toBe(0);
+    expect(d.param("battCells")).toBe(1); // from the bench frame of the simulator
     expect(d.param("logMode")).toBe(1);
     await d.setParam("battCapacity", 450);
     await d.setParam("logMode", 2);

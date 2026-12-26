@@ -157,7 +157,7 @@ const es: Translation = {
     battMonitorLost: "Monitor de batería detenido: nivel de batería desconocido y armado bloqueado. Reinicia el dron.",
   },
   checks: {
-    noBattery: "Sin batería (alimentación USB)", battMonitor: "Monitor de batería detenido", thrustNeeded: "{p} % del empuje para el vuelo estacionario",
+    noBattery: "Sin batería (alimentación USB)", battMonitor: "Monitor de batería detenido", thrustNeeded: "{p} % del empuje para el vuelo estacionario", noFrame: "Elige el chasis y comprueba las celdas de la batería", layoutBad: "Salidas de los motores: faltan, están repetidas o no existen en esta placa", layoutRestart: "Disposición de los motores cambiada: guarda y reinicia el dron",
     1: "Batería", 2: "IMU y nivel", 3: "Brújula", 4: "GNSS", 5: "Home fijado", 6: "Radio ELRS", 7: "Estado EKF",
     8: "Altitud máx.", 9: "Flujo óptico", 10: "Acelerador al mínimo", 11: "Calibración", 12: "USB desconectado", 13: "Margen de empuje",
     state: { 0: "OK", 1: "Revisar", 2: "No listo", 3: "n/d" },
@@ -227,7 +227,7 @@ const es: Translation = {
     10: "el dron no está armado", 11: "hay una calibración en curso", 12: "no hay calibración en curso", 13: "el dron se está moviendo",
     14: "valor fuera de rango", 15: "ajuste desconocido", 16: "sensor no instalado",
     17: "hay un cable USB conectado a un ordenador, desconéctalo", 18: "no permitido por USB (enlace de tierra)", 19: "otro dispositivo controla los ajustes", 20: "empuje insuficiente ahora (batería o peso)", 21: "salidas de motor desactivadas en este firmware (MOTORS_ENABLE = 0)", 22: "los motores con escobillas giran en un solo sentido, así que intercambia los dos cables de ese motor o monta un motor del otro sentido",
-    23: "no permitido en interiores (Ajustes, Seguridad, Zona de vuelo)", 24: "el vuelo en interiores necesita el sensor de altura ToF, y no responde", 25: "el módulo Bluetooth del dron no responde"
+    23: "no permitido en interiores (Ajustes, Seguridad, Zona de vuelo)", 24: "el vuelo en interiores necesita el sensor de altura ToF, y no responde", 25: "el módulo Bluetooth del dron no responde", 26: "elige el chasis del dron (Ajustes, Controles) y comprueba el número de celdas de la batería (Ajustes, Seguridad)", 27: "la disposición de los motores o sus salidas no son posibles en este dron, o han cambiado; guarda y reinícialo"
   },
   cmdError: { rejected: "No realizado: {why}", timeout: "Sin respuesta del dron", offline: "No conectado", other: "El dron rechazó el comando" },
   settings: {
@@ -246,6 +246,10 @@ const es: Translation = {
   },
   controls: {
     rcProtocolHint: "El protocolo del receptor conectado al controlador de vuelo (ACwing FC: conector J5).", rcMapHint: "AETR para ExpressLRS, Crossfire y FrSky; TAER para la mayoría de emisores Spektrum, Futaba y FlySky.", rcArmSwKillHint: "Interruptor de armado en AUX1: apagado → encendido arma (solo si antes se vio apagado), encendido → apagado desarma en tierra. En vuelo para los motores (como Betaflight) o se rechaza.", rcModeMapHint: "AUX2 elige el modo de vuelo mientras la radio tiene el control. Apagado por defecto: los receptores envían el valor central en los canales sin interruptor.", launchDropHint: "Apagado: solo un lanzamiento hacia arriba arranca los motores (a 10 cm de la mano o en lo alto del lanzamiento). Encendido: también acepta soltarlo; cuesta 0,4–1,3 m de altura y requiere más empuje.", ctlLawHint: "La ley de control usada desde el próximo armado (solo cambia desarmado). 0 es la cascada integrada; 1–3 son leyes añadidas al firmware (ADR 0013). Un índice sin ley usa la integrada.", flipHint: "Velocidad de giro del flip. Más alta gira antes y pierde menos altura, pero requiere un lazo de velocidad bien ajustado (ADR 0012).", flipMinHHint: "El flip se rechaza por debajo de esta altura sobre el suelo (ToF) o el punto de despegue.", flipMinTwHint: "El flip se rechaza si la relación empuje/peso disponible ahora (batería y peso) está por debajo. Por debajo de 1,6 la altura perdida crece rápido.", rcCompatible: "Receptores compatibles",
+    layoutHint: "Cuántos motores y dónde están. Se aplica al reiniciar el dron: guarda y luego desconecta la batería.",
+    outputs: "Salida del ESC de cada motor", outputsHint: "Deja “Predeterminada” en todas si los motores están conectados como en el dibujo de la prueba de motores. Si no, ajústalas todas: 1–4 primer ESC, 5–8 segundo ESC.", outputsBad: "Cada motor necesita su propia salida.",
+    frameHint: "El dron no se arma hasta que se elige un chasis. La elección fija empuje de estacionario, curva de empuje, límite de motores y celdas; después guarda. Se elige con los motores parados.",
+    motorMaxHint: "Límite de cada motor, como fracción del gas máximo del ESC. Mech B1: 0,80 en los primeros vuelos, después 0,90; el conector de la batería no soporta el gas máximo. Motores con escobillas: 1.",
     hoverHint: "Empuje de estacionario del chasis, valor inicial de la estimación en vuelo: T400 0,51, T800 0,58, T1200 0,65, +0,04 con la placa GPS.",
     tuning: "Ajuste de vuelo (avanzado)", tuningHint: "Ganancias y filtros de los lazos del controlador de vuelo. Cambia un valor cada vez, primero sin hélices; Guardar los escribe en el dron.", notchHint: "0 = apagado. Ajústalo al pico de ruido de los motores visto en el registro de vuelo.",
     idleHint: "Empuje de cada motor armado, como fracción del máximo.", curveHint: "1 = empuje cuadrático en el ciclo de trabajo (motores con escobillas), 0 = lineal. Se mide en el banco de empuje.", flowScaleHint: "Distancia real dividida por la medida por el sensor. Un valor erróneo hace oscilar o derivar el mantenimiento de posición.",
@@ -262,6 +266,8 @@ const es: Translation = {
   },
   params: {
     rcProtocol: "Protocolo del receptor", rcMap: "Orden de canales", rcArmSwKill: "Interruptor de armado apagado en vuelo", rcModeMap: "Selector de modos (AUX2)", launchDrop: "Lanzamiento a mano", ctlLaw: "Ley de control", flipRate: "Velocidad del flip", flipMinH: "Flip: altura mínima", flipMinTw: "Flip: relación empuje/peso mínima",
+    motorLayout: "Disposición de los motores", motorOut1: "Salida de M1", motorOut2: "Salida de M2", motorOut3: "Salida de M3", motorOut4: "Salida de M4", motorOut5: "Salida de M5", motorOut6: "Salida de M6", motorOut7: "Salida de M7", motorOut8: "Salida de M8",
+    frame: "Chasis", motorMax: "Mando máximo de los motores",
     hoverThr: "Empuje de estacionario",
     rateP: "P velocidad alabeo/cabeceo", rateI: "I velocidad alabeo/cabeceo", rateD: "D velocidad alabeo/cabeceo", yawP: "P velocidad guiñada", yawI: "I velocidad guiñada", attP: "P ángulo", gyroLpf: "Paso bajo giroscopio", dtermLpf: "Paso bajo término D", gyroNotch: "Notch giroscopio", motorIdle: "Ralentí motores", thrCurve: "Curva de empuje", flowScale: "Escala del flujo óptico",
     battCapacity: "Capacidad", battCells: "Celdas", logMode: "Registro de vuelo",
@@ -278,11 +284,11 @@ const es: Translation = {
     swRefused: "Rechazado", swKill: "Motores parados", modeMapOff: "Apagado", modeMapHold: "Angle · Alt hold · Pos hold", modeMapAcro: "Acro · Angle · Alt hold", launchTossOnly: "Solo lanzamiento hacia arriba", launchDropToo: "Lanzamiento o caída", ctlLawCascade: "Cascada PID integrada", ctlLawUser1: "Ley personalizada 1", ctlLawUser2: "Ley personalizada 2", ctlLawUser3: "Ley personalizada 3",
     auto: "Automático", logOff: "Apagado", logArmed: "En cada vuelo", logAlways: "Siempre",
     hover: "Estacionario", land: "Aterrizar", rth: "Volver a casa", useFlow: "Usar flujo óptico", altHold: "Alt hold", altHoldWarn: "Alt hold + aviso",
-    stopBack: "Detenerse y retroceder", areaAuto: "Automática", areaIndoor: "Interior", areaOutdoor: "Exterior", compassFc: "Controladora de vuelo", compassGps: "Módulo GPS (más lejos de los motores)",
+    stopBack: "Detenerse y retroceder", areaAuto: "Automática", areaIndoor: "Interior", cellsNotSet: "Sin definir", layoutQuad: "Quad X", layoutHexa: "Hexa X", layoutOcto: "Octo X", layoutY6: "Y6", layoutX8: "X8", outDefault: "Predeterminada", frameNone: "Sin elegir: no se arma", frameB1: "Mech B1 (sin escobillas, 4S)", frameBench: "Banco (con escobillas, 1S)", frameCustom: "Personalizado", areaOutdoor: "Exterior", compassFc: "Controladora de vuelo", compassGps: "Módulo GPS (más lejos de los motores)",
   },
   safety: {
     areaHint: "En interiores el dron rechaza ACRO, el lanzamiento a mano y el flip, y solo se arma con el sensor de altura ToF en funcionamiento. Automática: interior cuando el dron no tiene la placa GPS.",
-    capacityHint: "0 = desconocida: sin tiempo de vuelo restante", cellsHint: "Automático: se cuentan al conectar la batería",
+    capacityHint: "0 = desconocida: sin tiempo de vuelo restante", cellsHint: "Del chasis. Un número erróneo oculta una batería vacía: el dron no se arma hasta que se define",
     banner: "Las opciones marcadas con GPS solo aparecen en los modelos de exterior. En los de interior se ocultan.",
     failsafe: "Acciones de failsafe", battery: "Batería", cellsDetected: "{n}S detectadas automáticamente", perCell: "V/celda",
     alert: "aviso", rthOrLand: "RTH o aterrizar", landNow: "aterrizar ya", geofence: "Límites de altitud", altAll: "Barómetro · todos los modelos",
@@ -359,7 +365,7 @@ const es: Translation = {
       question: "¿{m} ({pos}) gira en sentido {dir}?", yes: "Sí", reverse: "No, invertirlo", remap: "¿Se movió el motor equivocado? Reasignar el orden de motores",
       checked: "Disposición de motores comprobada", hint: "Los motores invertidos se cambian en los ajustes del ESC, sin recablear. Monta las hélices según el sentido de cada uno.",
       fixedDirection: "No realizado. Los motores con escobillas giran en un solo sentido: intercambia los dos cables de ese motor o monta un motor del otro sentido", fixWiring: "Cableado de motores por corregir", wrongWay: "sentido incorrecto", hintBrushed: "Motores con escobillas: un motor que gira al revés necesita sus dos cables intercambiados (o el motor del otro sentido). Monta las hélices según el sentido de cada motor.", testAgain: "Probar de nuevo", spinning: "girando", reversed: "invertido", notTested: "sin probar", cw: "horario", ccw: "antihorario",
-      front: "Frente", pos: { fl: "delantero izquierdo", fr: "delantero derecho", rl: "trasero izquierdo", rr: "trasero derecho" },
+      front: "Frente", pos: { fl: "delantero izquierdo", fr: "delantero derecho", rl: "trasero izquierdo", rr: "trasero derecho", r: "derecho", l: "izquierdo", rear: "trasero", ring: "brazo {n} en sentido horario desde el morro" }, above: "arriba", below: "abajo",
     },
     sticks: {
       centre: "Centro", range: "Recorrido completo", result: "Resultado", centreIntro: "Enciende la radio y suelta ambos sticks. El acelerador queda abajo.",
@@ -404,7 +410,7 @@ const es: Translation = {
     imu: "IMU (giroscopio + acelerómetro)", baro: "Barómetro", compass: "Brújula", gps: "Módulo GPS", flow: "Flujo óptico + telémetro ToF",
     esc: "Telemetría ESC", battery: "Batería", outdoor: "Modelo de exterior", indoor: "Modelo de interior", absent: "no instalado",
     motorsFrame: "{n} motores · {frame}", logs: "Registros y app", logsOnDrone: "Registros de vuelo en el dron", download: "Descargar", app: "ACwing Pilot",
-    reset: "Restaurar ajustes predeterminados", resetBtn: "Restablecer", resetConfirm: "¿Devolver cada ajuste del dron a su valor predeterminado?", frames: { 0: "Quad X", 1: "Hexa X", 2: "Octo X" },
+    reset: "Restaurar ajustes predeterminados", resetBtn: "Restablecer", resetConfirm: "¿Devolver cada ajuste del dron a su valor predeterminado?", frames: { 0: "Quad X", 1: "Hexa X", 2: "Octo X", 3: "Y6", 4: "X8" },
   },
   logs: {
     title: "Registros de vuelo",

@@ -20,15 +20,15 @@
 #endif
 #define MOTORS_PWM_TOP   1999u
 
-/** Motors of this board: one PWM output each (bsp/motor_pwm.c). The single
- * source for the flight core, CAPS.nMotors and the MOTORS frame (app_main.c).
- * A board with more outputs raises it and adds its channels in motors.c. */
+/** Motor outputs of this board, one PWM each (bsp/motor_pwm.c). How many of them have a motor, and which one, is the
+ * motor layout (motor_select.h). Here `motor` and the index of duty[] are OUTPUTS.
+ * A board with more outputs raises it and adds its channels in motor_pwm.c. */
 #ifndef MOTORS_N
 #define MOTORS_N         4u
 #endif
-#define MOTORS_MAX       8u       /**< protocol limit (CAPS.nMotors 4, 6 or 8) */
-#if MOTORS_N != 4u && MOTORS_N != 6u && MOTORS_N != 8u
-#error "MOTORS_N must be 4, 6 or 8 (CAPS frame QUAD_X, HEXA_X, OCTO_X)"
+#define MOTORS_MAX       8u       /**< protocol limit */
+#if MOTORS_N != 4u && MOTORS_N != 8u
+#error "MOTORS_N must be 4 or 8 (one or two 4-in-1 ESCs)"
 #endif
 
 void motors_init(void);

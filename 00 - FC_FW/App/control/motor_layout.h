@@ -1,0 +1,46 @@
+/**
+ * @file  motor_layout.h
+ * @brief Motor layout (parameter `motorLayout`): how many motors, where they are, which output drives each one.
+ *
+ * One firmware for every layout. The mixer reads the factors of ml_layout_t; the output map (`motorOut1..8`) says on
+ * which ESC output each motor is wired. The choice of the user: motor_select.h.
+ *
+ * Motor numbers (seen from above, CW = clockwise propeller):
+ *   quad X   M1 rear right CW, M2 front right CCW, M3 rear left CCW, M4 front left CW (Betaflight)
+ *   hexa X   M1 rear right CCW, M2 front right CCW, M3 rear left CW, M4 front left CW, M5 right CW, M6 left CCW (Betaflight)
+ *   Y6       M1 rear CCW, M2 front right CW, M3 front left CW; M4, M5, M6 below them, opposite direction (Betaflight)
+ *   X8       M1..M4 above as the quad X; M5..M8 below M1..M4, opposite direction (Betaflight)
+ *   octo X   M1..M8 clockwise round the ring from the front right arm (22.5 deg from the nose), M1 CW, then alternate.
+ *            NOT the Betaflight order: the default outputs keep the drone controllable when one ESC stops.
+ *
+ * Factors: sqrt(2) * position of the motor on a circle of radius 1, so that for every layout the sum of the squares is
+ * the number of motors. A torque command is then the same fraction of the total thrust as on the quad X.
+ *
+ * Pure logic. No HAL, no RTOS.
+ */
+#ifndef MOTOR_LAYOUT_H
+#define MOTOR_LAYOUT_H
+
+#include <stdint.h>
+
+#define ML_MOTORS_MAX 8u
+
+/** also CAPS.frame */
+enum { ML_QUAD_X = 0, ML_HEXA_X = 1, ML_OCTO_X = 2, ML_Y6 = 3, ML_X8 = 4, ML_COUNT };
+
+typedef struct {
+    uint8_t id, n;
+    float   r[ML_MOTORS_MAX];      /**< roll +: right wing down                                     */
+    float   p[ML_MOTORS_MAX];      /**< pitch +: nose down                                          */
+    float   y[ML_MOTORS_MAX];      /**< yaw +: counter-clockwise, the CW propellers have +1         */
+    uint8_t out[ML_MOTORS_MAX];    /**< default output of each motor: 1-4 = ESC A, 5-8 = ESC B      */
+} ml_layout_t;
+
+/** NULL: no such layout */
+const ml_layout_t *ml_get(uint8_t id);
+
+/** user[i] = output of motor i + 1; all 0 = the default map. 1 = every motor has its own output, 1..outputs.
+ *  The entries above the number of motors are not looked at. */
+uint8_t ml_map(const ml_layout_t *l, const uint8_t user[ML_MOTORS_MAX], uint8_t outputs, uint8_t out[ML_MOTORS_MAX]);
+
+#endif /* MOTOR_LAYOUT_H */

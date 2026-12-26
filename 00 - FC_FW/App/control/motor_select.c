@@ -1,0 +1,53 @@
+/**
+ * @file  motor_select.c
+ * @brief Motor layout in use (see motor_select.h).
+ */
+#include "motor_select.h"
+#include "params.h"
+#include <stddef.h>
+#include <string.h>
+
+static ml_now_t s_now = { NULL, { 1u, 2u, 3u, 4u }, 1u };
+static uint8_t  s_id, s_user[ML_MOTORS_MAX];              /* the parameters at boot */
+
+static uint8_t from_params(uint8_t user[ML_MOTORS_MAX])
+{
+    for (int i = 0; i < (int)ML_MOTORS_MAX; ++i) user[i] = (uint8_t)(PARAM(P_MOTOR_OUT1 + i) + 0.5f);
+    return (uint8_t)(PARAM(P_MOTOR_LAYOUT) + 0.5f);
+}
+
+const ml_now_t *ml_boot(uint8_t outputs)
+{
+    s_id = from_params(s_user);
+    const ml_layout_t *l = ml_get(s_id);
+    s_now.layout = l ? l : ml_get(ML_QUAD_X);
+    s_now.ok = (uint8_t)(l && ml_map(l, s_user, outputs, s_now.out));
+    return &s_now;
+}
+
+const ml_now_t *ml_now(void)
+{
+    if (!s_now.layout) s_now.layout = ml_get(ML_QUAD_X);
+    return &s_now;
+}
+
+int8_t ml_state(void)
+{
+    uint8_t user[ML_MOTORS_MAX];
+    if (from_params(user) != s_id || memcmp(user, s_user, sizeof user) != 0) return ML_RESTART;
+    return s_now.ok ? ML_OK : ML_BAD;
+}
+
+uint8_t ml_output(const ml_now_t *m, uint8_t motor)
+{
+    return (m->ok && motor >= 1u && motor <= m->layout->n) ? m->out[motor - 1u] : 0u;
+}
+
+void ml_route(const ml_now_t *m, const float *duty, float *by_output, uint8_t outputs)
+{
+    for (unsigned i = 0; i < outputs; ++i) by_output[i] = 0.0f;
+    for (uint8_t k = 1u; k <= m->layout->n; ++k) {
+        const uint8_t o = ml_output(m, k);
+        if (o && o <= outputs) by_output[o - 1u] = duty[k - 1u];
+    }
+}

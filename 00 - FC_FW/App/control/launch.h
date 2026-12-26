@@ -75,8 +75,8 @@ typedef struct {
     uint32_t sep_ms;        /**< since the free-fall start                                    */
 } ln_t;
 
-/** thrust-to-weight available now: (1 / hover) (V_cell / 4.2)^2; 0 if unknown */
-float ln_tw_available(float hover, float v_cell);
+/** thrust-to-weight available now: top / hover, top = mixer_ceiling() at this voltage; 0 if unknown */
+float ln_tw_available(float hover, float v_cell, float top);
 
 void ln_start(ln_t *l, uint8_t drop_allowed);
 void ln_cancel(ln_t *l);

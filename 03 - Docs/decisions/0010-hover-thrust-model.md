@@ -218,7 +218,7 @@ now a fraction of the live $\hat t_h$; a thrust of $k\,\hat t_h$ is the same acc
 
 `thr_max` 0.95 stays absolute: it is the limit of the motors. The upper clamp stays at 0.85, because the T1200 tray
 with a GPS board hovers at 0.69. The default of `hoverThr` stays 0.51: B1 needs its own value (about 0.2) until a
-frame profile exists. A frame that hovers at 0.58 or 0.65 now has 14 % or 27 % more vertical gain than before, which
+frame profile exists (it does from firmware 0.30.0: [Control](../firmware/control.md#frame-profile)). A frame that hovers at 0.58 or 0.65 now has 14 % or 27 % more vertical gain than before, which
 is the loop gain that 0.51 always had. The collective also counts as saturated at the motor idle, which on a light
 frame lies above `thr_min`: the mixer holds the idle, so the estimate must not read the smaller command.
 

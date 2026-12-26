@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "../i18n";
 import { CommandError, drone } from "../link/drone";
+import { LAYOUTS } from "../protocol/motorLayout";
 import { CalState, CalType, SENSOR, FrameType, Reason } from "../protocol/ids";
 import type { CalibData } from "../protocol/messages";
 import { go, useDrone } from "../ui/hooks";
@@ -537,14 +538,6 @@ export function BatteryWizard() {
 /* Motors                                                            */
 /* ================================================================ */
 
-// Quad X, Betaflight order: M1 rear right CW, M2 front right CCW, M3 rear left CCW, M4 front left CW
-const QUAD = [
-  { pos: "rr", cw: true, x: 0.72, y: 0.74 },
-  { pos: "fr", cw: false, x: 0.72, y: 0.26 },
-  { pos: "rl", cw: false, x: 0.28, y: 0.74 },
-  { pos: "fl", cw: true, x: 0.28, y: 0.26 },
-];
-
 export function MotorsWizard() {
   const { t } = useT();
   const s = useDrone();
@@ -558,13 +551,16 @@ export function MotorsWizard() {
   const [wrong, setWrong] = useState<Record<number, boolean>>({});   // turns the wrong way, brushed: wires to swap
   const [finished, setFinished] = useState(false);
   const d = cal?.data as D<"motors"> | undefined;
-  const n = s.caps?.nMotors ?? 4;
-  const quad = (s.caps?.frame ?? FrameType.QUAD_X) === FrameType.QUAD_X && n === 4;
+  const motors = LAYOUTS[s.caps?.frame ?? FrameType.QUAD_X] ?? LAYOUTS[FrameType.QUAD_X];
+  const n = motors.length;
   const step = !cal ? 0 : finished ? 2 : 1;
   const steps = [t("calib.motors.safety"), t("calib.motors.spin"), t("calib.motors.result")];
   const rev = (m: number) => !!(d && d.revMask & (1 << (m - 1)));
-  const cw = (m: number) => (quad ? QUAD[m - 1].cw !== rev(m) : (m % 2 === 1) !== rev(m));
-  const posName = (m: number) => (quad ? t(`calib.motors.pos.${QUAD[m - 1].pos}`) : `#${m}`);
+  const cw = (m: number) => motors[m - 1].cw !== rev(m);
+  const posName = (m: number) => {
+    const { pos, arm, level } = motors[m - 1];
+    return t(`calib.motors.pos.${pos}`, { n: arm }) + (level ? `, ${t(`calib.motors.${level}`)}` : "");
+  };
   const stateOf = (m: number) => (d?.spinning && d.motor === m ? "spinning" : wrong[m] ? "wrongWay" : rev(m) ? "reversed" : ok[m] ? "ok" : "notTested");
   const color = (st: string) => (st === "spinning" ? "var(--accent)" : st === "ok" ? "var(--ok)" : st === "reversed" || st === "wrongWay" ? "var(--warn)" : "var(--muted)");
   // "No": ESC motors are reversed by the drone; brushed motors turn one way only (FIXED_DIRECTION): the motor is
@@ -585,25 +581,26 @@ export function MotorsWizard() {
   };
 
   const diagram = (big: boolean) => {
-    const W = big ? 420 : 300, H = big ? 380 : 270, B = big ? 104 : 84;
+    const W = big ? 420 : 300, H = big ? 380 : 270, B = n > 4 ? (big ? 84 : 64) : big ? 104 : 84;
     return (
       <div style={{ position: "relative", width: W, height: H, maxWidth: "100%" }}>
         <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
-          <line x1={W * 0.28} y1={H * 0.26} x2={W * 0.72} y2={H * 0.74} stroke="var(--line-3)" strokeWidth="10" strokeLinecap="round" />
-          <line x1={W * 0.72} y1={H * 0.26} x2={W * 0.28} y2={H * 0.74} stroke="var(--line-3)" strokeWidth="10" strokeLinecap="round" />
+          {motors.filter((q) => q.level !== "below").map((q, i) => (
+            <line key={i} x1={W / 2} y1={H / 2} x2={q.x * W} y2={q.y * H} stroke="var(--line-3)" strokeWidth="10" strokeLinecap="round" />
+          ))}
           <rect x={W / 2 - 35} y={H / 2 - 42} width="70" height="84" rx="10" fill="var(--surface-2)" stroke="var(--accent)" strokeWidth="1.5" />
           <path d={`M${W / 2} ${H / 2 - 32} l10 12 h-20 z`} fill="var(--accent)" />
           <text x={W / 2} y={H / 2 + 26} textAnchor="middle" fill="var(--muted)" fontSize="12">{t("calib.motors.front")} ↑</text>
         </svg>
-        {QUAD.map((q, i) => {
+        {motors.map((q, i) => {
           const m = i + 1, st = stateOf(m);
           return (
             <button key={m} onClick={() => spin(m)} aria-label={`M${m}, ${posName(m)}`}
               style={{ position: "absolute", left: q.x * W - B / 2, top: q.y * H - B / 2, width: B, height: B, borderRadius: "50%", border: `2px solid ${st === "notTested" ? "var(--line-3)" : color(st)}`,
                 background: st === "spinning" ? "color-mix(in srgb, var(--accent) 18%, var(--surface))" : "var(--surface)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", fontFamily: "var(--display)" }}>
-              <b style={{ fontSize: big ? 22 : 18 }}>M{m}</b>
+              <b style={{ fontSize: big ? 22 : n > 4 ? 15 : 18, lineHeight: 1.1 }}>M{m}</b>
               <span className="small" style={{ color: "var(--text-2)" }}>{cw(m) ? "CW ↻" : "CCW ↺"}</span>
-              <span style={{ fontSize: 11, color: color(st) }}>{label(st)}</span>
+              {(n <= 4 || big) && <span style={{ fontSize: 11, color: color(st) }}>{label(st)}</span>}
             </button>
           );
         })}
@@ -617,13 +614,7 @@ export function MotorsWizard() {
       <span>{t("calib.motors.warnText")}</span>
     </div>
   ) : step === 1 ? (
-    quad ? diagram(innerWidth >= 900) : (
-      <div className="tiles" style={{ width: "100%" }}>
-        {Array.from({ length: n }, (_, i) => i + 1).map((m) => (
-          <button key={m} className={`tile${sel === m ? " cur" : ""}`} onClick={() => spin(m)}><b>M{m}</b><span>{cw(m) ? "CW ↻" : "CCW ↺"}</span><span style={{ color: color(stateOf(m)) }}>{label(stateOf(m))}</span></button>
-        ))}
-      </div>
-    )
+    diagram(innerWidth >= 900)
   ) : (
     <>
       {Object.values(wrong).some(Boolean)
@@ -656,7 +647,7 @@ export function MotorsWizard() {
           <button className="btn" style={{ flex: 1, background: "var(--ok)", color: "#04140b", borderColor: "var(--ok)" }} onClick={() => { setOk({ ...ok, [sel]: true }); setWrong({ ...wrong, [sel]: false }); setSel((sel % n) + 1); }}>{t("calib.motors.yes")}</button>
           <button className="btn warn" style={{ flex: 1 }} onClick={() => reverse(sel)}>{t("calib.motors.reverse")}</button>
         </div>
-        <button className="btn ghost" style={{ alignSelf: "flex-start", padding: 0, color: "var(--link)", minHeight: 30 }} onClick={() => toast(t("calib.motors.remap"))}>{t("calib.motors.remap")}</button>
+        <button className="btn ghost" style={{ alignSelf: "flex-start", padding: 0, color: "var(--link)", minHeight: 30 }} onClick={() => go("settings/controls")}>{t("calib.motors.remap")}</button>
       </div>
       <span className="grow" />
       <div className="btn-row end"><button className="btn primary big" onClick={() => setFinished(true)}>{t("common.finish")}</button></div>

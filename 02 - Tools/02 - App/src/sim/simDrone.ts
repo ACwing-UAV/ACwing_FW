@@ -11,6 +11,8 @@ import { APP_OLD_MS, AppTime } from "./appTime";
 import { packFlightRecord } from "../link/flightRecord";
 import { indoorRules, ROOM_LIMIT } from "../link/indoorRules";
 import { fwAtLeast } from "../link/fwVersion";
+import { LAYOUTS, OUT_KEYS, mapOk } from "../protocol/motorLayout";
+import { FRAME_VALUES, Frame, frameReady, thrustTop } from "../protocol/frameProfile";
 import { NoSticks } from "./noSticks";
 import { landsAloneIndoors } from "../link/landsAlone";
 import { encodeFrame, Reader } from "../protocol/frame";
@@ -18,7 +20,7 @@ import * as M from "../protocol/messages";
 import { parseCommand } from "../protocol/commands";
 import { LogWriter, LR } from "../log/format";
 import {
-  FT, OP, AckResult, Reason, FlightMode, ArmState, AutoAction, FS, FF, InputSource, SENSOR, Model, FrameType,
+  FT, OP, AckResult, Reason, FlightMode, ArmState, AutoAction, FS, FF, InputSource, SENSOR, Model,
   BattWarn, EventLevel, EventCode, CalType, CalState, CheckId, CheckState, PARAMS, PARAM_BY_ID, PARAM_BY_KEY, ARM_MAGIC, KILL_MAGIC,
   PROPS_OFF_MAGIC, WIPE_MAGIC, DisarmCause,
 } from "../protocol/ids";
@@ -61,7 +63,9 @@ export class SimDrone {
   name: string;
   private sensors: number;
   private cells: number;
-  private nMotors = 4;
+  /** motor layout read at start, as ml_boot() of the firmware: [motorLayout, motorOut1..8] */
+  private layout: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  private get nMotors() { return LAYOUTS[this.layout[0]].length; }
   /** no firmware flies by GPS yet (gnss() of fc_core.c is 0): RTH is refused, a failsafe set to it lands. A test may set it */
   gpsNav = false;
   private canRth() { return this.gpsNav && !!(this.sensors & SENSOR.GNSS) && this.homeSet; }
@@ -162,13 +166,31 @@ export class SimDrone {
       this.params.set(p.id, p.def);
       this.saved.set(p.id, p.def);
     });
+    this.chooseFrame(this.outdoor ? Frame.B1 : Frame.BENCH);
+    this.params.forEach((v, k) => this.saved.set(k, v));
     this.homeSet = this.outdoor;
     // two flights already in the log flash
     this.logs.push(this.syntheticLog(25, 1.0), this.syntheticLog(48, 1.4));
   }
 
+  private layoutParams() { return ["motorLayout", ...OUT_KEYS].map((k) => Math.round(this.p(k))); }
+  /** ml_state() of the firmware: 0, -1 not possible, -2 changed after the start */
+  private layoutState() {
+    if (this.layoutParams().some((v, i) => v !== this.layout[i])) return -2;
+    return mapOk(this.nMotors, this.layout.slice(1)) ? 0 : -1;
+  }
+
+  /** a profile writes its values in the parameters; returns the ids it changed */
+  private chooseFrame(frame: number) {
+    const values = Object.entries(FRAME_VALUES[frame] ?? {}).map(([key, v]) => [PARAM_BY_KEY[key].id, v] as const);
+    this.params.set(PARAM_BY_KEY.frame.id, frame);
+    values.forEach(([id, v]) => this.params.set(id, v));
+    return values.map(([id]) => id);
+  }
+
   /** Called when a client subscribes: CAPS + INIT immediately, as the firmware does. */
   onSubscribe() {
+    if (!this.armed) this.layout = this.layoutParams();      // a new link: here the drone has been restarted
     this.appTime = new AppTime(); // maybe another phone
     this.ackCache.clear();       // as the firmware: a new session starts without the answers of the old one
     this.emitCaps();
@@ -280,6 +302,8 @@ export class SimDrone {
         const holdMode = this.mode === FlightMode.ALT_HOLD || this.mode === FlightMode.POS_HOLD;
         if (this.appInput && this.t - this.rcT < 0.5 && this.rc.throttle > (holdMode ? 100 : -900)) return rej(Reason.THROTTLE_NOT_LOW);
         if (this.battLevel >= BattWarn.CRITICAL || this.battMonitorLost) return rej(Reason.BATTERY_LOW);
+        if (!frameReady(this.p("frame"), this.p("battCells"))) return rej(Reason.NO_FRAME);
+        if (this.layoutState()) return rej(Reason.MOTOR_LAYOUT);
         if (this.indoor() && !(this.sensors & SENSOR.TOF)) return rej(Reason.NO_TOF);
         if (this.indoor() && this.mode === FlightMode.ACRO) return rej(Reason.INDOOR);
         if (this.p("armRequireChecks") && !this.checks().ready) return rej(Reason.CHECKS_FAILING);
@@ -389,8 +413,10 @@ export class SimDrone {
         const d = PARAM_BY_ID[id];
         if (!d) return [AckResult.INVALID, Reason.UNKNOWN_PARAM];
         if (!(v >= d.min - 1e-6 && v <= d.max + 1e-6)) return [AckResult.INVALID, Reason.OUT_OF_RANGE];
+        if (/^(frame|motorLayout|motorOut\d)$/.test(d.key) && this.armed) return rej(Reason.ARMED);
         this.params.set(id, v);
         this.emitParam(id);
+        if (d.key === "frame") this.chooseFrame(v).forEach((k) => this.emitParam(k));
         return ok;
       }
       case OP.PARAM_SAVE:
@@ -434,6 +460,7 @@ export class SimDrone {
         const motor = r.u8_(), pct = r.u8_(), dur = r.u16(), magic = r.u8_();
         if (magic !== PROPS_OFF_MAGIC) return rej(Reason.PROPS_CONFIRM_MISSING);
         if (this.armed) return rej(Reason.ARMED);
+        if (this.layoutState()) return rej(Reason.MOTOR_LAYOUT);
         if (motor < 1 || motor > this.nMotors || pct > 20) return [AckResult.INVALID, Reason.OUT_OF_RANGE];
         this.motorTest = { motor, until: this.t + Math.min(dur, 3000) / 1000, pct };
         this.motorOk |= 1 << (motor - 1);
@@ -488,7 +515,7 @@ export class SimDrone {
    *  true / false: tests, with or without the rule. */
   landKept: boolean | null = null;
   /** the version in CAPS; tests set an older one, without that rule */
-  fw: [number, number, number] = [0, 28, 0];
+  fw: [number, number, number] = [0, 30, 0];
   private noSticks = new NoSticks();
   private landLocked = false;
   /** firmware 0.22.0: a failsafe hover ends after fsHoverTime and never replaces a landing (control/hover_timeout.c) */
@@ -1080,7 +1107,7 @@ export class SimDrone {
   private emitCaps() {
     this.emit(FT.CAPS, M.encodeCaps({
       proto: 2, fw: this.fw, hwRev: "H", model: this.outdoor ? Model.OUTDOOR : Model.INDOOR, sensors: this.sensors,
-      nMotors: this.nMotors, frame: FrameType.QUAD_X, cells: this.cells, name: this.name, serial: this.outdoor ? "ACW-0001" : "ACW-0002",
+      nMotors: this.nMotors, frame: this.layout[0], cells: this.cells, name: this.name, serial: this.outdoor ? "ACW-0001" : "ACW-0002",
     }));
   }
 
@@ -1447,11 +1474,18 @@ export class SimDrone {
       { id: CheckId.CALIBRATION, state: this.compassCalibrated ? CheckState.OK : CheckState.WARN, value: this.compassCalibrated ? 0 : (1 << (CalType.COMPASS - 1)) << 8 },
       // 12 USB: the simulator is never plugged into a computer
       { id: CheckId.USB, state: CheckState.OK, value: 0 },
-      // 13 thrust margin (firmware >= 0.7): hover thrust 0.51 (T400) at the present cell voltage
-      { id: CheckId.THRUST, state: 0.51 * (4.2 / cell) ** 2 > 0.8 ? CheckState.WARN : CheckState.OK, value: Math.round(51 * (4.2 / cell) ** 2) },
+      // 13 thrust margin (firmware >= 0.7): hover thrust, % of the highest at the present cell voltage; FAIL 0 = no frame profile (0.30)
+      this.thrustCheck(cell),
     ];
     const ready = items.every((i) => i.state !== CheckState.FAIL);
     return { ready, items };
+  }
+
+  private thrustCheck(cell: number) {
+    if (!frameReady(this.p("frame"), this.p("battCells"), cell)) return { id: CheckId.THRUST, state: CheckState.FAIL, value: 0 };
+    if (this.layoutState()) return { id: CheckId.THRUST, state: CheckState.FAIL, value: this.layoutState() };
+    const need = this.p("hoverThr") / thrustTop(this.p("motorMax"), this.p("thrCurve"), cell);
+    return { id: CheckId.THRUST, state: need > 0.8 ? CheckState.WARN : CheckState.OK, value: Math.round(need * 100) };
   }
 }
 
