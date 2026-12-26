@@ -198,7 +198,7 @@ $$
 
 ($\vartheta$ + nose down, $\varphi$ + right wing down, $\mu$ the rotor drag, $d$ the wind).
 
-**Measurement.** The optical flow gives the ground speed in body axes: flow rate minus the body rate, times the ToF
+**Measurement.** The optical flow gives the ground speed in body axes: flow rate without the part of the body rotation, times the ToF
 height, low-pass filtered (`flow_tof.c`). For the tilts of a hold it is taken as the velocity in the heading frame.
 The position is its dead reckoning in the world plane, $p \mathrel{+}= R_z(\psi)\,v_b\,\Delta t$: relative, drifting
 slowly with the flow scale error, used only to come back to a point held recently.
@@ -235,7 +235,7 @@ flowchart LR
   SEL -- yes --> VS["v_sp = stick · v_max"]
   SEL -- no --> BR["brake: v_sp = 0<br/>then latch p_sp"]
   BR --> PL["v_sp = k_p,pos (p_sp − p)<br/>≤ 1 m/s"]
-  FLOW["flow v_b<br/>(rate − ω) · h_ToF"] --> DR["p += R_z(ψ) v_b Δt"]
+  FLOW["flow v_b<br/>(rate, ω removed) · h_ToF"] --> DR["p += R_z(ψ) v_b Δt"]
   DR --> PL
   VS --> VL["velocity PI<br/>world frame"]
   PL --> VL

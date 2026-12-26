@@ -14,8 +14,14 @@
 
 #define FTOF_SILENT_MS 200u
 
+/** PMW3901, rad per count. The datasheet does not give it. Field of view 42 deg on 35 px and 0.1 px per count (measured
+ *  by Bitcraze, Crazyflie firmware): 0.00205. PX4 has 0.0026, INAV 0.0017, ArduPilot 0.00126: the parameter flowScale
+ *  corrects it for the lens at hand (true distance / measured distance) */
+#define FTOF_RAD_PER_COUNT 0.00205f
+
 typedef struct {
     float    v[2];           /**< m/s, x forward, y left, low-pass; 0 when not usable */
+    float    dist[2];        /**< m, sum of the movement seen, not filtered (bench: slide the drone and compare) */
     uint32_t flow_ms;        /**< last frame from the bridge                          */
     uint32_t tof_ms;
     uint16_t tof_mm;         /**< raw, 0xFFFF n/a                                     */

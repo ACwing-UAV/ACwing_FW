@@ -418,6 +418,8 @@ export const PARAMS: ParamDef[] = [
   { id: 108, key: "flipMinTw", def: 1.6, min: 1.3, max: 2.5, step: 0.05 },
   // indoor rules (firmware 0.18, control/indoor_rules.h): 0 auto = indoor without a GNSS board
   { id: 34, key: "flightArea", def: 0, min: 0, max: 2, step: 1, options: [0, 1, 2] },
+  // optical flow (firmware 0.29, app/flow_tof.h): true distance / distance measured by the sensor
+  { id: 109, key: "flowScale", def: 1, min: 0.4, max: 2.5, step: 0.01, needs: SENSOR.FLOW },
   // longest failsafe hover (firmware 0.22, control/hover_timeout.h): seconds without the link, then the drone lands
   { id: 15, key: "fsHoverTime", def: 5, min: 2, max: 30, step: 1, unit: "s" },
 ];

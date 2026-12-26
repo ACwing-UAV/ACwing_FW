@@ -807,6 +807,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 106 | flipRate | 1400 | 600 | 2000 | °/s | flip rotation rate (§7.8) — firmware 0.13 |
 | 107 | flipMinH | 2.0 | 1.0 | 5.0 | m | least height above the floor (ToF) or the take-off point |
 | 108 | flipMinTw | 1.6 | 1.3 | 2.5 | – | least thrust-to-weight available now |
+| 109 | flowScale | 1.0 | 0.4 | 2.5 | – | optical flow: true distance / measured distance, see `03 - Docs/firmware/sensors.md` (FLOW models) — firmware 0.29.0 |
 
 The loop gains (90–95) are in **normalised thrust per motor**: a roll torque of 0.1 raises the left motors and lowers
 the right ones by 0.1 of the maximum thrust. The mixer compensates the battery and the thrust curve, so the gains do

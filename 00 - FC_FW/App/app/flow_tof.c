@@ -4,6 +4,7 @@
  */
 #include "flow_tof.h"
 #include "app_config.h"
+#include "params.h"
 #include "ext_sens.h"
 #include "proto_v2.h"
 #include <string.h>
@@ -38,17 +39,20 @@ static void height_gate(flow_tof_t *f, const alt_est_t *alt)
     else if (alt->tof_h >= APP_FLOW_MIN_H + 0.02f) f->flow_usable = f->flow_ok;
 }
 
-/* PMW3901: ~0.0205 rad per count (42 deg / 35 px). Flow rate minus the body rotation, times the height, is the ground
- * speed. Axis signs (APP_FLOW_SIGN_*) follow the frame-C2 mounting and are checked by the FLOW_TOF calibration
- * (match %). */
+/* Flow rate without the part of the body rotation, times the height, is the ground speed. Nose down (+y) turns the camera
+ * to the back, as a movement backwards would: + omega y; right wing down (+x) turns it to the left: - omega x. Axis
+ * signs (APP_FLOW_SIGN_*) follow the frame-C2 mounting, to be confirmed on the first board. */
 static void ground_speed(flow_tof_t *f, const alt_est_t *alt, const ext_sample_t *x, const float omega[3])
 {
-    const float k = 0.0205f / x->dt_s;
+    const float k = FTOF_RAD_PER_COUNT * PARAM(P_FLOW_SCALE) / x->dt_s;
     const float fx = APP_FLOW_SIGN_X * (float)x->dy * k;      /* about body y -> x motion */
     const float fy = APP_FLOW_SIGN_Y * (float)x->dx * k;
     const float h  = alt->tof_h;
-    float v[2] = { (fx - omega[1]) * h, (fy + omega[0]) * h };
-    for (int i = 0; i < 2; ++i) f->v[i] += 0.3f * (v[i] - f->v[i]);
+    float v[2] = { (fx + omega[1]) * h, (fy - omega[0]) * h };
+    for (int i = 0; i < 2; ++i) {
+        f->v[i] += 0.3f * (v[i] - f->v[i]);
+        f->dist[i] += v[i] * x->dt_s;
+    }
 }
 
 static void take_flow(flow_tof_t *f, const alt_est_t *alt, const ext_sample_t *x, uint32_t now, const float omega[3])
