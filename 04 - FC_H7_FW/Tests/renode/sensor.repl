@@ -2,3 +2,9 @@ imu1: Sensors.LSM6DSV16X @ spi1
     AccX: 0.17365
     AccZ: 0.98481
     Interrupt1 -> gpioPortE@0
+
+// i2c2 is in the platform file of Renode
+baro: Sensors.AcwI2CSensor @ i2c2 0x5D
+    compass: false
+compass: Sensors.AcwI2CSensor @ i2c2 0x1E
+    compass: true

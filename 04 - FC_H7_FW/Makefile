@@ -64,7 +64,7 @@ SYS_OBJ = $(patsubst %.c,$(BUILD)/%.o,$(SYS_SRC:$(FC)/%=fc/%)) $(BUILD)/startup.
 # Not in the image, or the build fails: motor outputs. The refusal to arm is in app/no_arm.h, with its test. With
 # MOTORS_ENABLE=1 the other way round, and the fault handler must be able to stop the ESCs
 FORBIDDEN = $(if $(filter 1,$(MOTORS_ENABLE)),motor_pwm|no_arm|HAL_TIM,motor_pwm|dshot|mout_|HAL_TIM)
-REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut mout_step mout_refusal,no_arm_ok) $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read)
+REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut mout_step mout_refusal,no_arm_ok) sens_take i2c_sens_read $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read)
 
 # interrupts of the link: a wrong name leaves the empty default handler, and nothing else would say so
 HANDLERS = DMA1_Stream1_IRQHandler DMA1_Stream2_IRQHandler $(if $(filter fc_b,$(BOARD)),USART3_IRQHandler,USART2_IRQHandler)

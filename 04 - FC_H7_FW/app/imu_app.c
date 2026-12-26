@@ -5,6 +5,7 @@
 #include "imu_app.h"
 #include "app_config.h"
 #include "est_config.h"
+#include "sens_app.h"
 #include <string.h>
 
 #define FAST            (IMU_ODR == 1920)
@@ -22,7 +23,7 @@ static imu_app_board_t s_b;
 static imu_t           s_imu;
 static uint8_t         s_id;
 
-/* compass and barometer are not behind the IMU on this board: no sensor hub */
+/* compass and barometer are on their own bus (sens_app.h), not behind the IMU: no sensor hub */
 static const imu_config_t s_cfg = {
     .odr = FAST ? IMU_ODR_1920HZ : IMU_ODR_960HZ, .watermark_words = WATERMARK,
     .gy_lpf1_bw = APP_GY_LPF1_BW, .xl_lpf2_enable = APP_XL_LPF2_ENABLE, .xl_lpf2_bw = APP_XL_LPF2_BW,
@@ -100,19 +101,23 @@ static int32_t imu_restart(void)
 
 static int32_t fifo_read(uint8_t *raw, uint16_t len) { return imu_spi_read(IMU_FIFO_REG, raw, len); }
 
-void imu_app_loop_init(void)
+void imu_app_loop_init(uint8_t no_mag)
 {
     const floop_board_t board = {
         .now_ms = s_b.now_ms, .cycles = s_b.cycles, .idle_cycles = s_b.idle_cycles,
         .wait_samples = s_b.wait_samples, .fifo_read = fifo_read,
-        .imu_restart = imu_restart, .wdg_feed = s_b.wdg_feed, .on_state = s_b.on_state, .on_init = s_b.on_init
+        .imu_restart = imu_restart, .wdg_feed = s_b.wdg_feed, .on_state = s_b.on_state, .on_init = s_b.on_init,
+        .more_events = s_b.more_events
     };
     est_config_t ec;
     app_est_config(&ec);
     ec.gyro_per_step = GYRO_PER_STEP;
-    ec.no_mag = 1u;                                  /* until the compass of this board has its driver */
+    ec.no_mag = no_mag;
+    memcpy(ec.mag_map, s_b.mag_map, sizeof ec.mag_map);
+    ec.mag_latency_s = SENS_MAG_LATENCY_S;
+    ec.mag_latency_std_s = SENS_MAG_LATENCY_STD_S;
     const floop_cfg_t cfg = {
-        .imu = &s_imu, .est = &ec, .step_hz = APP_STEP_HZ, .watermark_words = WATERMARK,
+        .imu = &s_imu, .imu_map = s_b.imu_map, .est = &ec, .step_hz = APP_STEP_HZ, .watermark_words = WATERMARK,
         .cycles_hz = s_b.cycles_hz, .service_ms = SERVICE_MS
     };
     floop_init(&board, &cfg);

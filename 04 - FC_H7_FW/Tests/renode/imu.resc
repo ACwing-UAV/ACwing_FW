@@ -2,6 +2,7 @@
 #   renode --disable-xwt --console --plain -e '$elf=@<ACwing_FC_H7.elf>; $out=@<console.txt>; include @<this folder>/imu.resc'
 # Then: imu1 at rest 6 s, unplugged 2 s, back, supply lost for a moment, unplugged until the watchdog resets the board.
 include $ORIGIN/LSM6DSV16X.cs
+include $ORIGIN/I2CSensors.cs
 mach create
 machine LoadPlatformDescription $ORIGIN/imu.repl
 logLevel 3

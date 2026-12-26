@@ -22,6 +22,12 @@
 #define BOARD_CH_CUR_B      5u             /**< A3 */
 #define BOARD_CUR_V_PER_A   0.016f
 
+/** 3x3 by rows, axes of the sensor -> body. The body is the IMU of the breakout board. Compass: the one of an X-NUCLEO-IKS4A1
+ *  mounted with its x and z arrows along those of the IMU (measured on that board, MAG_AXIS_MAP of app_config.h) */
+#define BOARD_IMU_MAP       { 1.0f, 0.0f, 0.0f,   0.0f, 1.0f, 0.0f,   0.0f, 0.0f, 1.0f }
+#define BOARD_MAG_MAP       { 1.0f, 0.0f, 0.0f,   0.0f, -1.0f, 0.0f,   0.0f, 0.0f, -1.0f }
+#define BOARD_COMPASS_NEEDED 0             /**< the bench goes on without one */
+
 /** X(net, port, pin, function, alternate function, state set at start-up and by the fault handler: see pins.h) */
 #define BOARD_PINS(X) \
     X(M1_MCU,       C, 6,  TIM3_CH1,            2,     PULLDOWN) \
@@ -35,6 +41,8 @@
     X(VBAT_SNS,     A, 5,  ADC1_INP19,          NO_AF, KEEP) \
     X(CUR_A,        C, 0,  ADC1_INP10,          NO_AF, KEEP) \
     X(CUR_B,        B, 1,  ADC1_INP5,           NO_AF, KEEP) \
+    X(SENS_SCL,     B, 10, I2C2_SCL,            4,     KEEP) \
+    X(SENS_SDA,     B, 11, I2C2_SDA,            4,     KEEP) \
     X(CONSOLE_TX,   D, 8,  USART3_TX,           7,     KEEP) \
     X(BLE_TX,       D, 5,  USART2_TX,           7,     KEEP) \
     X(BLE_RX,       D, 6,  USART2_RX,           7,     KEEP) \

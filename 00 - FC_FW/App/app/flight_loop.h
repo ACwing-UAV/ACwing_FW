@@ -44,11 +44,16 @@ typedef struct {
     void     (*wdg_feed)(void);
     void     (*on_state)(const est_t *e);     /**< after every accelerometer window (telemetry); may be NULL */
     void     (*on_init)(const est_t *e);      /**< end of the static calibration (telemetry); may be NULL    */
+    /** new samples of a compass and a barometer that are not in the FIFO of the IMU: at most cap events, returns how many.
+     *  Called once after every FIFO read, must not wait; NULL: none */
+    size_t   (*more_events)(imu_event_t *ev, size_t cap);
 } floop_board_t;
 
 typedef struct {
     imu_t              *imu;                  /**< initialised by the board                                  */
     const est_config_t *est;                  /**< copied; the compass calibration replaces its mag offsets  */
+    const float        *imu_map;              /**< 3x3 by rows, IMU axes -> body FLU (est->mag_map is the one of the compass).
+                                                   Kept by reference; NULL: the IMU is mounted along the body axes */
     uint32_t            step_hz;              /**< gyro steps per s: propagation and rate loop               */
     uint32_t            watermark_words;      /**< FIFO words per interrupt, half gyro and half accelerometer */
     uint32_t            cycles_hz;            /**< rate of floop_board_t.cycles, at most 2^32 / 2 s             */

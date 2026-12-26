@@ -64,6 +64,16 @@ void pin_write(pin_t p, uint8_t high)
     s_pin[p].port->BSRR = high ? (1u << s_pin[p].pin) : (1u << (s_pin[p].pin + 16u));
 }
 
+void pin_open_drain(pin_t p, uint8_t released)
+{
+    const pin_def_t *d = &s_pin[p];
+    d->port->OTYPER |= 1u << d->pin;                      /* before the output: never driven high */
+    pin_write(p, released);
+    field2(&d->port->MODER, d->pin, MODE_OUT);
+}
+
+uint8_t pin_read(pin_t p) { return (uint8_t)((s_pin[p].port->IDR >> s_pin[p].pin) & 1u); }
+
 void pin_pull(pin_t p, pin_pull_t pull) { field2(&s_pin[p].port->PUPDR, s_pin[p].pin, (uint32_t)pull); }
 
 unsigned pin_irq_rising(pin_t p)
