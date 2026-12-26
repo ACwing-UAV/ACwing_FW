@@ -370,7 +370,11 @@ static void script(uint32_t ms)
     static const uint8_t arm[2] = { PV2_ARM_MAGIC0, PV2_ARM_MAGIC1 };
     static const uint8_t mode = PV2_MODE_POS_HOLD;
     if (ms % 10u == 0u) ext_samples(ms);
-    if (ms % 100u == 50u && ms > 7000u) app_bytes(PV2_OP_HEARTBEAT, NULL, 0, ms);
+    if (ms % 100u == 50u && ms > 7000u) {
+        static const uint8_t centred[9];
+        if (ms > 9500u && ms < 20000u && (ms < 13000u || ms > 16000u)) app_bytes(PV2_OP_RC, centred, sizeof centred, ms);
+        else app_bytes(PV2_OP_HEARTBEAT, NULL, 0, ms);
+    }
     if (ms % 40u == 0u && ms > 13000u && ms < 16000u) sticks(ms);
     switch (ms) {
     case 900: test_frame(FRAME_BENCH); break;

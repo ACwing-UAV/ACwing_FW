@@ -20,13 +20,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-static int s_fail, s_pass, s_verbose;
+static int s_fail, s_pass;
+static __attribute__((unused)) int s_verbose;
 #define CHECK(c, ...) do { if (c) s_pass++; else { s_fail++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 #define VCELL    4.0f
 #define BARO     1u
 #define TOF      2u
-#define PILOT    INT16_MIN      /* sticks not sent: heartbeats only */
+#define PILOT    INT16_MIN      /* sticks left alone: heartbeats on the ground, centred RC in the air */
+#define NO_RC    (INT16_MIN + 1) /* heartbeats only, always */
 
 typedef struct {
     plant_t   pl;
@@ -37,6 +39,7 @@ typedef struct {
     int16_t   thr;              /* RC throttle, PILOT = heartbeats only */
     uint8_t   armed, was_armed, contact;
     uint8_t   sat;               /* a sample of the 4 ms was saturated */
+    float     floor, baro_off;  /* m: the floor below the drone, error of the barometer */
     float     true_h, a_sum, a_lp, v_contact, h_max, thrust;
     uint32_t  t_contact, t_disarm;
     int       n_landed, n_disarmed, n_aborted, cause;
@@ -62,8 +65,10 @@ static uint8_t set(uint8_t id, float v) { uint8_t why; return params_set(id, v, 
 static void app_send(const sim_t *s)
 {
     uint8_t b[11] = { PV2_OP_HEARTBEAT, 0 };
-    if (s->thr == PILOT) { appl_on_cmd_write(b, 2, s->t); return; }
-    b[0] = PV2_OP_RC; memcpy(&b[2], &s->thr, 2);
+    fc_state_t st; fc_snapshot(&st);
+    if (s->thr == NO_RC || (s->thr == PILOT && !st.in_air)) { appl_on_cmd_write(b, 2, s->t); return; }
+    const int16_t thr = (s->thr == PILOT) ? 0 : s->thr;
+    b[0] = PV2_OP_RC; memcpy(&b[2], &thr, 2);
     appl_on_cmd_write(b, sizeof b, s->t);
 }
 
@@ -102,9 +107,9 @@ static void sensors(sim_t *s, fc_vert_t *v)
     s->a_lp += 0.2f * (a - s->a_lp);
     const float h = s->pl.p[2];
     if ((s->src & BARO) && s->t % 20u == 0u)
-        alt_est_baro(&s->est, 101325.0f * powf(1.0f - (h + 0.15f * gauss()) / 44330.0f, 1.0f / 0.190295f));
+        alt_est_baro(&s->est, 101325.0f * powf(1.0f - (h + s->baro_off + 0.15f * gauss()) / 44330.0f, 1.0f / 0.190295f));
     if ((s->src & TOF) && s->t % 32u == 0u) {
-        const float r = h + 0.0113f + 0.005f * gauss();
+        const float r = h - s->floor + 0.0113f + 0.005f * gauss();
         alt_est_tof(&s->est, r, (uint8_t)(r > 0.04f), 1.0f);
     }
     memset(v, 0, sizeof *v);
@@ -141,9 +146,9 @@ static void step_1ms(sim_t *s)
     }
     const float v0 = s->pl.v[2];
     plant_step(&s->pl, o.duty, 1e-3f);
-    if (s->pl.p[2] <= 0.0f && s->pl.v[2] <= 0.0f) {              /* the floor */
+    if (s->pl.p[2] <= s->floor && s->pl.v[2] <= 0.0f) {              /* the floor */
         if (v0 < -0.05f) { s->contact = 1u; s->t_contact = s->t; s->v_contact = -v0; }
-        s->pl.p[2] = 0.0f; s->pl.v[2] = 0.0f;
+        s->pl.p[2] = s->floor; s->pl.v[2] = 0.0f;
     }
     const float acc = (s->pl.v[2] - v0) * 1e3f;
     if (acc > 147.0f) s->sat = 1u;                               /* the accelerometer range is 16 g, every sample */

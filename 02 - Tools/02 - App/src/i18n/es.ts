@@ -218,6 +218,7 @@ const es: Translation = {
     20: "Enlace de la app perdido: failsafe", 21: "Enlace de radio perdido: failsafe", 22: "Failsafe de batería", 23: "Geovalla alcanzada",
     24: "GPS perdido", 25: "Flujo óptico perdido", 30: "Batería baja", 31: "Batería crítica", 32: "Batería agotada: aterrizando",
     40: "Interferencia de brújula", 41: "Vibración alta", 42: "Motor o ESC caliente", 43: "La radio ELRS tiene el control", 44: "Empuje de estacionario anómalo", 45: "IMU perdida: reiniciando el sensor", 46: "IMU de nuevo activa", 47: "Choque o agarre detectado: motores parados", 48: "Vuelo: silencio más largo de la app {s} s, {n} de más de 0,25 s. {why}", 49: "Módulo Bluetooth del dron reiniciado ({n})",
+    53: "Sin mandos desde la app: vuelo estacionario", 54: "Sensor de altura perdido: aterrizando",
     50: "Calibración guardada", 51: "Calibración fallida", 52: "El controlador de vuelo se ha reiniciado: {why}", 60: "Ajustes guardados", 70: "Motores parados",
   },
   reasons: {
@@ -394,7 +395,8 @@ const es: Translation = {
     },
     say: { alt: "Altitud {v} metros", batt: "Batería {v} por ciento", timer: "{v} minutos" },
     radioOp: { arm: "armado", disarm: "desarmado", mode: "cambio de modo", kill: "parada" },
-    landReason: { 0: "Sin aterrizaje", 1: "Posado con el stick", 2: "Aterrizaje ordenado", 3: "Aterrizaje: enlace con la app perdido", 4: "Aterrizaje: radio perdida", 5: "Aterrizaje: batería", 6: "Aterrizaje: flujo óptico perdido", 7: "Aterrizaje: lanzamiento o flip no recuperado" },
+    landReason: { 0: "Sin aterrizaje", 1: "Posado con el stick", 2: "Aterrizaje ordenado", 3: "Aterrizaje: enlace con la app perdido", 4: "Aterrizaje: radio perdida", 5: "Aterrizaje: batería", 6: "Aterrizaje: flujo óptico perdido", 7: "Aterrizaje: lanzamiento o flip no recuperado", 8: "Aterrizaje: sensor de altura perdido", 9: "Aterrizaje: sin mandos desde la app" },
+    noSticksLand: "Sin mandos desde la app: aterrizando",
     bridgeResets: ". Reinicios del puente Bluetooth: {n}",
     disarmCause: { 1: "Desarmado: sin despegue en 10 s", 2: "Desarmado: aterrizado", 3: "Desarmado: enlace con la app perdido", 4: "Desarmado: enlace de radio perdido", 5: "Desarmado: motores parados", 6: "Desarmado: lanzamiento a mano cancelado", 7: "Desarmado: IMU perdida", 8: "Desarmado: choque detectado", 9: "Desarmado: error del control, reinicia el dron" }, restartCause: { 1: "fallo del programa", 2: "comprobación interna fallida", 3: "desbordamiento de pila", 4: "sin memoria", 5: "una tarea se detuvo (watchdog)", 6: "caída de tensión o reinicio estando armado" },
     launchAbort: { 1: "10 s en la mano", 2: "enlace perdido", 3: "no recuperado, aterrizando", 4: "estimación de actitud perdida", 5: "lanzamiento demasiado débil, motores parados", 6: "cable USB a un PC" },

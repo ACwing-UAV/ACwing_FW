@@ -72,8 +72,10 @@ static void mode(uint8_t m) { cmd(PV2_OP_SET_MODE, &m, 1); }
 static void app_send(const sim_t *s)
 {
     uint8_t b[11] = { PV2_OP_HEARTBEAT, 0 };
-    if (!s->sticks) { appl_on_cmd_write(b, 2, s->t); return; }
-    b[0] = PV2_OP_RC; memcpy(&b[2], s->rc, 8);
+    fc_state_t st; fc_snapshot(&st);
+    if (!s->sticks && !st.in_air) { appl_on_cmd_write(b, 2, s->t); return; }
+    b[0] = PV2_OP_RC;                                            /* sticks left alone in the air: centred */
+    if (s->sticks) memcpy(&b[2], s->rc, 8);
     appl_on_cmd_write(b, sizeof b, s->t);
 }
 
@@ -394,10 +396,15 @@ static void test_crash(int frame)
         /* it falls 1.5 m, turning over: stopped on the floor, unless it comes to rest on its feet (nothing to detect) */
         sim_t s; sim_init(&s, frame); fly(&s, 150); s.eff[m] = 0.0f;
         char n[64]; snprintf(n, sizeof n, "propeller %d blocked in flight", m + 1);
-        const uint32_t t0 = s.t; run_until_stop(&s, 4000);
+        const uint32_t t0 = s.t; uint32_t seen = s.t;     /* since when it has been over, or spinning, without a break */
+        for (int k = 0; k < 4000 && !s.stops; ++k) {
+            step_1ms(&s);
+            if (!s.stops && fabsf(s.pl.w[2]) <= CD_SPIN_RATE && tilt(&s) <= CD_TILT_DEG) seen = s.t;
+        }
         if (s_verbose) printf("  %-44s %-5s rule %d value %3d after %4u ms (tilt %.0f deg)\n", n, frame ? "B1" : "bench", s.arg >> 8, s.arg & 0xFF, s.stops ? (unsigned)(s.t_stop - t0) : 9999u, tilt(&s));
-        CHECK((s.stops == 1 && s.t_stop - t0 < LIMIT + 1800u) ||   /* on the floor after 0.7 s; it bounces before it spins */
-              (tilt(&s) < 5.0f && s.pl.p[2] < 0.05f), "%s, %d: stopped", n, frame);
+        CHECK(s.stops == 1 || (tilt(&s) < 5.0f && s.pl.p[2] < 0.05f), "%s, %d: stopped", n, frame);
+        /* it may slide on its feet for a while before it spins: the time counts from the spin, not from the fault */
+        if (s.stops && s.arg >> 8 != CD_BLOCKED) CHECK(s.t_stop - seen <= LIMIT + 20u, "%s, %d: %u ms after it turned over or spun", n, frame, (unsigned)(s.t_stop - seen));
     }
     {   /* lands upside down after a hit on a wall */
         sim_t s; sim_init(&s, frame); fly(&s, 50); quat_rp(170.0f * DEG, 0.0f, s.pl.q); s.pl.p[2] = 0.05f;

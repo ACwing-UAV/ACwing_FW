@@ -218,6 +218,7 @@ const it: Translation = {
     20: "Link app perso: failsafe", 21: "Link radio perso: failsafe", 22: "Failsafe batteria", 23: "Geofence raggiunto",
     24: "GPS perso", 25: "Flusso ottico perso", 30: "Batteria bassa", 31: "Batteria critica", 32: "Batteria scarica: atterraggio",
     40: "Interferenza bussola", 41: "Vibrazioni elevate", 42: "Motore o ESC caldo", 43: "La radio ELRS ha il controllo", 44: "Spinta di hover anomala", 45: "IMU persa: riavvio del sensore", 46: "IMU di nuovo attiva", 47: "Urto o presa rilevati: motori fermati", 48: "Volo: silenzio più lungo dell’app {s} s, {n} oltre 0,25 s. {why}", 49: "Modulo Bluetooth del drone riavviato ({n})",
+    53: "Nessun comando dall’app: il drone resta in hover", 54: "Sensore di altezza perso: atterraggio",
     50: "Calibrazione salvata", 51: "Calibrazione fallita", 52: "Il controllore di volo si è riavviato: {why}", 60: "Impostazioni salvate", 70: "Motori fermati",
   },
   reasons: {
@@ -394,7 +395,8 @@ const it: Translation = {
     },
     say: { alt: "Quota {v} metri", batt: "Batteria {v} per cento", timer: "{v} minuti" },
     radioOp: { arm: "armo", disarm: "disarmo", mode: "cambio modo", kill: "arresto" },
-    landReason: { 0: "Nessun atterraggio", 1: "Posato con lo stick", 2: "Atterraggio comandato", 3: "Atterraggio: collegamento con l’app perso", 4: "Atterraggio: radio persa", 5: "Atterraggio: batteria", 6: "Atterraggio: flusso ottico perso", 7: "Atterraggio: lancio o flip non riuscito" },
+    landReason: { 0: "Nessun atterraggio", 1: "Posato con lo stick", 2: "Atterraggio comandato", 3: "Atterraggio: collegamento con l’app perso", 4: "Atterraggio: radio persa", 5: "Atterraggio: batteria", 6: "Atterraggio: flusso ottico perso", 7: "Atterraggio: lancio o flip non riuscito", 8: "Atterraggio: sensore di altezza perso", 9: "Atterraggio: nessun comando dall’app" },
+    noSticksLand: "Nessun comando dall’app: il drone atterra",
     bridgeResets: ". Riavvii del bridge Bluetooth: {n}",
     disarmCause: { 1: "Disarmato: nessun decollo entro 10 s", 2: "Disarmato: atterrato", 3: "Disarmato: collegamento con l’app perso", 4: "Disarmato: collegamento radio perso", 5: "Disarmato: motori arrestati", 6: "Disarmato: lancio a mano annullato", 7: "Disarmato: IMU persa", 8: "Disarmato: urto rilevato", 9: "Disarmato: errore del controllo, riavvia il drone" }, restartCause: { 1: "errore del programma", 2: "controllo interno fallito", 3: "stack esaurito", 4: "memoria esaurita", 5: "un task si è fermato (watchdog)", 6: "calo di tensione o reset da armato" },
     launchAbort: { 1: "10 s in mano", 2: "collegamento perso", 3: "non recuperato, atterraggio", 4: "stima d’assetto persa", 5: "lancio troppo debole, motori fermi", 6: "cavo USB verso un PC" },

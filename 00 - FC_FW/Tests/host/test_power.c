@@ -250,7 +250,10 @@ static void run(int ms, int batt_alive)
     fc_vert_t v = { 1, 0, 0, 0, 0, 0, 1.0f, 0xFF, 0, 0, { 0, 0 }, 0, 1.0f, { 0, 0, 0 }, 0, 0, 0, { 0, 0, 0 } };
     for (int k = 0; k < ms / 4; ++k) {
         now += 4;
-        if ((k % 62) == 0) cmd(PV2_OP_HEARTBEAT, 0, NULL, 0);
+        if ((k % 62) == 0) {                                     /* centred sticks in the air, as the cockpit */
+            static const uint8_t centred[9];
+            if (g_fc_dbg_in_air) cmd(PV2_OP_RC, 0, centred, sizeof centred); else cmd(PV2_OP_HEARTBEAT, 0, NULL, 0);
+        }
         if (batt_alive && (now % 20u) == 0u) batt_task_step(now);
         fc_service(now, 1, &v);
     }

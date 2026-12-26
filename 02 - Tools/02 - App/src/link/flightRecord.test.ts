@@ -15,8 +15,8 @@ describe("flight record", () => {
     expect(unpackFlightRecord(arg)).toEqual({ longestMs: 65535, gaps: 255, reason: 7, bridgeResets: 7 });
   });
   it.each(["it", "en", "de", "fr", "es"] as const)("text in %s: every reason has its own", (lang) => {
-    const texts = [0, 1, 2, 3, 4, 5, 6, 7].map((reason) => eventText({ code: EventCode.FLIGHT_RECORD, text: "", arg: packFlightRecord({ longestMs: 1234, gaps: 3, reason, bridgeResets: 0 }) }, lang));
-    expect(new Set(texts).size).toBe(8);
+    const texts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((reason) => eventText({ code: EventCode.FLIGHT_RECORD, text: "", arg: packFlightRecord({ longestMs: 1234, gaps: 3, reason, bridgeResets: 0 }) }, lang));
+    expect(new Set(texts).size).toBe(10);
     for (const x of texts) { expect(x).toContain("1.23"); expect(x).not.toMatch(/alerts\.|events\.|[{}]/); }
   });
 });

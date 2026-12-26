@@ -13,6 +13,7 @@ import { indoorRules, ROOM_LIMIT } from "../link/indoorRules";
 import { fwAtLeast } from "../link/fwVersion";
 import { LAYOUTS, OUT_KEYS, mapOk } from "../protocol/motorLayout";
 import { FRAME_VALUES, Frame, frameReady, thrustTop } from "../protocol/frameProfile";
+import { NoSticks } from "./noSticks";
 import { landsAloneIndoors } from "../link/landsAlone";
 import { encodeFrame, Reader } from "../protocol/frame";
 import * as M from "../protocol/messages";
@@ -513,6 +514,7 @@ export class SimDrone {
   landKept: boolean | null = null;
   /** the version in CAPS; tests set an older one, without that rule */
   fw: [number, number, number] = [0, 30, 0];
+  private noSticks = new NoSticks();
   private landLocked = false;
   /** firmware 0.22.0: a failsafe hover ends after fsHoverTime and never replaces a landing (control/hover_timeout.c) */
   private hoverEnds() { return fwAtLeast(this.fw, [0, 22, 0]); }
@@ -859,6 +861,21 @@ export class SimDrone {
     return (ocv - sag) * this.cells * (this.scaleV / 110);
   }
 
+  private stepNoSticks(silent: number, dt: number) {
+    const act = this.noSticks.step({
+      watched: this.armed && this.inAir && !this.elrsActive && !this.killedFall, link: silent < 0.5,
+      stale: this.t - this.rcT > 0.25, auto: this.auto, dt, hoverS: this.p("fsHoverTime"),
+    });
+    if (act === null) return;
+    this.auto = act;
+    if (act === AutoAction.NONE) return;
+    if (act === AutoAction.LAND) {
+      this.rec.reason = 9;
+      this.recLanding = true;
+    }
+    this.event(EventLevel.ERROR, EventCode.NO_STICKS, "No sticks from the app", act);
+  }
+
   private stepFlight(dt: number) {
     // ---- app link failsafe (radio in control: the app link does not matter) ----
     const silent = this.t - this.lastAppMsg;
@@ -884,6 +901,7 @@ export class SimDrone {
         this.fsLong = false;
       }
     }
+    if (fwAtLeast(this.fw, [0, 28, 0])) this.stepNoSticks(silent, dt);
 
     // ---- battery warnings ----
     // as the firmware (HANDOVER §6 + firmware 0.5.0): one event per level crossed, the level is

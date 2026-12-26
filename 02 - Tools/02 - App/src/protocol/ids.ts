@@ -293,6 +293,8 @@ export enum EventCode {
   CRASH_STOP = 47, // firmware 0.19 (CRITICAL): crash or grab, motors off; arg = rule << 8 | value (1 tilt deg, 2 blocked torque %, 3 spin rad/s)
   FLIGHT_RECORD = 48, // firmware 0.24 (INFO): at every disarm; arg: link/flightRecord.ts
   BRIDGE_RESET = 49, // firmware 0.25 (ERROR): the Bluetooth module did not answer and was reset; arg = resets since the start
+  NO_STICKS = 53, // firmware 0.28 (ERROR): HEARTBEAT but no RC in the air; arg = AutoAction started: HOLD, then LAND after fsHoverTime
+  TOF_LOST = 54, // firmware 0.28 (ERROR): indoors, no height from the ToF for 2 s: landing
   CALIB_DONE = 50,
   CALIB_FAILED = 51,
   FC_RESTARTED = 52, // firmware 0.27 (ERROR): the previous run ended badly; arg = reason << 24 | address (restart.h)

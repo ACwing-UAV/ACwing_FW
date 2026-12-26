@@ -21,6 +21,8 @@
 #include "frame.h"
 #include "motor_select.h"
 #include "mixer.h"
+#include "rc_gone.h"
+#include "tof_watch.h"
 #include "hover_timeout.h"
 #include "crash_detect.h"
 #include <string.h>
@@ -75,6 +77,8 @@ static uint32_t s_silence;
 static fc_vert_t  s_v;
 static uint8_t    s_have_v;
 static float      s_h_ref;          /* take-off point (FLIGHT.altRel = 0)     */
+static rcg_t      s_rcg;
+static tofw_t     s_tofw;
 static float      s_h_ground;       /* ground level for lift-off detection    */
 static float      s_h_sp;           /* height held                             */
 static float      s_to_target;      /* TAKEOFF target height (h frame)         */
@@ -252,14 +256,13 @@ static float   clampf(float v, float lo, float hi) { return v < lo ? lo : (v > h
 static uint32_t age_ms(uint32_t now, uint32_t t) { const int32_t d = (int32_t)(now - t); return d > 0 ? (uint32_t)d : 0u; }
 
 /* top of the allowed space, in the h frame; *kind = EVENT 23 arg (0 alt, 1 ceiling). Indoors gfCeiling above the floor
- * that the ToF sees; without a ToF reading only gfMaxAlt is left */
+ * that the ToF sees, or saw last (tof_watch.h) */
 static float ceiling_h_kind(int32_t *kind)
 {
     float c = s_h_ref + PARAM(P_GF_MAX_ALT);
     int32_t k = 0;
-    if (area_indoor() && s_v.tof_valid) {
-        const float floor_h = s_v.h - s_v.tof_h;
-        const float ci = floor_h + PARAM(P_GF_CEILING);
+    if (area_indoor()) {
+        const float ci = s_tofw.floor_h + PARAM(P_GF_CEILING);
         if (ci < c) { c = ci; k = 1; }
     }
     if (kind) *kind = k;
@@ -388,6 +391,8 @@ static void arm_now(uint32_t now)
     s_landed = 0u; s_geofence_ev = 0u;
     s_land_idle = 0u; s_air_thr = 0u; s_air_thr_ms = 0u; s_land_ol = 0u;
     if (s_have_v && s_v.valid) { s_h_ref = s_h_ground = s_h_sp = s_v.h; }
+    tofw_reset(&s_tofw, s_v.h);
+    rcg_reset(&s_rcg);
     hover_track_arm(PARAM(P_HOVER_THR));
     s_hover = hover_track_value();               /* the law resets its loops when it sees the drone armed */
     if (s_cfg.motors_arm) s_cfg.motors_arm(1u);
@@ -785,6 +790,32 @@ static void app_link_failsafe(uint32_t now)
     }
 }
 
+/* ---- the app link works but nobody holds the sticks (rc_gone.h) ---- */
+static void no_sticks_failsafe(uint32_t dt)
+{
+    const rcg_in_t in = { (uint8_t)(s_armed && s_in_air && !s_radio_ctrl), (uint8_t)(s_silence < FC_LINK_BACK_MS),
+                          s_rc_stale, s_auto, dt, PARAM(P_FS_HOVER_TIME) };
+    switch (rcg_step(&s_rcg, &in)) {
+    case RCG_HOLD: fs_start(PV2_AUTO_HOLD); break;
+    case RCG_LAND: fs_start(PV2_AUTO_LAND); fr_cause(&s_rec, FR_NO_STICKS); break;
+    case RCG_BACK: s_auto = PV2_AUTO_NONE; return;
+    default: return;
+    }
+    event(PV2_EV_ERROR, PV2_E_NO_STICKS, s_auto);
+}
+
+/* ---- ToF lost indoors (tof_watch.h) ---- */
+static void tof_failsafe(uint32_t dt)
+{
+    const uint8_t busy = (uint8_t)(s_auto == PV2_AUTO_LAND || s_auto == PV2_AUTO_LAUNCH || s_auto == PV2_AUTO_FLIP);
+    tofw_floor(&s_tofw, s_v.tof_valid, s_v.h, s_v.tof_h);
+    if (!tofw_lost(&s_tofw, (uint8_t)(s_armed && s_in_air && s_area_indoor && !busy),
+                   (uint8_t)(s_v.tof_valid || s_v.tof_ground), dt)) return;
+    fs_start(PV2_AUTO_LAND);
+    fr_cause(&s_rec, FR_TOF);
+    event(PV2_EV_ERROR, PV2_E_TOF_LOST, 0);
+}
+
 /* ---- radio failsafe (§6, fsRadio): radio_fs.c decides, this applies ---- */
 static void radio_failsafe(void)
 {
@@ -926,6 +957,9 @@ static void air_ground(uint32_t now, uint32_t dt)
     if (!alt_ok()) { air_ground_no_alt(now, dt); return; }
     s_air_thr = 0u; s_air_thr_ms = 0u;
 
+    /* landed on something higher or lower than the take-off: that is the ground now. For a while, because the baro
+     * jumps when the propellers stop blowing on the floor. Without this the drone took off again by itself */
+    if (!s_in_air && s_land_idle && s_landed && (now - s_landed_ms) < FC_GROUND_SETTLE_MS) s_h_ground = s_v.h;
     const float dh = s_v.h - s_h_ground;
     if (!s_in_air) {
         /* manual flight (or lifted by hand on the bench) */
@@ -1438,7 +1472,9 @@ void fc_service(uint32_t now, uint8_t est_running, const fc_vert_t *v)
     air_ground(now, dt);
 
     app_link_failsafe(now);
+    no_sticks_failsafe(dt);
     radio_failsafe();
+    tof_failsafe(dt);
     flow_failsafe(dt);
     battery(now);
     crash_service(est_running, dt);

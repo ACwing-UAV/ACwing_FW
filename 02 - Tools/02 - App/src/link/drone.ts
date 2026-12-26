@@ -16,10 +16,11 @@
 import { appClock } from "./appClock";
 import { indoorRules } from "./indoorRules";
 import { landsAloneIndoors } from "./landsAlone";
+import { fwAtLeast } from "./fwVersion";
 import { StreamParser } from "../protocol/frame";
 import { decodeFrame, quatToEuler, type AckMsg, type CapsMsg, type FlightMsg, type PowerMsg, type NavMsg, type MotorsMsg, type SystemMsg, type StatusMsg, type ChecksMsg, type CalibMsg, type EventMsg } from "../protocol/messages";
 import { Cmd, type RcInput } from "../protocol/commands";
-import { FT, OP, AckResult, SENSOR, PARAM_BY_ID, PARAM_BY_KEY, EventCode, Reason, ArmState } from "../protocol/ids";
+import { FT, OP, AckResult, SENSOR, PARAM_BY_ID, PARAM_BY_KEY, EventCode, Reason, ArmState, AutoAction, FF, InputSource } from "../protocol/ids";
 import type { Transport } from "./transport";
 import { neutral, RcGate } from "./rcGate";
 import type { GuardedDrone } from "./flightGuard";
@@ -515,6 +516,17 @@ export class Drone implements GuardedDrone {
   setRc(rc: RcInput | null, neutralThr = 0) {
     this.rc = rc;
     this.gate?.read(rc, neutralThr);
+  }
+
+  /** Cockpit closed. In the air the drone keeps the last collective until it notices: neutral at once. From firmware
+   *  0.28.0 it then hovers and, after fsHoverTime, lands by itself; an older one gets a HOLD. */
+  closeSticks() {
+    const f = this.s.flight;
+    if (this.rc && this.lease.mayRc && this.online() && f && f.arm === ArmState.ARMED && f.flags & FF.IN_AIR && f.auto === AutoAction.NONE && f.input !== InputSource.ELRS) {
+      this.fire(Cmd.rc(appClock.byte(), neutral(0)));
+      if (!fwAtLeast(this.s.caps?.fw, [0, 28, 0])) this.holdOnce();
+    }
+    this.setRc(null);
   }
 
   /** The pilot lost the grip (onGripLoss): neutral from the next RC frame on, without waiting for a drawn frame. */
