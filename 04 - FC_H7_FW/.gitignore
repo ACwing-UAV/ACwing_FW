@@ -2,5 +2,7 @@ build/
 Tests/watch_test
 Tests/link_test
 Tests/imu_test_*
+Tests/motors_test
+Tests/dshot_tim_test
 Tests/build
 Tests/journal_test

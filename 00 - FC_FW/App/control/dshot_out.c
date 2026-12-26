@@ -16,13 +16,18 @@ int dso_init(dso_t *o, dso_mem_t *mem, uint8_t n, uint32_t timer_hz, uint32_t ra
 }
 
 /* ------------------------------------------------------------ frames */
+void dso_lost(dso_t *o)
+{
+    o->zeros = 0u;
+    o->esc_ready = 0u;
+}
+
 /* the time between two steps; a pause means that the ESCs may have timed out: they need their stops again */
 static void step_time(dso_t *o, uint32_t now)
 {
     if (o->stepped && (now - o->last_ms) > DSO_GAP_MS) {
         o->gaps++;
-        o->zeros = 0u;
-        o->esc_ready = 0u;
+        dso_lost(o);
     }
     o->stepped = 1u;
     o->last_ms = now;
@@ -32,7 +37,7 @@ static void count_zeros(dso_t *o, uint8_t all_stop, uint32_t now)
 {
     if (!all_stop) { o->zeros = 0u; return; }
     if (!o->zeros) { o->zeros = 1u; o->zero_ms = now; }
-    if (dso_ready(o)) o->esc_ready = 1u;
+    if (o->last_ms - o->zero_ms >= DSO_START_MS) o->esc_ready = 1u;
 }
 
 static void emit(dso_t *o, const uint16_t frame[DSO_MOTORS_MAX])
@@ -66,7 +71,7 @@ static void send_stop(dso_t *o, uint32_t now)
 /* ------------------------------------------------------------ arming */
 uint8_t dso_ready(const dso_t *o)
 {
-    return (uint8_t)(o->mem && o->zeros && (o->last_ms - o->zero_ms) >= DSO_ZEROS_MS);
+    return (uint8_t)(o->mem && o->esc_ready && o->zeros && (o->last_ms - o->zero_ms) >= DSO_ZEROS_MS);
 }
 
 uint8_t dso_arm(dso_t *o, uint8_t on)

@@ -2263,7 +2263,7 @@ static void test_ble_priority(void)
 /* ------------------------------------------------------------ flight board with a BLE bridge */
 static uint8_t  s_refuse, s_latch;
 static uint32_t s_motor_off, s_test_off;
-static uint8_t board_refusal(void) { return s_refuse; }
+static uint8_t board_refusal(uint8_t op) { (void)op; return s_refuse; }
 static uint8_t kill_take(void) { const uint8_t k = s_latch; s_latch = 0u; return k; }
 static void    arm_cb(uint8_t on) { if (!on) s_motor_off++; }
 static void    test_cb(uint8_t m, float duty) { (void)duty; if (!m) s_test_off++; }

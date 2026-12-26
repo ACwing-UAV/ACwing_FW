@@ -1,0 +1,37 @@
+/**
+ * @file  with_motors.c
+ * @brief The flight core that can arm (see with_motors.h).
+ */
+#include "with_motors.h"
+#include "bridge_app.h"
+#include "clock.h"
+#include "dshot_tim.h"
+#include "mem.h"
+#include "motor_out.h"
+#include "motor_select.h"
+#include "stm32h7xx.h"
+#include <string.h>
+
+static MEM_DMA_D2 dso_mem_t s_frames;
+
+static uint32_t cycles(void) { return DWT->CYCCNT; }
+static void test_hook(uint8_t m, float duty) { motors_test(ml_output(ml_now(), m), duty); }
+
+void with_motors_init(uint8_t (*kill_take)(void), void (*on_event)(const fc_event_t *e))
+{
+    static const mout_port_t port = {
+        .ready = dshot_tim_ready, .start = dshot_tim_start, .abort = dshot_tim_abort, .cut = dshot_tim_cut,
+        .cycles = cycles, .cycles_us = CLOCK_CPU_HZ / 1000000u, .kill_pending = ba_kill_pending, .bridge_ok = ba_healthy
+    };
+    mout_init(&port, &s_frames, (uint8_t)(dshot_tim_init(&s_frames, sizeof s_frames) == 0), CLOCK_TIM_HZ);
+    fc_config_t c;
+    memset(&c, 0, sizeof c);
+    c.n_motors = ml_now()->layout->n;
+    c.motors_built = 1u;
+    c.motors_arm = motors_arm;
+    c.motor_test = test_hook;
+    c.board_refusal = mout_refusal;
+    c.kill_take = kill_take;
+    c.on_event = on_event;
+    fc_init(&c);
+}

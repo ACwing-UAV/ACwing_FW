@@ -120,9 +120,9 @@ typedef struct {
     /** 1 while a USB host is connected: ARM, TAKEOFF and MOTOR_TEST are refused
      *  (USB_CONNECTED, ADR 0009); may be NULL (no USB) */
     uint8_t (*usb_host)(void);
-    /** a reason of the board (PV2_R_*) to refuse ARM, LAUNCH, TAKEOFF and MOTOR_TEST, 0 = none; e.g. NO_BRIDGE while the
+    /** a reason of the board (PV2_R_*) to refuse op: ARM, LAUNCH, TAKEOFF or MOTOR_TEST. 0 = none; e.g. NO_BRIDGE while the
      *  Bluetooth bridge does not answer (F4). May be NULL. */
-    uint8_t (*board_refusal)(void);
+    uint8_t (*board_refusal)(uint8_t op);
     /** 1 once for every KILL latched in the receive interrupt (bridge_fc.h bfc_kill_take): disarmed at this step, without
      *  waiting for the command queue. The same KILL also comes as a command, for its ACK. May be NULL. */
     uint8_t (*kill_take)(void);

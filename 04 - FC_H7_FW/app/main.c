@@ -2,7 +2,7 @@
  * @file  main.c
  * @brief Firmware of the STM32H743 so far: it starts, checks itself, runs the flight loop on IMU1 and talks to the app through
  *        the BLE bridge. IT DOES NOT FLY: it cannot arm (no_arm.h) and has no motor output (the motor pins are held low, or
- *        are inputs on the NUCLEO).
+ *        are inputs on the NUCLEO). With MOTORS_ENABLE=1 it drives ESCs on the bench, propellers off (with_motors.h).
  *
  * With FLASH_TEST=1 it also exercises the configuration flash (flash_test.h) and erases what is saved there.
  *
@@ -85,9 +85,15 @@ static void led_task(void *arg)
 static void imu_alive(void)  { watch_report(&s_watch, s_id_imu, osKernelGetTickCount()); }
 static void link_alive(void) { watch_report(&s_watch, s_id_link, osKernelGetTickCount()); }
 
+#if MOTORS_ENABLE
+#define MOTORS_NOTE "; MOTOR OUTPUTS ON: PROPELLERS OFF"
+#else
+#define MOTORS_NOTE ""
+#endif
+
 static void report_boot(void)
 {
-    console_str("\r\n" BOARD_NAME " boot test, does not fly\r\n");
+    console_str("\r\n" BOARD_NAME " boot test, does not fly" MOTORS_NOTE "\r\n");
     console_kv("clock", g_boot.clock);
     console_kv("mhz", SystemCoreClock / 1000000u);
     console_kx("reset", g_boot.reset_flags);

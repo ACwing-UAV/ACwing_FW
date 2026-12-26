@@ -6,9 +6,9 @@
  * the buffer of dso_take():
  *   - the throttle is an argument and is never stored. dso_take() gives each frame once: with no new step it returns
  *     NULL, the line stays low and the ESC stops by its own timeout. A repeated last throttle is not possible;
- *   - ARM is accepted only after 1.5 s of stop frames without a break (the ESC needs about 1 s of them to arm);
- *   - test and commands only while disarmed, and only after the ESC has had its 1.5 s of stop frames. After them ARM
- *     needs 1.5 s of stop frames again;
+ *   - after the start, a pause or a lost frame nothing moves before 4 s of stop frames without a break. The ESC (AM32) may
+ *     be starting, or reading our frames from the middle: then it restarts by itself after 2 s, and it needs 1 s of stops;
+ *   - test and commands only while disarmed. After them ARM needs 1.5 s of stop frames;
  *   - kill (the latch of the KILL interrupt, read at the call): this very frame is a stop, and the outputs disarm.
  *
  * One task owns the object. No HAL, no RTOS, no allocation. The buffers are given by the board, which puts them in a
@@ -21,8 +21,9 @@
 
 #define DSO_MOTORS_MAX    8u
 #define DSO_TIMERS        (DSO_MOTORS_MAX / DSHOT_CHANNELS)    /**< motors 1-4: timer 0, 5-8: timer 1 */
-#define DSO_ZEROS_MS      1500u
-#define DSO_GAP_MS        100u     /**< a longer pause between two steps restarts the 1.5 s */
+#define DSO_START_MS      4000u    /**< stops before the first use of the ESCs              */
+#define DSO_ZEROS_MS      1500u    /**< stops before ARM, later                             */
+#define DSO_GAP_MS        100u     /**< a longer pause between two steps restarts the 4 s  */
 #define DSO_TEST_MAX      0.2f     /**< MOTOR_TEST limit, as motors_test()                  */
 #define DSO_CMD_REPEAT    10u      /**< the ESC executes a setting command after 6 equal frames */
 
@@ -34,7 +35,7 @@ typedef struct {
     dshot_timing_t t;
     uint8_t  n;                    /**< motors: 4 or 8                                      */
     uint8_t  armed;
-    uint8_t  esc_ready;            /**< the ESCs have had 1.5 s of stops since the last gap */
+    uint8_t  esc_ready;            /**< the ESCs have had their 4 s of stops since the last gap */
     uint8_t  stepped;              /**< last_ms is valid                                    */
     uint8_t  zeros;                /**< the frames since zero_ms are all stops              */
     uint8_t  cmd, cmd_left, cmd_motor;
@@ -47,7 +48,7 @@ typedef struct {
 /** 0 = ok; -1: motors not 4 or 8, or no such rate from this clock. Then every other function does nothing. */
 int      dso_init(dso_t *o, dso_mem_t *mem, uint8_t n_motors, uint32_t timer_hz, uint32_t rate_kbit);
 
-/** 1.5 s of stop frames sent, up to now: ARM is possible */
+/** The stop frames sent up to now are enough: ARM is possible */
 uint8_t  dso_ready(const dso_t *o);
 /** on = 1: returns 1 if accepted. on = 0: always; the next frame is a stop whatever the duty. */
 uint8_t  dso_arm(dso_t *o, uint8_t on);
@@ -60,6 +61,10 @@ void     dso_test(dso_t *o, uint8_t motor, float duty, uint8_t kill, uint32_t no
 void     dso_idle(dso_t *o, uint32_t now_ms);
 /** Queues a command (DSO_CMD_REPEAT frames of dso_idle) for motor 1..n, 0 = all. 1 = accepted. */
 uint8_t  dso_command(dso_t *o, uint8_t motor, dshot_cmd_t cmd);
+
+/** A frame was cut on the wire, or never left: the 4 s start again. An armed output stays armed: in flight the only hope is
+ * that the ESCs still follow. */
+void     dso_lost(dso_t *o);
 
 /** The words of the last frame for this timer (0, 1), once; NULL when there is no new one. Start one normal-mode
  * (not circular) DMA of DSHOT_BURST_WORDS with it. */

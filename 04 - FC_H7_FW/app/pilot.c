@@ -10,7 +10,7 @@
 #include "stm32h7xx.h"
 #include <string.h>
 
-#define OUTPUTS 8u                /* two 4-in-1 ESCs; not driven yet */
+#define OUTPUTS 8u                /* two 4-in-1 ESCs */
 
 void pilot_load(void)
 {
@@ -27,6 +27,7 @@ void pilot_start(void (*mem_health)(uint16_t *heap, uint16_t *stack, char task[4
     c.hw_rev = BOARD_HW_REV;
     c.motor_outputs = OUTPUTS;
     c.n_motors = ml_now()->layout->n;
+    c.motors_built = MOTORS_ENABLE;
     for (unsigned i = 0; i < 3u; ++i) c.uid[i] = uid[i];
     c.get_init = drone_tlm_get_init;
     c.mem_health = mem_health;

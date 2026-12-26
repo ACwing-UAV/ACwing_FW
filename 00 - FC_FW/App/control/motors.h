@@ -2,6 +2,8 @@
  * @file  motors.h
  * @brief PWM for 4 brushed coreless motors (8520, 1S): duty, arming, MOTOR_TEST. Off unless MOTORS_ENABLE = 1.
  *
+ * The STM32H743 has its own version of these functions, over DShot: 04 - FC_H7_FW/app/motor_out.c.
+ *
  * The outputs are bound per board in bsp/motor_pwm.c: TIM2 CH1..CH4 on PA0..PA3 (bench and ACwing FC rev A),
  * 64 MHz timer clock, ARR = 1999 -> 32 kHz, 2000 levels.
  * The WB55 pins can NOT drive the motors: a power stage is required

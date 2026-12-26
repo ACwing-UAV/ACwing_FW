@@ -208,7 +208,7 @@ static uint8_t refused(const fc_cmd_t *c)
     if (fc.kill_wait && is_start(c->op)) { reject(c, PV2_R_NONE); return 1u; }
 
     if (is_start(c->op) && c->op != PV2_OP_FLIP && g_fc_cfg.board_refusal) {
-        const uint8_t why = g_fc_cfg.board_refusal();
+        const uint8_t why = g_fc_cfg.board_refusal(c->op);
         if (why) { reject(c, why); return 1u; }
     }
     return 0u;

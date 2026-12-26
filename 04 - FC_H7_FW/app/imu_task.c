@@ -11,7 +11,12 @@
 #include "fc_shared.h"
 #include "flight_loop.h"
 #include "imu_int.h"
+#if MOTORS_ENABLE
+#include "motor_out.h"
+#include "with_motors.h"
+#else
 #include "no_arm.h"
+#endif
 #include "pins.h"
 #include "proto_v2.h"
 #include "spi_imu.h"
@@ -60,10 +65,18 @@ static void     delay_ms(uint32_t ms) { (void)osDelay(ms); }
 static uint32_t cycles(void)           { return DWT->CYCCNT; }
 static uint32_t idle_cycles(void)      { return ulTaskGetIdleRunTimeCounter(); }
 
+#if MOTORS_ENABLE
+#define core_init with_motors_init
+static void check_disarmed(void) { }
+static void motors_step(void) { mout_step(osKernelGetTickCount()); }
+#else
+#define core_init no_arm_init
 static void check_disarmed(void)
 {
     if (!no_arm_ok() || !pins_motors_off()) fault_stop(FAULT_ARMED);
 }
+static void motors_step(void) { }
+#endif
 
 /* Before the flight loop: alive before and after every delay. The flight core answers the phone also without an IMU; there
  * is no attitude, so it refuses to arm. */
@@ -79,6 +92,7 @@ static void wait_alive(uint32_t ms)
             check_disarmed();
             drone_tlm_step(now, 1, imu_int_count());
         }
+        motors_step();                        /* the ESCs want their stops during a restart of the IMU too */
         delay_ms(part);
         ms -= part;
     } while (ms);
@@ -112,7 +126,7 @@ static void imu_task(void *arg)
         .on_state = drone_tlm_state, .on_init = drone_tlm_init_frame
     };
     s_task = osThreadGetId();
-    no_arm_init(ba_kill_take, count_event);
+    core_init(ba_kill_take, count_event);
     imu_int_init(edge_isr);
     imu_app_init(&b);
     first_start();
@@ -121,6 +135,7 @@ static void imu_task(void *arg)
     floop_start();
     for (;;) {
         floop_step();
+        motors_step();
         check_disarmed();
         drone_tlm_step(osKernelGetTickCount(), 0, imu_int_count());
     }
@@ -176,9 +191,24 @@ static void report_loop(void)
     irq_last = irq;
 }
 
+static void report_motors(void)
+{
+#if MOTORS_ENABLE
+    mout_info_t i;
+    mout_info(&i);
+    console_str("\r\n");
+    console_str(!i.up ? "motors OFF" : i.armed ? "motors ARMED" : i.ready ? "motors ready" : "motors wait");
+    console_kv("frames", i.frames);
+    console_kv("stuck", i.stuck);
+    console_kv("gaps", i.gaps);
+    console_kv("refused", i.refused);
+#endif
+}
+
 void imu_report(void)
 {
     if (g_imu.in_loop) report_loop();
     else               report_missing();
+    report_motors();
     console_str("\r\n");
 }

@@ -124,7 +124,7 @@ static const pv2_ack_t *ack_of(uint8_t op, uint8_t seq)
 
 /* ================================================================ */
 static const uint8_t MAGIC[2] = { PV2_ARM_MAGIC0, PV2_ARM_MAGIC1 };
-static uint8_t refusal(void) { return ba_healthy() ? 0u : PV2_R_NO_BRIDGE; }
+static uint8_t refusal(uint8_t op) { (void)op; return ba_healthy() ? 0u : PV2_R_NO_BRIDGE; }
 
 static void set_up(void)
 {
