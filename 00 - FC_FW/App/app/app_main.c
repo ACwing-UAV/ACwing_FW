@@ -35,6 +35,7 @@
 #include "flight_loop.h"
 #include "est_config.h"
 #include "motors.h"
+#include "motor_select.h"
 #include "fault.h"
 #include "app_link.h"
 #include "telemetry.h"
@@ -368,7 +369,7 @@ static osThreadId_t must(osThreadId_t t)
     return t;
 }
 
-static void motor_test_hook(uint8_t m, float duty) { motors_test(m, duty); }
+static void motor_test_hook(uint8_t m, float duty) { motors_test(ml_output(ml_now(), m), duty); }
 
 /* memory health for SYSTEM (AppTask, 2 Hz). The task handles are listed once; then ONE stack is measured per call
  * (uxTaskGetStackHighWaterMark does not suspend the scheduler, unlike uxTaskGetSystemState for all of them, which
@@ -443,7 +444,7 @@ void app_start(void)
     }
     const uint8_t batt = (uint8_t)(APP_BATT_ADC && batt_adc_init() == 0);
     {
-        const fc_config_t fc = { .sensors = 0u, .n_motors = MOTORS_N, .motors_built = MOTORS_ENABLE,
+        const fc_config_t fc = { .sensors = 0u, .n_motors = ml_boot(MOTORS_N)->layout->n, .motors_built = MOTORS_ENABLE,
                                  .motors_arm = arm_outputs, .motor_test = motor_test_hook,
                                  .on_event = logf_event, .kill_take = appl_kill_take, .batt_monitor = batt,
 #if APP_USB_CDC
@@ -464,7 +465,8 @@ void app_start(void)
         app_task_cfg_t ac;
         memset(&ac, 0, sizeof ac);
         ac.hw_rev = APP_HW_REV;
-        ac.n_motors = MOTORS_N;
+        ac.n_motors = ml_now()->layout->n;
+        ac.motor_outputs = MOTORS_N;
         ac.motors_built = MOTORS_ENABLE;
         ac.uid[0] = HAL_GetUIDw0(); ac.uid[1] = HAL_GetUIDw1(); ac.uid[2] = HAL_GetUIDw2();
         ac.get_init = get_init;

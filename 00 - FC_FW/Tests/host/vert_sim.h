@@ -135,9 +135,9 @@ static void step_1ms(sim_t *s)
     mixer_out_t o; memset(&o, 0, sizeof o);
     if (s_motors) {
         ctl_cmd_t c; ctl_io_take_cmd(&c);
-        const mixer_cfg_t m = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX) };
+        const mixer_cfg_t m = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX), NULL };
         const float level[3] = { 0.0f, 0.0f, 0.0f };
-        mixer_quadx(c.collective, level, VCELL, &m, &o);
+        mixer_run(c.collective, level, VCELL, &m, &o);
     }
     const float v0 = s->pl.v[2];
     plant_step(&s->pl, o.duty, 1e-3f);

@@ -225,7 +225,7 @@ static void test_motor_limit(void)
 {
     sim_t s; sim_init(&s, 0.40f, 0.40f, BARO | TOF);
     (void)set(82, 0.70f); (void)set(6, 5.0f);                    /* motorMax, maxClimb */
-    const mixer_cfg_t m = { 0.05f, 1.0f, 0.70f };
+    const mixer_cfg_t m = { 0.05f, 1.0f, 0.70f, NULL };
     const float lim = mixer_ceiling(&m, VCELL);                  /* 11 % above the hover */
     arm(&s); takeoff(&s, 200); s.thr = 0; run(&s, 8000);
     fc_state_t st; float top = 0.0f, worst = 0.0f;

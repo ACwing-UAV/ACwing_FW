@@ -62,6 +62,15 @@ const param_def_t g_param_def[PARAM_COUNT] = {
     [P_FS_HOVER_TIME]      = {  15, 5.0f,   2.0f,   30.0f,    0 },   /* s without the link, then LAND or RTH */
     [P_MOTOR_MAX]          = { 82, 0.80f,   0.50f,   1.0f,    0 },   /* highest motor command, F12; 0.80 so that a reset is safe */
     [P_FRAME]              = { 110, 0.0f,   0.0f,    3.0f,    0 },   /* 0 not chosen, 1 Mech B1, 2 brushed bench, 3 custom */
+    [P_MOTOR_LAYOUT]       = { 111, 0.0f,   0.0f,    4.0f,    0 },   /* 0 quad X, 1 hexa X, 2 octo X, 3 Y6, 4 X8 (motor_layout.h); read at boot */
+    [P_MOTOR_OUT1]         = { 112, 0.0f,   0.0f,    8.0f,    0 },   /* output of each motor; all 0 = the default of the layout */
+    [P_MOTOR_OUT2]         = { 113, 0.0f,   0.0f,    8.0f,    0 },
+    [P_MOTOR_OUT3]         = { 114, 0.0f,   0.0f,    8.0f,    0 },
+    [P_MOTOR_OUT4]         = { 115, 0.0f,   0.0f,    8.0f,    0 },
+    [P_MOTOR_OUT5]         = { 116, 0.0f,   0.0f,    8.0f,    0 },
+    [P_MOTOR_OUT6]         = { 117, 0.0f,   0.0f,    8.0f,    0 },
+    [P_MOTOR_OUT7]         = { 118, 0.0f,   0.0f,    8.0f,    0 },
+    [P_MOTOR_OUT8]         = { 119, 0.0f,   0.0f,    8.0f,    0 },
     [P_HOVER_THR]          = { 80, 0.51f,   0.08f,   0.85f,   0 },   /* hover thrust seed (ADR 0010), HOVER_EST_MIN..MAX: T400 0.51, T800 0.58, T1200 0.65, +0.04 GPS */
 };
 

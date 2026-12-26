@@ -2042,6 +2042,21 @@ static void test_app(void)
     CHECK(PARAM(P_HOVER_THR) == 0.51f && PARAM(P_THR_CURVE) == 1.0f && PARAM(P_MOTOR_MAX) == 1.0f && PARAM(P_BATT_CELLS) == 1.0f, "bench values");
     f0 = s_nf; app_run(1100, &v, 1);
     CHECK(chk_state(f0, PV2_CHK_THRUST) == PV2_CK_NA, "profile chosen: item 13 waits for a battery (%d)", chk_state(f0, PV2_CHK_THRUST));
+    /* motor layout: refused on a board with 4 outputs, with its reason; a new output map waits for a restart */
+    static const struct { uint16_t id; float v; uint8_t res, why; } ml[] = {
+        { 111, 1.0f, PV2_ACK_REJECTED, PV2_R_MOTOR_LAYOUT }, { 111, 4.0f, PV2_ACK_REJECTED, PV2_R_MOTOR_LAYOUT },
+        { 111, 9.0f, PV2_ACK_INVALID, PV2_R_OUT_OF_RANGE }, { 111, NAN, PV2_ACK_INVALID, PV2_R_OUT_OF_RANGE },
+        { 112, 5.0f, PV2_ACK_REJECTED, PV2_R_MOTOR_LAYOUT }, { 111, 0.0f, PV2_ACK_OK, PV2_R_NONE }, { 119, 4.0f, PV2_ACK_OK, PV2_R_NONE } };
+    for (unsigned i = 0; i < sizeof ml / sizeof *ml; ++i) {
+        memcpy(p, &ml[i].id, 2); memcpy(p + 2, &ml[i].v, 4);
+        f0 = s_nf; cmd(PV2_OP_PARAM_SET, (uint8_t)(40u + i), p, 6); app_run(40, &v, 1);
+        a = find_ack(f0, PV2_OP_PARAM_SET, (uint8_t)(40u + i), NULL);
+        CHECK(a && a->result == ml[i].res && a->reason == ml[i].why, "SET %u = %.0f: %d/%d", ml[i].id, (double)ml[i].v, a ? a->result : -1, a ? a->reason : -1);
+    }
+    f0 = s_nf; cmd(PV2_OP_ARM, 50, arm, 2); app_run(1100, &v, 1);
+    a = find_ack(f0, PV2_OP_ARM, 50, NULL);
+    CHECK(a && a->reason == PV2_R_MOTOR_LAYOUT && chk_state(f0, PV2_CHK_THRUST) == PV2_CK_FAIL, "outputs changed: restart first (%d)", a ? a->reason : -1);
+    { uint8_t why; (void)params_set(119, 0.0f, &why); }
     /* ARM: checks fail (accelerometer never calibrated) -> CHECKS_FAILING */
     f0 = s_nf;
     cmd(PV2_OP_ARM, 20, arm, 2); app_run(40, &v, 1);
@@ -2283,6 +2298,9 @@ static void test_kill_latch(void)
 
     /* the motor test stops too */
     idle(100, &v);
+    { uint8_t why; (void)params_set(119, 4.0f, &why); }
+    r = post(PV2_OP_MOTOR_TEST, 9, mt, 5, &v); CHECK(r.result == PV2_ACK_REJECTED && r.reason == PV2_R_MOTOR_LAYOUT, "outputs changed, not restarted: no motor test %u/%u", r.result, r.reason);
+    { uint8_t why; (void)params_set(119, 0.0f, &why); }
     r = post(PV2_OP_MOTOR_TEST, 8, mt, 5, &v); CHECK(r.result == PV2_ACK_OK, "MOTOR_TEST %u/%u", r.result, r.reason);
     s_test_off = 0u; s_latch = 1u; idle(4, &v);
     CHECK(s_test_off > 0u, "KILL stops the motor test");
@@ -2407,10 +2425,10 @@ static void test_bad_law(void)
     const float bad_t[3] = { 0.0f, NAN, 0.0f }, no_t[3] = { 0, 0, 0 }, bad_m[4] = { 0.3f, NAN, 0.3f, 0.3f };
     ctl_cmd_t c; mixer_out_t o;
     ctl_set_thrust_torque(NAN, no_t); ctl_io_take_cmd(&c);
-    mixer_quadx(c.collective, c.torque, 4.0f, &mc, &o);
+    mixer_run(c.collective, c.torque, 4.0f, &mc, &o);
     CHECK(isnan(o.duty[0]) && isnan(o.duty[3]), "collective");
     ctl_set_thrust_torque(0.4f, bad_t); ctl_io_take_cmd(&c);
-    mixer_quadx(c.collective, c.torque, 4.0f, &mc, &o);
+    mixer_run(c.collective, c.torque, 4.0f, &mc, &o);
     CHECK(isnan(o.duty[0]), "torque");
     ctl_set_motor_thrust(bad_m); ctl_io_take_cmd(&c);
     mixer_direct(c.motor, 4.0f, &mc, &o);

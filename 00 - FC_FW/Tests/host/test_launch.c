@@ -139,7 +139,7 @@ static void test_traces(void)
            r.motors_on_at > 0 ? "RELEASED - indistinguishable from a toss" : "not released", r.start_ms);
 
     /* T/W available */
-    static const mixer_cfg_t k_mix = { 0.05f, 1.0f, 1.0f }, k_b1 = { 0.05f, 0.35f, 0.80f };
+    static const mixer_cfg_t k_mix = { 0.05f, 1.0f, 1.0f, NULL }, k_b1 = { 0.05f, 0.35f, 0.80f, NULL };
     CHECK(fabsf(ln_tw_available(0.51f, 4.2f, mixer_ceiling(&k_mix, 4.2f)) - 1.96f) < 0.01f && fabsf(ln_tw_available(0.51f, 3.7f, mixer_ceiling(&k_mix, 3.7f)) - 1.52f) < 0.01f &&
           ln_tw_available(0.5f, 0.0f, 1.0f) == 0.0f, "T/W available");
     CHECK(fabsf(ln_tw_available(0.17f, 4.2f, mixer_ceiling(&k_b1, 4.2f)) - 0.744f / 0.17f) < 0.01f, "T/W with the motor limit of Mech B1");
@@ -156,7 +156,7 @@ static cl_res_t closed_loop(float mass, float vcell, float vz0, float roll0, flo
     const float qr[4] = { cosf(hr), sinf(hr), 0, 0 }, qp[4] = { cosf(hp), 0, sinf(hp), 0 };
     att_gains_t g; att_gains_default(&g);
     att_ctrl_t ac; att_ctrl_init(&ac, &g);
-    mixer_cfg_t mc = { 0.05f, 1.0f, 1.0f };
+    mixer_cfg_t mc = { 0.05f, 1.0f, 1.0f, NULL };
     ln_t l; ln_out_t o; ln_start(&l, drop);
     const float hover = mass * G0 / (4.0f * pl.tmax);
     /* presented in the hand, then released at the attitude, rates and speed given (the push is abstracted) */
@@ -198,7 +198,7 @@ static cl_res_t closed_loop(float mass, float vcell, float vz0, float roll0, flo
             if (off) { duty[0] = duty[1] = duty[2] = duty[3] = 0.0f; att_ctrl_reset(&ac); }
             else {
                 const float thr = (o.phase == LN_DONE) ? hover / (in.cos_tilt > 0.5f ? in.cos_tilt : 0.5f) : o.thrust;
-                mixer_out_t mo; mixer_quadx(thr, torque, vcell, &mc, &mo);
+                mixer_out_t mo; mixer_run(thr, torque, vcell, &mc, &mo);
                 memcpy(duty, mo.duty, sizeof duty);
             }
         }

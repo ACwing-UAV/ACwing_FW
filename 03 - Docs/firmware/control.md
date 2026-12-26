@@ -13,7 +13,7 @@ the same task as the estimator and the flight core, so there are no locks betwee
 | `App/control/alt_ctrl.c` | default law | 250 Hz | vertical: height P, climb-rate PI around the hover thrust |
 | `App/control/pos_ctrl.c` | default law | 250 Hz | horizontal position hold from the optical flow |
 | `App/control/att_ctrl.c` | default law | 240 Hz / 960 Hz | tilt loop (P) and body-rate loops (PID), gyro filters |
-| `App/control/mixer.c` | actuators | 960 Hz | quad-X mixer: priorities, airmode, thrust curve, battery compensation |
+| `App/control/mixer.c` | actuators | 960 Hz | mixer of the motor layout: priorities, airmode, thrust curve, battery compensation |
 | `App/app/ctrl_loop.c` | actuators | 240 / 960 Hz | hooks, allocation, `motors_set()`, motors_off, stall watchdog |
 
 The theory, the design numbers and the block diagrams of every loop and flight condition are in
@@ -67,7 +67,7 @@ slope does not spin up one side.
 
 ## Mixer
 
-Motor numbering as the app (HANDOVER_FW §10.7): M1 rear right CW, M2 front right CCW, M3 rear left CCW, M4 front
+The number of motors and their factors come from the [motor layout](#motor-layout). The quad X, numbered as in the app (HANDOVER_FW §10.7): M1 rear right CW, M2 front right CCW, M3 rear left CCW, M4 front
 left CW.
 
 | | roll | pitch | yaw |
@@ -99,6 +99,34 @@ $$t_{top} = f\!\left(\frac{u_{max}}{\max(1,\ 4.2\ \text{V}/V_{cell})}\right)$$
 - The vertical loop stops at the same ceiling (at most 0.95): no wind-up, and no hover estimate read from a thrust that the
   motors did not give. The thrust-to-weight of launch and flip, CHECKS item 13 and the crash detection use it as well.
 - `MOTOR_TEST` does not pass through the mixer; it has its own limit of 20 %.
+
+## Motor layout
+
+`App/control/motor_layout.c` (tables, output maps) and `motor_select.c` (the choice of the user), firmware 0.30.0, from
+[`HANDOVER_FRAMES.md`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/02%20-%20Tools/02%20-%20App/HANDOVER_FRAMES.md).
+One firmware for every frame:
+
+| `motorLayout` (111), `CAPS.frame` | Motors | Numbers, seen from above | Default outputs of M1, M2, … |
+|---|---|---|---|
+| 0 quad X | 4 | Betaflight | 1 2 3 4 |
+| 1 hexa X | 6 | Betaflight: rear right, front right, rear left, front left, right, left | 1 2 3 4 5 6 |
+| 2 octo X, flat | 8 | clockwise round the ring from the front right arm, M1 clockwise. **Not** the Betaflight order | 1 2 5 6 3 4 7 8 |
+| 3 Y6 | 6 | Betaflight: rear, front right, front left; M4–M6 below them | 1 2 3 4 5 6 |
+| 4 X8 | 8 | Betaflight: M1–M4 above as the quad, M5–M8 below them | 1 2 3 4 5 6 7 8 |
+
+- Outputs 1–4 are ESC A, 5–8 ESC B. `motorOut1..8` (112–119) say on which output each motor is; all 0 = the default. If one is set, all
+  the motors of the layout must be.
+- **Read at start-up.** After a change: PARAM_SAVE, then restart. Until then, and with an output missing, used twice or not on the
+  board, ARM and MOTOR_TEST are refused with reason `27` MOTOR_LAYOUT, and CHECKS item 13 is FAIL with value −1 (not possible)
+  or −2 (restart). A layout with more motors than the board has outputs is refused at the PARAM_SET.
+- An output without a motor always gets a stop. With 6 motors DShot runs with 8 outputs.
+- The factors are √2 times the position of the motor on a circle of radius 1. One unit of roll, pitch or yaw is then the same share of the
+  total thrust on every layout; the gains still have to be tuned on each frame.
+- The default outputs of octo X and X8 leave a controllable aircraft without one ESC (checked in `layout_test`; the flat octo is weak on
+  one axis). **The firmware does not use this yet**: it does not detect the loss, and the mixer keeps commanding eight motors.
+- A control law that sets the thrust of each motor by itself (`ctl_set_motor_thrust()`) works on the quad X only. On another
+  layout the motors stop and the drone disarms.
+- Boards: the WB55 has 4 outputs, so quad X only. The STM32H743 has 8, but its motor outputs are not driven yet.
 
 ## Frame profile
 

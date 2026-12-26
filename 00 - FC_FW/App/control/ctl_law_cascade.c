@@ -85,7 +85,7 @@ static void cascade_reset(void)
  * hover estimate would read a thrust that is not there */
 static float thrust_ceiling(void)
 {
-    const mixer_cfg_t m = { 0.0f, par(ID_CURVE, 1.0f), par(ID_MOTOR_MAX, 1.0f) };
+    const mixer_cfg_t m = { 0.0f, par(ID_CURVE, 1.0f), par(ID_MOTOR_MAX, 1.0f), 0 };
     const float top = mixer_ceiling(&m, ctl_get_cell_voltage());
     return (top < AC_THR_MAX) ? top : AC_THR_MAX;
 }

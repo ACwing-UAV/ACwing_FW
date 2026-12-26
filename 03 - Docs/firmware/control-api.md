@@ -64,7 +64,7 @@ They all run in the ImuTask, one after the other: a law needs no lock. They must
 ## What a law commands
 
 - `ctl_set_thrust_torque(collective, torque[3])`. Collective 0..1 and torques (roll, pitch, yaw), all in normalised
-  thrust per motor. The quad-X mixer allocates them: roll and pitch first, then yaw, then the collective is moved
+  thrust per motor. The mixer of the motor layout allocates them: roll and pitch first, then yaw, then the collective is moved
   (airmode).
 - `ctl_set_motor_thrust(t[4])`. The thrust 0..1 of M1 rear right, M2 front right, M3 rear left, M4 front left, for
   a law with its own allocation. No idle floor and no priorities are applied.

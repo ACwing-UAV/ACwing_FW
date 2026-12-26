@@ -177,7 +177,7 @@ static void fc_step(sim_t *s, const float q[4])
     in.exempt = (uint8_t)(st.autom == PV2_AUTO_FLIP || st.autom == PV2_AUTO_LAUNCH || (st.mode == PV2_MODE_ACRO && st.autom == PV2_AUTO_NONE));
     in.flying = st.in_air; memcpy(in.q, q, sizeof in.q);
     in.roll = sp.roll; in.pitch = sp.pitch; in.torque[0] = c.torque[0]; in.torque[1] = c.torque[1];
-    in.thrust = sp.thrust; in.hover = st.hover; in.indoor = s_in; { const mixer_cfg_t mx = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX) }; in.top = mixer_ceiling(&mx, s->vcell); } memcpy(in.w, p->w, sizeof in.w);
+    in.thrust = sp.thrust; in.hover = st.hover; in.indoor = s_in; { const mixer_cfg_t mx = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX), NULL }; in.top = mixer_ceiling(&mx, s->vcell); } memcpy(in.w, p->w, sizeof in.w);
     if (p->p[2] > s->h_peak) s->h_peak = p->p[2];
     if (st.in_air) s->hov = st.hover;
     if (st.armed) {
@@ -213,8 +213,8 @@ static void step_1ms(sim_t *s)
     ctl_cmd_t c; ctl_io_take_cmd(&c);
     fc_setpoint_t sp; fc_setpoint(&sp);
     if (s_motors && !sp.motors_off && c.kind == CTL_CMD_THRUST_TORQUE) {
-        const mixer_cfg_t m = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX) };
-        mixer_quadx(c.collective, c.torque, s->vcell, &m, &o);
+        const mixer_cfg_t m = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX), NULL };
+        mixer_run(c.collective, c.torque, s->vcell, &m, &o);
     }
     s->pl.vcell = s->vcell;
     for (int i = 0; i < 4; ++i) o.duty[i] *= sqrtf(s->eff[i]);

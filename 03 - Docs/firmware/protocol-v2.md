@@ -235,6 +235,9 @@ described in
 | PARAM | 23 battCapacity (mAh, 0 = unknown) | coulomb counting and POWER.remain |
 | PARAM | 24 battCells (0 = detect) | forces the cell count; 0 = no arming (0.30.0) |
 | PARAM | 110 frame, 82 motorMax | [frame profile](control.md#frame-profile) and highest motor command (0.30.0). A SET of `frame` is answered with the PARAM of the frame and of the values it wrote |
+| PARAM | 111 motorLayout, 112–119 motorOut1…8 | [motor layout](control.md#motor-layout) and output of each motor (0.30.0), read at start-up |
+| CAPS | `frame` 3 Y6, 4 X8 | the layout in use; `nMotors` follows it |
+| ACK reason | 27 MOTOR_LAYOUT | layout or outputs not possible on this board, or changed and not restarted |
 | ACK reason | 26 NO_FRAME | no frame profile, or the number of cells not set or wrong |
 | PARAM | 70 logMode (0 off, 1 armed, 2 always) | flight log, listed with CAPS FLASH_LOG |
 | ACK reason | 17 USB_CONNECTED, 18 NOT_OVER_USB, 19 OTHER_LINK | see [USB: a ground link](#usb-a-ground-link) |

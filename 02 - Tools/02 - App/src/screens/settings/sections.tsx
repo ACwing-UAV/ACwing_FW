@@ -9,6 +9,7 @@ import { useDrone, useSettings, useViewport } from "../../ui/hooks";
 import { Icon, Mark } from "../../ui/icons";
 import { Confirm, Dot, GpsBadge, Row, Seg, SliderRow, Switch, useCommand } from "../../ui/kit";
 import { gamepad } from "../../input/controls";
+import { MotorOutputs } from "../../ui/MotorOutputs";
 import { ParamNumber, ParamSelect, ParamSlider, ParamSwitch, useVisible } from "./params";
 
 /** Settings › Calibration list: widths of the status and button columns (fit the longest of the 5 languages) */
@@ -129,6 +130,8 @@ export function Controls() {
             <h2>{t("controls.tuning")}</h2><span className="small muted">{t("controls.tuningHint")}</span>
           </div>
           <ParamSelect k="frame" hint={t("controls.frameHint")} />
+          <ParamSelect k="motorLayout" hint={t("controls.layoutHint")} />
+          <MotorOutputs />
           <ParamNumber k="motorMax" hint={t("controls.motorMaxHint")} />
           <ParamNumber k="hoverThr" hint={t("controls.hoverHint")} />
           <ParamSelect k="ctlLaw" hint={t("controls.ctlLawHint")} />

@@ -1,9 +1,8 @@
 /**
  * @file  mixer.h
- * @brief Quad-X mixer: collective + torques in normalised thrust -> motor duty (phase 3, ADR 0010 §1).
+ * @brief Mixer: collective + torques in normalised thrust -> motor duty (phase 3, ADR 0010 §1).
  *
- * Motor numbering as the app and Betaflight (HANDOVER_FW §10.7):
- *   M1 rear right CW, M2 front right CCW, M3 rear left CCW, M4 front left CW.
+ * The number of motors and their factors R, P, Y come from the motor layout (motor_layout.h). The quad X:
  *
  *              roll   pitch  yaw          roll + : right wing down -> left motors up
  *     M1 RR    -1     +1     +1           pitch +: nose down       -> rear motors up
@@ -22,15 +21,17 @@
 #ifndef MIXER_H
 #define MIXER_H
 
+#include "motor_layout.h"
 #include <stdint.h>
 
-#define MIXER_MOTORS 4u
+#define MIXER_MOTORS ML_MOTORS_MAX    /**< room for the largest layout */
 #define MIXER_VREF   4.2f       /**< V per cell: the reference of the normalised thrust */
 
 typedef struct {
     float idle;                 /**< normalised thrust of a motor at idle (armed)                    */
     float theta;                /**< thrust curve: 1 quadratic (default), 0 linear (param thrCurve)  */
     float max;                  /**< highest motor command at V_ref, 0..1 (param motorMax)           */
+    const ml_layout_t *layout;  /**< NULL = quad X                                                   */
 } mixer_cfg_t;
 
 typedef struct {
@@ -49,9 +50,9 @@ float mixer_ceiling(const mixer_cfg_t *cfg, float v_cell);
 float mixer_curve_inv(float t, float theta);
 
 /** collective T and torques (roll, pitch, yaw) -> out; v_cell = 0: battery not known, no compensation */
-void mixer_quadx(float collective, const float torque[3], float v_cell, const mixer_cfg_t *cfg, mixer_out_t *out);
-/** per-motor thrust 0..1 from a law with its own allocation (ctl_set_motor_thrust): only the thrust curve and the
- *  battery compensation, as mixer_quadx() applies them; no idle floor, no priorities */
-void mixer_direct(const float thrust[MIXER_MOTORS], float v_cell, const mixer_cfg_t *cfg, mixer_out_t *out);
+void mixer_run(float collective, const float torque[3], float v_cell, const mixer_cfg_t *cfg, mixer_out_t *out);
+/** thrust 0..1 of every motor of the layout, from a law with its own allocation (ctl_set_motor_thrust): only the thrust curve and the
+ *  battery compensation, as mixer_run() applies them; no idle floor, no priorities */
+void mixer_direct(const float *thrust, float v_cell, const mixer_cfg_t *cfg, mixer_out_t *out);
 
 #endif /* MIXER_H */

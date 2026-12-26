@@ -548,7 +548,7 @@ static void test_calibration(void)
 static void test_checks(void)
 {
     checks_in_t in; memset(&in, 0, sizeof in); in.frame_ok = 1;
-    const mixer_cfg_t mx = { 0.05f, 1.0f, 1.0f };
+    const mixer_cfg_t mx = { 0.05f, 1.0f, 1.0f, NULL };
     in.sensors = PV2_S_IMU; in.imu_ok = 1; in.est_running = 1; in.cal_done_mask = 1;
     pv2_check_t it[PV2_CHECKS_MAX]; uint8_t ready, bf;
     checks_build(&in, it, &ready, &bf);
@@ -589,7 +589,7 @@ static void test_checks(void)
     memcpy(&val, &t13->value, 2);
     CHECK(t13->state == PV2_CK_WARN && val == 84 && ready, "thrust margin T1200 3.7 V: WARN (does not block), 84 %% (%d)", val);
     /* Mech B1: the motor limit counts */
-    { const mixer_cfg_t b1 = { 0.05f, 0.35f, 0.80f }; in.hover = 0.17f; in.batt_cell_v = 4.2f; in.thr_top = mixer_ceiling(&b1, 4.2f); }
+    { const mixer_cfg_t b1 = { 0.05f, 0.35f, 0.80f, NULL }; in.hover = 0.17f; in.batt_cell_v = 4.2f; in.thr_top = mixer_ceiling(&b1, 4.2f); }
     n = checks_build(&in, it, &ready, &bf);
     for (uint8_t k = 0; k < n; ++k) if (it[k].id == PV2_CHK_THRUST) t13 = &it[k];
     memcpy(&val, &t13->value, 2);
@@ -600,6 +600,14 @@ static void test_checks(void)
     memcpy(&val, &t13->value, 2);
     CHECK(t13->state == PV2_CK_FAIL && val == 0 && !ready, "no frame profile: FAIL");
     in.frame_ok = 1;
+    for (int8_t bad = -2; bad <= -1; ++bad) {
+        in.layout = bad;
+        n = checks_build(&in, it, &ready, &bf);
+        for (uint8_t k = 0; k < n; ++k) if (it[k].id == PV2_CHK_THRUST) t13 = &it[k];
+        memcpy(&val, &t13->value, 2);
+        CHECK(t13->state == PV2_CK_FAIL && val == bad && !ready, "motor layout %d: FAIL (%d)", bad, val);
+    }
+    in.layout = 0;
     in.batt_present = 0;
     n = checks_build(&in, it, &ready, &bf);
     for (uint8_t k = 0; k < n; ++k) if (it[k].id == PV2_CHK_THRUST) t13 = &it[k];

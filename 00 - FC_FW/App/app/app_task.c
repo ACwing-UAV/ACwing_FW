@@ -9,6 +9,7 @@
  */
 #include "app_task.h"
 #include "frame.h"
+#include "motor_select.h"
 #include "mixer.h"
 #include "proto_v2.h"
 #include "ack_cache.h"
@@ -225,7 +226,7 @@ static void send_caps(void)
     c.model = (s_sensors & PV2_S_GNSS) ? 1u : 0u;
     c.sensors = s_sensors;
     c.n_motors = s_cfg.n_motors;
-    c.frame = (s_cfg.n_motors == 8u) ? 2u : (s_cfg.n_motors == 6u ? 1u : 0u);
+    c.frame = ml_now()->layout->id;
     c.cells = batt_now().cells;                     /* 0 = not known yet */
     memcpy(c.name, s_img.name, sizeof c.name);
     {
@@ -429,8 +430,9 @@ static void build_checks(pv2_check_t *it, uint8_t *n)
     }
     in.usb_host = usbl_host();
     in.hover = f.hover;
-    const mixer_cfg_t mix = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX) };
+    const mixer_cfg_t mix = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX), NULL };
     in.thr_top = mixer_ceiling(&mix, in.batt_cell_v);
+    in.layout = ml_state();
     in.frame_ok = frame_ready(PARAM(P_FRAME), PARAM(P_BATT_CELLS), in.batt_cell_v);
     {
         ext_gnss_t g;
@@ -582,6 +584,15 @@ static uint8_t armed_now(void)
     return f.armed;
 }
 
+/* a layout with more motors than this board has outputs, or an output that it does not have */
+static uint8_t layout_fits(int idx, float v)
+{
+    const float outputs = s_cfg.motor_outputs ? (float)s_cfg.motor_outputs : 4.0f;
+    if (idx != P_MOTOR_LAYOUT) return (uint8_t)!(v > outputs + 0.5f);
+    const ml_layout_t *l = (v >= 0.0f && v < 255.0f) ? ml_get((uint8_t)(v + 0.5f)) : NULL;
+    return (uint8_t)(!l || (float)l->n <= outputs);      /* no such layout: params_set() refuses it */
+}
+
 /* a frame profile was chosen: its values go in the parameters, and to the app */
 static void frame_chosen(void)
 {
@@ -611,6 +622,10 @@ static void local_cmd(uint8_t op, uint8_t seq, const uint8_t *p, uint8_t plen, u
         const int idx = params_index(id);
         if (idx >= 0 && !params_visible(idx, s_sensors)) { ack(op, seq, PV2_ACK_INVALID, PV2_R_UNKNOWN_PARAM); return; }
         if (idx == P_FRAME && armed_now()) { ack(op, seq, PV2_ACK_REJECTED, PV2_R_ARMED); return; }
+        if (idx == P_MOTOR_LAYOUT || (idx >= P_MOTOR_OUT1 && idx <= P_MOTOR_OUT8)) {
+            if (armed_now()) { ack(op, seq, PV2_ACK_REJECTED, PV2_R_ARMED); return; }
+            if (!layout_fits(idx, pv2_rd_f32(&p[2]))) { ack(op, seq, PV2_ACK_REJECTED, PV2_R_MOTOR_LAYOUT); return; }
+        }
         res = params_set(id, pv2_rd_f32(&p[2]), &why);
         ack(op, seq, res, why);
         if (res != PV2_ACK_OK) return;
@@ -698,7 +713,7 @@ static void local_cmd(uint8_t op, uint8_t seq, const uint8_t *p, uint8_t plen, u
         ack(op, seq, PV2_ACK_REJECTED, PV2_R_FIXED_DIRECTION);
         return;
     case PV2_OP_MOTOR_REMAP:
-        ack(op, seq, PV2_ACK_UNSUPPORTED, PV2_R_NONE);     /* outputs bound in bsp/motor_pwm.c */
+        ack(op, seq, PV2_ACK_UNSUPPORTED, PV2_R_NONE);     /* parameters motorOut1..8 (motor_layout.h) */
         return;
 
     case PV2_OP_STREAM_RATES: {

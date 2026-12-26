@@ -39,6 +39,8 @@ enum {
     P_FS_HOVER_TIME,           /* longest failsafe hover (control/hover_timeout.h), s */
     P_MOTOR_MAX,               /* highest ESC throttle (control/mixer.h) */
     P_FRAME,                   /* frame profile (control/frame.h): 0 not chosen = no arming */
+    P_MOTOR_LAYOUT,            /* control/motor_layout.h, read at boot */
+    P_MOTOR_OUT1, P_MOTOR_OUT2, P_MOTOR_OUT3, P_MOTOR_OUT4, P_MOTOR_OUT5, P_MOTOR_OUT6, P_MOTOR_OUT7, P_MOTOR_OUT8,
     PARAM_COUNT
 };
 

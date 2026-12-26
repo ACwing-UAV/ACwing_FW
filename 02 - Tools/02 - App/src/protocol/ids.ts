@@ -140,6 +140,7 @@ export enum Reason {
   NO_TOF = 24,
   NO_BRIDGE = 25, // firmware 0.25: the Bluetooth module does not answer (flight boards with a separate one)
   NO_FRAME = 26, // firmware 0.30: no frame profile chosen, or number of cells not set or wrong
+  MOTOR_LAYOUT = 27, // firmware 0.30: motor layout or outputs not possible on this board, or changed and not restarted yet
 }
 
 export enum FlightMode {
@@ -218,6 +219,8 @@ export enum FrameType {
   QUAD_X = 0,
   HEXA_X = 1,
   OCTO_X = 2,
+  Y6 = 3, // firmware 0.30
+  X8 = 4,
 }
 
 export enum BattWarn {
@@ -421,6 +424,9 @@ export const PARAMS: ParamDef[] = [
   { id: 34, key: "flightArea", def: 0, min: 0, max: 2, step: 1, options: [0, 1, 2] },
   // frame profile (firmware 0.30, control/frame.h): choosing it writes hoverThr, thrCurve, motorMax and battCells; 0 = no arming
   { id: 110, key: "frame", def: 0, min: 0, max: 3, step: 1, options: [0, 1, 2, 3] },
+  // motor layout and ESC output of each motor (firmware 0.30, control/motor_layout.h), read when the drone starts; all outputs 0 = default
+  { id: 111, key: "motorLayout", def: 0, min: 0, max: 4, step: 1, options: [0, 1, 3, 2, 4] },
+  ...[1, 2, 3, 4, 5, 6, 7, 8].map((m) => ({ id: 111 + m, key: `motorOut${m}`, def: 0, min: 0, max: 8, step: 1, options: [0, 1, 2, 3, 4, 5, 6, 7, 8] })),
   // longest failsafe hover (firmware 0.22, control/hover_timeout.h): seconds without the link, then the drone lands
   { id: 15, key: "fsHoverTime", def: 5, min: 2, max: 30, step: 1, unit: "s" },
 ];
@@ -440,6 +446,8 @@ export const ACTION = {
   compassPrimary: { 0: "compassFc", 1: "compassGps" },
   battCells: { 0: "cellsNotSet" },
   frame: { 0: "frameNone", 1: "frameB1", 2: "frameBench", 3: "frameCustom" },
+  motorLayout: { 0: "layoutQuad", 1: "layoutHexa", 2: "layoutOcto", 3: "layoutY6", 4: "layoutX8" },
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((m) => [`motorOut${m}`, { 0: "outDefault" }])),
   logMode: { 0: "logOff", 1: "logArmed", 2: "logAlways" },
   rcProtocol: { 0: "rcNone", 1: "rcCrsf", 2: "rcSbus", 3: "rcIbus", 4: "rcDsm" },
   rcMap: { 0: "mapAetr", 1: "mapTaer" },

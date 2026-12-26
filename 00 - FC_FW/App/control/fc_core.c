@@ -19,6 +19,7 @@
 #include "indoor_rules.h"
 #include "land_lock.h"
 #include "frame.h"
+#include "motor_select.h"
 #include "mixer.h"
 #include "hover_timeout.h"
 #include "crash_detect.h"
@@ -367,6 +368,7 @@ static uint8_t arm_refusal(uint32_t now, uint8_t est_running)
         s_rc.thr > (hold_mode() ? 100 : -900)) return PV2_R_THROTTLE_NOT_LOW;
     if (s_batt_fail || batt_unusable()) return PV2_R_BATTERY_LOW;
     if (!frame_ready(PARAM(P_FRAME), PARAM(P_BATT_CELLS), s_v.v_cell)) return PV2_R_NO_FRAME;
+    if (ml_state() != ML_OK) return PV2_R_MOTOR_LAYOUT;
     const uint8_t room = indr_arm_refusal(area_indoor(), s_mode, tof_ok());
     if (room) return room;                       /* whatever armRequireChecks says */
     /* never arm without a running attitude estimate, whatever armRequireChecks says */
@@ -395,7 +397,7 @@ static void arm_now(uint32_t now)
 /* highest thrust of a motor now, in the unit of the hover thrust */
 static float thrust_top(void)
 {
-    const mixer_cfg_t m = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX) };
+    const mixer_cfg_t m = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX), NULL };
     return mixer_ceiling(&m, s_v.v_cell);
 }
 
@@ -634,6 +636,7 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
         const uint16_t ms  = pv2_rd_u16(&p[2]);
         if (p[4] != PV2_PROPS_OFF_MAGIC) { REJ(PV2_R_PROPS_CONFIRM_MISSING); return; }
         if (s_armed) { REJ(PV2_R_ARMED); return; }
+        if (ml_state() != ML_OK) { REJ(PV2_R_MOTOR_LAYOUT); return; }
         if (m < 1u || m > s_cfg.n_motors || pct > 20u || ms > 3000u) { INVALID(PV2_R_OUT_OF_RANGE); return; }
         test_stop();
         s_test_motor = m; s_test_pct = pct; s_test_until = now + ms;

@@ -9,7 +9,7 @@
  *   control law (ctl_law_t)      decides HOW: from the reference and the vehicle state (ctl_get_*) to a command
  *                                (ctl_set_*). Swappable: registered with ctl_register(), chosen by the parameter
  *                                ctlLaw while disarmed.
- *   actuators (app/ctrl_loop.c)  allocation (quad-X mixer), thrust curve, battery compensation, motor outputs and
+ *   actuators (app/ctrl_loop.c)  allocation (mixer of the motor layout), thrust curve, battery compensation, motor outputs and
  *                                the safety rules no law can bypass: no output while disarmed, duty 0 with
  *                                motors_off, the stall watchdog, the motor test.
  *
@@ -90,10 +90,10 @@ float   ctl_get_param(uint16_t id);         /**< any parameter by its id (HANDOV
 
 /* ------------------------------------------------------------------ commands (setters) */
 /** collective 0..1 and torques (roll, pitch, yaw) in normalised thrust per motor: the actuator layer allocates
- *  them with the quad-X mixer (roll/pitch first, then yaw, airmode) */
+ *  them with the mixer of the motor layout (roll/pitch first, then yaw, airmode) */
 void    ctl_set_thrust_torque(float collective, const float torque[3]);
 /** the thrust of each motor 0..1 (M1 rear right, M2 front right, M3 rear left, M4 front left): for a law with its
- *  own allocation; the actuator layer still applies the thrust curve and the battery compensation */
+ *  own allocation. Quad X only: on another motor layout the motors stop and the drone disarms. The actuator layer still applies the thrust curve and the battery compensation */
 void    ctl_set_motor_thrust(const float thrust[4]);
 
 /** what the law reports back to the flight manager, the log and the telemetry (outer step) */

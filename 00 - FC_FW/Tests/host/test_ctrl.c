@@ -109,7 +109,7 @@ static void sim_run(sim_t *s, const att_sp_t *sp, float sec, void (*probe)(sim_t
         float gyro[3], tq[3];
         for (int i = 0; i < 3; ++i) gyro[i] = s->p.w[i] + s->p.noise * frand();
         att_ctrl_rate(&s->c, gyro, s->integrate, tq);
-        mixer_quadx(s->collective, tq, s->p.v_cell, &s->m, &s->mo);
+        mixer_run(s->collective, tq, s->p.v_cell, &s->m, &s->mo);
         memcpy(s->duty, s->mo.duty, sizeof s->duty);
         for (int j = 0; j < 4; ++j) plant_step(&s->p, s->duty, 1.0f / 3840.0f);
         t += 1.0f / 960.0f;
@@ -213,48 +213,48 @@ static void test_disturbance(void)
 static void test_battery_comp(void)
 {
     /* the same hover thrust at 4.2 and 3.6 V per cell: the duty scales by 4.2 / 3.6 */
-    mixer_cfg_t m = { 0.05f, 1.0f, 1.0f };
+    mixer_cfg_t m = { 0.05f, 1.0f, 1.0f, NULL };
     const float z[3] = { 0, 0, 0 };
     mixer_out_t a, b;
-    mixer_quadx(0.5f, z, 4.2f, &m, &a);
-    mixer_quadx(0.5f, z, 3.6f, &m, &b);
+    mixer_run(0.5f, z, 4.2f, &m, &a);
+    mixer_run(0.5f, z, 3.6f, &m, &b);
     CHECK(fabsf(b.duty[0] / a.duty[0] - 4.2f / 3.6f) < 1e-4f, "battery compensation 4.2/3.6 (%.4f)", b.duty[0] / a.duty[0]);
-    mixer_quadx(0.5f, z, 0.0f, &m, &b);
+    mixer_run(0.5f, z, 0.0f, &m, &b);
     CHECK(fabsf(b.duty[0] - a.duty[0]) < 1e-6f && b.batt_k == 1.0f, "battery unknown: no compensation");
     test_angle_steps(3.6f, "3.6 V");
 }
 
 static void test_mixer(void)
 {
-    mixer_cfg_t m = { 0.05f, 1.0f, 1.0f };
+    mixer_cfg_t m = { 0.05f, 1.0f, 1.0f, NULL };
     mixer_out_t o;
     /* signs: + roll raises the left motors (M3, M4), + pitch the rear ones (M1, M3), + yaw the CW ones (M1, M4) */
     float tq[3] = { 0.1f, 0, 0 };
-    mixer_quadx(0.5f, tq, 0, &m, &o);
+    mixer_run(0.5f, tq, 0, &m, &o);
     CHECK(o.t[2] > o.t[0] && o.t[3] > o.t[1] && fabsf(o.t[2] - o.t[0] - 0.2f) < 1e-5f, "roll + : left motors up");
     tq[0] = 0; tq[1] = 0.1f;
-    mixer_quadx(0.5f, tq, 0, &m, &o);
+    mixer_run(0.5f, tq, 0, &m, &o);
     CHECK(o.t[0] > o.t[1] && o.t[2] > o.t[3], "pitch + : rear motors up");
     tq[1] = 0; tq[2] = 0.1f;
-    mixer_quadx(0.5f, tq, 0, &m, &o);
+    mixer_run(0.5f, tq, 0, &m, &o);
     CHECK(o.t[0] > o.t[1] && o.t[3] > o.t[2], "yaw + : CW motors (M1, M4) up");
     /* full collective: the roll difference is kept, the collective comes down */
     tq[0] = 0.2f; tq[1] = 0; tq[2] = 0;
-    mixer_quadx(0.95f, tq, 0, &m, &o);
+    mixer_run(0.95f, tq, 0, &m, &o);
     CHECK(fabsf((o.t[2] - o.t[0]) - 0.4f) < 1e-5f && fabsf(o.t[2] - 1.0f) < 1e-5f && o.sat_col, "airmode high: roll kept, collective %.3f", o.collective);
     /* zero collective: the motors stay at idle or above, the roll difference is kept */
-    mixer_quadx(0.0f, tq, 0, &m, &o);
+    mixer_run(0.0f, tq, 0, &m, &o);
     CHECK(fabsf(o.t[0] - 0.05f) < 1e-5f && fabsf((o.t[2] - o.t[0]) - 0.4f) < 1e-5f, "airmode low: idle and roll kept");
     /* roll and pitch beyond the span: scaled, yaw dropped */
     tq[0] = 0.4f; tq[1] = 0.4f; tq[2] = 0.3f;
-    mixer_quadx(0.5f, tq, 0, &m, &o);
+    mixer_run(0.5f, tq, 0, &m, &o);
     float mn = 1, mx = 0;
     for (int i = 0; i < 4; ++i) { if (o.t[i] < mn) mn = o.t[i]; if (o.t[i] > mx) mx = o.t[i]; }
     CHECK(o.sat_rp && o.sat_yaw && fabsf(mx - mn - 0.95f) < 1e-4f && mn >= 0.05f - 1e-5f && mx <= 1.0f + 1e-5f,
           "roll/pitch first: span %.3f, yaw dropped", mx - mn);
     /* yaw gets what is left */
     tq[0] = 0.3f; tq[1] = 0; tq[2] = 0.4f;
-    mixer_quadx(0.5f, tq, 0, &m, &o);
+    mixer_run(0.5f, tq, 0, &m, &o);
     mn = 1; mx = 0;
     for (int i = 0; i < 4; ++i) { if (o.t[i] < mn) mn = o.t[i]; if (o.t[i] > mx) mx = o.t[i]; }
     CHECK(!o.sat_rp && o.sat_yaw && mx - mn <= 0.95f + 1e-4f && fabsf((o.t[2] + o.t[3]) - (o.t[0] + o.t[1]) - 1.2f) < 1e-4f,
@@ -291,16 +291,16 @@ static void test_motor_limit(void)
 {
     static const float vs[] = { 0.0f, 3.3f, 3.7f, 4.2f, 4.35f }, lim[] = { 0.80f, 0.90f, 1.0f }, th[] = { 0.0f, 0.35f, 1.0f };
     for (int i = 0; i < 5; ++i) for (int j = 0; j < 3; ++j) for (int k = 0; k < 3; ++k) {
-        const mixer_cfg_t m = { 0.05f, th[k], lim[j] };
+        const mixer_cfg_t m = { 0.05f, th[k], lim[j], NULL };
         const float tq[3] = { 0.10f, 0.0f, 0.05f }, one[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
         mixer_out_t o, d;
-        mixer_quadx(1.0f, tq, vs[i], &m, &o);
+        mixer_run(1.0f, tq, vs[i], &m, &o);
         mixer_direct(one, vs[i], &m, &d);
         float hi = 0.0f;
         for (int n = 0; n < 4; ++n) hi = fmaxf(hi, fmaxf(o.duty[n], d.duty[n]));
         /* more torque than the span: the pairs use all of it, from the idle to the limit */
         const float big[3] = { 2.0f, 0.0f, 0.0f }; mixer_out_t b;
-        mixer_quadx(0.5f, big, vs[i], &m, &b);
+        mixer_run(0.5f, big, vs[i], &m, &b);
         const float top = mixer_ceiling(&m, vs[i]);
         CHECK(fabsf(b.t[2] - top) < 1e-4f && fabsf(b.t[0] - 0.05f) < 1e-4f && b.sat_rp, "%.2f V, limit %.2f: full torque from %.3f to %.3f", vs[i], lim[j], b.t[0], b.t[2]);
         const float roll = 0.25f * (-o.t[0] - o.t[1] + o.t[2] + o.t[3]);

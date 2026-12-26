@@ -37,6 +37,7 @@ typedef struct {
     uint8_t  usb_host;         /**< a USB host is connected (item 12, FAIL)         */
     float    hover;            /**< hover thrust in use, normalised (item 13)       */
     float    thr_top;          /**< highest thrust of a motor now, mixer_ceiling() (item 13) */
+    int8_t   layout;           /**< ml_state() (item 13, FAIL with this value)      */
     uint8_t  frame_ok;         /**< frame_ready() (item 13, FAIL with value 0)      */
     uint8_t  rc_ever, rc_valid;/**< RC receiver seen / link up (item 6)             */
     uint8_t  rc_lq;            /**< link quality %, 0xFF = n/a (link up = 100)      */

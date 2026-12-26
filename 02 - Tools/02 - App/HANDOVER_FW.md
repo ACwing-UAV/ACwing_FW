@@ -145,7 +145,7 @@ All little-endian, packed. `off` = byte offset in the payload.
 | 5 | u8 | model | `0` INDOOR, `1` OUTDOOR |
 | 6 | u16 | sensors | bit mask, see below |
 | 8 | u8 | nMotors | 4, 6 or 8 |
-| 9 | u8 | frame | `0` QUAD_X, `1` HEXA_X, `2` OCTO_X |
+| 9 | u8 | frame | `0` QUAD_X, `1` HEXA_X, `2` OCTO_X, `3` Y6, `4` X8 (firmware 0.30.0) |
 | 10 | u8 | cells | detected series cells, `0` = not known yet |
 | 11 | char[16] | name | UTF-8, zero padded; user name (SET_NAME), default `ACwing #1` |
 | 27 | char[12] | serial | ASCII, zero padded |
@@ -304,7 +304,8 @@ the motors calibration on a firmware built without motor outputs, `MOTORS_ENABLE
 wires of that motor must be swapped; firmware 0.16.4); `23` INDOOR (ACRO, LAUNCH or FLIP while the indoor rules
 apply) and `24` NO_TOF (ARM indoors without a ToF that answers), firmware 0.18.0, `flightArea` in §8; `25` NO_BRIDGE (ARM, LAUNCH, TAKEOFF,
 MOTOR_TEST while the Bluetooth module does not answer), firmware 0.25.0, only on boards with a separate module; `26` NO_FRAME (ARM, LAUNCH: no frame profile chosen, `battCells` 0, or more than
-4.5 V per cell), firmware 0.30.0, `frame` in §8. The app translates each reason into the user's language
+4.5 V per cell) and `27` MOTOR_LAYOUT (ARM, LAUNCH, MOTOR_TEST, PARAM_SET: motor layout or outputs not possible on this board, or changed and
+not restarted), firmware 0.30.0, `frame` and `motorLayout` in §8. The app translates each reason into the user's language
 ("Not done: throttle is not at minimum").
 
 ### 0x0F CHECKS (2 + 4·n B)
@@ -367,7 +368,7 @@ INIT) and `0x02 N` (STATE decimation) keep their phase-2 format without seq.
 | `0x35` | CAL_SET_REF | `type u8, index u8, value f32` | reference values typed by the user, §10.5 and §10.6 |
 | `0x36` | MOTOR_TEST | `motor u8 (1…n), pct u8 (≤ 20), ms u16 (≤ 3000), 0x50` | `PROPS_CONFIRM_MISSING` without `0x50`; `ARMED`; `INVALID/OUT_OF_RANGE`; `UNSUPPORTED/MOTORS_DISABLED` on a firmware without motor outputs. App sends pct 8, 2000 ms |
 | `0x37` | MOTOR_REVERSE | `motor u8` | ESC motors: toggle direction (DShot spin-direction command / ESC setting), store with CAL_SAVE. Brushed motors (this board): `REJECTED/FIXED_DIRECTION`, `revMask` stays 0 (firmware 0.16.4; `UNSUPPORTED` before) |
-| `0x38` | MOTOR_REMAP | `map u8×n` (n ≤ 8; map[i] = output for motor i+1) | `ARMED`. Reserved: the app does not send it yet |
+| `0x38` | MOTOR_REMAP | `map u8×n` (n ≤ 8; map[i] = output for motor i+1) | `ARMED`. Not supported: use the parameters 112–119 |
 | `0x40` | STREAM_RATES | `flight, power, nav, motors, system` u8 Hz | clamp to the ranges in §3; 0 = keep current. **Lasts one session**: the defaults of §3 again at every new subscription (and when the USB port opens with no app subscribed) — firmware 0.6.1. Reserved: the app uses the defaults today |
 | `0x41` | REQUEST | `frameType u8` | send that frame once now (CAPS, CHECKS, INIT, FLIGHT, POWER, NAV, MOTORS, SYSTEM); others `UNSUPPORTED` |
 | `0x42` | SET_NAME | `name char[16]` (zero padded UTF-8) | store in flash, re-send CAPS |
@@ -804,6 +805,8 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 107 | flipMinH | 2.0 | 1.0 | 5.0 | m | least height above the floor (ToF) or the take-off point |
 | 108 | flipMinTw | 1.6 | 1.3 | 2.5 | – | least thrust-to-weight available now |
 | 110 | frame | 0 | 0 | 3 | enum | frame profile: 0 not chosen (no ARM: `NO_FRAME`), 1 Mech B1, 2 bench, 3 custom. A SET writes hoverThr, thrCurve, motorMax and battCells (1 and 2), and the drone sends a PARAM for each; refused while armed — firmware 0.30.0 |
+| 111 | motorLayout | 0 | 0 | 4 | enum | 0 quad X, 1 hexa X, 2 octo X, 3 Y6, 4 X8 (as `CAPS.frame`). Read at start-up: save, then restart. Refused while armed — firmware 0.30.0 |
+| 112–119 | motorOut1 … motorOut8 | 0 | 0 | 8 | – | output of M1 … M8: 1–4 ESC A, 5–8 ESC B. All 0 = default of the layout. Read at start-up — firmware 0.30.0 |
 
 The loop gains (90–95) are in **normalised thrust per motor**: a roll torque of 0.1 raises the left motors and lowers
 the right ones by 0.1 of the maximum thrust. The mixer compensates the battery and the thrust curve, so the gains do
@@ -839,7 +842,7 @@ no item in FAIL.
 | 10 | Throttle low | 0 | FAIL if the active input throttle is not low (§7.1) |
 | 11 | Calibration | **low byte = required** calibrations, **high byte = recommended** (bit = CalType − 1) | FAIL if any required, WARN if any recommended |
 | 12 | USB | 0 | FAIL while a USB host (a computer) is connected: ARM refused with `USB_CONNECTED` (§5.2) — firmware 0.6.0 |
-| 13 | Thrust margin | hover thrust needed at the present cell voltage, % of the maximum ($\hat t_h (4.2/V_{cell})^2$) | N/A without a battery measurement; WARN above 80 % (less than 20 % of the thrust left for control); never FAIL — firmware 0.7.0 (ADR 0010) |
+| 13 | Thrust margin | hover thrust needed at the present cell voltage, % of the maximum ($\hat t_h (4.2/V_{cell})^2$) | N/A without a battery measurement; WARN above 80 % (less than 20 % of the thrust left for control); FAIL only with value 0 (no frame profile), −1 (motor layout or outputs not possible) or −2 (changed: restart), firmware 0.30.0 — firmware 0.7.0 (ADR 0010) |
 
 Item 11 drives the badges in Settings › Calibration and the "Calibrate"
 shortcut on the pre-flight screen. Suggested logic: ACCEL required if never
@@ -936,6 +939,7 @@ says "no flight recorded yet" when `usedMah` is 0.
 
 ### 10.7 MOTORS (type 7) – order and direction, **props off**
 
+Motor numbering of the other layouts: [Control](../../03%20-%20Docs/firmware/control.md#motor-layout); the app draws the one in `CAPS.frame`.
 Motor numbering for quad X (Betaflight): **M1 rear right CW, M2 front right
 CCW, M3 rear left CCW, M4 front left CW** (the app draws this layout;
 `revMask` flips the drawn direction). `CAL_START(7)` → WAITING_USER. The app
@@ -945,7 +949,7 @@ end `spinning`=0. `MOTOR_REVERSE(m)` toggles `revMask` (ESC motors); on brushed 
 `REJECTED/FIXED_DIRECTION` and the app marks the motor "wrong direction" (swap its wires).
 Firmware 0.16.4 implements the procedure (`cal_motors.c`): WAITING_USER, step 1, a CALIB frame when a
 MOTOR_TEST starts and when it stops; before it `CAL_START(7)` answered `UNSUPPORTED` with no reason. `CAL_SAVE` stores
-direction (and remap) in flash. Any MOTOR_TEST must stop after `ms`, on
+direction in flash; the output of each motor is a parameter (112–119). Any MOTOR_TEST must stop after `ms`, on
 CAL_ABORT, on link loss and on any new command other than MOTOR_TEST.
 
 ### 10.8 STICKS (type 8) – ELRS
@@ -1154,8 +1158,7 @@ simulator (Connect › Simulator).
 - **Wall-clock time in the logs** – done in firmware 0.6.0: SET_TIME (§5,
   §5.1). Logs written before the first connection since power-on have no
   date.
-- **MOTOR_REMAP** and **STREAM_RATES** are defined and accepted by the
-  simulator but the app UI does not send them yet.
+- **STREAM_RATES** is defined but the app UI does not send it yet. **MOTOR_REMAP** is replaced by the parameters 112–119.
 - **Open point for the firmware owner:** if a field cannot be produced with
   the planned hardware, keep its offset and send the n/a value; do not shorten
   frames. Propose changes as a new frame type or by appending fields at the end

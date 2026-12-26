@@ -157,7 +157,7 @@ const de: Translation = {
     battMonitorLost: "Akkuüberwachung gestoppt: Ladestand unbekannt, Scharfschalten gesperrt. Drohne neu starten.",
   },
   checks: {
-    noBattery: "Kein Akku (USB‑Versorgung)", battMonitor: "Akkuüberwachung gestoppt", thrustNeeded: "{p} % des Schubs zum Schweben", noFrame: "Rahmen wählen und Akkuzellen prüfen",
+    noBattery: "Kein Akku (USB‑Versorgung)", battMonitor: "Akkuüberwachung gestoppt", thrustNeeded: "{p} % des Schubs zum Schweben", noFrame: "Rahmen wählen und Akkuzellen prüfen", layoutBad: "Motorausgänge: fehlen, doppelt oder nicht auf dieser Platine", layoutRestart: "Motoranordnung geändert: speichern und Drohne neu starten",
     1: "Akku", 2: "IMU und Horizont", 3: "Kompass", 4: "GNSS", 5: "Home gesetzt", 6: "ELRS‑Funk", 7: "EKF‑Status",
     8: "Geofence · Failsafe", 9: "Optischer Fluss", 10: "Gas auf Minimum", 11: "Kalibrierung", 12: "USB getrennt", 13: "Schubreserve",
     state: { 0: "OK", 1: "Prüfen", 2: "Nicht bereit", 3: "k. A." },
@@ -226,7 +226,7 @@ const de: Translation = {
     10: "die Drohne ist nicht scharf", 11: "eine Kalibrierung läuft", 12: "keine Kalibrierung aktiv", 13: "die Drohne bewegt sich",
     14: "Wert außerhalb des Bereichs", 15: "unbekannte Einstellung", 16: "Sensor nicht verbaut",
     17: "ein USB-Kabel zu einem Computer ist angeschlossen, bitte abziehen", 18: "über USB nicht erlaubt (Bodenverbindung)", 19: "ein anderes Gerät steuert die Einstellungen", 20: "zu wenig Schub jetzt (Akku oder Gewicht)", 21: "Motorausgänge in dieser Firmware deaktiviert (MOTORS_ENABLE = 0)", 22: "Bürstenmotoren drehen nur in eine Richtung, also die zwei Drähte dieses Motors tauschen oder einen Motor der anderen Drehrichtung einbauen",
-    23: "in Innenräumen nicht erlaubt (Einstellungen, Sicherheit, Flugbereich)", 24: "Innenflug braucht den ToF‑Höhensensor, er antwortet nicht", 25: "das Bluetooth‑Modul der Drohne antwortet nicht", 26: "wähle den Rahmen der Drohne (Einstellungen, Steuerung) und prüfe die Zellenzahl des Akkus (Einstellungen, Sicherheit)"
+    23: "in Innenräumen nicht erlaubt (Einstellungen, Sicherheit, Flugbereich)", 24: "Innenflug braucht den ToF‑Höhensensor, er antwortet nicht", 25: "das Bluetooth‑Modul der Drohne antwortet nicht", 26: "wähle den Rahmen der Drohne (Einstellungen, Steuerung) und prüfe die Zellenzahl des Akkus (Einstellungen, Sicherheit)", 27: "die Motoranordnung oder ihre Ausgänge sind an dieser Drohne nicht möglich oder wurden geändert; speichern und neu starten"
   },
   cmdError: { rejected: "Nicht ausgeführt: {why}", timeout: "Keine Antwort von der Drohne", offline: "Nicht verbunden", other: "Die Drohne hat den Befehl abgelehnt" },
   settings: {
@@ -245,6 +245,8 @@ const de: Translation = {
   },
   controls: {
     rcProtocolHint: "Das Protokoll des Empfängers am Flugcontroller (ACwing FC: Stecker J5).", rcMapHint: "AETR für ExpressLRS, Crossfire und FrSky; TAER für die meisten Spektrum-, Futaba- und FlySky-Sender.", rcArmSwKillHint: "Arm-Schalter auf AUX1: aus → an schaltet scharf (nur wenn er vorher aus war), an → aus entschärft am Boden. Im Flug stoppt er die Motoren (wie Betaflight) oder wird abgelehnt.", rcModeMapHint: "AUX2 wählt den Flugmodus, solange die Funke die Kontrolle hat. Standardmäßig aus: Empfänger senden auf Kanälen ohne Schalter den Mittelwert.", launchDropHint: "Aus: nur ein Wurf nach oben startet die Motoren (10 cm von der Hand oder am höchsten Punkt). An: auch Fallenlassen wird akzeptiert; kostet 0,4–1,3 m Höhe und braucht mehr Schub.", ctlLawHint: "Das Regelgesetz ab dem nächsten Scharfschalten (wechselt nur entschärft). 0 ist die eingebaute Kaskade; 1–3 sind zur Firmware hinzugefügte Gesetze (ADR 0013). Ein Index ohne Gesetz fliegt das eingebaute.", flipHint: "Drehrate des Flips. Höher dreht schneller und verliert weniger Höhe, braucht aber eine gut abgestimmte Ratenregelung (ADR 0012).", flipMinHHint: "Der Flip wird unter dieser Höhe über dem Boden (ToF) oder dem Startpunkt abgelehnt.", flipMinTwHint: "Der Flip wird abgelehnt, wenn das jetzt verfügbare Schub/Gewicht (Akku und Gewicht) darunter liegt. Unter 1,6 wächst der Höhenverlust schnell.", rcCompatible: "Kompatible Empfänger",
+    layoutHint: "Wie viele Motoren und wo sie sitzen. Gilt ab dem Neustart der Drohne: speichern, dann den Akku trennen.",
+    outputs: "ESC‑Ausgang jedes Motors", outputsHint: "Überall „Standard“ lassen, wenn die Motoren wie in der Zeichnung des Motortests angeschlossen sind. Sonst alle setzen: 1–4 erster ESC, 5–8 zweiter ESC.", outputsBad: "Jeder Motor braucht einen eigenen Ausgang.",
     frameHint: "Die Drohne lässt sich erst scharfschalten, wenn ein Rahmen gewählt ist. Die Wahl setzt Schwebeschub, Schubkurve, Motorgrenze und Zellen; danach speichern. Nur bei stehenden Motoren.",
     motorMaxHint: "Grenze jedes Motors als Anteil des vollen ESC‑Gases. Mech B1: 0,80 für die ersten Flüge, dann 0,90; der Akkustecker verträgt kein Vollgas. Bürstenmotoren: 1.",
     hoverHint: "Schwebeschub des Rahmens, Startwert der Schätzung im Flug: T400 0,51, T800 0,58, T1200 0,65, +0,04 mit der GPS-Platine.",
@@ -263,6 +265,7 @@ const de: Translation = {
   },
   params: {
     rcProtocol: "Empfängerprotokoll", rcMap: "Kanalreihenfolge", rcArmSwKill: "Arm-Schalter aus im Flug", rcModeMap: "Modusschalter (AUX2)", launchDrop: "Wurfstart", ctlLaw: "Regelgesetz", flipRate: "Flip-Drehrate", flipMinH: "Flip: Mindesthöhe", flipMinTw: "Flip: Mindest-Schub/Gewicht",
+    motorLayout: "Motoranordnung", motorOut1: "Ausgang von M1", motorOut2: "Ausgang von M2", motorOut3: "Ausgang von M3", motorOut4: "Ausgang von M4", motorOut5: "Ausgang von M5", motorOut6: "Ausgang von M6", motorOut7: "Ausgang von M7", motorOut8: "Ausgang von M8",
     frame: "Rahmen", motorMax: "Höchster Motorbefehl",
     hoverThr: "Schwebeschub",
     rateP: "Roll/Nick-Rate P", rateI: "Roll/Nick-Rate I", rateD: "Roll/Nick-Rate D", yawP: "Gier-Rate P", yawI: "Gier-Rate I", attP: "Winkel P", gyroLpf: "Gyro-Tiefpass", dtermLpf: "D-Term-Tiefpass", gyroNotch: "Gyro-Notch", motorIdle: "Motor-Leerlauf", thrCurve: "Schubkurve",
@@ -280,7 +283,7 @@ const de: Translation = {
     swRefused: "Abgelehnt", swKill: "Motoren aus", modeMapOff: "Aus", modeMapHold: "Angle · Alt hold · Pos hold", modeMapAcro: "Acro · Angle · Alt hold", launchTossOnly: "Nur Wurf nach oben", launchDropToo: "Wurf oder Fallenlassen", ctlLawCascade: "Eingebaute PID-Kaskade", ctlLawUser1: "Eigenes Gesetz 1", ctlLawUser2: "Eigenes Gesetz 2", ctlLawUser3: "Eigenes Gesetz 3",
     auto: "Automatisch", logOff: "Aus", logArmed: "Bei jedem Flug", logAlways: "Immer",
     hover: "Halten", land: "Landen", rth: "Rückkehr zum Startpunkt", useFlow: "Optischen Fluss nutzen", altHold: "Alt hold", altHoldWarn: "Alt hold + Warnung",
-    stopBack: "Anhalten und zurückfliegen", areaAuto: "Automatisch", areaIndoor: "Innen", cellsNotSet: "Nicht gesetzt", frameNone: "Nicht gewählt: kein Scharfschalten", frameB1: "Mech B1 (bürstenlos, 4S)", frameBench: "Prüfstand (Bürsten, 1S)", frameCustom: "Eigene Werte", areaOutdoor: "Außen", compassFc: "Flugcontroller", compassGps: "GPS‑Modul (weiter von den Motoren entfernt)",
+    stopBack: "Anhalten und zurückfliegen", areaAuto: "Automatisch", areaIndoor: "Innen", cellsNotSet: "Nicht gesetzt", layoutQuad: "Quad X", layoutHexa: "Hexa X", layoutOcto: "Octo X", layoutY6: "Y6", layoutX8: "X8", outDefault: "Standard", frameNone: "Nicht gewählt: kein Scharfschalten", frameB1: "Mech B1 (bürstenlos, 4S)", frameBench: "Prüfstand (Bürsten, 1S)", frameCustom: "Eigene Werte", areaOutdoor: "Außen", compassFc: "Flugcontroller", compassGps: "GPS‑Modul (weiter von den Motoren entfernt)",
   },
   safety: {
     areaHint: "In Innenräumen lehnt die Drohne ACRO, Wurfstart und Flip ab und lässt sich nur mit funktionierendem ToF‑Höhensensor scharfschalten. Automatisch: innen, wenn die Drohne kein GPS‑Modul hat.",
@@ -361,7 +364,7 @@ const de: Translation = {
       question: "Dreht {m} ({pos}) {dir}?", yes: "Ja", reverse: "Nein, umkehren", remap: "Falscher Motor? Motorreihenfolge neu zuordnen",
       checked: "Motoranordnung geprüft", hint: "Umgekehrte Motoren werden in den ESC‑Einstellungen geändert, ohne Neuverkabelung. Propeller passend zur Drehrichtung montieren.",
       fixedDirection: "Nicht ausgeführt. Bürstenmotoren drehen nur in eine Richtung: die zwei Drähte dieses Motors tauschen oder einen Motor der anderen Drehrichtung einbauen", fixWiring: "Motorverkabelung korrigieren", wrongWay: "falsche Richtung", hintBrushed: "Bürstenmotoren: Ein Motor mit falscher Drehrichtung braucht vertauschte Drähte (oder den Motor der anderen Richtung). Propeller passend zur Drehrichtung montieren.", testAgain: "Erneut testen", spinning: "dreht", reversed: "umgekehrt", notTested: "nicht getestet", cw: "im Uhrzeigersinn", ccw: "gegen den Uhrzeigersinn",
-      front: "Vorne", pos: { fl: "vorne links", fr: "vorne rechts", rl: "hinten links", rr: "hinten rechts" },
+      front: "Vorne", pos: { fl: "vorne links", fr: "vorne rechts", rl: "hinten links", rr: "hinten rechts", r: "rechts", l: "links", rear: "hinten", ring: "Arm {n} im Uhrzeigersinn ab der Nase" }, above: "oben", below: "unten",
     },
     sticks: {
       centre: "Mitte", range: "Voller Weg", result: "Ergebnis", centreIntro: "Den Sender einschalten und beide Sticks loslassen. Gas bleibt unten.",
@@ -405,7 +408,7 @@ const de: Translation = {
     imu: "IMU (Gyro + Beschleunigungssensor)", baro: "Barometer", compass: "Kompass", gps: "GPS‑Modul", flow: "Optischer Fluss + ToF‑Entfernungsmesser",
     esc: "ESC‑Telemetrie", battery: "Akku", outdoor: "Outdoor‑Modell", indoor: "Indoor‑Modell", absent: "nicht verbaut",
     motorsFrame: "{n} Motoren · {frame}", logs: "Logs und App", logsOnDrone: "Fluglogs auf der Drohne", download: "Herunterladen", app: "ACwing Pilot",
-    reset: "Standardeinstellungen wiederherstellen", resetBtn: "Zurücksetzen", resetConfirm: "Alle Einstellungen der Drohne auf Standardwerte zurücksetzen?", frames: { 0: "Quad X", 1: "Hexa X", 2: "Octo X" },
+    reset: "Standardeinstellungen wiederherstellen", resetBtn: "Zurücksetzen", resetConfirm: "Alle Einstellungen der Drohne auf Standardwerte zurücksetzen?", frames: { 0: "Quad X", 1: "Hexa X", 2: "Octo X", 3: "Y6", 4: "X8" },
   },
   logs: {
     title: "Fluglogs",
