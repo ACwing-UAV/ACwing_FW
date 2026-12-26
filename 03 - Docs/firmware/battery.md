@@ -9,7 +9,7 @@ estimator, the calibration, the checks, the failsafes and how to test them.
 |---|---|
 | Estimator (pure C, host-tested) | `App/control/battery.c` |
 | BattTask: ADC sampling, signals, last-flight charge | `App/app/batt_task.c` |
-| ADC binding (injected group, VREFINT) | `App/bsp/batt_adc.c` |
+| ADC binding (injected group, VREFINT) | `App/bsp/batt_adc.c`; STM32H743: [below](#stm32h743) |
 | Failsafes and events | `App/control/fc_failsafe.c`, `fci_battery()` |
 | POWER frame, CHECKS item 1, BATTERY calibration glue | `App/app/app_task.c`, `App/control/checks.c`, `App/control/calib_mgr.c` |
 | Settings | `APP_BATT_*` in `App/app/app_config.h`; parameters 20–24 |
@@ -33,6 +33,29 @@ of the divider. Each `batt_adc_read()` returns the previous result and starts
 the next conversion, so nothing waits for the ADC. The pin voltages are scaled
 with VREFINT and its factory calibration, so they do not depend on the exact
 3.1 V supply.
+
+### STM32H743
+
+Code in `04 - FC_H7_FW`: `bsp/adc_meas.c` (converters), `app/cur_sum.c` (zeros and sum), `app/batt_board.c` (BattTask). Host tests
+only: `batt_test`.
+
+| Signal | FC rev B | Notes |
+|---|---|---|
+| VBAT | PA5 = ADC1_INP19, 100k/10k | after the fuse and the input switch of the board |
+| Current of ESC A, B | PC4 = ADC1_INP4, PC5 = ADC1_INP8 | 10 kΩ and 10 nF each |
+| VREFINT | ADC3 | on this chip ADC1 does not reach it |
+
+- 16 bits, mean of 16, every 20 ms; 2.4 ms per sample, nobody waits for it.
+- **Gain of the current sensors:** `BOARD_CUR_V_PER_A`, 16 mV/A as in the specification of the ACwing 4-in-1 ESC, which is not built
+  yet. For another ESC write its own value: one BATTERY calibration corrects at most a factor of 2.
+- **Zeros.** Each sensor has its own offset, up to about 1.3 A. After 1 s with all the motors still, the zero follows the sensor
+  ($\tau$ = 1 s); from ARM, or from a motor test, it is fixed.
+- **Two ESCs.** The battery monitor uses the sum. `batt_board_esc()` also gives each current by itself, 20 ms old at most: to see an
+  ESC that stops. ESC B is read only if the layout has a motor on outputs 5–8: without a second ESC its pin is open.
+- **A bad sensor** (more than 40 mV at rest, or full scale) is unknown, not zero. Then there is no total: the charge comes from the voltage
+  and there is no time left. The other ESC keeps its own current.
+- **Limits.** The current of the electronics at rest goes into the zero, if it passes through the sensor of ESC A. An offset below
+  0 V cannot be seen.
 
 ## Tasks and signals
 
@@ -65,6 +88,8 @@ sequenceDiagram
   firmware extension), the battery is treated as unknown (ARM and TAKEOFF
   refused with `BATTERY_LOW`, CHECKS item 1 FAIL). Before the first heartbeat
   the battery is also unknown.
+- **ADC silent** (firmware 0.32.1). Without a new sample for 200 ms the BattTask sends no heartbeat. Before, a dead ADC in flight
+  left the last good voltage for ever, and no battery failsafe could start.
 
 ## The estimator
 

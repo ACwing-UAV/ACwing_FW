@@ -32,6 +32,7 @@ void with_motors_init(uint8_t (*kill_take)(void), void (*on_event)(const fc_even
     c.motor_test = test_hook;
     c.board_refusal = mout_refusal;
     c.kill_take = kill_take;
+    c.batt_monitor = BATT_ENABLE;
     c.on_event = on_event;
     fc_init(&c);
 }

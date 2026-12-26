@@ -15,6 +15,11 @@
 #define BOARD_HW_REV        'B'            /**< letter shown by the app */
 #define BOARD_LINK_USART    3              /**< to the BLE bridge */
 
+#define BOARD_CH_VBAT       19u            /**< channels of ADC1; the divider is 100k/10k */
+#define BOARD_CH_CUR_A      4u
+#define BOARD_CH_CUR_B      8u
+#define BOARD_CUR_V_PER_A   0.016f         /**< of the ESC: the planned ACwing 4-in-1. Another ESC: its own value */
+
 /** X(net, port, pin, function, alternate function, state set at start-up and by the fault handler: see pins.h) */
 #define BOARD_PINS(X) \
     X(IMU2_SCK,     E, 2,  SPI4_SCK,            5,     KEEP) \

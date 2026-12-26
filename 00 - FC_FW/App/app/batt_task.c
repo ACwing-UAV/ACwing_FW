@@ -16,6 +16,7 @@ SPSC_DEFINE(s_scq, scales_t, 4u);
 static batt_task_cfg_t s_cfg;
 static uint32_t        s_last;
 static uint8_t         s_have_last;
+static uint32_t        s_silent_ms;         /* since the last sample of the ADC */
 static uint8_t         s_sig_level = 0xFFu, s_sig_present = 0xFFu;
 static uint8_t         s_was_armed;
 static uint8_t         s_log_div;
@@ -30,6 +31,7 @@ void batt_task_init(const batt_task_cfg_t *cfg)
     batt_init(&s_cfg.batt);
     spsc_reset(&s_scq);
     s_have_last = 0u;
+    s_silent_ms = BATT_ADC_LOST_MS;             /* no sample yet */
     s_sig_level = s_sig_present = 0xFFu;
     s_was_armed = 0u;
     s_used_at_arm = 0.0f;
@@ -68,12 +70,14 @@ void batt_task_step(uint32_t now)
     fc_snapshot(&f);
 
     float pv = 0.0f, pi = 0.0f;
+    if (s_silent_ms < BATT_ADC_LOST_MS) s_silent_ms += dt;
     if (s_cfg.adc_read && s_cfg.adc_read(&pv, &pi) == 0) {
         const batt_limits_t L = {
             PARAM(P_BATT_WARN), PARAM(P_BATT_CRIT), PARAM(P_BATT_EMERG),
             PARAM(P_BATT_CAPACITY), (uint8_t)(PARAM(P_BATT_CELLS) + 0.5f)
         };
         batt_step(pv, pi, dt, f.armed, &L);
+        s_silent_ms = 0u;
     }
     const batt_state_t *b = batt_state();
 
@@ -103,7 +107,8 @@ void batt_task_step(uint32_t now)
     /* flight log, 10 Hz */
     if (++s_log_div >= 5u) { s_log_div = 0u; logf_power(now, b); }
 
-    fc_batt_heartbeat(now);
+    /* no heartbeat without samples: the last voltage would look good for ever */
+    if (s_silent_ms < BATT_ADC_LOST_MS) fc_batt_heartbeat(now);
 }
 
 /* ------------------------------------------------------------------ RTOS shell */

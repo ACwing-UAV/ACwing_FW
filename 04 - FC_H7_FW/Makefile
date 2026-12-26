@@ -5,6 +5,7 @@
 #   make BOARD=... FLASH_TEST=1 the same with the test of the configuration flash at every start: IT ERASES THE CONFIGURATION
 #   make check                  pin table against the hardware pin map, flash map, both boards, shared code, host tests
 #   make BOARD=... MOTORS_ENABLE=1  DShot outputs on, it can arm: BENCH ONLY, PROPELLERS OFF (app/with_motors.h)
+#   make BOARD=nucleo_h743 BATT_ENABLE=1  battery monitor on the NUCLEO: only with the divider wired (README.md)
 #   make flash BOARD=...        STM32CubeProgrammer CLI over SWD
 BOARD  ?= fc_b
 PREFIX ?= arm-none-eabi-
@@ -12,7 +13,9 @@ CC      = $(PREFIX)gcc
 IMU_ODR ?= 960
 FLASH_TEST ?= 0
 MOTORS_ENABLE ?= 0
-BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)$(if $(filter 1,$(MOTORS_ENABLE)),_motors)
+# battery monitor: always on the flight board; on the NUCLEO only with a divider wired, or it reads open pins
+BATT_ENABLE ?= $(if $(filter fc_b,$(BOARD)),1,0)
+BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)$(if $(filter 1,$(MOTORS_ENABLE)),_motors)$(if $(filter nucleo_h7431,$(BOARD)$(BATT_ENABLE)),_batt)
 ELF     = $(BUILD)/ACwing_FC_H7.elf
 
 # The shared code. The folder names have spaces, which make cannot handle: a link without spaces inside build/
@@ -27,6 +30,9 @@ $(error BOARD=$(BOARD): no such folder in board/)
 endif
 ifeq ($(filter 0 1,$(MOTORS_ENABLE)),)
 $(error MOTORS_ENABLE: 0 or 1)
+endif
+ifeq ($(filter fc_b1 nucleo_h7430 nucleo_h7431,$(BOARD)$(BATT_ENABLE)),)
+$(error BATT_ENABLE: 0 or 1, and always 1 on the flight board)
 endif
 
 # App/ without: bsp/ and the ST libraries (STM32WB55), two files that include the HAL, and the empty (weak) control
@@ -46,7 +52,7 @@ INC  = -Irtos -Iapp -Ibsp -Iboard/$(BOARD) -Ivendor/cmsis_device_h7/Include -Ive
        -I$(FC)/Drivers/CMSIS/Include -I$(FC)/Drivers/CMSIS/RTOS2/Include -I$(RTOS)/include -I$(RTOS)/CMSIS_RTOS_V2 $(addprefix -I,$(APP_DIRS)) -I$(APP)/bsp
 MCU  = -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard
 CFLAGS  = $(MCU) -std=gnu11 -O2 -g3 -Wall -ffunction-sections -fdata-sections -MMD -MP \
-          -DSTM32H743xx -DMOTORS_ENABLE=$(MOTORS_ENABLE) -DMOTORS_N=8 -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) $(INC)
+          -DSTM32H743xx -DMOTORS_ENABLE=$(MOTORS_ENABLE) -DMOTORS_N=8 -DBATT_ENABLE=$(BATT_ENABLE) -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) $(INC)
 OWN_FLAGS = -Wextra -Wno-unused-parameter -Werror
 LDFLAGS = $(MCU) -TSTM32H743xI.ld --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections -Wl,-Map=$(ELF:.elf=.map) \
           -Wl,--print-memory-usage -Wl,--no-warn-rwx-segments
@@ -58,7 +64,7 @@ SYS_OBJ = $(patsubst %.c,$(BUILD)/%.o,$(SYS_SRC:$(FC)/%=fc/%)) $(BUILD)/startup.
 # Not in the image, or the build fails: motor outputs. The refusal to arm is in app/no_arm.h, with its test. With
 # MOTORS_ENABLE=1 the other way round, and the fault handler must be able to stop the ESCs
 FORBIDDEN = $(if $(filter 1,$(MOTORS_ENABLE)),motor_pwm|no_arm|HAL_TIM,motor_pwm|dshot|mout_|HAL_TIM)
-REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut mout_step mout_refusal,no_arm_ok)
+REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut mout_step mout_refusal,no_arm_ok) $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read)
 
 # interrupts of the link: a wrong name leaves the empty default handler, and nothing else would say so
 HANDLERS = DMA1_Stream1_IRQHandler DMA1_Stream2_IRQHandler $(if $(filter fc_b,$(BOARD)),USART3_IRQHandler,USART2_IRQHandler)
@@ -114,6 +120,7 @@ check: pins host
 	$(MAKE) BOARD=nucleo_h743 IMU_ODR=1920
 	$(MAKE) BOARD=nucleo_h743 FLASH_TEST=1
 	$(MAKE) BOARD=nucleo_h743 MOTORS_ENABLE=1
+	$(MAKE) BOARD=nucleo_h743 MOTORS_ENABLE=1 BATT_ENABLE=1
 	$(MAKE) BOARD=fc_b MOTORS_ENABLE=1
 
 flash: $(ELF)

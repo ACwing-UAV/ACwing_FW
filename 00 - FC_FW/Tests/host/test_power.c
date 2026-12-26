@@ -259,6 +259,23 @@ static void run(int ms, int batt_alive)
     }
 }
 
+/* the task lives but the ADC gives nothing: as if the task had stopped, not the last good voltage for ever */
+static void test_adc_silent(void)
+{
+    bt_setup(0); s_pack_v = 4.0f;
+    run(3000, 1);
+    fc_state_t f; fc_snapshot(&f);
+    CHECK(!f.batt_stale, "ADC good: battery known");
+    s_adc_ok = 0;
+    run(1000, 1); fc_snapshot(&f);
+    CHECK(!f.batt_stale, "ADC silent for 1 s: not yet");
+    run(400, 1); fc_snapshot(&f);
+    CHECK(f.batt_stale && events(PV2_E_BATTERY_MONITOR_LOST) == 1, "ADC silent for 1.4 s: battery unknown, one event");
+    s_adc_ok = 1;
+    run(100, 1); fc_snapshot(&f);
+    CHECK(!f.batt_stale, "it comes back");
+}
+
 static void test_failsafes(void)
 {
     const uint8_t arm[2] = { PV2_ARM_MAGIC0, PV2_ARM_MAGIC1 };
@@ -889,6 +906,7 @@ int main(void)
 {
     test_estimator();
     test_failsafes();
+    test_adc_silent();
     test_calibration();
     test_checks();
     test_power_frame();

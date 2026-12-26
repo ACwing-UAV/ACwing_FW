@@ -4,7 +4,8 @@
   - every signal of the hardware pin map (ACwing_FC_B_pinmap.csv, copy from the hardware repository) is in the table with
     the same port and function, and nothing else is;
   - the copy has not been edited here (SHA-256 below);
-  - every alternate function is the one of ST's pin data (pin_af.csv);
+  - every alternate function is the one of ST's pin data (pin_af.csv), and so are the ADC channels of the NUCLEO;
+  - the ADC channels of the driver (BOARD_CH_*) are the ones of the table;
   - no pin is used twice; the motor outputs are low, the sensor chip selects high, the bridge boot pin low in the safe
     state. On the NUCLEO every motor pin is an input with a pull-down until the timers start, and none is PA1 or PA7, which
     the Ethernet PHY drives.
@@ -66,6 +67,19 @@ def check_af(name, t, err):
     return n
 
 
+def check_adc(name, t, err):
+    with open(os.path.join(BOARD, name, "board_pins.h"), encoding="utf-8") as f:
+        ch = dict(re.findall(r"^#define BOARD_CH_(\w+)\s+(\d+)u", f.read(), re.M))
+    for c, net in (("VBAT", "VBAT_SNS"), ("CUR_A", "CUR_A"), ("CUR_B", "CUR_B")):
+        if t.get(net, (0, ""))[1] != f"ADC1_INP{ch.get(c)}":
+            err.append(f"{name}: BOARD_CH_{c} is {ch.get(c)}, the table says {t.get(net)}")
+    with open(os.path.join(BOARD, "fc_b", "pin_af.csv"), encoding="utf-8") as f:
+        af = {(r["port"], r["function"]) for r in csv.DictReader(f)}
+    for net, v in t.items():
+        if name != "fc_b" and v[1].startswith("ADC") and v[:2] not in af:
+            err.append(f"{name}: {net} {v[0]} {v[1]}: not in pin_af.csv")
+
+
 def check_safe(fc, nucleo, err):
     want = {f"M{i}_MCU": "LOW" for i in range(1, 9)} | {"IMU1_CS": "HIGH", "IMU2_CS": "HIGH", "WB_BOOT0": "LOW", "WB_NRST": "OPEN"}
     for net, s in want.items():
@@ -89,6 +103,8 @@ def main():
     check_board("nucleo_h743", nu, n_nu, err)
     nets = check_map(fc, err)
     n_af = check_af("fc_b", fc, err) + check_af("nucleo_h743", nu, err)
+    check_adc("fc_b", fc, err)
+    check_adc("nucleo_h743", nu, err)
     check_safe(fc, nu, err)
     for e in err:
         print("FAIL", e)

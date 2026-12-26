@@ -10,6 +10,7 @@
  * read g_boot), report (figures of
  * tick, stacks and heap once per second, in g_boot and on the console of the NUCLEO).
  */
+#include "batt_board.h"
 #include "cfg_store.h"
 #include "clock.h"
 #include "console.h"
@@ -146,6 +147,9 @@ static void report_task(void *arg)
         measure();
         report_line();
         imu_report();
+#if BATT_ENABLE && !FLASH_TEST
+        batt_board_report();
+#endif
         link_report();
         watch_report(&s_watch, s_id_report, osKernelGetTickCount());
         osDelay(1000u);

@@ -19,14 +19,15 @@ make BOARD=fc_b            # the flight board (default)
 make check                 # pin table, flash map, host tests, both boards
 make BOARD=nucleo_h743 FLASH_TEST=1    # with the test of the configuration flash: IT ERASES THE CONFIGURATION
 make BOARD=nucleo_h743 MOTORS_ENABLE=1 # DShot outputs on, IT CAN ARM: bench only, PROPELLERS OFF
+make BOARD=nucleo_h743 BATT_ENABLE=1 # battery monitor, only with the pins wired (below); always on for the flight board
 make IMU_ODR=1920 ...      # IMU samples at 1920 Hz, for a trial (see below)
 make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 ```
 
 | Folder | Content |
 |---|---|
-| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), no arming (`no_arm`), or DShot outputs and arming (`motor_out`, `with_motors`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`) |
-| `bsp/` | timers and DMA of the motor outputs (`dshot_tim`), SPI and DMA of the IMU, its interrupt, serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
+| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), battery and ESC currents (`batt_board`, `cur_sum`), no arming (`no_arm`), or DShot outputs and arming (`motor_out`, `with_motors`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`) |
+| `bsp/` | ADC of the battery (`adc_meas`), timers and DMA of the motor outputs (`dshot_tim`), SPI and DMA of the IMU, its interrupt, serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
 | `board/` | one pin table for each board; for the flight board also the copy of the hardware pin map |
 | `rtos/` | `FreeRTOSConfig.h` |
 | `vendor/` | files of ST and FreeRTOS, unchanged |
@@ -162,8 +163,7 @@ motor pins are still in the safe state; if not, it stops and resets. `make check
 ## Motors on the bench
 
 `make BOARD=nucleo_h743 MOTORS_ENABLE=1` (folder `build/nucleo_h743_motors`). The first console line says
-`MOTOR OUTPUTS ON: PROPELLERS OFF`. **Never for flight:** this firmware does not measure the battery, and has no barometer, compass or
-distance sensor yet. Rules and reasons: [DShot](../03%20-%20Docs/firmware/dshot.md).
+`MOTOR OUTPUTS ON: PROPELLERS OFF`. **Never for flight:** this firmware has no barometer, compass or distance sensor yet. Rules and reasons: [DShot](../03%20-%20Docs/firmware/dshot.md).
 
 | Output | STM32 pin | NUCLEO label |
 |---|---|---|
@@ -185,6 +185,27 @@ else of its supply.
 | `frames` | grows by about 480 per second, 50 without the IMU |
 | `stuck`, `refused` | 0 |
 | `gaps` | 0, or a few after a restart of the IMU |
+
+## Battery on the bench
+
+`make BOARD=nucleo_h743 BATT_ENABLE=1` (folder with `_batt`; it goes with `MOTORS_ENABLE=1`). Without the option the NUCLEO has no
+battery monitor: open pins would read a battery that is not there. How it works: [Battery](../03%20-%20Docs/firmware/battery.md#stm32h743).
+
+| Signal | STM32 pin | NUCLEO label | Wire |
+|---|---|---|---|
+| battery voltage | PA5 | D13 | 100 kΩ to the supply, 10 kΩ and 100 nF to ground: 25.2 V gives 2.29 V |
+| current of ESC A | PC0 | A1 | 10 kΩ in series, 10 nF to ground; 16 mV per A |
+| current of ESC B | PB1 | A3 | the same |
+
+**Never more than 3.3 V on a pin**: no direct wire to a battery. A pin that is not used goes to ground. Set `battCells` first.
+
+| Field of the `battery` line | Good value |
+|---|---|
+| `battery` | `ok`. `none`: less than 2.5 V. `ADC FAILED` (the converters did not start), `NO SAMPLES`: no arming |
+| `mv` | within 1 % of a meter, before the calibration |
+| `esc_a`, `esc_b` | A. `nan`: no zero yet (first second), no motor on that ESC, more than 40 mV at rest, or full scale |
+| `zero_a_uv`, `zero_b_uv` | offset of the sensors: up to about 21000 (1.3 A) |
+| `vref_mv` | 3300 ± 100 |
 
 ### Test of the configuration flash
 
@@ -216,7 +237,7 @@ was removed before the first save: the test erases everything when it starts.
 | 70 saves of the configuration, three sector erases | all read back, the other tasks run |
 | reset in the middle of the saves | last configuration read; with one word of it damaged, the one before |
 | flight board image | the eight motor pins are outputs at 0 |
-| image with the motors on | starts, runs, no reset. The emulator has no DMA on the timers: every transfer is `stuck` and is started again, so the frames were **not** seen |
+| image with the motors on | starts, runs, no reset. The emulator has no conversions of the ADC (`battery NO SAMPLES`) and no DMA on the timers: every transfer is `stuck` and is started again, so the frames were **not** seen |
 | nothing connected to the link | bridge reset every 3 s, no watchdog reset, everything else runs |
 
 The simulated sensor is `Tests/renode/`. The emulator does the SPI transfers in no time and does not model the wires, the SPI
@@ -228,4 +249,4 @@ reset, the start on the internal clock.
 ## Next
 
 1. The Qwiic ports.
-2. Drivers: second IMU, battery, barometer and compass, microSD, USB, bootloader.
+2. Drivers: second IMU, barometer and compass, microSD, USB, bootloader.
