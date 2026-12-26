@@ -1,0 +1,267 @@
+/**
+ * @file  fc_cmd.c
+ * @brief Flight core: commands of the app and of the radio switches, KILL.
+ */
+#include "fc_int.h"
+#include "motor_select.h"
+#include "rc_switches.h"
+
+static void ok(const fc_cmd_t *c)                   { fci_result(c, PV2_ACK_OK, PV2_R_NONE); }
+static void reject(const fc_cmd_t *c, uint8_t why)  { fci_result(c, PV2_ACK_REJECTED, why); }
+static void invalid(const fc_cmd_t *c, uint8_t why) { fci_result(c, PV2_ACK_INVALID, why); }
+
+/* the commands that can start a motor or a manoeuvre */
+static uint8_t is_start(uint8_t op)
+{
+    return (uint8_t)(op == PV2_OP_ARM || op == PV2_OP_LAUNCH || op == PV2_OP_TAKEOFF || op == PV2_OP_FLIP || op == PV2_OP_MOTOR_TEST);
+}
+
+/* motors off and disarmed, in any state */
+static void kill_now(void)
+{
+    if (g_fc_cfg.motors_arm) g_fc_cfg.motors_arm(0u);     /* motors off before anything else */
+    fci_disarm(PV2_DISARM_KILL);
+    fci_event(PV2_EV_CRITICAL, PV2_E_MOTOR_KILLED, 0);
+}
+
+void fci_kill_latch(uint32_t now)
+{
+    if (fc.kill_wait && (now - fc.kill_ms) >= FC_KILL_WAIT_MS) fc.kill_wait = 0u;
+    if (!g_fc_cfg.kill_take || !g_fc_cfg.kill_take()) return;
+    /* the app repeats the KILL until its ACK: only the first one is an event, unless something was armed meanwhile */
+    const uint8_t again = (uint8_t)(fc.kill_ever && !fc.armed && !fc.test_motor && (now - fc.kill_ms) < FC_KILL_WAIT_MS);
+    fc.kill_wait = fc.kill_ever = 1u;
+    fc.kill_ms = now;
+    if (!again) kill_now();
+}
+
+/* ================================================================ one function per command: it answers, then acts */
+static void cmd_arm(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
+{
+    const uint8_t *p = c->p;
+    if (c->len < 2u || p[0] != PV2_ARM_MAGIC0 || p[1] != PV2_ARM_MAGIC1) { invalid(c, PV2_R_NONE); return; }
+    const uint8_t why = fci_arm_refusal(now, est_running);
+    if (why) { reject(c, why); return; }
+    ok(c);
+    fci_arm_now(now);
+}
+
+static void cmd_flip(const fc_cmd_t *c)
+{
+    const uint8_t *p = c->p;
+    if (c->len < 1u || p[0] > FL_PITCH_BACK) { invalid(c, PV2_R_NONE); return; }
+    const uint8_t room = indr_stunt_refusal(fci_area_indoor());
+    if (room) { reject(c, room); return; }
+    const uint8_t why = fci_flip_refusal();
+    if (why) { reject(c, why == FL_REFUSED ? PV2_R_NONE : why); return; }
+    ok(c);
+    fci_flip_start(p[0]);
+}
+
+static void cmd_launch(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
+{
+    const uint8_t *p = c->p;
+    if (c->len < 2u || p[0] != PV2_ARM_MAGIC0 || p[1] != PV2_ARM_MAGIC1) { invalid(c, PV2_R_NONE); return; }
+    if (fc.exec_radio) { reject(c, PV2_R_NONE); return; }           /* never from the arm switch (ADR 0011 §3) */
+    if (PARAM(P_BEGINNER) > 0.5f) { reject(c, PV2_R_NONE); return; }   /* as ACRO */
+    uint8_t why = indr_stunt_refusal(fci_area_indoor());
+    if (!why) why = fci_arm_refusal(now, est_running);
+    if (!why) why = fci_launch_refusal();
+    if (why) { reject(c, why); return; }
+    const uint8_t drop = (uint8_t)(PARAM(P_LAUNCH_DROP) > 0.5f);
+    if (ln_tw_available(hover_track_value(), fc.v.v_cell, fci_thrust_top()) < (drop ? LN_TW_MIN_DROP : LN_TW_MIN)) {
+        reject(c, PV2_R_THRUST_LOW); return;
+    }
+    ok(c);
+    fci_arm_now(now);
+    fci_launch_start(drop);
+}
+
+static void cmd_disarm(const fc_cmd_t *c)
+{
+    if (!fc.armed) { ok(c); return; }
+    if (fc.in_air) { reject(c, PV2_R_NOT_LANDED); return; }
+    ok(c);
+    fci_disarm(PV2_DISARM_COMMAND);
+}
+
+static void cmd_takeoff(const fc_cmd_t *c, uint32_t now)
+{
+    const uint8_t *p = c->p;
+    if (!alt_sensor()) { fci_result(c, PV2_ACK_UNSUPPORTED, PV2_R_SENSOR_MISSING); return; }
+    if (!fc.armed) { reject(c, PV2_R_NOT_ARMED); return; }
+    if (fc.in_air) { reject(c, PV2_R_NOT_LANDED); return; }
+    if (!alt_ok()) { reject(c, PV2_R_SENSOR_MISSING); return; }     /* baro/ToF not ready yet */
+    if (fci_batt_unusable()) { reject(c, PV2_R_BATTERY_LOW); return; }
+    float alt = (c->len >= 2u) ? (float)pv2_rd_u16(p) / 100.0f : 0.0f;
+    if (alt <= 0.0f) alt = PARAM(P_TAKEOFF_ALT);
+    if (alt < 0.5f) alt = 0.5f;
+    if (alt > 3.0f) alt = 3.0f;
+    /* climb from where the drone stands, never above the ceiling */
+    fc.h_ground = fc.v.h;
+    fc.to_target = fc.h_ground + alt;
+    const float ct = fci_ceiling_h() - 0.2f;
+    if (fc.to_target > ct) fc.to_target = ct;
+    fc.h_sp = fc.h_ground;
+    fc.to_t0 = now; fc.to_lifted = 0u;
+    fci_lift_off();              /* motors spool up: not landed any more (as the app simulator) */
+    fc.autom = PV2_AUTO_TAKEOFF;
+    ll_release(&fc.ll);
+    ok(c);
+    fci_event(PV2_EV_INFO, PV2_E_TAKEOFF_STARTED, (int32_t)(alt * 100.0f + 0.5f));
+}
+
+static void cmd_land(const fc_cmd_t *c)
+{
+    if (!fc.armed || !fc.in_air) { reject(c, PV2_R_NOT_ARMED); return; }
+    fc.autom = PV2_AUTO_LAND;
+    fr_cause(&fc.rec, FR_COMMAND);
+    fc.touch_ms = 0u;
+    ll_ordered(&fc.ll, fc.area_indoor);
+    ok(c);
+}
+
+static void cmd_rth(const fc_cmd_t *c)
+{
+    if (!gnss())                 { reject(c, PV2_R_NO_GPS); return; }
+    if (!home_set())             { reject(c, PV2_R_NO_HOME); return; }
+    if (!fc.armed || !fc.in_air) { reject(c, PV2_R_NOT_ARMED); return; }
+    fc.autom = PV2_AUTO_RTH;
+    fr_cause(&fc.rec, FR_COMMAND);
+    ok(c);
+    fci_event(PV2_EV_INFO, PV2_E_RTH_STARTED, 0);
+}
+
+static void cmd_hold(const fc_cmd_t *c)
+{
+    if (fc.in_air) { fc.autom = PV2_AUTO_HOLD; fc.h_sp = fc.v.h; }
+    ok(c);
+}
+
+static void cmd_kill(const fc_cmd_t *c)
+{
+    const uint8_t *p = c->p;
+    /* always executed, any state, in flight too */
+    if (c->len < 4u || p[0] != 0x4Bu || p[1] != 0x49u || p[2] != 0x4Cu || p[3] != 0x4Cu) {
+        invalid(c, PV2_R_NONE); return;
+    }
+    ok(c);
+    if (fc.kill_wait) { fc.kill_wait = 0u; return; }   /* done by fci_kill_latch(); nothing could start since */
+    kill_now();
+}
+
+static void cmd_set_mode(const fc_cmd_t *c)
+{
+    const uint8_t *p = c->p;
+    if (c->len < 1u || p[0] > PV2_MODE_POS_HOLD) { invalid(c, PV2_R_NONE); return; }
+    const uint8_t m = p[0];
+    if (m == PV2_MODE_POS_HOLD && !pos_source())       { reject(c, PV2_R_SENSOR_MISSING); return; }
+    if (m == PV2_MODE_ALT_HOLD && !alt_sensor())       { reject(c, PV2_R_SENSOR_MISSING); return; }
+    if (m == PV2_MODE_ACRO && PARAM(P_BEGINNER) > 0.5f) { reject(c, PV2_R_NONE); return; }
+    const uint8_t room = indr_mode_refusal(fci_area_indoor(), m);
+    if (room) { reject(c, room); return; }
+    if (m != fc.mode && (m == PV2_MODE_ALT_HOLD || m == PV2_MODE_POS_HOLD)) fc.h_sp = fc.v.h;
+    fc.mode = m;
+    ll_release(&fc.ll);
+    /* a mode change cancels an automatic action (also a kept failsafe action) */
+    if (fc.autom != PV2_AUTO_NONE && fc.autom != PV2_AUTO_TAKEOFF) { fc.autom = PV2_AUTO_NONE; fc.fs_long = 0u; }
+    ok(c);
+    fci_event(PV2_EV_INFO, PV2_E_MODE_CHANGED, m);
+}
+
+static void cmd_motor_test(const fc_cmd_t *c, uint32_t now)
+{
+    const uint8_t *p = c->p;
+    if (!g_fc_cfg.motors_built) { fci_result(c, PV2_ACK_UNSUPPORTED, PV2_R_MOTORS_DISABLED); return; }
+    if (c->len < 5u) { invalid(c, PV2_R_NONE); return; }
+    const uint8_t  m   = p[0], pct = p[1];
+    const uint16_t ms  = pv2_rd_u16(&p[2]);
+    if (p[4] != PV2_PROPS_OFF_MAGIC) { reject(c, PV2_R_PROPS_CONFIRM_MISSING); return; }
+    if (fc.armed) { reject(c, PV2_R_ARMED); return; }
+    if (ml_state() != ML_OK) { reject(c, PV2_R_MOTOR_LAYOUT); return; }
+    if (m < 1u || m > g_fc_cfg.n_motors || pct > 20u || ms > 3000u) { invalid(c, PV2_R_OUT_OF_RANGE); return; }
+    fci_test_stop();
+    fc.test_motor = m; fc.test_pct = pct; fc.test_until = now + ms;
+    if (g_fc_cfg.motor_test) g_fc_cfg.motor_test(m, (float)pct / 100.0f);
+    ok(c);
+}
+
+/* ================================================================ dispatch */
+/* what refuses a command whatever it asks for; 1 = refused, and answered */
+static uint8_t refused(const fc_cmd_t *c)
+{
+    /* battery emergency: landing, no override except KILL (§6) */
+    if (fc.batt_lock && (c->op == PV2_OP_SET_MODE || c->op == PV2_OP_HOLD || c->op == PV2_OP_RTH ||
+                         c->op == PV2_OP_TAKEOFF)) { reject(c, PV2_R_BATTERY_LOW); return 1u; }
+
+    /* indoors: a landing of the silence or of the app is not given back (land_lock.h) */
+    if ((c->op == PV2_OP_HOLD || c->op == PV2_OP_RTH) && ll_keeps(&fc.ll, fc.autom == PV2_AUTO_LAND)) { reject(c, PV2_R_NONE); return 1u; }
+
+    /* a cable to a PC: no arming, no take-off, no spinning motors (ADR 0009) */
+    if ((c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH || c->op == PV2_OP_TAKEOFF || c->op == PV2_OP_MOTOR_TEST) &&
+        g_fc_cfg.usb_host && g_fc_cfg.usb_host()) {
+        if ((c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH) && fc.armed) { reject(c, PV2_R_ARMED); return 1u; }
+        reject(c, PV2_R_USB_CONNECTED); return 1u;
+    }
+
+    /* older than a KILL already executed */
+    if (fc.kill_wait && is_start(c->op)) { reject(c, PV2_R_NONE); return 1u; }
+
+    if (is_start(c->op) && c->op != PV2_OP_FLIP && g_fc_cfg.board_refusal) {
+        const uint8_t why = g_fc_cfg.board_refusal();
+        if (why) { reject(c, why); return 1u; }
+    }
+    return 0u;
+}
+
+static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
+{
+    if (c->op != PV2_OP_MOTOR_TEST) fci_test_stop();     /* a running motor test stops on any other command */
+    if (refused(c)) return;
+    switch (c->op) {
+    case PV2_OP_ARM:         cmd_arm(c, now, est_running); return;
+    case PV2_OP_FLIP:        cmd_flip(c); return;
+    case PV2_OP_LAUNCH:      cmd_launch(c, now, est_running); return;
+    case PV2_OP_DISARM:      cmd_disarm(c); return;
+    case PV2_OP_TAKEOFF:     cmd_takeoff(c, now); return;
+    case PV2_OP_LAND:        cmd_land(c); return;
+    case PV2_OP_RTH:         cmd_rth(c); return;
+    case PV2_OP_HOLD:        cmd_hold(c); return;
+    case PV2_OP_KILL:        cmd_kill(c); return;
+    case PV2_OP_SET_MODE:    cmd_set_mode(c); return;
+    case PV2_OP_MOTOR_TEST:  cmd_motor_test(c, now); return;
+    case FC_OP_MOTOR_STOP:   return;                 /* fci_test_stop() done above */
+    default:                 fci_result(c, PV2_ACK_UNSUPPORTED, PV2_R_NONE); return;
+    }
+}
+
+void fci_commands(uint32_t now, uint8_t est_running)
+{
+    fc_cmd_t c;
+    while (fci_next_cmd(&c)) exec(&c, now, est_running);
+}
+
+/* the radio switches (rc_switches.c) as flight-core commands, executed as the app ones */
+void fci_radio_switches(uint32_t now, uint8_t est_running)
+{
+    const rsw_in_t in = { fc.radio.valid, fc.radio_ctrl, fc.radio_took, fc.radio.aux_us[0], fc.radio.aux_us[1],
+                          fc.armed, fc.in_air, (uint8_t)(PARAM(P_RC_ARM_SW_KILL) > 0.5f),
+                          (uint8_t)(PARAM(P_RC_MODE_MAP) + 0.5f) };
+    rsw_out_t o;
+    rsw_step(&in, &o);
+    fc_cmd_t c;
+    memset(&c, 0, sizeof c);
+    fc.exec_radio = 1u;
+    switch (o.action) {
+    case RSW_ARM:    c.op = PV2_OP_ARM;  c.len = 2u; c.p[0] = PV2_ARM_MAGIC0; c.p[1] = PV2_ARM_MAGIC1; exec(&c, now, est_running); break;
+    case RSW_DISARM: c.op = PV2_OP_DISARM; exec(&c, now, est_running); break;
+    case RSW_KILL:   c.op = PV2_OP_KILL; c.len = 4u; memcpy(c.p, "KILL", 4); exec(&c, now, est_running); break;
+    default: break;
+    }
+    if (o.mode >= 0) {
+        memset(&c, 0, sizeof c);
+        c.op = PV2_OP_SET_MODE; c.len = 1u; c.p[0] = (uint8_t)o.mode;
+        if (o.mode != (int8_t)fc.mode) exec(&c, now, est_running);
+    }
+    fc.exec_radio = 0u;
+}

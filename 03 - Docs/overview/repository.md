@@ -24,7 +24,7 @@ ACwing_FW/
 │   │   │   ├── iekf/               attitude IEKF on SO(3): so3 (Exp/Log, orthonormalisation), iekf (filter),
 │   │   │   │                       accwin (rotation-compensated acc mean), calib (static calibration window)
 │   │   │   └── altitude_kf/        altitude Kalman filter (alt_est): height, climb rate, baro and acc bias
-│   │   ├── control/                fc_core (arming, modes, TAKEOFF/LAND/HOLD, failsafes), alt_ctrl (height
+│   │   ├── control/                fc_*.c (flight core: arming, modes, TAKEOFF/LAND/HOLD, failsafes), alt_ctrl (height
 │   │   │                           loop), calib_mgr (calibrations), checks (pre-flight), battery (estimator:
 │   │   │                           cells, level, state of charge, time left), control hooks (weak,
 │   │   │                           empty), motor PWM (disabled)

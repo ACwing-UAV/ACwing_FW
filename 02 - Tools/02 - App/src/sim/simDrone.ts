@@ -66,7 +66,7 @@ export class SimDrone {
   /** motor layout read at start, as ml_boot() of the firmware: [motorLayout, motorOut1..8] */
   private layout: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
   private get nMotors() { return LAYOUTS[this.layout[0]].length; }
-  /** no firmware flies by GPS yet (gnss() of fc_core.c is 0): RTH is refused, a failsafe set to it lands. A test may set it */
+  /** no firmware flies by GPS yet (gnss() of fc_int.h is 0): RTH is refused, a failsafe set to it lands. A test may set it */
   gpsNav = false;
   private canRth() { return this.gpsNav && !!(this.sensors & SENSOR.GNSS) && this.homeSet; }
 
@@ -311,7 +311,7 @@ export class SimDrone {
         this.armed = true;
         this.mahAtArm = this.usedMah;
         this.landedT = 0;
-        this.flightTime = 0;                 // fc_core.c arm_now(): s_flight_ms = 0, not taken off yet
+        this.flightTime = 0;                 // fc_arm.c fci_arm_now(): fc.flight_ms = 0, not taken off yet
         if (this.outdoor && !this.homeSet) this.homeSet = true;
         this.event(EventLevel.INFO, EventCode.ARMED, "Armed");
         return ok;
@@ -344,7 +344,7 @@ export class SimDrone {
         this.armed = true;
         this.mahAtArm = this.usedMah;
         this.landedT = 0;
-        this.flightTime = 0;                 // fc_core.c arm_now(): s_flight_ms = 0, not taken off yet
+        this.flightTime = 0;                 // fc_arm.c fci_arm_now(): fc.flight_ms = 0, not taken off yet
         this.auto = AutoAction.LAUNCH;
         this.launchT = 0;
         this.event(EventLevel.INFO, EventCode.ARMED, "Armed");
@@ -534,7 +534,7 @@ export class SimDrone {
    */
   private stepCollective(dt: number, thr: number, yawIn: number, pIn: number, rIn: number, beginner: number) {
     const g = 9.81;
-    // bottom 0, centre = hover, top 1 (fc_core.c collective(); the simulated hover is HOVER_THR)
+    // bottom 0, centre = hover, top 1 (fc_ref.c collective(); the simulated hover is HOVER_THR)
     this.collectiveThr = this.landIdle && !this.inAir ? 0 : thr <= 0 ? (thr + 1) * HOVER_THR : HOVER_THR + thr * (1 - HOVER_THR);
     if (this.inAir) {
       if (this.mode === FlightMode.ANGLE) {

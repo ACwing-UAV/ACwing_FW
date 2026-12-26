@@ -1,10 +1,12 @@
 # Host tests of the protocol-v2 firmware modules (no HAL, no RTOS).
 #   make        build and run
 APP  = ../../App
+# the flight core (fc_int.h)
+FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_failsafe.c fc_air.c fc_ref.c fc_manoeuvre.c)
 SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/ack_cache.c \
        $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/app/restart.c $(APP)/telemetry/tlm_ble.c \
        $(APP)/app/params.c $(APP)/app/cfg_store.c $(APP)/app/fc_shared.c $(APP)/app/app_task.c \
-       $(APP)/control/fc_core.c $(APP)/control/calib_mgr.c $(APP)/control/cal_motors.c $(APP)/control/checks.c \
+       $(FC) $(APP)/control/calib_mgr.c $(APP)/control/cal_motors.c $(APP)/control/checks.c \
        $(APP)/control/battery.c $(APP)/app/batt_task.c $(APP)/log/log_queue.c $(APP)/log/log_feed.c \
        $(APP)/log/log_store.c $(APP)/app/log_task.c $(APP)/telemetry/usb_link.c \
        $(APP)/filters/altitude_kf/alt_est.c $(APP)/control/alt_ctrl.c \
@@ -41,7 +43,7 @@ HOVER_SRC = $(APP)/filters/hover_est/hover_est.c $(APP)/control/hover_track.c $(
 
 # fc_core with the cascade law, the mixer and the altitude filter on the vertical plants of plant6.h
 VERT_SRC = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/app/params.c \
-           $(addprefix $(APP)/control/,fc_core.c alt_ctrl.c att_ctrl.c mixer.c motor_layout.c motor_select.c hover_track.c rc_input.c input_arb.c radio_fs.c \
+           $(FC) $(addprefix $(APP)/control/,alt_ctrl.c att_ctrl.c mixer.c motor_layout.c motor_select.c hover_track.c rc_input.c input_arb.c radio_fs.c \
              cal_sticks.c rc_switches.c pos_ctrl.c launch.c flip.c indoor_rules.c crash_detect.c floor_near.c land_lock.c flight_rec.c hover_timeout.c rc_gone.c tof_watch.c frame.c ctl_io.c ctl_law_cascade.c) \
            $(APP)/filters/hover_est/hover_est.c $(APP)/filters/altitude_kf/alt_est.c \
            $(addprefix $(APP)/drivers/rc/,rc_crsf.c rc_sbus.c rc_ibus.c rc_dsm.c) test_vert.c
