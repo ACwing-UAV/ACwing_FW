@@ -10,12 +10,16 @@
  *               more than CD_ERR_DEG away and does not turn back: something holds the drone. The torque alone is not enough: an off-centre
  *               battery or a steady wind needs torque too, with no attitude error. Not judged with the collective at the
  *               limit of the battery or of motorMax: the motors have no torque left to turn even a free drone.
+ *               On the floor (floor_near.h, FN_CONTACT) the attitude may be right and the drone still be stuck: a propeller
+ *               does not turn, the others push. Collective above CD_FLOOR_THR_K x hover and torque above CD_TORQUE,
+ *               without leaving the floor. Only after it has been off the floor: before, it may just be a take-off with
+ *               too little thrust.
  *   CD_SPIN     yaw rate above CD_SPIN_RATE, more than twice the fastest one a pilot can ask for: a motor or a
  *               propeller is lost.
  *
  * Indoors the times are short: the drone is low, and the danger is the propellers. Outdoors they are long: aggressive
  * flight at the limits of the parameters with a low battery keeps a tilt above 70 deg for up to 0.9 s and recovers
- * (test_crash.c), and a stop high up is a fall.
+ * (test_crash.c), and a stop high up is a fall. Near the floor (floor_near.h) the short times hold outdoors too.
  *
  * Exempt: ACRO, flip, hand launch (the attitude is free). The times start from zero after them.
  *
@@ -32,18 +36,20 @@
 #define CD_ERR_DEG      15.0f
 #define CD_STILL_RATE   1.0f     /**< rad/s towards the wanted attitude: a free drone turns back faster   */
 #define CD_MIN_THR_K    0.3f     /**< CD_BLOCKED: collective above this x hover: not at idle on the floor */
+#define CD_FLOOR_THR_K  1.05f    /**< on the floor: collective above this x hover, a free drone takes off  */
 #define CD_SPIN_RATE    15.0f    /**< rad/s                                                 */
 
 /* the condition must hold for this long, without a break */
-#define CD_TILT_MS      400u     /**< indoors, CD_TILT (HANDOVER_INDOOR test 11: motors off within 0.5 s) */
-#define CD_INDOOR_MS    500u     /**< indoors, the other rules                                           */
-#define CD_OUTDOOR_MS   1500u    /**< outdoors, every rule                                               */
+#define CD_TILT_MS      400u     /**< indoors or near the floor, CD_TILT (HANDOVER_INDOOR test 11: motors off within 0.5 s) */
+#define CD_INDOOR_MS    500u     /**< indoors or near the floor, the other rules                        */
+#define CD_OUTDOOR_MS   1500u    /**< outdoors away from the floor, every rule                          */
 
 /** the rule that fired; EVENT 47 arg = rule << 8 | value */
 enum { CD_NONE = 0, CD_TILT = 1, CD_BLOCKED = 2, CD_SPIN = 3 };
 
 typedef struct {
     uint8_t indoor;         /**< rules of the room (indoor_rules.h)                               */
+    uint8_t floor;          /**< FN_* (floor_near.h)                                              */
     uint8_t exempt;         /**< ACRO, flip, hand launch                                          */
     uint8_t flying;         /**< off the ground: CD_BLOCKED may be judged                         */
     float   q[4];           /**< attitude, body -> world                                          */
@@ -56,6 +62,7 @@ typedef struct {
 
 typedef struct {
     float    torque_lp[2];
+    uint8_t  been_up;                        /**< in flight, it has been off the floor     */
     uint32_t tilt_ms, blocked_ms, spin_ms;   /**< the condition has held for                      */
     float    tilt_deg, err_deg, yaw_rate;    /**< last values                                     */
 } cd_t;

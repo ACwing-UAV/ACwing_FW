@@ -22,7 +22,7 @@
 #include "calib_mgr.h"
 
 #define APP_FW_MAJOR  0u
-#define APP_FW_MINOR  30u
+#define APP_FW_MINOR  31u
 #define APP_FW_PATCH  0u
 
 typedef struct {
