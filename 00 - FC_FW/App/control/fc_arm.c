@@ -22,11 +22,11 @@ uint8_t fci_batt_unusable(void)
     return (uint8_t)(g_fc_cfg.batt_monitor && (fc.batt_stale || fc.batt_level >= PV2_BATT_CRITICAL));
 }
 
-/* highest thrust of a motor now, in the unit of the hover thrust */
+/* highest collective now, in the unit of the hover thrust: less after the loss of an ESC */
 float fci_thrust_top(void)
 {
     const mixer_cfg_t m = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX), NULL };
-    return mixer_ceiling(&m, fc.v.v_cell);
+    return mixer_ceiling(&m, fc.v.v_cell) * ml_share();
 }
 
 /* ---- arming: the checks and the state, shared by ARM and LAUNCH ---- */
@@ -89,7 +89,8 @@ void fci_disarm(uint8_t cause)
     fc.in_air = 0u;                 /* motors off: not flying any more */
     fc.dbg_forced = 0u;
     fc.geofence = 0u;
-    fc.batt_lock = 0u;
+    fc.batt_lock = fc.esc_lost = 0u;
+    ew_reset(&fc.ew);
     fc.land_idle = 0u; fc.air_thr = 0u; fc.air_thr_ms = 0u; fc.land_ol = 0u;
     ln_cancel(&fc.ln); memset(&fc.lno, 0, sizeof fc.lno);
     fl_cancel(&fc.fl); memset(&fc.flo, 0, sizeof fc.flo);

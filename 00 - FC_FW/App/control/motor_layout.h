@@ -43,4 +43,16 @@ const ml_layout_t *ml_get(uint8_t id);
  *  The entries above the number of motors are not looked at. */
 uint8_t ml_map(const ml_layout_t *l, const uint8_t user[ML_MOTORS_MAX], uint8_t outputs, uint8_t out[ML_MOTORS_MAX]);
 
+/** What is left of a layout without the motors of one ESC, as a layout of its own for the mixer */
+typedef struct {
+    ml_layout_t layout;               /**< the motors left. Its factors give the torques of the whole layout for the same command */
+    uint8_t     out[ML_MOTORS_MAX];   /**< output of each one                                                      */
+    uint8_t     motor[ML_MOTORS_MAX]; /**< its number in the whole layout, 1..n                                    */
+    float       gain;                 /**< collective of each one / the one of the whole layout: the same total thrust */
+} ml_left_t;
+
+/** esc: 0 = outputs 1-4, 1 = outputs 5-8, is lost. 1 = the drone still flies on *left: four motors that hover with the same
+ *  thrust and control every axis. 0 = it does not: quad, hexa, Y6, and an octo wired in another way. */
+uint8_t ml_without_esc(const ml_layout_t *l, const uint8_t out[ML_MOTORS_MAX], uint8_t esc, ml_left_t *left);
+
 #endif /* MOTOR_LAYOUT_H */

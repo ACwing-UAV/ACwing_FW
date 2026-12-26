@@ -6,7 +6,7 @@
  *   fc_cmd.c        commands of the app and of the radio switches, KILL
  *   fc_arm.c        conditions to arm, arming, disarming, motor test
  *   fc_sticks.c     who flies and with which sticks, HOLD cancelled by them
- *   fc_failsafe.c   app link, sticks, radio, battery, ToF, flow
+ *   fc_failsafe.c   app link, sticks, radio, battery, ToF, flow, ESC
  *   fc_air.c        lift-off, touchdown, aborted take-off, when the hover thrust can be learned
  *   fc_ref.c        geofence and reference of the control law
  *   fc_manoeuvre.c  hand launch, flip, crash detection
@@ -33,6 +33,7 @@
 #include "land_lock.h"
 #include "rc_gone.h"
 #include "tof_watch.h"
+#include "esc_watch.h"
 #include "hover_timeout.h"
 #include "crash_detect.h"
 #include "floor_near.h"
@@ -82,6 +83,9 @@ typedef struct {
     ll_t     ll;                            /* indoors: a landing that is not given back (land_lock.c) */
     rcg_t    rcg;
     tofw_t   tofw;
+    ew_t     ew;                            /* one ESC of two stopped (esc_watch.c) */
+    uint32_t esc_ms;                        /* time of the last sample of the currents */
+    uint8_t  esc_lost;                      /* landing on the other one: nothing but KILL and DISARM changes it */
     uint8_t  batt_level, batt_present, batt_lock, batt_stale, batt_have_hb;
 
     /* vertical estimate, take-off and touchdown (fc_air.c) */
@@ -171,6 +175,7 @@ void     fci_tof_failsafe(uint32_t dt);
 void     fci_radio_failsafe(void);
 void     fci_flow_failsafe(uint32_t dt);
 void     fci_battery(uint32_t now);
+void     fci_esc_failsafe(uint8_t est_running, uint32_t dt);
 
 /* ---- fc_air.c ---- */
 void     fci_lift_off(void);

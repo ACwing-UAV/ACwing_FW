@@ -155,7 +155,7 @@ const en = {
     battMonitorLost: "Battery monitor stopped: the battery level is unknown and arming is blocked. Restart the drone.",
   },
   checks: {
-    noBattery: "No battery (USB power)", battMonitor: "Battery monitor stopped", thrustNeeded: "{p}% of the thrust to hover", noFrame: "Choose the frame and check the battery cells", layoutBad: "Motor outputs: missing, used twice or not on this board", layoutRestart: "Motor layout changed: save and restart the drone",
+    noBattery: "No battery (USB power)", battMonitor: "Battery monitor stopped", thrustNeeded: "{p}% of the thrust to hover", noFrame: "Choose the frame and check the battery cells", layoutBad: "Motor outputs: missing, used twice or not on this board", layoutRestart: "Motor layout changed: save and restart the drone", layoutEsc: "An ESC stopped in flight: check the ESC and its wiring, then disconnect the battery",
     1: "Battery", 2: "IMU & level", 3: "Compass", 4: "GNSS", 5: "Home set", 6: "ELRS radio", 7: "EKF status",
     8: "Max altitude", 9: "Optical flow", 10: "Throttle low", 11: "Calibration", 12: "USB unplugged", 13: "Thrust margin",
     state: { 0: "OK", 1: "Check", 2: "Not ready", 3: "n/a" },
@@ -216,7 +216,7 @@ const en = {
     20: "App link lost: failsafe", 21: "Radio link lost: failsafe", 22: "Battery failsafe", 23: "Geofence reached",
     24: "GPS lost", 25: "Optical flow lost", 30: "Battery low", 31: "Battery critical", 32: "Battery empty: landing",
     40: "Compass interference", 41: "High vibration", 42: "Motor or ESC hot", 43: "ELRS radio has control", 44: "Hover thrust abnormal", 45: "IMU lost: restarting the sensor", 46: "IMU back", 47: "Crash or grab detected: motors stopped", 48: "Flight: longest silence of the app {s} s, {n} above 0.25 s. {why}", 49: "Bluetooth module of the drone restarted ({n})",
-    53: "No sticks from the app: hovering", 54: "Height sensor lost: landing",
+    53: "No sticks from the app: hovering", 54: "Height sensor lost: landing", 55: "One ESC stopped: landing now on the other one",
     50: "Calibration saved", 51: "Calibration failed", 52: "The flight controller restarted: {why}", 60: "Settings saved", 70: "Motors stopped",
   },
   reasons: {
@@ -393,7 +393,7 @@ const en = {
     },
     say: { alt: "Altitude {v} meters", batt: "Battery {v} percent", timer: "{v} minutes" },
     radioOp: { arm: "arm", disarm: "disarm", mode: "mode change", kill: "kill" },
-    landReason: { 0: "No landing", 1: "Put down with the stick", 2: "Landing ordered", 3: "Landing: app link lost", 4: "Landing: radio lost", 5: "Landing: battery", 6: "Landing: optical flow lost", 7: "Landing: launch or flip not recovered", 8: "Landing: height sensor lost", 9: "Landing: no sticks from the app" },
+    landReason: { 0: "No landing", 1: "Put down with the stick", 2: "Landing ordered", 3: "Landing: app link lost", 4: "Landing: radio lost", 5: "Landing: battery", 6: "Landing: optical flow lost", 7: "Landing: launch or flip not recovered", 8: "Landing: height sensor lost", 9: "Landing: no sticks from the app", 10: "Landing: ESC lost" },
     noSticksLand: "No sticks from the app: landing",
     bridgeResets: ". Bluetooth bridge resets: {n}",
     disarmCause: { 1: "Disarmed: no take-off within 10 s", 2: "Disarmed: landed", 3: "Disarmed: app link lost", 4: "Disarmed: radio link lost", 5: "Disarmed: motors killed", 6: "Disarmed: hand launch cancelled", 7: "Disarmed: IMU lost", 8: "Disarmed: crash detected", 9: "Disarmed: control error, restart the drone" }, restartCause: { 1: "program fault", 2: "failed internal check", 3: "stack overflow", 4: "out of memory", 5: "a task stopped (watchdog)", 6: "power dip or reset while armed" },

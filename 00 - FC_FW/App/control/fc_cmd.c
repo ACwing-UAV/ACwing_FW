@@ -194,6 +194,10 @@ static uint8_t refused(const fc_cmd_t *c)
     if (fc.batt_lock && (c->op == PV2_OP_SET_MODE || c->op == PV2_OP_HOLD || c->op == PV2_OP_RTH ||
                          c->op == PV2_OP_TAKEOFF)) { reject(c, PV2_R_BATTERY_LOW); return 1u; }
 
+    /* on one ESC of two: the same */
+    if (fc.esc_lost && (c->op == PV2_OP_SET_MODE || c->op == PV2_OP_HOLD || c->op == PV2_OP_RTH ||
+                        c->op == PV2_OP_TAKEOFF)) { reject(c, PV2_R_NONE); return 1u; }
+
     /* indoors: a landing of the silence or of the app is not given back (land_lock.h) */
     if ((c->op == PV2_OP_HOLD || c->op == PV2_OP_RTH) && ll_keeps(&fc.ll, fc.autom == PV2_AUTO_LAND)) { reject(c, PV2_R_NONE); return 1u; }
 

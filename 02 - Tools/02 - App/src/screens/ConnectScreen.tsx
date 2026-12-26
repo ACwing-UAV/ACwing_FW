@@ -25,7 +25,7 @@ export function checkValue(c: CheckItem, t: (k: string, v?: Record<string, strin
     case CheckId.FLOW: return c.state === CheckState.NA ? t("common.na") : t("telemetry.quality", { q: c.value });
     // with a GPS board the drone sends the radius of a fence it does not apply: the height limit is the one that works
     case CheckId.FAILSAFE: return `${Math.round(drone.param("gfMaxAlt"))} m`;
-    case CheckId.THRUST: return c.state === CheckState.FAIL ? t(c.value === -1 ? "checks.layoutBad" : c.value === -2 ? "checks.layoutRestart" : "checks.noFrame") : c.state === CheckState.NA ? t("common.na") : t("checks.thrustNeeded", { p: c.value });
+    case CheckId.THRUST: return c.state === CheckState.FAIL ? t(c.value === -1 ? "checks.layoutBad" : c.value === -2 ? "checks.layoutRestart" : c.value === -3 ? "checks.layoutEsc" : "checks.noFrame") : c.state === CheckState.NA ? t("common.na") : t("checks.thrustNeeded", { p: c.value });
     default: return t(`checks.state.${c.state}`);
   }
 }

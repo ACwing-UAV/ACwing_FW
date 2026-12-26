@@ -233,6 +233,7 @@ described in
 | EVENT | 52 FC_RESTARTED (ERROR) | the previous run ended with a fault, a watchdog reset or armed: arg = reason << 24 \| address ([faults](architecture.md#safety-isolation)) |
 | EVENT | 53 NO_STICKS (ERROR) | HEARTBEAT without RC in the air: hover, then landing ([rule](flight-core.md#no-sticks-with-the-link-up)) |
 | EVENT | 54 TOF_LOST (ERROR) | indoors, no ToF reading for 2 s: landing ([rule](flight-core.md#tof-lost-indoors)) |
+| EVENT | 55 ESC_LOST (CRITICAL) | X8, octo X: one ESC stopped, landing at once on the other; arg 0 = A, 1 = B ([rule](control.md#loss-of-one-esc)) |
 | EVENT | 33 BATTERY_MONITOR_LOST (ERROR) | the BattTask stopped: battery unknown, ARM refused |
 | PARAM | 23 battCapacity (mAh, 0 = unknown) | coulomb counting and POWER.remain |
 | PARAM | 24 battCells (0 = detect) | forces the cell count; 0 = no arming (0.30.0) |

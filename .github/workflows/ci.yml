@@ -1,7 +1,7 @@
 # Continuous integration: the test suites that keep firmware, app and PC tools
 # in agreement on the protocol and on the flight behaviour.
 #   firmware  host tests of 00 - FC_FW (flight core, AppTask, links, battery, log, IEKF, control loops, hover
-#             estimate, RC input, position hold, GNSS input, BLE-bridge link, DShot, flight loop, crash detection, landing lock), ASan/UBSan; the 1-D design estimates of ADR 0011/0012;
+#             estimate, RC input, position hold, GNSS input, BLE-bridge link, DShot, flight loop, crash detection, landing lock, loss of one ESC), ASan/UBSan; the 1-D design estimates of ADR 0011/0012;
 #             the portable drivers include no HAL and no RTOS (ADR 0005)
 #   firmware-target  cross-build of the STM32WB55 firmware with arm-none-eabi-gcc from the CubeIDE project
 #             (.cproject include paths, defines and sources), Debug and Release on the bench board (90 % of RAM or
@@ -9,7 +9,8 @@
 #             Cortex-M7 of the next board (ADR 0016)
 #   firmware-h7  04 - FC_H7_FW (STM32H743): pin table against the hardware pin map, flash map, host tests (watchdog
 #             rule, configuration journal with power cuts, flight loop on a simulated IMU, no arming, DShot driver on a model of its registers, ARM
-#             and KILL to simulated ESCs, battery on a model of the ADC, link to the BLE bridge from the phone to the flight core), NUCLEO and flight
+#             and KILL to simulated ESCs, battery on a model of the ADC, barometer and compass on
+#             a simulated bus, axes of the flight board, link to the BLE bridge from the phone to the flight core), NUCLEO and flight
 #             board built with the shared App/, with and without motor outputs, FLASH and RAM report
 #   bridge    05 - BRIDGE_FW (STM32WB5MMG): host tests, build with the ST stack of 00 - FC_FW, checks on the image
 #   app       ACwing Pilot: typecheck, unit tests (protocol, simulator, log decoder), production build

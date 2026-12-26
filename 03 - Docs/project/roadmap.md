@@ -44,7 +44,8 @@ Each line is one issue with its steps. Nothing of the current firmware has flown
   flip.
 - **Frames with 6 and 8 motors** ([`HANDOVER_FRAMES.md`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/02%20-%20Tools/02%20-%20App/HANDOVER_FRAMES.md)):
   layouts, mixer and output maps done (firmware 0.30.0, [Control](../firmware/control.md#motor-layout), host-tested only).
-  The two currents of the ESCs (FR7) are read on the STM32H743. Next: the loss of one ESC (FR6), on X8 and octo X, seen from its current.
+  The two currents of the ESCs (FR7) are read on the STM32H743. The loss of one ESC (FR6, firmware 0.33.0) is seen from its current on X8 and octo X, and the drone
+  [lands at once](../firmware/control.md#loss-of-one-esc): simulation only. Next: the bench, propellers off.
 - FLOW_TOF calibration: ToF offset, flow scale, axis-sign check. Then POS_HOLD
   on the flow velocity.
 - ACwing Pilot app: flight logs (BLE last flight, USB all logs, viewer,
@@ -89,6 +90,8 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
 - The files of `App/` that still include the HAL or the RTOS (list in `Tests/target/build_m7.py`).
 - DShot to the brushless ESCs is written, with the KILL latch read before every frame ([DShot](../firmware/dshot.md)): in a
   bench image only, tested on the PC. To be seen on an oscilloscope, then with an ESC.
+- Barometer and compass of the flight board are read, and the axes of its sensors are turned into the body axes
+  ([Barometer and compass](../firmware/h7.md#barometer-and-compass)): host tests and emulator only.
 - The flash map and the configuration storage of the H7 are written and host-tested
   ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)); to be run on the NUCLEO-H753ZI.
 - The time of the app in RC and HEARTBEAT is done (ADR 0016 §5, firmware 0.26.0): old frames held in the phone or in the
