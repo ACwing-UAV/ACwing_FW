@@ -244,6 +244,7 @@ export enum DisarmCause {
   LAUNCH = 6,
   IMU = 7, // firmware 0.16.9: no gyro for 50 ms while armed (#106)
   CRASH = 8, // firmware 0.19: crash or grab detected
+  CONTROL = 9, // firmware 0.27: the control gave a number that is not one
 }
 
 /** EVENT codes. The app translates known codes; unknown ones show the text sent by the drone. */
@@ -292,6 +293,7 @@ export enum EventCode {
   TOF_LOST = 54, // firmware 0.28 (ERROR): indoors, no height from the ToF for 2 s: landing
   CALIB_DONE = 50,
   CALIB_FAILED = 51,
+  FC_RESTARTED = 52, // firmware 0.27 (ERROR): the previous run ended badly; arg = reason << 24 | address (restart.h)
   PARAMS_SAVED = 60,
   MOTOR_KILLED = 70,
 }

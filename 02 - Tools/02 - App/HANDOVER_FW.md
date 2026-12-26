@@ -972,7 +972,7 @@ calibrated).
 | code | level | name | arg | when |
 |---|---|---|---|---|
 | 1 | INFO | ARMED | – | arm accepted |
-| 2 | INFO | DISARMED | cause: 0 command, 1 no take-off in 10 s, 2 landed (`autoDisarm`), 3 app silent on the ground, 4 radio failsafe, 5 KILL, 6 hand launch cancelled, 7 IMU lost (0.16.9), 8 crash or grab (0.19.0) (`PV2_DISARM_*`, firmware 0.16.3; 0 before it) | any disarm |
+| 2 | INFO | DISARMED | cause: 0 command, 1 no take-off in 10 s, 2 landed (`autoDisarm`), 3 app silent on the ground, 4 radio failsafe, 5 KILL, 6 hand launch cancelled, 7 IMU lost (0.16.9), 8 crash or grab (0.19.0), 9 the control gave a number that is not one (0.27.0) (`PV2_DISARM_*`, firmware 0.16.3; 0 before it) | any disarm |
 | 3 | INFO | TAKEOFF_STARTED | target cm | |
 | 4 | INFO | LANDED | – | touchdown |
 | 5 | INFO | MODE_CHANGED | mode | |
@@ -1009,6 +1009,7 @@ calibrated).
 | 54 | ERROR | TOF_LOST | – | indoors, no height from the ToF for 2 s: landing — firmware 0.28.0 |
 | 50 | INFO | CALIB_DONE | type | after CAL_SAVE |
 | 51 | ERROR | CALIB_FAILED | type | |
+| 52 | ERROR | FC_RESTARTED | reason << 24 \| address | the previous run ended badly: 1 fault, 2 failed check, 3 stack overflow, 4 no memory, 5 watchdog, 6 reset while armed. Address from the start of the flash, 0 = not known. Sent at every connection until the first ARM — firmware 0.27.0 |
 | 60 | INFO | PARAMS_SAVED | – | |
 | 70 | CRITICAL | MOTOR_KILLED | – | KILL |
 

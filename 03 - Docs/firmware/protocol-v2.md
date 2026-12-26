@@ -230,6 +230,7 @@ described in
 | EVENT | 8 TAKEOFF_ABORTED (WARN) | no lift-off within 6 s: back on the ground, motors at idle |
 | EVENT | 48 FLIGHT_RECORD (INFO) | at every disarm: longest silence, gaps, reason of the last landing ([layout](flight-core.md#record-of-the-flight)) |
 | EVENT | 49 BRIDGE_RESET (ERROR) | the Bluetooth module of the drone did not answer and was reset; arg = resets since the start ([bridge](flight-core.md#bluetooth-bridge)) |
+| EVENT | 52 FC_RESTARTED (ERROR) | the previous run ended with a fault, a watchdog reset or armed: arg = reason << 24 \| address ([faults](architecture.md#safety-isolation)) |
 | EVENT | 53 NO_STICKS (ERROR) | HEARTBEAT without RC in the air: hover, then landing ([rule](flight-core.md#no-sticks-with-the-link-up)) |
 | EVENT | 54 TOF_LOST (ERROR) | indoors, no ToF reading for 2 s: landing ([rule](flight-core.md#tof-lost-indoors)) |
 | EVENT | 33 BATTERY_MONITOR_LOST (ERROR) | the BattTask stopped: battery unknown, ARM refused |

@@ -217,7 +217,7 @@ const en = {
     24: "GPS lost", 25: "Optical flow lost", 30: "Battery low", 31: "Battery critical", 32: "Battery empty: landing",
     40: "Compass interference", 41: "High vibration", 42: "Motor or ESC hot", 43: "ELRS radio has control", 44: "Hover thrust abnormal", 45: "IMU lost: restarting the sensor", 46: "IMU back", 47: "Crash or grab detected: motors stopped", 48: "Flight: longest silence of the app {s} s, {n} above 0.25 s. {why}", 49: "Bluetooth module of the drone restarted ({n})",
     53: "No sticks from the app: hovering", 54: "Height sensor lost: landing",
-    50: "Calibration saved", 51: "Calibration failed", 60: "Settings saved", 70: "Motors stopped",
+    50: "Calibration saved", 51: "Calibration failed", 52: "The flight controller restarted: {why}", 60: "Settings saved", 70: "Motors stopped",
   },
   reasons: {
     0: "", 1: "the drone is not on the ground", 2: "a pre‑flight check is failing", 3: "throttle is not at minimum", 4: "this drone has no GPS",
@@ -390,7 +390,7 @@ const en = {
     landReason: { 0: "No landing", 1: "Put down with the stick", 2: "Landing ordered", 3: "Landing: app link lost", 4: "Landing: radio lost", 5: "Landing: battery", 6: "Landing: optical flow lost", 7: "Landing: launch or flip not recovered", 8: "Landing: height sensor lost", 9: "Landing: no sticks from the app" },
     noSticksLand: "No sticks from the app: landing",
     bridgeResets: ". Bluetooth bridge resets: {n}",
-    disarmCause: { 1: "Disarmed: no take-off within 10 s", 2: "Disarmed: landed", 3: "Disarmed: app link lost", 4: "Disarmed: radio link lost", 5: "Disarmed: motors killed", 6: "Disarmed: hand launch cancelled", 7: "Disarmed: IMU lost", 8: "Disarmed: crash detected" },
+    disarmCause: { 1: "Disarmed: no take-off within 10 s", 2: "Disarmed: landed", 3: "Disarmed: app link lost", 4: "Disarmed: radio link lost", 5: "Disarmed: motors killed", 6: "Disarmed: hand launch cancelled", 7: "Disarmed: IMU lost", 8: "Disarmed: crash detected", 9: "Disarmed: control error, restart the drone" }, restartCause: { 1: "program fault", 2: "failed internal check", 3: "stack overflow", 4: "out of memory", 5: "a task stopped (watchdog)", 6: "power dip or reset while armed" },
     launchAbort: { 1: "10 s in the hand", 2: "link lost", 3: "not recovered, landing", 4: "attitude estimate lost", 5: "toss too weak, motors kept off", 6: "USB cable to a PC" },
     flipAbort: { 1: "rotation too slow", 2: "stick moved", 3: "link lost", 4: "gyro saturated", 5: "not level in time, landing", 6: "attitude estimate lost, landing" },
   },

@@ -24,6 +24,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "fault.h"
 #include "app_main.h"
 /* USER CODE END Includes */
 
@@ -61,6 +62,8 @@ void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName)
    /* Run time stack overflow checking is performed if
    configCHECK_FOR_STACK_OVERFLOW is defined to 1 or 2. This hook function is
    called if a stack overflow is detected. */
+   (void)xTask; (void)pcTaskName;
+   fault_stop(RST_STACK);                          /* the memory next to the stack is not to be trusted */
 }
 /* USER CODE END 4 */
 

@@ -297,13 +297,13 @@ silence exceeds 1 s.
 
 ### Bluetooth bridge
 
-Firmware 0.25.0, for boards where Bluetooth is on a [second MCU](bridge-link.md). The board gives the core three things; on
-the WB55 they are not used.
+Firmware 0.25.0, for boards where Bluetooth is on a [second MCU](bridge-link.md). The board gives the core three things. The
+WB55 uses only `kill_take()` (firmware 0.27.0), from `app_link.c`.
 
 | Given | Effect |
 |---|---|
 | `board_refusal()` | a reason other than 0 refuses ARM, LAUNCH, TAKEOFF and MOTOR_TEST. `25` NO_BRIDGE: the bridge does not answer. It never disarms: in flight only the silence of the phone counts |
-| `kill_take()` | a KILL seen by the receive interrupt is executed at this step (≤ 4 ms), without waiting for the command queue |
+| `kill_take()` | a KILL seen where the frame arrives (receive interrupt on the H7, BLE context on the WB55) is executed at this step (≤ 4 ms), without waiting for the command queue |
 | `fc_bridge_resets()` | EVENT 49 `BRIDGE_RESET` (ERROR) at every change, and the record above |
 
 A KILL that overtakes the queue leaves older commands in it. So ARM, TAKEOFF, LAUNCH, FLIP and MOTOR_TEST are refused until the
@@ -421,7 +421,8 @@ details are in [Battery and failsafes](battery.md#failsafes).
 - **EVENT 2 DISARMED** carries the cause in `arg` (firmware 0.16.3): 0 a
   DISARM command, 1 no take-off within 10 s, 2 `autoDisarm` after a landing,
   3 app silent for 3 s on the ground, 4 radio failsafe, 5 KILL, 6 hand launch
-  cancelled, 7 IMU lost, 8 crash or grab (`PV2_DISARM_*` in `proto_v2.h`). The app says it in the toast.
+  cancelled, 7 IMU lost, 8 crash or grab, 9 the control gave a number that is
+  not one (`PV2_DISARM_*` in `proto_v2.h`). The app says it in the toast.
 - **HOLD** holds the current height. Moving a stick by more than 30 % gives
   control back.
 - **ALT_HOLD / POS_HOLD**: the stick commands the climb rate (`maxClimb`), and
