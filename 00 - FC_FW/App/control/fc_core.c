@@ -25,6 +25,7 @@
 #include "tof_watch.h"
 #include "hover_timeout.h"
 #include "crash_detect.h"
+#include "floor_near.h"
 #include <string.h>
 #include <math.h>
 
@@ -62,6 +63,7 @@ static ln_out_t s_lno;
 static fl_t     s_fl;              /* autonomous flip (flip.c)                        */
 static fl_out_t s_flo;
 static cd_t     s_cd;              /* crash and grab detection (crash_detect.c)       */
+static fn_t     s_fn;              /* how close the floor is, for the crash detection */
 static uint8_t  s_fl_mode;         /* mode before the flip, restored after it          */
 static float    s_fl_h0, s_fl_hmin;
 static rc_state_t s_radio;         /* last receiver state (switches)                 */
@@ -1317,10 +1319,15 @@ static void torque_commanded(float t[2])
 
 static void crash_service(uint8_t est_running, uint32_t dt_ms)
 {
-    if (!s_armed || !est_running) { cd_reset(&s_cd); return; }
+    if (!s_armed || !est_running) {
+        cd_reset(&s_cd);
+        if (!s_armed) fn_reset(&s_fn, s_v.h);      /* armed, in the air: where the floor is must not change */
+        return;
+    }
     cd_in_t in;
     float trim[2];
     in.indoor = s_area_indoor;
+    in.floor = fn_step(&s_fn, alt_ok(), s_v.h, s_v.tof_valid, s_v.tof_ground, s_v.tof_h, dt_ms);
     in.exempt = (uint8_t)(s_auto == PV2_AUTO_FLIP || s_auto == PV2_AUTO_LAUNCH ||
                           (s_mode == PV2_MODE_ACRO && s_auto == PV2_AUTO_NONE));
     in.flying = (uint8_t)(s_in_air && !(s_auto == PV2_AUTO_TAKEOFF && !s_to_lifted));

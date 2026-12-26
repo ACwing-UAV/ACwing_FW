@@ -3,6 +3,7 @@
  * @brief Crash and grab detection (see crash_detect.h).
  */
 #include "crash_detect.h"
+#include "floor_near.h"
 #include <math.h>
 #include <string.h>
 
@@ -52,6 +53,13 @@ static uint8_t torque_room(const cd_in_t *in)
     return (uint8_t)(in->thrust > CD_MIN_THR_K * in->hover && in->thrust + CD_TORQUE < in->top);
 }
 
+/* on its feet and pushing to leave the floor, with a torque that turns nothing: a propeller does not turn */
+static uint8_t stuck_on_floor(const cd_t *c, const cd_in_t *in)
+{
+    return (uint8_t)(c->been_up && in->floor == FN_CONTACT && in->thrust > CD_FLOOR_THR_K * in->hover &&
+                     sqrtf(c->torque_lp[0] * c->torque_lp[0] + c->torque_lp[1] * c->torque_lp[1]) > CD_TORQUE);
+}
+
 void cd_reset(cd_t *c) { memset(c, 0, sizeof *c); }
 
 uint8_t cd_step(cd_t *c, const cd_in_t *in, uint32_t dt)
@@ -62,14 +70,17 @@ uint8_t cd_step(cd_t *c, const cd_in_t *in, uint32_t dt)
     c->yaw_rate = fabsf(in->w[2]);
     float push, rate;
     c->err_deg = towards(c, in, &push, &rate);
+    if (!in->flying) c->been_up = 0u;
+    else if (in->floor != FN_CONTACT) c->been_up = 1u;
     if (in->exempt) { c->tilt_ms = c->blocked_ms = c->spin_ms = 0u; return CD_NONE; }
-    const uint32_t limit = in->indoor ? CD_INDOOR_MS : CD_OUTDOOR_MS;
-    const uint8_t blocked = (uint8_t)(in->flying && torque_room(in) &&
-                                      c->err_deg > CD_ERR_DEG && push > CD_TORQUE && rate < CD_STILL_RATE);
+    const uint8_t quick = (uint8_t)(in->indoor || in->floor != FN_FAR);
+    const uint32_t limit = quick ? CD_INDOOR_MS : CD_OUTDOOR_MS;
+    const uint8_t blocked = (uint8_t)(in->flying && ((torque_room(in) && c->err_deg > CD_ERR_DEG && push > CD_TORQUE &&
+                                                      rate < CD_STILL_RATE) || stuck_on_floor(c, in)));
     const uint8_t b = held(&c->blocked_ms, blocked, dt, limit);
     const uint8_t s = held(&c->spin_ms, (uint8_t)(c->yaw_rate > CD_SPIN_RATE), dt, limit);
     const uint8_t t = held(&c->tilt_ms, (uint8_t)(c->tilt_deg > CD_TILT_DEG), dt,
-                           in->indoor ? CD_TILT_MS : CD_OUTDOOR_MS);
+                           quick ? CD_TILT_MS : CD_OUTDOOR_MS);
     return t ? CD_TILT : (b ? CD_BLOCKED : (s ? CD_SPIN : CD_NONE));
 }
 

@@ -515,7 +515,7 @@ export class SimDrone {
    *  true / false: tests, with or without the rule. */
   landKept: boolean | null = null;
   /** the version in CAPS; tests set an older one, without that rule */
-  fw: [number, number, number] = [0, 30, 0];
+  fw: [number, number, number] = [0, 31, 0];
   private noSticks = new NoSticks();
   private landLocked = false;
   /** firmware 0.22.0: a failsafe hover ends after fsHoverTime and never replaces a landing (control/hover_timeout.c) */

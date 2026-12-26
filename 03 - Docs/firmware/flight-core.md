@@ -120,10 +120,10 @@ Simulated with the production configuration (`heading_test`, **assumed** noise, 
 `App/control/crash_detect.c`, firmware 0.19.0, requirement F5 of `HANDOVER_INDOOR.md`. When one rule holds without a
 break the core stops the motors, disarms (cause 8) and sends EVENT 47 `CRASH_STOP` (CRITICAL, `arg` = rule << 8 | value).
 
-| Rule | Condition | Indoors | Outdoors |
+| Rule | Condition | Indoors, or near the floor | Outdoors, away from the floor |
 |---|---|---|---|
 | 1 tilt | tilt above 70° | 0.4 s | 1.5 s |
-| 2 blocked | attitude more than 15° from the wanted one, roll / pitch torque above 0.10 towards it, and the drone turns back slower than 1 rad/s | 0.5 s | 1.5 s |
+| 2 blocked | attitude more than 15° from the wanted one, roll / pitch torque above 0.10 towards it, and the drone turns back slower than 1 rad/s; **or** on the floor after a flight, collective above 1.05 × hover and torque above 0.10 | 0.5 s | 1.5 s |
 | 3 spin | yaw rate above 15 rad/s (the fastest command is 6.3 rad/s) | 0.5 s | 1.5 s |
 
 - **Indoors or outdoors** is the `flightArea` rule kept since the arming ([above](#indoor-rules)).
@@ -132,15 +132,23 @@ break the core stops the motors, disarms (cause 8) and sends EVENT 47 `CRASH_STO
 - **Rule 2** needs the drone in the air, a collective above 0.3 × hover, and thrust left in the battery: with the
   collective at its limit even a free drone turns back slowly. The torque alone is no criterion: an off-centre
   battery needs it all the time.
+- **Near the floor** (`App/control/floor_near.c`, firmware 0.31.0): less than 0.5 m above it. The floor counts only where
+  the ToF saw it from 0.15 m or more: dirt on the lens reads "on the floor" at any height and must not shorten the
+  times up there. While the drone tumbles the height estimate carries the distance, for 3 s; then, or without a height,
+  the long times are back.
+- **On the floor, pushing** (firmware 0.31.0): a drone that fell with a propeller blocked may lie level, with the attitude
+  asked for, and push for ever. Judged only after it has left the floor, so that a take-off with a `hoverThr` set too low
+  is not stopped. In simulation, from 1.5 m, all motors are off 1.2 to 1.35 s after the propeller stops, 0.7 s of them
+  falling; before, up to 3.7 s for Mech B1, and never for the bench vehicle.
 - **Why longer outdoors:** a stop high up is a fall. In simulation, stick reversals at the limits of `maxTilt` and
   `maxYawRate`, with 25 % more weight and 3.4 V per cell, keep the tilt above 70° for up to 0.9 s and recover.
 - **Indoors the sticks ask at most 30° and 120°/s**, whatever `maxTilt` and `maxYawRate` say (`indr_limit()`). At 45° the
   same flight with a low battery passes 0.4 s and would be stopped.
-- **Not detected:** a drone held level by hand, and one that has come to rest on its feet with a broken propeller. Use
-  KILL.
+- **Not detected:** a drone held level by hand. Without a ToF, one at rest on its feet with a broken propeller. Use KILL.
 - **Not a rule:** low specific force with thrust commanded. With motors that give no thrust the drone is already
   falling, and a wrong `hoverThr` or a low battery comes close to the same reading.
-- **On the bench**, props off, an armed drone "in the air" that is tilted by hand is stopped as well. That is acceptance
+- **On the bench**, props off, an armed drone "in the air" that is tilted by hand is stopped as well, and so is one that
+  was lifted, put back on the table and given throttle. That is acceptance
   test 11.
 
 The thresholds come from a simulation with the true attitude and an assumed plant for Mech B1 (`crash_test`,

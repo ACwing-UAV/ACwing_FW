@@ -16,6 +16,7 @@
 #include "ctl_io.h"
 #include "fc_core.h"
 #include "flip.h"
+#include "floor_near.h"
 #include "mixer.h"
 #include "params.h"
 #include "plant6.h"
@@ -46,8 +47,13 @@ typedef struct {
     float    att_err;                 /* rad, constant error of the roll estimate */
     float    vib;                     /* rad/s, 1-sigma gyro vibration */
     float    vcell, v_peak;
+    float    h_err, h_drift;          /* m, m/s: error of the height estimate */
+    uint32_t blind;                   /* ms without the attitude estimator */
+    uint8_t  dirt;                    /* the ToF lens is covered: "on the floor" at any height */
+    fn_t     fn; 
     cd_t     cd;                      /* a second detector on the same inputs: how close to its limits */
     uint32_t tilt_peak, blocked_peak, spin_peak; /* ms */
+    uint32_t tilt_pc, blocked_pc, spin_pc;       /* % of the limit in force: shorter near the floor */
     float    err_peak, push_peak, h_peak, hov;
     uint32_t t_stop; int stops, arg, disarmed, cause;
 } sim_t;
@@ -101,7 +107,7 @@ static void sim_init(sim_t *s, int frame)
     set(4, 45.0f); set(5, 360.0f);                       /* maxTilt, maxYawRate: the highest; a room has its own limits (indoor_rules.h) */
     set(30, 100.0f);                                     /* gfMaxAlt out of the way */
     fc_set_ground_info(1, 0, 0);
-    cd_reset(&s->cd);
+    cd_reset(&s->cd); fn_reset(&s->fn, 0.0f);
 }
 
 /* springs at the four arm tips, above and below: hard landings, a slope, a tip-over, upside down on the floor */
@@ -162,9 +168,12 @@ static void fc_step(sim_t *s, const float q[4])
 {
     const plant_t *p = &s->pl;
     fc_vert_t v; memset(&v, 0, sizeof v);
-    v.valid = 1u; v.h = p->p[2]; v.vz = p->v[2];
+    v.valid = 1u; v.h = p->p[2] + s->h_err; v.vz = p->v[2];
     v.cos_tilt = 1.0f - 2.0f * (q[1]*q[1] + q[2]*q[2]);
     v.tof_h = p->p[2]; v.tof_ground = p->p[2] < 0.04f; v.tof_valid = (uint8_t)(!v.tof_ground && v.tof_h < 4.0f && v.cos_tilt > 0.866f);
+    /* the estimate drifts while the ToF sees nothing; a reading brings it back */
+    s->h_err = (v.tof_ground || v.tof_valid) ? 0.95f * s->h_err : s->h_err + s->h_drift * 0.004f;
+    if (s->dirt) { v.tof_ground = v.tof_valid = 1u; v.tof_h = 0.0f; }
     v.flow_q = 80u; v.flow_usable = (uint8_t)(v.tof_valid && p->p[2] > 0.08f);
     v.yaw = atan2f(2.0f * (q[0]*q[3] + q[1]*q[2]), 1.0f - 2.0f * (q[2]*q[2] + q[3]*q[3]));
     v.vel_b[0] = cosf(v.yaw) * p->v[0] + sinf(v.yaw) * p->v[1]; v.vel_b[1] = -sinf(v.yaw) * p->v[0] + cosf(v.yaw) * p->v[1];
@@ -177,9 +186,11 @@ static void fc_step(sim_t *s, const float q[4])
     ctl_cmd_t c; ctl_io_take_cmd(&c);
     cd_in_t in; memset(&in, 0, sizeof in);
     in.exempt = (uint8_t)(st.autom == PV2_AUTO_FLIP || st.autom == PV2_AUTO_LAUNCH || (st.mode == PV2_MODE_ACRO && st.autom == PV2_AUTO_NONE));
-    in.flying = st.in_air; memcpy(in.q, q, sizeof in.q);
+    in.flying = (uint8_t)(st.in_air && !(st.autom == PV2_AUTO_TAKEOFF && s->h_peak < 0.10f)); memcpy(in.q, q, sizeof in.q);
     in.roll = sp.roll; in.pitch = sp.pitch; in.torque[0] = c.torque[0]; in.torque[1] = c.torque[1];
     in.thrust = sp.thrust; in.hover = st.hover; in.indoor = s_in; { const mixer_cfg_t mx = { PARAM(P_MOTOR_IDLE), PARAM(P_THR_CURVE), PARAM(P_MOTOR_MAX), NULL }; in.top = mixer_ceiling(&mx, s->vcell); } memcpy(in.w, p->w, sizeof in.w);
+    in.floor = st.armed ? fn_step(&s->fn, 1u, v.h, v.tof_valid, v.tof_ground, v.tof_h, 4u) : FN_FAR;
+    if (!st.armed) fn_reset(&s->fn, v.h);
     if (p->p[2] > s->h_peak) s->h_peak = p->p[2];
     if (st.in_air) s->hov = st.hover;
     if (st.armed) {
@@ -187,10 +198,16 @@ static void fc_step(sim_t *s, const float q[4])
         if (s->cd.tilt_ms > s->tilt_peak) s->tilt_peak = s->cd.tilt_ms;
         if (s->cd.blocked_ms > s->blocked_peak) s->blocked_peak = s->cd.blocked_ms;
         if (s->cd.spin_ms > s->spin_peak) s->spin_peak = s->cd.spin_ms;
+        const uint8_t quick = (uint8_t)(s_in || in.floor != FN_FAR);
+        const uint32_t lt = quick ? CD_TILT_MS : CD_OUTDOOR_MS, lo = quick ? CD_INDOOR_MS : CD_OUTDOOR_MS;
+        if (100u * s->cd.tilt_ms / lt > s->tilt_pc) s->tilt_pc = 100u * s->cd.tilt_ms / lt;
+        if (100u * s->cd.blocked_ms / lo > s->blocked_pc) s->blocked_pc = 100u * s->cd.blocked_ms / lo;
+        if (100u * s->cd.spin_ms / lo > s->spin_pc) s->spin_pc = 100u * s->cd.spin_ms / lo;
         if (s->cd.err_deg > s->err_peak) s->err_peak = s->cd.err_deg;
         const float u = hypotf(s->cd.torque_lp[0], s->cd.torque_lp[1]); if (u > s->push_peak) s->push_peak = u;
     } else cd_reset(&s->cd);
-    fc_service(s->t, 1u, &v);
+    fc_service(s->t, s->blind == 0u, &v);
+    if (s->blind) s->blind -= 4u;
     fc_event_t e;
     while (fc_take_event(&e)) {
         if (e.code == PV2_E_CRASH_STOP) { s->stops++; s->arg = e.arg; s->t_stop = s->t; CHECK(e.level == PV2_EV_CRITICAL, "CRASH_STOP is CRITICAL"); }
@@ -236,13 +253,12 @@ static void sticks(sim_t *s, int thr, int yaw, int pitch, int roll) { s->sticks 
 /* the margins of a flight that must not stop: at most `lim` % of the time of a rule */
 static void no_stop(sim_t *s, const char *name, int frame, uint32_t lim)
 {
-    const uint32_t a = 100u * s->tilt_peak / LIMIT_TILT, b = 100u * s->blocked_peak / LIMIT;
-    const uint32_t c = 100u * s->spin_peak / LIMIT;
+    const uint32_t a = s->tilt_pc, b = s->blocked_pc, c = s->spin_pc;
     if (s_verbose) printf("  %-44s %-5s tilt %3u %%  blocked %3u %%  spin %3u %%  (error %5.1f deg, torque %.3f)\n", name, frame ? "B1" : "bench", (unsigned)a, (unsigned)b, (unsigned)c, s->err_peak, s->push_peak);
     CHECK(s->stops == 0, "%s, %s: FALSE STOP, rule %d value %d", name, frame ? "B1" : "bench", s->arg >> 8, s->arg & 0xFF);
     CHECK(a <= lim && b <= lim && c <= lim, "%s, %s: margin (%u %%, %u %%, %u %%)", name, frame ? "B1" : "bench", (unsigned)a, (unsigned)b, (unsigned)c);
 }
-static void clear_peaks(sim_t *s) { s->tilt_peak = s->blocked_peak = s->spin_peak = 0u; s->err_peak = s->push_peak = 0.0f; }
+static void clear_peaks(sim_t *s) { s->tilt_peak = s->blocked_peak = s->spin_peak = s->tilt_pc = s->blocked_pc = s->spin_pc = 0u; s->err_peak = s->push_peak = 0.0f; }
 
 /* ------------------------------------------------------------ 1. flights that must not stop */
 #define LIM 70u         /* % of the time of a rule that a normal flight may use */
@@ -396,13 +412,14 @@ static void test_crash(int frame)
         /* it falls 1.5 m, turning over: stopped on the floor, unless it comes to rest on its feet (nothing to detect) */
         sim_t s; sim_init(&s, frame); fly(&s, 150); s.eff[m] = 0.0f;
         char n[64]; snprintf(n, sizeof n, "propeller %d blocked in flight", m + 1);
+        s.h_drift = s_in ? -0.25f : 0.25f;                /* the estimate drifts while it tumbles */
         const uint32_t t0 = s.t; uint32_t seen = s.t;     /* since when it has been over, or spinning, without a break */
         for (int k = 0; k < 4000 && !s.stops; ++k) {
             step_1ms(&s);
             if (!s.stops && fabsf(s.pl.w[2]) <= CD_SPIN_RATE && tilt(&s) <= CD_TILT_DEG) seen = s.t;
         }
         if (s_verbose) printf("  %-44s %-5s rule %d value %3d after %4u ms (tilt %.0f deg)\n", n, frame ? "B1" : "bench", s.arg >> 8, s.arg & 0xFF, s.stops ? (unsigned)(s.t_stop - t0) : 9999u, tilt(&s));
-        CHECK(s.stops == 1 || (tilt(&s) < 5.0f && s.pl.p[2] < 0.05f), "%s, %d: stopped", n, frame);
+        CHECK(s.stops == 1 && s.t_stop - t0 <= 1500u, "%s, %d: stopped in %u ms, 0.7 s of them falling", n, frame, (unsigned)(s.t_stop - t0));
         /* it may slide on its feet for a while before it spins: the time counts from the spin, not from the fault */
         if (s.stops && s.arg >> 8 != CD_BLOCKED) CHECK(s.t_stop - seen <= LIMIT + 20u, "%s, %d: %u ms after it turned over or spun", n, frame, (unsigned)(s.t_stop - seen));
     }
@@ -419,6 +436,56 @@ static void test_crash(int frame)
         sim_t s; sim_init(&s, frame); arm(&s); quat_rp(0.0f, 120.0f * DEG, s.hold_q); s.held = 1u;
         stops_within(&s, "armed on the ground, turned over", frame, s.t, LIMIT_TILT + 20u);
     }
+}
+
+/* near the floor the times are short: what must not stop there, and a ToF that lies high up */
+static void test_floor(int frame)
+{
+    for (int m = 0; m < 2; ++m) for (int e = 0; e < 2; ++e) {        /* manual take-off, hover thrust set far too low */
+        sim_t s; sim_init(&s, frame); set(80, frame == B1 ? 0.12f : 0.20f); arm(&s); mode(m ? PV2_MODE_ALT_HOLD : PV2_MODE_ANGLE);
+        for (int k = 0; k <= 40; ++k) { sticks(&s, m ? 300 : -1000 + 25 * k, 0, e ? 200 : 0, 0); run(&s, 100); }
+        char n[64]; snprintf(n, sizeof n, "slow take-off, hoverThr too low, %s%s", m ? "ALT_HOLD" : "ANGLE", e ? ", stick" : "");
+        no_stop(&s, n, frame, LIM);
+    }
+    {   /* 30 cm over the floor, quick stick */
+        sim_t s; sim_init(&s, frame); fly(&s, 50); clear_peaks(&s);
+        for (int k = 0; k < 20; ++k) { const int d = (k & 1) ? -700 : 700; sticks(&s, 0, d, d, (k & 2) ? d : -d); run(&s, 300); }
+        no_stop(&s, "low flight, quick stick", frame, LIM);
+    }
+    {   /* touch and go: pushed onto the floor from the hover, then up again */
+        sim_t s; sim_init(&s, frame); fly(&s, 100); mode(PV2_MODE_ALT_HOLD); clear_peaks(&s);
+        for (int k = 0; k < 4; ++k) { sticks(&s, -600, 0, 0, 0); run(&s, 1800); sticks(&s, 800, 0, 0, 0); run(&s, 1500); }
+        no_stop(&s, "touch and go", frame, LIM);
+    }
+    if (!s_in) {   /* dirt on the lens at 20 m: "on the floor". Full speed against the wind is thrust and torque for seconds */
+        sim_t s; sim_init(&s, frame); s.cop = frame == B1 ? 0.05f : 0.02f; fly(&s, 300); mode(PV2_MODE_ANGLE); s.pl.p[2] = 20.0f; sticks(&s, 0, 0, 0, 0); run(&s, 200); s.dirt = 1u; clear_peaks(&s);
+        s.wind[0] = -8.0f; s.torque[0] = (frame == B1 ? 0.95f : 0.38f) * s.pl.arm * s.pl.mass * G0; sticks(&s, 400, 0, 800, 0); run(&s, 3000);
+        no_stop(&s, "ToF lens covered at 20 m", frame, LIM);
+        CHECK(s.push_peak > CD_TORQUE, "lens covered: the torque is there (%.2f), only the height says no", s.push_peak);
+        /* the estimator stops for a moment, 20 m up: the floor must not move there. Turned over for 0.9 s: the long time */
+        for (int dirt = 0; dirt < 2; ++dirt) {
+            sim_init(&s, frame); fly(&s, 300); s.pl.p[2] = 20.0f; run(&s, 200); s.dirt = (uint8_t)dirt; s.blind = 40u; run(&s, 60);
+            quat_rp(100.0f * DEG, 0.0f, s.hold_q); s.held = 1u; run(&s, 900);
+            CHECK(s.stops == 0, "turned over for 0.9 s at 20 m, after a pause of the estimator (%d): no stop", dirt);
+        }
+    }
+}
+
+/* the distance from the floor alone */
+static void test_floor_near(void)
+{
+    fn_t f; fn_reset(&f, 5.0f);
+    CHECK(fn_step(&f, 1u, 5.02f, 1u, 1u, 0.0f, 4u) == FN_CONTACT, "armed on the floor");
+    CHECK(fn_step(&f, 1u, 6.5f, 1u, 0u, 1.5f, 4u) == FN_FAR, "1.5 m: far");
+    CHECK(fn_step(&f, 1u, 5.4f, 0u, 0u, 1.5f, 4u) == FN_NEAR, "0.4 m, no reading: near by the estimate");
+    CHECK(fn_step(&f, 1u, 6.5f, 1u, 1u, 0.0f, 4u) == FN_FAR && fn_step(&f, 1u, 6.5f, 1u, 0u, 0.0f, 4u) == FN_FAR, "contact reading at 1.5 m: far");
+    CHECK(fabsf(f.floor_h - 5.0f) < 1e-4f, "and the floor has not moved");
+    CHECK(fn_step(&f, 1u, 6.5f, 1u, 0u, 0.3f, 4u) == FN_NEAR, "a table under it, seen from 0.3 m: near");
+    CHECK(fn_step(&f, 0u, 6.3f, 0u, 1u, 0.0f, 4u) == FN_FAR, "no height: far");
+    CHECK(fn_step(&f, 1u, NAN, 0u, 1u, 0.0f, 4u) == FN_FAR, "a height that is not a number: far");
+    int k = 0; while (fn_step(&f, 1u, 6.3f, 0u, 0u, 0.0f, 4u) == FN_NEAR && k < 5000) k++;
+    CHECK(k * 4 > 2900 && k * 4 < 3050, "no reading for 3 s: far again (%d ms)", k * 4);
+    CHECK(fn_step(&f, 1u, 6.25f, 0u, 1u, 0.0f, 4u) == FN_CONTACT, "a contact where the floor was: contact, however long");
 }
 
 /* the module alone: the limits, the reset of the timers, the wait after an exempt phase */
@@ -469,17 +536,31 @@ static void test_module(void)
     in.exempt = in.indoor = 0u; in.w[2] = 0.0f; quat_rp(180.0f * DEG, 0.0f, in.q);
     k = 0; while (cd_step(&c, &in, 4u) != CD_TILT && k < 1000) k++;
     CHECK(k == 374, "outdoors, upside down after an exempt phase: 1.5 s to recover (%d ms)", (k + 1) * 4);
+    in.floor = FN_NEAR; cd_reset(&c); k = 0; while (cd_step(&c, &in, 4u) != CD_TILT && k < 1000) k++;
+    CHECK(k == 99, "the same near the floor: 0.4 s (%d ms)", (k + 1) * 4);
+    /* level on the floor, pushing */
+    cd_reset(&c); memset(&in, 0, sizeof in); in.q[0] = 1.0f; in.flying = 1u; in.hover = 0.5f; in.thrust = 0.6f; in.top = 1.0f; in.torque[1] = -0.2f;
+    in.floor = FN_CONTACT; n = 0; for (k = 0; k < 1000; ++k) n += cd_step(&c, &in, 4u);
+    CHECK(n == 0, "has not left the floor yet: a take-off");
+    in.floor = FN_NEAR; n += cd_step(&c, &in, 4u); in.floor = FN_CONTACT;
+    k = 0; while (cd_step(&c, &in, 4u) != CD_BLOCKED && k < 1000) k++;
+    CHECK(n == 0 && k == 124, "back on the floor and pushing: 0.5 s (%d ms)", (k + 1) * 4);
+    in.thrust = 0.52f; n = 0; for (k = 0; k < 1000; ++k) n += cd_step(&c, &in, 4u);
+    in.thrust = 0.6f; in.torque[1] = 0.05f; for (k = 0; k < 1000; ++k) n += k > 50 ? cd_step(&c, &in, 4u) : (cd_step(&c, &in, 4u), 0);
+    CHECK(n == 0, "less thrust, or no torque: nothing");
+    in.flying = 0u; n = cd_step(&c, &in, 4u); in.flying = 1u; in.torque[1] = 0.2f; for (k = 0; k < 1000; ++k) n += cd_step(&c, &in, 4u);
+    CHECK(n == 0, "landed, then a new take-off: not judged until it leaves the floor");
 }
 
 int main(int argc, char **argv)
 {
     s_verbose = argc > 1;
-    test_module();
+    test_module(); test_floor_near();
     for (int f = BENCH; f <= B1; ++f) for (s_in = 0; s_in < 2; ++s_in) {
         if (s_verbose) printf("%s, %s\n", f ? "Mech B1 (assumed plant)" : "bench vehicle", s_in ? "indoors" : "outdoors");
         test_normal(f); test_aggressive(f); test_hard_landing(f); test_hits(f);
         if (!s_in) test_exempt(f);
-        test_crash(f);
+        test_crash(f); test_floor(f);
     }
     printf("crash: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
