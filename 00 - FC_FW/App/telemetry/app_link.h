@@ -53,6 +53,10 @@ void     appl_on_cmd_write(const uint8_t *data, uint16_t len, uint32_t now_ms);
 void     appl_on_connect(void);                /**< any context: the time of the app starts again */
 void     appl_on_disconnect(void);
 
+/** 1 once for the KILLs written since the last call: for fc_config_t.kill_take on a board where this BLE context runs on
+ * the flight MCU. The KILL also stays in the queue, for its ACK. Flight core only. */
+uint8_t  appl_kill_take(void);
+
 /* ---- AppTask (one consumer) ---- */
 int      appl_pop(appl_cmd_t *out);            /**< 1 if a command was taken */
 uint32_t appl_queue_dropped(void);

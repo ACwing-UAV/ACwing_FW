@@ -37,5 +37,7 @@ void motors_set(const float duty[MOTORS_N]); /**< 0..1, saturated              *
 /** MOTOR_TEST (props off, disarmed): motor 1..MOTORS_N at duty, the others off;
  * motor 0 = all off. Does nothing with MOTORS_ENABLE = 0. */
 void motors_test(uint8_t motor, float duty);
+/** Pins low without the timer, for good: only before a reset (bsp/fault.c). */
+void motors_cut(void);
 
 #endif /* MOTORS_H */

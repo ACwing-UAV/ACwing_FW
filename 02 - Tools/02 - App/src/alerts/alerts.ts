@@ -64,6 +64,12 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
     const v = translate(lang, k, { s: (r.longestMs / 1000).toFixed(2), n: r.gaps, why });
     if (v !== k) return r.bridgeResets ? v + translate(lang, "alerts.bridgeResets", { n: r.bridgeResets }) : v;
   }
+  if (e.code === EventCode.FC_RESTARTED && e.arg !== undefined) {
+    const why = translate(lang, `alerts.restartCause.${e.arg >>> 24}`);
+    const at = e.arg & 0xffffff;                                  // where in the firmware: for a bug report
+    const v = translate(lang, k, { why });
+    if (v !== k) return at ? `${v} (0x${at.toString(16)})` : v;
+  }
   if (e.code === EventCode.BRIDGE_RESET) {
     const v = translate(lang, k, { n: e.arg ?? 1 });
     if (v !== k) return v;
