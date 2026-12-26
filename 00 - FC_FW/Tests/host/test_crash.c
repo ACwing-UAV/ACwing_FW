@@ -71,8 +71,10 @@ static void mode(uint8_t m) { cmd(PV2_OP_SET_MODE, &m, 1); }
 static void app_send(const sim_t *s)
 {
     uint8_t b[11] = { PV2_OP_HEARTBEAT, 0 };
-    if (!s->sticks) { appl_on_cmd_write(b, 2, s->t); return; }
-    b[0] = PV2_OP_RC; memcpy(&b[2], s->rc, 8);
+    fc_state_t st; fc_snapshot(&st);
+    if (!s->sticks && !st.in_air) { appl_on_cmd_write(b, 2, s->t); return; }
+    b[0] = PV2_OP_RC;                                            /* sticks left alone in the air: centred */
+    if (s->sticks) memcpy(&b[2], s->rc, 8);
     appl_on_cmd_write(b, sizeof b, s->t);
 }
 

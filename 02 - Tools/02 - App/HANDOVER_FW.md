@@ -469,6 +469,10 @@ arrives. Silence measured on the drone:
 frame. `fsRadio` = 0 too: hover, then land. `fsAppLong` = 0 (hover without end) no longer exists: `INVALID`, and a saved 0
 becomes the default. A LAND that runs is not replaced by any failsafe action. A HOLD ordered by a connected pilot has no limit.
 
+**No sticks, link up** (firmware 0.28.0): in the air with the app in control and no automatic action, no RC for 0.5 s while
+HEARTBEAT arrives → HOLD, EVENT 53; RC again → control back; still none `fsHoverTime` after the last → LAND. An app that
+stops its sticks on purpose sends one neutral RC frame first.
+
 **Indoors** (`flightArea`, firmware 0.20.0): > 1 s in the air → LAND, whatever fsAppShort and fsAppLong say; EVENT 20
 at 3 s as above. This LAND, and one ordered by the app, goes on when the link is back: only SET_MODE, TAKEOFF (on the
 floor) or KILL end it. HOLD and RTH → `REJECTED/NONE`; RC does nothing, also after the touchdown. Outdoors the table
@@ -543,7 +547,8 @@ Firmware 0.7.0 (`control/input_arb.c`, `control/radio_fs.c`), for **any** RC rec
   failsafe does not act (FLIGHT.input = 2). LAND, RTH, HOLD and KILL from the app still work.
 - **Radio failsafe:** no valid radio frame for 1 s in the air → `fsRadio` (RTH without GNSS + home = land),
   FLIGHT.failsafe bit 1, EVENT 21 ERROR once; RC values older than 0.25 s are already replaced by the neutral
-  sticks. Link back (< 0.5 s): a HOLD gives control back, LAND/RTH are kept until the pilot changes mode. Armed on
+  sticks. A frame with the SBUS failsafe flag, or with CRSF LQ 0, carries presets of the receiver: it is not used, not even for
+  the 0.25 s before the sticks are stale (firmware 0.28.0). Link back (< 0.5 s): a HOLD gives control back, LAND/RTH are kept until the pilot changes mode. Armed on
   the ground with the link lost for 3 s → disarm.
 
 **Radio switches** — firmware 0.8.0 (`control/rc_switches.c`). Edges, never levels; tracked whenever the radio link
@@ -631,6 +636,7 @@ available) — firmware 0.6.1, simulator alike:
 | battery < battCrit per cell (sagged, filtered ≥ 2 s) | RTH if GNSS+home and enough margin, else land | 31 ERROR, then 22 |
 | battery < battEmerg | land now, no override except KILL | 32 CRITICAL |
 | geofence: alt > gfMaxAlt, ToF height > gfCeiling (indoor), dist > gfMaxDist (GNSS) | **gfAction** (`0` stop and move back inside, `1` hover, `2` RTH) | 23 WARN |
+| ToF without a reading for 2 s, indoors (firmware 0.28.0) | land; gfCeiling from the floor seen last | 54 ERROR |
 | GNSS lost in POS_HOLD/RTH | **fsGpsLost** (`0` use optical flow if fitted, `1` ALT_HOLD, `2` land) | 24 WARN |
 | flow lost (quality < threshold) in POS_HOLD indoor | **fsFlowLost** (`0` ALT_HOLD + warning, `1` land) | 25 WARN |
 
@@ -771,7 +777,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 23 | battCapacity | 0 | 0 | 20000 | mAh | 0 = unknown: no remaining time, `pct` from voltage only (CURRENT models) — firmware 0.5.0 |
 | 24 | battCells | 0 | 0 | 6 | cells | 0 = detected when the pack is connected — firmware 0.5.0 |
 | 30 | gfMaxAlt | 30 | 5 | 120 | m | all models (baro) |
-| 31 | gfCeiling | 2.0 (2.5 before firmware 0.24.1; a saved value stays) | 1 | 4 | m | ToF models, indoors only (`flightArea`, firmware 0.20.0). Without a ToF reading only gfMaxAlt is left |
+| 31 | gfCeiling | 2.0 (2.5 before firmware 0.24.1; a saved value stays) | 1 | 4 | m | ToF models, indoors only (`flightArea`, firmware 0.20.0). Without a ToF reading it counts from the floor seen last (firmware 0.28.0; before, only gfMaxAlt was left) |
 | 32 | gfMaxDist | 150 | 20 | 500 | m | GNSS models |
 | 33 | gfAction | 0 | 0 | 2 | enum | 0 stop and move back, 1 hover, 2 RTH |
 | 34 | flightArea | 0 | 0 | 2 | enum | 0 auto (indoor when no GNSS board is found), 1 indoor, 2 outdoor. Indoor: ACRO, LAUNCH and FLIP refused, ARM only with a ToF that answers, whatever `armRequireChecks` says. Kept from ARM to DISARM — firmware 0.18.0. Magnetometer not used while armed — firmware 0.21.0 |
@@ -997,8 +1003,10 @@ calibrated).
 | 45 | ERROR | IMU_LOST | outages since boot | no gyro sample for 50 ms: the IMU or its I2C bus stopped. The firmware recovers the bus and re-initialises the sensor every 250 ms; armed, the rate-loop watchdog has already cut the motors; disarmed and still lost after 5 s, the MCU resets (IWDG) — firmware 0.16.9, #106 |
 | 46 | INFO | IMU_RECOVERED | outage ms | samples flowing again for 100 ms after a recovery; the estimator restarts (keep the drone still ~2 s) — firmware 0.16.9 |
 | 47 | CRITICAL | CRASH_STOP | rule << 8 \| value | crash or grab detected, motors off and DISARMED (cause 8). Rule 1 tilt (value in deg), 2 blocked (torque in %), 3 spin (yaw rate in rad/s) — firmware 0.19.0 |
-| 48 | INFO | FLIGHT_RECORD | packed | at every disarm, before DISARMED: bits 0–15 longest silence of the phone in ms, 16–23 silences above 0.25 s, 24–27 why the last landing began (0 none, 1 stick, 2 ordered, 3 app silent, 4 radio, 5 battery, 6 flow lost, 7 launch or flip not recovered), 28–30 bridge resets — firmware 0.24.0 |
+| 48 | INFO | FLIGHT_RECORD | packed | at every disarm, before DISARMED: bits 0–15 longest silence of the phone in ms, 16–23 silences above 0.25 s, 24–27 why the last landing began (0 none, 1 stick, 2 ordered, 3 app silent, 4 radio, 5 battery, 6 flow lost, 7 launch or flip not recovered, 8 ToF lost, 9 no sticks from the app — firmware 0.28.0), 28–30 bridge resets — firmware 0.24.0 |
 | 49 | ERROR | BRIDGE_RESET | resets since the start | the Bluetooth module did not answer for 0.5 s and was reset. The app sees it only if the link comes back; the flight log always has it — firmware 0.25.0 |
+| 53 | ERROR | NO_STICKS | action | the app sends HEARTBEAT but no RC: 4 (HOLD) after 0.5 s, 2 (LAND) after `fsHoverTime` — firmware 0.28.0 |
+| 54 | ERROR | TOF_LOST | – | indoors, no height from the ToF for 2 s: landing — firmware 0.28.0 |
 | 50 | INFO | CALIB_DONE | type | after CAL_SAVE |
 | 51 | ERROR | CALIB_FAILED | type | |
 | 52 | ERROR | FC_RESTARTED | reason << 24 \| address | the previous run ended badly: 1 fault, 2 failed check, 3 stack overflow, 4 no memory, 5 watchdog, 6 reset while armed. Address from the start of the flash, 0 = not known. Sent at every connection until the first ARM — firmware 0.27.0 |
