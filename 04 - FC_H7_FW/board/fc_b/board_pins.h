@@ -26,6 +26,8 @@
 #define BOARD_MAG_MAP       { 0.0f, -1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, -1.0f }
 #define BOARD_COMPASS_NEEDED 1             /**< no attitude, so no arming, without it */
 
+#define BOARD_QW_SWITCH      1             /**< each Qwiic port has a regulator with enable and power good */
+
 /** X(net, port, pin, function, alternate function, state set at start-up and by the fault handler: see pins.h) */
 #define BOARD_PINS(X) \
     X(IMU2_SCK,     E, 2,  SPI4_SCK,            5,     KEEP) \

@@ -16,10 +16,16 @@ static const pin_def_t s_pin[PIN_COUNT] = {
 
 enum { MODE_IN = 0u, MODE_OUT = 1u, MODE_AF = 2u };
 
-static void field2(volatile uint32_t *r, unsigned pin, uint32_t v)
+/* tasks of different priority set pins of the same port: nobody in between */
+static void change(volatile uint32_t *r, uint32_t clear, uint32_t set)
 {
-    *r = (*r & ~(3u << (2u * pin))) | (v << (2u * pin));
+    const uint32_t m = __get_PRIMASK();
+    __disable_irq();
+    *r = (*r & ~clear) | set;
+    __set_PRIMASK(m);
 }
+
+static void field2(volatile uint32_t *r, unsigned pin, uint32_t v) { change(r, 3u << (2u * pin), v << (2u * pin)); }
 
 static void clocks_on(void)
 {
@@ -36,7 +42,7 @@ static void safe_one(const pin_def_t *d)
     switch (d->safe) {
     case PIN_SAFE_LOW:      d->port->BSRR = bit << 16; field2(&d->port->MODER, d->pin, MODE_OUT); break;
     case PIN_SAFE_HIGH:     d->port->BSRR = bit;       field2(&d->port->MODER, d->pin, MODE_OUT); break;
-    case PIN_SAFE_OPEN:     d->port->BSRR = bit; d->port->OTYPER |= bit; field2(&d->port->MODER, d->pin, MODE_OUT); break;
+    case PIN_SAFE_OPEN:     d->port->BSRR = bit; change(&d->port->OTYPER, 0u, bit); field2(&d->port->MODER, d->pin, MODE_OUT); break;
     case PIN_SAFE_PULLDOWN: field2(&d->port->PUPDR, d->pin, 2u); field2(&d->port->MODER, d->pin, MODE_IN); break;
     default: break;
     }
@@ -54,7 +60,7 @@ void pin_to_peripheral(pin_t p)
     if (d->af == NO_AF) return;
     volatile uint32_t *afr = &d->port->AFR[d->pin >> 3];
     const unsigned sh = 4u * (d->pin & 7u);
-    *afr = (*afr & ~(0xFu << sh)) | ((uint32_t)d->af << sh);
+    change(afr, 0xFu << sh, (uint32_t)d->af << sh);
     field2(&d->port->OSPEEDR, d->pin, 1u);
     field2(&d->port->MODER, d->pin, MODE_AF);
 }
@@ -67,10 +73,12 @@ void pin_write(pin_t p, uint8_t high)
 void pin_open_drain(pin_t p, uint8_t released)
 {
     const pin_def_t *d = &s_pin[p];
-    d->port->OTYPER |= 1u << d->pin;                      /* before the output: never driven high */
+    change(&d->port->OTYPER, 0u, 1u << d->pin);           /* before the output: never driven high */
     pin_write(p, released);
     field2(&d->port->MODER, d->pin, MODE_OUT);
 }
+
+void pin_input(pin_t p) { field2(&s_pin[p].port->MODER, s_pin[p].pin, MODE_IN); }
 
 uint8_t pin_read(pin_t p) { return (uint8_t)((s_pin[p].port->IDR >> s_pin[p].pin) & 1u); }
 

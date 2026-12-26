@@ -8,3 +8,12 @@ baro: Sensors.AcwI2CSensor @ i2c2 0x5D
     compass: false
 compass: Sensors.AcwI2CSensor @ i2c2 0x1E
     compass: true
+
+// Qwiic A: an ACwing Flow and the compass of a GPS board. All on one port: after a refused address the model of the bus drops the
+// first byte written, and the last address called by app/qwiic.c is the one of the compass. For port B: i2c4 on the three lines
+tof: Sensors.AcwQwiicFlow @ i2c1 0x29
+    tof: true
+flow: Sensors.AcwQwiicFlow @ i2c1 0x3B
+    tof: false
+gpscompass: Sensors.AcwI2CSensor @ i2c1 0x1E
+    compass: true

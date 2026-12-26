@@ -73,26 +73,36 @@ static int drain(int *tof, int *flow, int *flow_new, ext_sample_t *last_flow)
     return n;
 }
 
+/* 10 ms steps; the ToF measures every 30 ms, as the real one does once configured */
+static uint32_t steps(int n, uint32_t now)
+{
+    for (int k = 0; k < n; ++k, now += 10) {
+        if (k % 3 == 0 && v_reg[0x87] == 0x40) v_new_range(1234);
+        ext_step(now);
+    }
+    return now;
+}
+
 int main(void)
 {
     ext_buses_t b = { { v_wr, v_rd, NULL, NULL }, { b_wr, b_rd, NULL, NULL },
-                      { NULL, NULL, NULL, NULL }, { NULL, NULL, NULL, NULL } };   /* no GPS board */
+                      { NULL, NULL, NULL, NULL }, { NULL, NULL, NULL, NULL }, NULL };   /* no GPS board */
     v_reset_model(); bridge_init();
     v_present = 0; b_present = 0;
     ext_init(&b);
     uint32_t now = 0;
 
     /* nothing plugged: no sensor, probed again only every 5 s */
-    for (int k = 0; k < 700; ++k, now += 10) ext_step(now);      /* 7 s */
+    now = steps(700, now);      /* 7 s */
     CHECK(ext_sensors() == 0, "no sensors");
     CHECK(b_probes == 2, "probes at 0 s and 5 s (%d)", b_probes);
     (void)drain(NULL, NULL, NULL, NULL);
 
     /* the Flow board is plugged in at 7 s: found at the 10 s probe */
     v_present = 1; b_present = 1; bridge_set_sensor_ok(1);
-    for (int k = 0; k < 200; ++k, now += 10) ext_step(now);      /* up to 9 s */
+    now = steps(200, now);      /* up to 9 s */
     CHECK(ext_sensors() == 0, "not before the next probe");
-    for (int k = 0; k < 200; ++k, now += 10) ext_step(now);      /* up to 11 s */
+    now = steps(200, now);      /* up to 11 s */
     CHECK(ext_sensors() == (PV2_S_TOF | PV2_S_FLOW), "found at 10 s (%04X)", ext_sensors());
 
     /* polling: ToF sample on data ready; flow frame every cycle, motion only when new */
@@ -119,12 +129,12 @@ int main(void)
 
     /* the ToF stops answering: lost after 50 errors, the flow keeps going, re-probed */
     v_fail = 1;
-    for (int k = 0; k < 60; ++k, now += 10) ext_step(now);
+    now = steps(60, now);
     CHECK(ext_sensors() == PV2_S_FLOW, "ToF lost (%04X)", ext_sensors());
     CHECK(ext_errors() >= 51, "errors counted");
     v_fail = 0; v_reset_model();
     const int inits = v_inits;
-    for (int k = 0; k < 520; ++k, now += 10) ext_step(now);
+    now = steps(520, now);
     CHECK(ext_sensors() == (PV2_S_TOF | PV2_S_FLOW) && v_inits > inits, "ToF back after the 5 s probe");
 
     printf("ext: %d passed, %d failed\n", s_pass, s_fail);

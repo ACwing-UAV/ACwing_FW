@@ -28,6 +28,8 @@
 #define BOARD_MAG_MAP       { 1.0f, 0.0f, 0.0f,   0.0f, -1.0f, 0.0f,   0.0f, 0.0f, -1.0f }
 #define BOARD_COMPASS_NEEDED 0             /**< the bench goes on without one */
 
+#define BOARD_QW_SWITCH      0             /**< the supply of the Qwiic devices is the 3V3 of the NUCLEO */
+
 /** X(net, port, pin, function, alternate function, state set at start-up and by the fault handler: see pins.h) */
 #define BOARD_PINS(X) \
     X(M1_MCU,       C, 6,  TIM3_CH1,            2,     PULLDOWN) \
@@ -43,6 +45,10 @@
     X(CUR_B,        B, 1,  ADC1_INP5,           NO_AF, KEEP) \
     X(SENS_SCL,     B, 10, I2C2_SCL,            4,     KEEP) \
     X(SENS_SDA,     B, 11, I2C2_SDA,            4,     KEEP) \
+    X(QWA_SCL,      B, 8,  I2C1_SCL,            4,     KEEP) \
+    X(QWA_SDA,      B, 9,  I2C1_SDA,            4,     KEEP) \
+    X(QWB_SCL,      B, 6,  I2C4_SCL,            6,     KEEP) \
+    X(QWB_SDA,      B, 7,  I2C4_SDA,            6,     KEEP) \
     X(CONSOLE_TX,   D, 8,  USART3_TX,           7,     KEEP) \
     X(BLE_TX,       D, 5,  USART2_TX,           7,     KEEP) \
     X(BLE_RX,       D, 6,  USART2_RX,           7,     KEEP) \

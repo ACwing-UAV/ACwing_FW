@@ -4,15 +4,18 @@
 #include "sens_task.h"
 #include "console.h"
 #include "fault.h"
-#include "i2c_sens.h"
+#include "i2c_bus.h"
 #include "sens_app.h"
 
+static int32_t rd(uint8_t a, uint8_t reg, uint8_t *d, uint16_t n)       { return i2c_bus_read(I2C_BUS_SENS, a, reg, 1u, d, n); }
+static int32_t wr(uint8_t a, uint8_t reg, const uint8_t *d, uint16_t n) { return i2c_bus_write(I2C_BUS_SENS, a, reg, 1u, d, n); }
+static void reset(void) { i2c_bus_reset(I2C_BUS_SENS); }
 static void delay_ms(uint32_t ms) { (void)osDelay(ms); }
 
 static void sens_task(void *arg)
 {
     (void)arg;
-    static const sens_bus_t b = { i2c_sens_read, i2c_sens_write, i2c_sens_reset, delay_ms };
+    static const sens_bus_t b = { rd, wr, reset, delay_ms };
     sens_init(&b);
     uint32_t t = osKernelGetTickCount();
     for (;;) {

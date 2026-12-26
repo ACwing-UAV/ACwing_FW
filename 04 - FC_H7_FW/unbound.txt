@@ -1,4 +1,2 @@
 # Functions of App/ that have no code for the STM32H743 yet (checked by Tests/check_unbound.py).
 # app_main.c and tlm_uart.c are not compiled at all: they include the HAL of the STM32WB55.
-ext_i2c_flow_bus    # app/ext_sens.c: Qwiic ports, I2C1 and I2C4
-ext_i2c_tof_bus     # app/ext_sens.c

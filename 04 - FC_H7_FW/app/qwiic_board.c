@@ -1,0 +1,80 @@
+/**
+ * @file  qwiic_board.c
+ */
+#include "qwiic_board.h"
+#include "console.h"
+#include "ext_i2c.h"
+#include "fc_shared.h"
+#include "i2c_bus.h"
+#include "pins.h"
+#include "proto_v2.h"
+#include "qwiic.h"
+#include "cmsis_os2.h"
+
+/* ------------------------------------------------------------ hardware */
+static i2c_bus_t bus_of(uint8_t port) { return port ? I2C_BUS_QWB : I2C_BUS_QWA; }
+
+static int32_t rd(uint8_t p, uint8_t a, uint16_t reg, uint8_t size, uint8_t *d, uint16_t n)       { return i2c_bus_read(bus_of(p), a, reg, size, d, n); }
+static int32_t wr(uint8_t p, uint8_t a, uint16_t reg, uint8_t size, const uint8_t *d, uint16_t n) { return i2c_bus_write(bus_of(p), a, reg, size, d, n); }
+static int32_t ping(uint8_t p, uint8_t a) { return i2c_bus_ping(bus_of(p), a); }
+static void    reset(uint8_t p)           { i2c_bus_reset(bus_of(p)); }
+static void    delay_ms(uint32_t ms)      { (void)osDelay(ms); }
+
+#if BOARD_QW_SWITCH
+static void power(uint8_t p, uint8_t on)
+{
+    const pin_t flt = p ? PIN_QWB_FLT : PIN_QWA_FLT;
+    pin_pull(flt, PIN_PULL_UP);             /* open drain of the regulator, no resistor on the board */
+    pin_input(flt);
+    pin_write(p ? PIN_QWB_EN : PIN_QWA_EN, on);
+}
+static uint8_t power_good(uint8_t p) { return pin_read(p ? PIN_QWB_FLT : PIN_QWA_FLT); }
+#else
+static void    power(uint8_t p, uint8_t on) { (void)p; (void)on; }
+static uint8_t power_good(uint8_t p)        { (void)p; return 1u; }
+#endif
+
+void ext_i2c_buses(ext_buses_t *b)
+{
+    static const qw_hw_t hw = { rd, wr, ping, reset, power, power_good, delay_ms };
+    qw_init(&hw, b);
+}
+
+/* ------------------------------------------------------------ console */
+static void report_device(const char *name, uint16_t bit, uint8_t port)
+{
+    console_str(name);
+    if (port == QW_NO_PORT) { console_str(" -"); return; }
+    console_str(port ? " B" : " A");
+    console_str(ext_sensors() & bit ? " ok" : " LOST");
+}
+
+static void report_gnss(void)
+{
+    ext_gnss_t g;
+    if (!ext_gnss_read(&g)) return;
+    console_kv("fix", g.pvt.fix_type);
+    console_kv("sats", g.pvt.num_sv);
+}
+
+void qwiic_report(void)
+{
+    static fsh_est_t e;                          /* a race keeps the previous one */
+    qw_info_t i;
+    qw_info(&i);
+    fsh_est_read(&e);
+    console_str("qwiic");
+    if (!i.on[0]) console_str(" A OFF");
+    if (!i.on[1]) console_str(" B OFF");
+    report_device(" tof", PV2_S_TOF, i.port[QW_TOF]);
+    report_device("; flow", PV2_S_FLOW, i.port[QW_FLOW]);
+    report_device("; compass", PV2_S_MAG_GPS, i.port[QW_MAG]);
+    report_device("; gnss", PV2_S_GNSS, i.port[QW_GNSS]);
+    if (ext_sensors() & PV2_S_TOF) console_kv("tof_mm", e.tof_mm);
+    if (ext_sensors() & PV2_S_FLOW) console_kv("flow_q", e.flow_q);
+    report_gnss();
+    console_kv("err", ext_errors());
+    console_kv("off_a", i.faults[0]);
+    console_kv("off_b", i.faults[1]);
+    console_str("\r\n");
+}

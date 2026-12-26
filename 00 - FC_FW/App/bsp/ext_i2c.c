@@ -3,6 +3,9 @@
  * @brief HAL binding of the Qwiic devices (see ext_i2c.h).
  */
 #include "ext_i2c.h"
+#include "flow_bridge.h"
+#include "iis2mdc.h"
+#include "m10.h"
 #include "imu_i2c.h"
 #include "cmsis_os2.h"
 #include "main.h"
@@ -26,12 +29,15 @@ static int32_t wr8(void *h, uint8_t reg, const uint8_t *d, uint16_t n)   { retur
 static int32_t rd8(void *h, uint8_t reg, uint8_t *d, uint16_t n)         { return xfer(h, reg, I2C_MEMADD_SIZE_8BIT, d, n, 0); }
 static void    dly(uint32_t ms) { osDelay(ms); }
 
-void ext_i2c_tof_bus(vl53_bus_t *b, uint8_t addr7)
+static sensor_bus_t bus8(uint8_t addr7)
 {
-    b->write = wr16; b->read = rd16; b->delay_ms = dly; b->handle = (void *)(uintptr_t)addr7;
+    return (sensor_bus_t){ .write = wr8, .read = rd8, .delay_ms = dly, .handle = (void *)(uintptr_t)addr7 };
 }
 
-void ext_i2c_flow_bus(sensor_bus_t *b, uint8_t addr7)
+void ext_i2c_buses(ext_buses_t *b)
 {
-    b->write = wr8; b->read = rd8; b->delay_ms = dly; b->handle = (void *)(uintptr_t)addr7;
+    b->tof  = (vl53_bus_t){ .write = wr16, .read = rd16, .delay_ms = dly, .handle = (void *)(uintptr_t)VL53L1X_ADDR_7BIT };
+    b->flow = bus8(FLOW_BRIDGE_ADDR_7BIT);
+    b->gnss = bus8(M10_ADDR_7BIT);                    /* 8-bit registers: 0xFD / 0xFE / 0xFF */
+    b->mag  = bus8(IIS2MDC_ADDR_7BIT);
 }

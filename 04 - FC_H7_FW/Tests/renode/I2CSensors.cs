@@ -38,6 +38,10 @@ namespace Antmicro.Renode.Peripherals.Sensors
 
         public void Write(byte[] data)
         {
+            if(data.Length == 0)            // only the address is called
+            {
+                return;
+            }
             address = data[0];
             for(var i = 1; i < data.Length && !Unplugged; i++)
             {
