@@ -37,6 +37,7 @@ enum {
     P_FLIP_RATE, P_FLIP_MIN_H, P_FLIP_MIN_TW, /* autonomous flip (ADR 0012) */
     P_FLIGHT_AREA,             /* indoor rules (control/indoor_rules.h): 0 auto, 1 indoor, 2 outdoor */
     P_FS_HOVER_TIME,           /* longest failsafe hover (control/hover_timeout.h), s */
+    P_FLOW_SCALE,              /* optical flow, correction of the size of a count (app/flow_tof.h) */
     P_MOTOR_MAX,               /* highest ESC throttle (control/mixer.h) */
     P_FRAME,                   /* frame profile (control/frame.h): 0 not chosen = no arming */
     P_MOTOR_LAYOUT,            /* control/motor_layout.h, read at boot */

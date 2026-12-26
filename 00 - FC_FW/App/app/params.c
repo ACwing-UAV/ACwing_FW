@@ -60,6 +60,7 @@ const param_def_t g_param_def[PARAM_COUNT] = {
     [P_FLIP_MIN_TW]        = { 108, 1.6f,   1.3f,    2.5f,    0 },   /* flip: least thrust-to-weight available now */
     [P_FLIGHT_AREA]        = {  34, 0.0f,   0.0f,    2.0f,    0 },   /* 0 auto (indoor without GNSS), 1 indoor, 2 outdoor */
     [P_FS_HOVER_TIME]      = {  15, 5.0f,   2.0f,   30.0f,    0 },   /* s without the link, then LAND or RTH */
+    [P_FLOW_SCALE]         = { 109, 1.0f,   0.4f,    2.5f,    PV2_S_FLOW },   /* optical flow: true / measured distance (app/flow_tof.c) */
     [P_MOTOR_MAX]          = { 82, 0.80f,   0.50f,   1.0f,    0 },   /* highest motor command, F12; 0.80 so that a reset is safe */
     [P_FRAME]              = { 110, 0.0f,   0.0f,    3.0f,    0 },   /* 0 not chosen, 1 Mech B1, 2 brushed bench, 3 custom */
     [P_MOTOR_LAYOUT]       = { 111, 0.0f,   0.0f,    4.0f,    0 },   /* 0 quad X, 1 hexa X, 2 octo X, 3 Y6, 4 X8 (motor_layout.h); read at boot */

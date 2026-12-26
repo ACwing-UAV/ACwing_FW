@@ -149,6 +149,7 @@ export function Controls() {
           <ParamNumber k="gyroNotch" hint={t("controls.notchHint")} suffix="Hz" />
           <ParamNumber k="motorIdle" hint={t("controls.idleHint")} />
           <ParamNumber k="thrCurve" hint={t("controls.curveHint")} />
+          <ParamNumber k="flowScale" hint={t("controls.flowScaleHint")} />
         </section>
         <section className="card tight">
           <div className="row first" style={{ minHeight: 48 }}><h2>{t("controls.automatic")}</h2></div>

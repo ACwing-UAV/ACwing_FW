@@ -30,4 +30,5 @@ heading_test
 land_test
 layout_test
 app_time_test
+flow_test
 failsafe_test

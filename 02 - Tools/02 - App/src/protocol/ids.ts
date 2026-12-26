@@ -424,6 +424,8 @@ export const PARAMS: ParamDef[] = [
   { id: 108, key: "flipMinTw", def: 1.6, min: 1.3, max: 2.5, step: 0.05 },
   // indoor rules (firmware 0.18, control/indoor_rules.h): 0 auto = indoor without a GNSS board
   { id: 34, key: "flightArea", def: 0, min: 0, max: 2, step: 1, options: [0, 1, 2] },
+  // optical flow (firmware 0.29, app/flow_tof.h): true distance / distance measured by the sensor
+  { id: 109, key: "flowScale", def: 1, min: 0.4, max: 2.5, step: 0.01, needs: SENSOR.FLOW },
   // frame profile (firmware 0.30, control/frame.h): choosing it writes hoverThr, thrCurve, motorMax and battCells; 0 = no arming
   { id: 110, key: "frame", def: 0, min: 0, max: 3, step: 1, options: [0, 1, 2, 3] },
   // motor layout and ESC output of each motor (firmware 0.30, control/motor_layout.h), read when the drone starts; all outputs 0 = default
