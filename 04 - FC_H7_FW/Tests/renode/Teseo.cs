@@ -30,6 +30,10 @@ namespace Antmicro.Renode.Peripherals.Sensors
 
         public void Write(byte[] data)
         {
+            if(data.Length == 0)     // only the address: app/qwiic.c looks for the module
+            {
+                return;
+            }
             var s = Encoding.ASCII.GetString(data);
             var star = s.LastIndexOf('*');
             if(s.Length < 6 || s[0] != '$' || star < 0 || !s.EndsWith("\r\n") || s.Substring(star + 1, 2) != Sum(s.Substring(1, star - 1)))
