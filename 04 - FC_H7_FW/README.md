@@ -1,9 +1,10 @@
-# ACwing FC firmware for the STM32H743: flight loop on the IMU, link to the phone, no motors
+# ACwing FC firmware for the STM32H743: flight loop on the IMU, link to the phone, motors on the bench only
 
 **This firmware has never run on hardware, and it does not fly.** It reads one IMU and runs the shared flight loop on it, up
 to the attitude. Through the [BLE bridge](../05%20-%20BRIDGE_FW/README.md) it talks to the app: attitude, checks, parameters.
-It cannot arm, and it has no motor outputs: the motor pins are held low on the flight
-board, and are inputs with a pull-down on the NUCLEO.
+The normal image cannot arm, and it has no motor outputs: the motor pins are held low on the flight
+board, and are inputs with a pull-down on the NUCLEO. [`MOTORS_ENABLE=1`](#motors-on-the-bench) makes a bench image that drives
+ESCs.
 
 It has been run only in an emulator (Renode 1.17.1, NUCLEO-H753ZI model). The emulator does not model the caches, the supply or the
 real timing: see [what was seen](#what-was-seen-in-the-emulator).
@@ -17,14 +18,15 @@ make BOARD=nucleo_h743     # NUCLEO-H753ZI or NUCLEO-H743ZI2
 make BOARD=fc_b            # the flight board (default)
 make check                 # pin table, flash map, host tests, both boards
 make BOARD=nucleo_h743 FLASH_TEST=1    # with the test of the configuration flash: IT ERASES THE CONFIGURATION
+make BOARD=nucleo_h743 MOTORS_ENABLE=1 # DShot outputs on, IT CAN ARM: bench only, PROPELLERS OFF
 make IMU_ODR=1920 ...      # IMU samples at 1920 Hz, for a trial (see below)
 make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 ```
 
 | Folder | Content |
 |---|---|
-| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), no arming (`no_arm`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`) |
-| `bsp/` | SPI and DMA of the IMU, its interrupt, serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
+| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), no arming (`no_arm`), or DShot outputs and arming (`motor_out`, `with_motors`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`) |
+| `bsp/` | timers and DMA of the motor outputs (`dshot_tim`), SPI and DMA of the IMU, its interrupt, serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
 | `board/` | one pin table for each board; for the flight board also the copy of the hardware pin map |
 | `rtos/` | `FreeRTOSConfig.h` |
 | `vendor/` | files of ST and FreeRTOS, unchanged |
@@ -152,13 +154,37 @@ In the line of the stacks, `app` is 0 until a phone is connected.
 
 ## No arming
 
-`MOTORS_ENABLE` must be 0 or the build stops. The app can send every command, so the flight core has a permanent reason to
+In the normal image (`MOTORS_ENABLE=0`) the app can send every command, so the flight core has a permanent reason to
 refuse the ones that start a motor: the app shows "motors disabled". It is also told that the battery has failed and that a
 calibration is in progress: each one alone refuses every arming. After every turn of the loop the firmware checks that it is disarmed and that the
 motor pins are still in the safe state; if not, it stops and resets. `make check` fails if a motor output is in the image.
 
-**When the motors come**, `no_arm` goes and `board_refusal` becomes "the bridge does not answer" (`ba_healthy()`), and every
-motor output must read `ba_kill_pending()` before each frame to the ESCs: neither is connected to a motor today.
+## Motors on the bench
+
+`make BOARD=nucleo_h743 MOTORS_ENABLE=1` (folder `build/nucleo_h743_motors`). The first console line says
+`MOTOR OUTPUTS ON: PROPELLERS OFF`. **Never for flight:** this firmware does not measure the battery, and has no barometer, compass or
+distance sensor yet. Rules and reasons: [DShot](../03%20-%20Docs/firmware/dshot.md).
+
+| Output | STM32 pin | NUCLEO label |
+|---|---|---|
+| M1, M2, M3, M4 | PC6, PC7, PC8, PC9 | D16, D21, D43, D44 |
+| M5, M8 | PA0, PA3 | D32, A0 |
+| M6, M7 | none: the Ethernet chip of the NUCLEO drives PA1 | – |
+
+The labels come from the pin table of ST's Arduino core: check them on UM2407. The signal is 3.3 V, low at rest. Connect the ground of the ESC, and nothing
+else of its supply.
+
+1. **Oscilloscope, no ESC.** Stop frames start by themselves, also without IMU and bridge: 16 pulses of 1.25 µs, 3.33 µs apart. On
+   M1 with a motor test at 10 % some pulses are 2.5 µs.
+2. **ESC and one motor, no propeller, supply limited in current.** The motor test needs the bridge and the app.
+3. **ARM** needs also the IMU, a frame profile and the outdoor rules: indoors the ToF is missing.
+
+| Field of the `motors` line | Good value |
+|---|---|
+| `motors` | `wait` for 4 s, then `ready`; `ARMED`. `OFF`: wrong clock, no outputs |
+| `frames` | grows by about 480 per second, 50 without the IMU |
+| `stuck`, `refused` | 0 |
+| `gaps` | 0, or a few after a restart of the IMU |
 
 ### Test of the configuration flash
 
@@ -190,6 +216,7 @@ was removed before the first save: the test erases everything when it starts.
 | 70 saves of the configuration, three sector erases | all read back, the other tasks run |
 | reset in the middle of the saves | last configuration read; with one word of it damaged, the one before |
 | flight board image | the eight motor pins are outputs at 0 |
+| image with the motors on | starts, runs, no reset. The emulator has no DMA on the timers: every transfer is `stuck` and is started again, so the frames were **not** seen |
 | nothing connected to the link | bridge reset every 3 s, no watchdog reset, everything else runs |
 
 The simulated sensor is `Tests/renode/`. The emulator does the SPI transfers in no time and does not model the wires, the SPI
@@ -201,4 +228,4 @@ reset, the start on the internal clock.
 ## Next
 
 1. The Qwiic ports.
-2. Drivers: second IMU, DShot, barometer and compass, microSD, USB, bootloader.
+2. Drivers: second IMU, battery, barometer and compass, microSD, USB, bootloader.

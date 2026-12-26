@@ -153,11 +153,11 @@ static void test_arming(void)
     for (int k = 0; k < 2; ++k) {                                  /* the second time over the wrap of the ms clock */
         start(4u, k ? 0xFFFFFFFFu - 700u : 1000u);
         CHECK(!dso_ready(&O) && !dso_arm(&O, 1u), "no ARM before the first frame");
-        idle(1500u);
-        CHECK(!dso_arm(&O, 1u), "1499 ms of stops are not enough");
+        idle(4000u);
+        CHECK(!dso_arm(&O, 1u), "3999 ms of stops are not enough");
         dso_throttle(&O, HALF, 0u, T); wire();
         CHECK(turning() == 0, "disarmed: throttle ignored");
-        CHECK(dso_arm(&O, 1u) == 1u, "1500 ms: ARM");
+        CHECK(dso_arm(&O, 1u) == 1u, "4000 ms: ARM");
         dso_throttle(&O, HALF, 0u, T); wire();
         CHECK(turning() == 4 && E[0].value == 1048 && E[3].value == 1048, "armed: 4 motors, value %d", E[0].value);
         CHECK(dso_take(&O, 1u) == NULL, "quad: nothing for the second timer");
@@ -166,23 +166,35 @@ static void test_arming(void)
         dso_throttle(&O, HALF, 0u, T); wire();
         CHECK(turning() == 0, "DISARM: the next frame is a stop");
         CHECK(!dso_arm(&O, 1u), "and ARM needs 1.5 s of stops again");
-        idle(1500u);
+        idle(1499u);
+        CHECK(!dso_arm(&O, 1u), "not one ms less");
+        idle(1u);
         CHECK(dso_arm(&O, 1u), "after them it is accepted");
+        /* a frame lost on the wire: an ESC may be reading across two frames, until it restarts by itself after 2 s */
+        (void)dso_arm(&O, 0u);
+        dso_lost(&O);
+        idle(3900u);
+        CHECK(!dso_ready(&O) && !dso_arm(&O, 1u), "4 s after a lost frame");
+        idle(101u);
+        CHECK(dso_arm(&O, 1u), "then it is accepted");
+        dso_lost(&O);
+        dso_throttle(&O, HALF, 0u, T); wire();
+        CHECK(turning() == 4, "a frame lost in flight does not stop the motors here");
     }
     /* a pause during the stops: they start again */
     start(4u, 0u);
-    idle(1400u);
+    idle(3900u);
     T += 101u;
     idle(200u);
     CHECK(!dso_ready(&O) && O.gaps == 1u, "pause of more than 100 ms");
-    idle(1301u);
-    CHECK(dso_ready(&O), "1.5 s after the pause");
+    idle(3801u);
+    CHECK(dso_ready(&O), "4 s after the pause");
 }
 
 static void test_octo(void)
 {
     start(8u, 0u);
-    idle(1501u);
+    idle(4001u);
     (void)dso_arm(&O, 1u);
     const float d[8] = { .1f, .2f, .3f, .4f, .5f, .6f, .7f, .8f };
     dso_throttle(&O, d, 0u, T); wire();
@@ -201,7 +213,7 @@ static void test_octo(void)
 static void test_one_shot(void)
 {
     start(4u, 0u);
-    idle(1501u);
+    idle(4001u);
     (void)dso_arm(&O, 1u);
     for (int i = 0; i < 50; ++i) { dso_throttle(&O, HALF, 0u, T); wire(); }
     dso_throttle(&O, HALF, 0u, T);
@@ -219,7 +231,7 @@ static void test_one_shot(void)
 static void test_kill(void)
 {
     start(4u, 0u);
-    idle(1501u);
+    idle(4001u);
     (void)dso_arm(&O, 1u);
     dso_throttle(&O, HALF, 0u, T); wire();
     CHECK(turning() == 4, "flying");
@@ -240,7 +252,7 @@ static void test_test_and_commands(void)
     dso_test(&O, 2u, .1f, 0u, T); wire();
     CHECK(dso_command(&O, 0u, DSHOT_CMD_BEEP1) == 0u, "no command before the ESCs are ready");
     CHECK(O.zeros && turning() == 0, "no test before the ESCs are ready");
-    idle(1501u);
+    idle(4001u);
     for (int i = 0; i < 100; ++i) { dso_test(&O, 2u, .9f, 0u, T); wire(); }
     CHECK(turning() == 1 && E[1].value == dshot_throttle(.2f), "test: motor 2 only, at most 20 %%: %d", E[1].value);
     CHECK(!dso_arm(&O, 1u), "no ARM with a motor turning");

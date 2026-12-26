@@ -7,7 +7,7 @@
 #include "proto_v2.h"
 #include <string.h>
 
-static uint8_t no_motors(void) { return PV2_R_MOTORS_DISABLED; }
+static uint8_t no_motors(uint8_t op) { (void)op; return PV2_R_MOTORS_DISABLED; }
 
 static void refuse(void) { fc_set_ground_info(0u, 1u, 1u); }     /* checks not ready, battery failed, calibrating */
 

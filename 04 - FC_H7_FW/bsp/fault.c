@@ -4,11 +4,24 @@
  */
 #include "fault.h"
 #include "pins.h"
+#if MOTORS_ENABLE
+#include "motors.h"
+#endif
 #include "stm32h7xx.h"
 
 #define MAGIC 0xFA017EC0u
 #define REC   ((volatile fault_record_t *)0x38800000u)       /* backup SRAM, not cacheable (mem.c) */
 _Static_assert(sizeof(fault_record_t) % 4u == 0u, "whole words: a partial one can be lost at the reset (ECC)");
+
+/* The motors first. With ESCs: whole stop frames before the pins go low, because the ESCs ignore what follows a cut frame
+ * (dshot_tim.h) */
+static void outputs_safe(void)
+{
+#if MOTORS_ENABLE
+    motors_cut();
+#endif
+    pins_safe();
+}
 
 static void bkpram_on(void)
 {
@@ -70,7 +83,7 @@ static void reset_now(void) { __DSB(); NVIC_SystemReset(); }
 void fault_stop(fault_reason_t reason)
 {
     __disable_irq();
-    pins_safe();
+    outputs_safe();
     record(reason, __get_MSP());
     clear_frame();
     REC->pc = (uint32_t)__builtin_return_address(0);
@@ -81,7 +94,7 @@ void fault_stop(fault_reason_t reason)
 __attribute__((used)) void fault_from_exception(uint32_t sp)
 {
     __disable_irq();
-    pins_safe();                                             /* the motors first */
+    outputs_safe();
     static const uint8_t reason_of[7] = { 0, 0, FAULT_NMI, FAULT_HARD, FAULT_MEM, FAULT_BUS, FAULT_USAGE };
     const uint32_t n = __get_IPSR();
     record(n < 7u ? reason_of[n] : FAULT_HARD, sp);

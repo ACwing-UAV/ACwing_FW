@@ -1,6 +1,6 @@
 /**
  * @file  imu_task.h
- * @brief The task of the flight loop: IMU1, estimator, flight core and control, without motors (no_arm.h).
+ * @brief The task of the flight loop: IMU1, estimator, flight core and control, without motors (no_arm.h) or, for the bench, with them (with_motors.h).
  *
  * Without the IMU the task tries again every 200 ms and keeps reporting to the watchdog: the board stays up and says so.
  * If the IMU stops later, the loop starts it again; after 5 s without it the watchdog resets the board once, and then

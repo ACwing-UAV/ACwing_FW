@@ -4,13 +4,15 @@
 #   make IMU_ODR=1920 ...       IMU samples at 1920 Hz instead of 960 (app/imu_app.h); its own folder in build/
 #   make BOARD=... FLASH_TEST=1 the same with the test of the configuration flash at every start: IT ERASES THE CONFIGURATION
 #   make check                  pin table against the hardware pin map, flash map, both boards, shared code, host tests
+#   make BOARD=... MOTORS_ENABLE=1  DShot outputs on, it can arm: BENCH ONLY, PROPELLERS OFF (app/with_motors.h)
 #   make flash BOARD=...        STM32CubeProgrammer CLI over SWD
 BOARD  ?= fc_b
 PREFIX ?= arm-none-eabi-
 CC      = $(PREFIX)gcc
 IMU_ODR ?= 960
 FLASH_TEST ?= 0
-BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)
+MOTORS_ENABLE ?= 0
+BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)$(if $(filter 1,$(MOTORS_ENABLE)),_motors)
 ELF     = $(BUILD)/ACwing_FC_H7.elf
 
 # The shared code. The folder names have spaces, which make cannot handle: a link without spaces inside build/
@@ -23,12 +25,16 @@ $(shell mkdir -p build && ln -sfn "$(FCDIR)" $(FC))
 ifeq ($(wildcard board/$(BOARD)/board_pins.h),)
 $(error BOARD=$(BOARD): no such folder in board/)
 endif
+ifeq ($(filter 0 1,$(MOTORS_ENABLE)),)
+$(error MOTORS_ENABLE: 0 or 1)
+endif
 
 # App/ without: bsp/ and the ST libraries (STM32WB55), two files that include the HAL, and the empty (weak) control
-# functions: the linker would take them from the library and leave out the real ones of ctrl_loop.c
+# functions: the linker would take them from the library and leave out the real ones of ctrl_loop.c. With the motors on,
+# app/motor_out.c takes the place of the PWM of motors.c
 APP_DIRS := $(shell find -L $(APP) -type d -not -path '*/bsp*' -not -path '*/st_usb*' -not -path '*/st_hal*')
-APP_SRC  := $(filter-out %/app_main.c %/tlm_uart.c %/control_hooks.c,$(sort $(foreach d,$(APP_DIRS),$(wildcard $(d)/*.c))))
-OWN_SRC   = $(wildcard app/*.c bsp/*.c)
+APP_SRC  := $(filter-out %/app_main.c %/tlm_uart.c %/control_hooks.c $(if $(filter 1,$(MOTORS_ENABLE)),%/motors.c),$(sort $(foreach d,$(APP_DIRS),$(wildcard $(d)/*.c))))
+OWN_SRC   = $(filter-out $(if $(filter 1,$(MOTORS_ENABLE)),app/no_arm.c,app/motor_out.c app/with_motors.c),$(wildcard app/*.c bsp/*.c))
 SYS_SRC   = vendor/cmsis_device_h7/Source/system_stm32h7xx.c vendor/freertos_cm7/port.c \
             $(addprefix $(RTOS)/,tasks.c queue.c list.c timers.c event_groups.c stream_buffer.c \
               CMSIS_RTOS_V2/cmsis_os2.c portable/MemMang/heap_4.c)
@@ -40,7 +46,7 @@ INC  = -Irtos -Iapp -Ibsp -Iboard/$(BOARD) -Ivendor/cmsis_device_h7/Include -Ive
        -I$(FC)/Drivers/CMSIS/Include -I$(FC)/Drivers/CMSIS/RTOS2/Include -I$(RTOS)/include -I$(RTOS)/CMSIS_RTOS_V2 $(addprefix -I,$(APP_DIRS)) -I$(APP)/bsp
 MCU  = -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard
 CFLAGS  = $(MCU) -std=gnu11 -O2 -g3 -Wall -ffunction-sections -fdata-sections -MMD -MP \
-          -DSTM32H743xx -DMOTORS_ENABLE=0 -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) $(INC)
+          -DSTM32H743xx -DMOTORS_ENABLE=$(MOTORS_ENABLE) -DMOTORS_N=8 -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) $(INC)
 OWN_FLAGS = -Wextra -Wno-unused-parameter -Werror
 LDFLAGS = $(MCU) -TSTM32H743xI.ld --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections -Wl,-Map=$(ELF:.elf=.map) \
           -Wl,--print-memory-usage -Wl,--no-warn-rwx-segments
@@ -49,12 +55,15 @@ APP_OBJ = $(APP_SRC:$(FC)/%.c=$(BUILD)/fc/%.o)
 OWN_OBJ = $(OWN_SRC:%.c=$(BUILD)/%.o)
 SYS_OBJ = $(patsubst %.c,$(BUILD)/%.o,$(SYS_SRC:$(FC)/%=fc/%)) $(BUILD)/startup.o
 
-# Not in the image, or the build fails: motor outputs. The refusal to arm is in app/no_arm.h, with its test
-FORBIDDEN = motor_pwm|dshot|HAL_TIM
+# Not in the image, or the build fails: motor outputs. The refusal to arm is in app/no_arm.h, with its test. With
+# MOTORS_ENABLE=1 the other way round, and the fault handler must be able to stop the ESCs
+FORBIDDEN = $(if $(filter 1,$(MOTORS_ENABLE)),motor_pwm|no_arm|HAL_TIM,motor_pwm|dshot|mout_|HAL_TIM)
+REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut mout_step mout_refusal,no_arm_ok)
 
 # interrupts of the link: a wrong name leaves the empty default handler, and nothing else would say so
 HANDLERS = DMA1_Stream1_IRQHandler DMA1_Stream2_IRQHandler $(if $(filter fc_b,$(BOARD)),USART3_IRQHandler,USART2_IRQHandler)
 
+comma = ,
 all: $(ELF:.elf=.bin) $(BUILD)/unbound.txt $(BUILD)/no_motors.txt
 
 $(BUILD)/fc/%.o: $(FC)/%.c Makefile
@@ -90,8 +99,9 @@ $(BUILD)/no_motors.txt: $(ELF)
 	@grep -qE ' T fc_service$$' $@.nm && grep -qE ' T ctrl_rate_step$$' $@.nm || \
 	  { echo "FAIL the flight core or the control loop is not in the image"; exit 1; }
 	@for h in $(HANDLERS); do grep -qE " T $${h}$$" $@.nm || { echo "FAIL no $$h: the interrupt stops the board"; exit 1; }; done
+	@for f in $(REQUIRED); do grep -qE " T $${f}$$" $@.nm || { echo "FAIL no $$f in the image"; exit 1; }; done
 	@! grep -E ' ($(FORBIDDEN))' $@.nm || { echo "FAIL this image must not contain them (app/no_arm.h)"; exit 1; }
-	@echo "no motor output in the image" | tee $@
+	@echo "$(if $(filter 1,$(MOTORS_ENABLE)),MOTOR OUTPUTS ON: bench only$(comma) propellers off,no motor output in the image)" | tee $@
 
 pins:
 	python3 Tests/check_pins.py
@@ -103,6 +113,8 @@ check: pins host
 	$(MAKE) BOARD=fc_b
 	$(MAKE) BOARD=nucleo_h743 IMU_ODR=1920
 	$(MAKE) BOARD=nucleo_h743 FLASH_TEST=1
+	$(MAKE) BOARD=nucleo_h743 MOTORS_ENABLE=1
+	$(MAKE) BOARD=fc_b MOTORS_ENABLE=1
 
 flash: $(ELF)
 	STM32_Programmer_CLI -c port=SWD mode=UR -w $< -v -rst

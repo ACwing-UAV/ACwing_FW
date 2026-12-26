@@ -197,9 +197,9 @@ static void test_loop(void)
         CHECK(on == n && !wrong && differ, "layout %u map %d: %u outputs on, %u wrong, %u differ", id, m, on, wrong, differ);
         /* two ESCs: the free outputs get stop frames */
         (void)dso_init(&d, &mem, 8u, 240000000u, DSHOT_RATE_DEFAULT);
-        for (uint32_t t = 0; t < 1600u; ++t) dso_idle(&d, t);
+        for (uint32_t t = 0; t < 4100u; ++t) dso_idle(&d, t);
         CHECK(dso_arm(&d, 1u), "ESCs armed");
-        dso_throttle(&d, s_out, 0u, 1600u);
+        dso_throttle(&d, s_out, 0u, 4100u);
         for (int i = 0; i < 8; ++i) CHECK((dshot_throttle(s_out[i]) == DSHOT_STOP) == (s_out[i] == 0.0f), "output %d", i + 1);
         CHECK(ml_output(ml_now(), 0u) == 0u && ml_output(ml_now(), (uint8_t)(n + 1u)) == 0u, "motor test: no such motor");
     }

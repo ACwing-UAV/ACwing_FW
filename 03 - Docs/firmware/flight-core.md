@@ -325,7 +325,7 @@ WB55 uses only `kill_take()` (firmware 0.27.0), from `app_link.c`.
 
 | Given | Effect |
 |---|---|
-| `board_refusal()` | a reason other than 0 refuses ARM, LAUNCH, TAKEOFF and MOTOR_TEST. `25` NO_BRIDGE: the bridge does not answer. It never disarms: in flight only the silence of the phone counts |
+| `board_refusal(op)` | a reason other than 0 refuses ARM, LAUNCH, TAKEOFF and MOTOR_TEST. `25` NO_BRIDGE: the bridge does not answer. On the H7 also `CHECKS_FAILING`: the ESCs are not ready. It never disarms: in flight only the silence of the phone counts |
 | `kill_take()` | a KILL seen where the frame arrives (receive interrupt on the H7, BLE context on the WB55) is executed at this step (≤ 4 ms), without waiting for the command queue |
 | `fc_bridge_resets()` | EVENT 49 `BRIDGE_RESET` (ERROR) at every change, and the record above |
 

@@ -6,7 +6,8 @@
   - the copy has not been edited here (SHA-256 below);
   - every alternate function is the one of ST's pin data (pin_af.csv);
   - no pin is used twice; the motor outputs are low, the sensor chip selects high, the bridge boot pin low in the safe
-    state. On the NUCLEO no motor pin is an output.
+    state. On the NUCLEO every motor pin is an input with a pull-down until the timers start, and none is PA1 or PA7, which
+    the Ethernet PHY drives.
 """
 import csv, hashlib, os, re, sys
 
@@ -74,7 +75,10 @@ def check_safe(fc, nucleo, err):
         err.append("nucleo_h743: WB_NRST must be OPEN: the other board drives its reset too")
     for i in range(1, 9):
         if nucleo.get(f"M{i}_MCU", (0, 0, 0, "missing"))[3] != "PULLDOWN":
-            err.append(f"nucleo_h743: M{i}_MCU must be PULLDOWN (the Ethernet PHY drives some of these pins)")
+            err.append(f"nucleo_h743: M{i}_MCU must be PULLDOWN")
+    for net, v in nucleo.items():
+        if v[0] in ("PA1", "PA7") and v[1] != "GPIO":
+            err.append(f"nucleo_h743: {net} on {v[0]}, which the Ethernet PHY drives")
 
 
 def main():
