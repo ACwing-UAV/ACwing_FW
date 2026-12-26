@@ -116,7 +116,7 @@ sequenceDiagram
 - **One motor at a time on each wire.** The answer does not say who sends it. After a missing or wrong answer the wire stays silent for
   one turn, so a late answer is never given to another motor. About 40 values per second for each motor.
 - The question goes with a stop frame too: temperature and voltage are there before ARM. Only the outputs that have a motor are asked.
-- A value older than 0.2 s is "not available". No value, or a broken wire, changes nothing in the flight.
+- A value older than 0.2 s is "not available". A broken telemetry wire changes nothing in the flight.
 - The app shows speed and temperature (`MOTORS`, `CAPS` bit ESC_TLM from the first answer). The ESC sends the electrical speed;
   `motorPoles` (120), the number of magnets of the rotor, turns it into rpm:
 
@@ -126,14 +126,15 @@ $$\text{rpm} = \frac{\text{eRPM}}{\text{motorPoles}/2}$$
 
 ### A motor that does not turn
 
-EVENT 57 MOTOR_STOPPED (CRITICAL, with the number of the motor), once until the next ARM, when all of this is true:
+EVENT 57 MOTOR_STOPPED (CRITICAL, with the number of the motor), once until the next ARM. Armed, thrust asked to the motor for 1 s, and one
+of these:
 
 | Condition | Why |
 |---|---|
-| armed, and thrust asked to the motor for 1 s | time to start |
 | 5 new answers in a row (about 0.12 s) with a speed of 0, or under 10 % of the fastest of the others | a restart of 60 ms is not a stop; a blocked motor can show some low speed |
+| its ESC answered after the ARM, now it has been silent for 0.5 s, and another one on the same wire answers | the question comes with the throttle: an ESC that is dead, or with its signal wire broken, does not hear it, and its motor stops |
 
-- Missing telemetry is never a stopped motor.
+- When all the ESCs of a wire are silent, nothing is said: it is the telemetry wire, or the whole ESC ([Loss of one ESC](control.md#loss-of-one-esc)).
 - **It only tells.** On a quad nothing keeps the drone in the air. On 6 and 8 motors a reaction is possible and is not written: owner's
   decision.
 - On the ground it comes about a second after ARM: do not take off.

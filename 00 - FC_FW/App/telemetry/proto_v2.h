@@ -174,7 +174,7 @@ enum {
     PV2_E_NO_STICKS = 53,            /**< firmware 0.28 (ERROR): the app sends no RC but its link works; arg = PV2_AUTO_* started (HOLD, then LAND) */
     PV2_E_TOF_LOST = 54,             /**< firmware 0.28 (ERROR): indoors, no height from the ToF for 2 s: landing     */
     PV2_E_ESC_LOST = 55,             /**< firmware 0.33 (CRITICAL): one ESC of two stopped, landing at once on the other; arg 0 = A, 1 = B */
-    PV2_E_MOTOR_STOPPED = 57,        /**< firmware 0.40 (CRITICAL): armed, this motor does not turn although it is asked to; arg = motor */
+    PV2_E_MOTOR_STOPPED = 57,        /**< firmware 0.40 (CRITICAL): armed, this motor does not turn although it is asked to, or its ESC is silent; arg = motor */
     PV2_E_COMPASS = 56,              /**< firmware 0.38: the compass in use stopped in flight; arg PV2_COMPASS_*, level WARN, ERROR, INFO */
     PV2_E_CALIB_DONE = 50, PV2_E_CALIB_FAILED = 51,
     PV2_E_PARAMS_SAVED = 60, PV2_E_MOTOR_KILLED = 70

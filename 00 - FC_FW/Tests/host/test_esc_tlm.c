@@ -248,12 +248,35 @@ static void test_spin(void)
     CHECK(!s_events, "idle thrust of 5 %% beside full throttle");
 
     spin_reset(4u); spin(1500u);
-    I.known = 0x0Bu; I.v[2].erpm = 0u; spin(2000u);
-    CHECK(!s_events, "no telemetry is not a stop");
-    I.known = 0x0Fu;
+    I.known = 0u; spin(2000u);
+    CHECK(!s_events, "no telemetry from the whole wire is not a stop");
+    I.known = 0x0Fu; spin(100u);
+    I.known = 0x0Bu; spin(280u);
+    CHECK(!s_events, "one silent, for a moment");
+    I.known = 0x0Fu; spin(100u);
+    I.known = 0x0Bu; spin(290u);
+    CHECK(!s_events, "the time starts again");
+    spin(20u);
+    CHECK(s_stop == 0x04u && s_events == 1u, "one silent while the others answer: its ESC has stopped (%x)", s_stop);
+    spin(1000u);
+    CHECK(s_events == 1u, "once");
+    spin_reset(4u); I.known = 0x0Bu; spin(4000u);
+    CHECK(!s_events, "one that has never answered: it has no telemetry");
+    spin_reset(8u);
+    for (uint8_t i = 4u; i < 8u; ++i) I.v[i].wire = 1u;
+    spin(1500u);
+    I.known = 0x0Fu; spin(2000u);
+    CHECK(!s_events, "the wire of ESC B breaks, the one of ESC A works");
+    I.known = 0x3Fu; spin(2000u);
+    CHECK(s_stop == 0xC0u && s_events == 1u, "then two of its motors are back, the others not: %x", s_stop);
+    spin_reset(8u);
+    for (uint8_t i = 4u; i < 8u; ++i) I.v[i].wire = 1u;
+    spin(1500u); I.on = 0x0Fu; I.known = 0x1Fu; spin(2000u);
+    CHECK(!s_events, "silent and no thrust asked");
+    spin_reset(4u); spin(1500u); I.v[2].erpm = 0u; I.v[2].ms++;
     for (uint32_t k = 0; k < 500u; ++k) (void)spw_step(&W, &I, 2u);     /* the same answer again and again counts once */
     const spw_news_t r = spw_step(&W, &I, 2u);
-    CHECK(!r.stopped && W.low[2] <= 1u, "an old answer counts once: %u", W.low[2]);
+    CHECK(!r.stopped && W.low[2] == 1u, "an old answer counts once: %u", W.low[2]);
 
     spin_reset(8u); I.on = 0x0Fu;
     for (uint8_t i = 4u; i < 8u; ++i) I.v[i].erpm = 0u;

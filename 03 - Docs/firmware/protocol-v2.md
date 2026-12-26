@@ -236,7 +236,7 @@ described in
 | EVENT | 54 TOF_LOST (ERROR) | indoors, no ToF reading for 2 s: landing ([rule](flight-core.md#tof-lost-indoors)) |
 | EVENT | 55 ESC_LOST (CRITICAL) | X8, octo X: one ESC stopped, landing at once on the other; arg 0 = A, 1 = B ([rule](control.md#loss-of-one-esc)) |
 | EVENT | 56 COMPASS (WARN, ERROR, INFO) | in flight the heading changed compass; arg 1 = the other one, 2 = none, gyro alone, 3 = back ([rule](sensors.md#two-compasses)) |
-| EVENT | 57 MOTOR_STOPPED (CRITICAL) | armed, this motor does not turn although it is asked to; arg = motor. No reaction ([rule](dshot.md#a-motor-that-does-not-turn)) |
+| EVENT | 57 MOTOR_STOPPED (CRITICAL) | armed, this motor does not turn although it is asked to, or its ESC alone no longer answers; arg = motor. No reaction ([rule](dshot.md#a-motor-that-does-not-turn)) |
 | CHECKS | item 3, bits 8 and 9 of the value | 0x100 = the two compasses do not agree, 0x200 = the one in use does not measure |
 | EVENT | 33 BATTERY_MONITOR_LOST (ERROR) | the BattTask stopped: battery unknown, ARM refused |
 | PARAM | 23 battCapacity (mAh, 0 = unknown) | coulomb counting and POWER.remain |

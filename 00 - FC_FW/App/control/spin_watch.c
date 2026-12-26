@@ -22,18 +22,39 @@ static uint8_t slow(const spw_in_t *in, uint8_t i)
     return (uint8_t)(e == 0u || (float)e < SPW_RATIO * (float)fastest_other(in, i));
 }
 
+static uint8_t wire_works(const spw_t *w, const spw_in_t *in, uint8_t me)
+{
+    for (uint8_t i = 0; i < in->n; ++i) if (i != me && (in->known & (1u << i)) && in->v[i].wire == w->wire[me]) return 1u;
+    return 0u;
+}
+
+/* 1 = this ESC has been silent for too long, alone on its wire */
+static uint8_t silent(spw_t *w, const spw_in_t *in, uint8_t i, uint32_t dt)
+{
+    if (!(w->heard & (1u << i)) || !wire_works(w, in, i)) { w->silent_ms[i] = 0u; return 0u; }
+    if (w->silent_ms[i] < SPW_SILENT_MS) w->silent_ms[i] = (uint16_t)(w->silent_ms[i] + (dt < SPW_SILENT_MS ? dt : SPW_SILENT_MS));
+    return (uint8_t)(w->silent_ms[i] >= SPW_SILENT_MS);
+}
+
+static uint8_t tell(spw_t *w, uint8_t i)
+{
+    const uint8_t bit = (uint8_t)(1u << i);
+    if (w->told & bit) return 0u;
+    w->told |= bit;
+    return 1u;
+}
+
 /* 1 = this motor has just been found stopped */
 static uint8_t stopped(spw_t *w, const spw_in_t *in, uint8_t i, uint8_t fresh, uint32_t dt)
 {
-    if (!(in->on & (1u << i))) { w->on_ms[i] = 0u; w->low[i] = 0u; return 0u; }
+    if (!(in->on & (1u << i))) { w->on_ms[i] = 0u; w->low[i] = 0u; w->silent_ms[i] = 0u; return 0u; }
     if (w->on_ms[i] < SPW_START_MS) { w->on_ms[i] = (uint16_t)(w->on_ms[i] + (dt < SPW_START_MS ? dt : SPW_START_MS)); return 0u; }
-    if (!(in->known & (1u << i))) { w->low[i] = 0u; return 0u; }
+    if (!(in->known & (1u << i))) { w->low[i] = 0u; return (uint8_t)(silent(w, in, i, dt) && tell(w, i)); }
+    w->silent_ms[i] = 0u;
     if (!fresh) return 0u;
     if (!slow(in, i)) { w->low[i] = 0u; return 0u; }
     if (w->low[i] < SPW_LOW_N) w->low[i]++;
-    if (w->low[i] < SPW_LOW_N || (w->told & (1u << i))) return 0u;
-    w->told |= (uint8_t)(1u << i);
-    return 1u;
+    return (uint8_t)(w->low[i] >= SPW_LOW_N && tell(w, i));
 }
 
 /* 1 = this ESC has just become hot */
@@ -52,7 +73,7 @@ spw_news_t spw_step(spw_t *w, const spw_in_t *in, uint32_t dt)
     for (uint8_t i = 0; i < in->n && i < SPW_MOTORS; ++i) {
         const uint8_t known = (uint8_t)((in->known >> i) & 1u);
         const uint8_t fresh = (uint8_t)(known && in->v[i].ms != w->ms[i]);
-        if (fresh) w->ms[i] = in->v[i].ms;
+        if (fresh) { w->ms[i] = in->v[i].ms; w->wire[i] = in->v[i].wire; w->heard |= (uint8_t)(1u << i); }
         if (stopped(w, in, i, fresh, dt)) r.stopped |= (uint8_t)(1u << i);
         if (fresh && hot(w, in->v[i].temp_c, i)) r.hot |= (uint8_t)(1u << i);
     }

@@ -41,6 +41,7 @@ typedef struct {
     uint16_t mah;
     uint32_t erpm;              /**< electrical: mechanical x pairs of poles; 0 = the motor does not turn */
     uint32_t ms;                /**< when it came                                                        */
+    uint8_t  wire;              /**< 0 = ESC A, 1 = ESC B: written by the board, not by this module     */
 } esc_tlm_t;
 
 typedef struct {

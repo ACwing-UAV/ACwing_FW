@@ -54,6 +54,7 @@ static void answer(etl_t *l, uint32_t now)
         return;
     }
     v.ms = now;
+    v.wire = 0u;
     l->v[l->asked - 1u] = v;
     l->seen |= (uint8_t)(1u << (l->asked - 1u));
     l->good++;

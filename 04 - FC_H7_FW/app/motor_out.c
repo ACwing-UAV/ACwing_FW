@@ -122,7 +122,9 @@ uint8_t mout_refusal(uint8_t op)
 uint8_t mout_tlm(uint8_t output, uint32_t now, esc_tlm_t *t)
 {
     if (!s_up || output == 0u || output > MOTORS_N) return 0u;
-    return etl_read(&s_tlm[(output - 1u) / ETL_MOTORS], (uint8_t)((output - 1u) % ETL_MOTORS), now, t);
+    const uint8_t wire = (uint8_t)((output - 1u) / ETL_MOTORS), ok = etl_read(&s_tlm[wire], (uint8_t)((output - 1u) % ETL_MOTORS), now, t);
+    t->wire = wire;
+    return ok;
 }
 
 void mout_info(mout_info_t *i)

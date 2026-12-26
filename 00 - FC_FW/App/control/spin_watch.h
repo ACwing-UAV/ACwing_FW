@@ -11,8 +11,12 @@
  * SPW_RATIO: the speed goes with the square root of the thrust. At the idle of 5 % a motor turns at 0.22 of the speed of one
  * at full throttle, at an idle of 1 % at 0.10: a hard manoeuvre does not look like a stop.
  *
- * No telemetry is not a stop: a wire that breaks says nothing about the motor. It is reported once for each motor
- * until the next arming. It only tells: what to do about it is not decided here.
+ * Or its ESC has gone silent for SPW_SILENT_MS, while another one on the same wire answers. The question comes with the
+ * throttle: an ESC without supply, stuck, or with its signal wire broken does not hear it, and its motor stops.
+ *
+ * Silence of all the ESCs of a wire is not a stop: a telemetry wire that breaks says nothing about the motors.
+ *
+ * A stop is reported once for each motor until the next arming. It only tells: what to do about it is not decided here.
  *
  * Pure logic, flight-control context. No HAL, no RTOS.
  */
@@ -26,6 +30,7 @@
 #define SPW_START_MS  1000u
 #define SPW_LOW_N     5u       /**< 0.12 s at 40 Hz per motor */
 #define SPW_RATIO     0.10f
+#define SPW_SILENT_MS 300u     /**< besides the ETL_OLD_MS before a value is too old */
 #define SPW_HOT_C     80       /**< the app is told once ... */
 #define SPW_COOL_C    70       /**< ... until it is back here */
 
@@ -40,6 +45,9 @@ typedef struct {
     uint16_t on_ms[SPW_MOTORS];
     uint8_t  low[SPW_MOTORS];
     uint32_t ms[SPW_MOTORS];       /**< of the last answer that was used             */
+    uint16_t silent_ms[SPW_MOTORS];
+    uint8_t  wire[SPW_MOTORS];     /**< of the last answer                           */
+    uint8_t  heard;                /**< bit i: motor i has answered since the arming */
     uint8_t  told, hot;
 } spw_t;
 

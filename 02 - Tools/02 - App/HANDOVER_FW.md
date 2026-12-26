@@ -1025,7 +1025,7 @@ calibrated).
 | 54 | ERROR | TOF_LOST | – | indoors, no height from the ToF for 2 s: landing — firmware 0.28.0 |
 | 55 | CRITICAL | ESC_LOST | 0 = ESC A, 1 = ESC B | X8 and octo X: one ESC stopped in flight, the drone lands at once on the other — firmware 0.33.0 |
 | 56 | WARN, ERROR, INFO | COMPASS | 1, 2, 3 | in flight the compass in use stopped: 1 (WARN) the heading comes from the other one, 2 (ERROR) from the gyro alone, it drifts, 3 (INFO) the compass measures again — firmware 0.38.0 |
-| 57 | CRITICAL | MOTOR_STOPPED | motor | armed, the motor does not turn although it is asked to (telemetry of its ESC); once until the next ARM, no reaction of the drone — firmware 0.40.0 |
+| 57 | CRITICAL | MOTOR_STOPPED | motor | armed, the motor does not turn although it is asked to (telemetry of its ESC), or its ESC alone no longer answers; once until the next ARM, no reaction of the drone — firmware 0.40.0 |
 | 50 | INFO | CALIB_DONE | type | after CAL_SAVE |
 | 51 | ERROR | CALIB_FAILED | type | |
 | 52 | ERROR | FC_RESTARTED | reason << 24 \| address | the previous run ended badly: 1 fault, 2 failed check, 3 stack overflow, 4 no memory, 5 watchdog, 6 reset while armed. Address from the start of the flash, 0 = not known. Sent at every connection until the first ARM — firmware 0.27.0 |
