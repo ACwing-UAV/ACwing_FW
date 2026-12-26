@@ -14,7 +14,7 @@ async function until(fn: () => boolean, ms = 8000) {
 }
 
 describe("app session against the simulator (real bytes, 20-byte notifications)", () => {
-  it("outdoor: caps, params, arm, takeoff to 1 m, RTH, land", async () => {
+  it("outdoor: caps, params, arm, takeoff to 1 m, RTH refused, land", async () => {
     const d = new Drone();
     await d.connect(new SimTransport("outdoor"));
     await until(() => !!d.getSnapshot().caps && !!d.getSnapshot().flight && Object.keys(d.getSnapshot().params).length > 10);
@@ -28,7 +28,7 @@ describe("app session against the simulator (real bytes, 20-byte notifications)"
     await until(() => d.getSnapshot().flight?.arm === ArmState.ARMED);
     await d.takeoff(1);
     await until(() => (d.getSnapshot().flight?.altRelM ?? 0) > 0.9, 6000);
-    await d.rth();
+    await expect(d.rth()).rejects.toMatchObject({ reason: Reason.NO_GPS });   // no firmware flies by GPS yet
     await d.land();
     await until(() => (d.getSnapshot().flight?.altRelM ?? 1) < 0.05, 8000);
     await d.disconnect();

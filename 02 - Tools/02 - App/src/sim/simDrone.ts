@@ -62,6 +62,9 @@ export class SimDrone {
   private sensors: number;
   private cells: number;
   private nMotors = 4;
+  /** no firmware flies by GPS yet (gnss() of fc_core.c is 0): RTH is refused, a failsafe set to it lands. A test may set it */
+  gpsNav = false;
+  private canRth() { return this.gpsNav && !!(this.sensors & SENSOR.GNSS) && this.homeSet; }
 
   // ---- flight state ----
   private t = 0;
@@ -346,8 +349,7 @@ export class SimDrone {
         if (this.keepsLand()) this.landLocked = true;
         return ok;
       case OP.RTH:
-        if (!(this.sensors & SENSOR.GNSS)) return rej(Reason.NO_GPS);
-        if (!this.homeSet) return rej(Reason.NO_HOME);
+        if (!this.canRth()) return rej(Reason.NO_GPS);
         if (!this.armed || !this.inAir) return rej(Reason.NOT_ARMED);
         this.auto = AutoAction.RTH;
         this.event(EventLevel.INFO, EventCode.RTH_STARTED, "Return to home");
@@ -861,7 +863,7 @@ export class SimDrone {
       const landing = this.hoverEnds() && this.auto === AutoAction.LAND;
       if (silent > (keep || !this.hoverEnds() ? 3 : this.p("fsHoverTime")) && !this.fsLong) {
         const a = this.p("fsAppLong");
-        if (!keep && !landing) this.auto = a === 2 && this.sensors & SENSOR.GNSS ? AutoAction.RTH : a === 0 ? AutoAction.HOLD : AutoAction.LAND;   // 0: up to 0.21
+        if (!keep && !landing) this.auto = a === 2 && this.canRth() ? AutoAction.RTH : a === 0 ? AutoAction.HOLD : AutoAction.LAND;   // 0: up to 0.21
         this.failsafe |= FS.APP_LINK;
         this.fsLong = true;
         this.event(EventLevel.ERROR, EventCode.FAILSAFE_APP_LINK, "App link lost");
@@ -893,7 +895,7 @@ export class SimDrone {
       if (this.battLevel >= BattWarn.CRITICAL && !(this.failsafe & FS.BATTERY)) {
         this.failsafe |= FS.BATTERY;
         if (this.auto !== AutoAction.LAND && this.auto !== AutoAction.RTH)
-          this.auto = this.sensors & SENSOR.GNSS && this.homeSet ? AutoAction.RTH : AutoAction.LAND;
+          this.auto = this.canRth() ? AutoAction.RTH : AutoAction.LAND;
         this.event(EventLevel.ERROR, EventCode.FAILSAFE_BATTERY, "Battery failsafe", this.auto);
       }
       if (this.battLevel >= BattWarn.EMERGENCY) {

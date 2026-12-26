@@ -2,7 +2,7 @@ import { ceilingShown } from "../link/indoorRules";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { drone } from "../link/drone";
-import { ArmState, AutoAction, FlightMode, InputSource, SENSOR, BattWarn, FS, FF } from "../protocol/ids";
+import { ArmState, AutoAction, FlightMode, InputSource, SENSOR, BattWarn, FS, FF, RTH_FLOWN } from "../protocol/ids";
 import { attachKeyboard, gamepad, keyboardAxes, sticksToAxes, ThrottleArbiter, toRc } from "../input/controls";
 import { go, useDrone, useSettings, useViewport } from "../ui/hooks";
 import { Icon, Mark } from "../ui/icons";
@@ -130,7 +130,7 @@ export function CockpitScreen() {
     const detach = attachKeyboard({
       KeyT: () => run(drone.takeoff(drone.param("takeoffAlt"))),
       KeyL: () => run(drone.land()),
-      KeyH: () => drone.hasGps && run(drone.rth()),
+      KeyH: () => RTH_FLOWN && drone.hasGps && run(drone.rth()),
       Space: () => !pausedRef.current && run(drone.hold()),      // it would stop a landing without giving control back
     });
     // window without focus, page hidden, phone turned: neutral at once, not at the next frame (there may be none).
@@ -210,6 +210,9 @@ export function CockpitScreen() {
     <SlideToConfirm compact={compact} label={t("connect.slideToArm")} aria={t("connect.slideToArmAria")} onConfirm={() => run(drone.arm())} disabled={!connected} />
   );
 
+  const canLaunch = !armed && connected && !indoor;
+  // two columns: take-off, land and pause, plus the hand launch and the return where they are offered
+  const oddActions = canLaunch === (RTH_FLOWN && gps);
   const actions = (
     <div className="ck-actions">
       <button className="btn" onClick={() => run(drone.takeoff(drone.param("takeoffAlt")))} disabled={!armed || inAir || battLock} title={lockTitle}><Icon name="up" size={18} />{t("cockpit.autoTakeoff")}</button>
@@ -223,14 +226,14 @@ export function CockpitScreen() {
           ))}
         </div>
       )}
-      {!armed && connected && !indoor && (
+      {canLaunch && (
         <HoldButton ms={1500} onHold={() => run(drone.launch())} className="btn" label={`${t("cockpit.launch")}, ${t("cockpit.launchHold")}`}>
           <Icon name="up" size={18} />{t("cockpit.launch")}
         </HoldButton>
       )}
       <button className="btn" onClick={() => run(drone.land())} disabled={!inAir}><Icon name="land" size={18} />{t("cockpit.autoLand")}</button>
-      {gps && <button className="btn warn" onClick={() => run(drone.rth())} disabled={!inAir || noMode} title={lockTitle}><Icon name="home" size={18} />{t("cockpit.rth")}</button>}
-      <button className="btn" onClick={() => run(drone.hold())} disabled={!inAir || noMode} title={lockTitle} style={gps ? undefined : { gridColumn: "span 2" }}><Icon name="pause" size={18} />{t("cockpit.pause")}</button>
+      {RTH_FLOWN && gps && <button className="btn warn" onClick={() => run(drone.rth())} disabled={!inAir || noMode} title={lockTitle}><Icon name="home" size={18} />{t("cockpit.rth")}</button>}
+      <button className="btn" onClick={() => run(drone.hold())} disabled={!inAir || noMode} title={lockTitle} style={oddActions ? { gridColumn: "span 2" } : undefined}><Icon name="pause" size={18} />{t("cockpit.pause")}</button>
     </div>
   );
 
@@ -262,7 +265,7 @@ export function CockpitScreen() {
   const centreActions = pausedActions ? pausedActions : !armed || !inAir ? <div className="ck-arm">{armControl}</div> : (
     <>
       <button className="act" onClick={() => run(drone.land())}><Icon name="land" size={22} stroke={2.2} />{t("cockpit.land")}</button>
-      {gps && <button className="act" aria-label={t("cockpit.rthLong")} disabled={battLock} title={lockTitle} onClick={() => run(drone.rth())}><Icon name="home" size={22} />{t("cockpit.rthShort")}</button>}
+      {RTH_FLOWN && gps && <button className="act" aria-label={t("cockpit.rthLong")} disabled={battLock} title={lockTitle} onClick={() => run(drone.rth())}><Icon name="home" size={22} />{t("cockpit.rthShort")}</button>}
       <button className="act" disabled={battLock} title={lockTitle} onClick={() => run(drone.hold())}><Icon name="pause" size={22} />{t("cockpit.hover")}</button>
     </>
   );

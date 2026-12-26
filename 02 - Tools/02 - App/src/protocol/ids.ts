@@ -427,6 +427,10 @@ export const PARAM_BY_KEY: Record<string, ParamDef> = Object.fromEntries(PARAMS.
 export const PARAM_BY_ID: Record<number, ParamDef> = Object.fromEntries(PARAMS.map((p) => [p.id, p]));
 
 /** Failsafe/geofence action values used by the enum parameters */
+/** Return to home: no firmware flies it yet (HANDOVER_FW §13). The order is refused, a failsafe set to it lands on the spot.
+ *  No screen offers it; to be set together with the firmware that flies it. */
+export const RTH_FLOWN = false as boolean;
+
 export const ACTION = {
   fsAppShort: { 0: "hover", 1: "land" },
   fsAppLong: { 0: "hover", 1: "land", 2: "rth" },

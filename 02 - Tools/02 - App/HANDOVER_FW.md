@@ -679,6 +679,10 @@ auto-disarm (firmware 0.6.1).
 
 ### 7.4 RTH (GNSS models only)
 
+**Not flown by any firmware yet**: without a position from the GNSS (§13) the command gets `NO_GPS` and every
+failsafe set to RTH lands where the drone is. The app offers no return until then: `RTH_FLOWN` in
+`src/protocol/ids.ts` is false, a failsafe set to RTH is shown as "Land". Set it to true together with the firmware.
+
 Climb to `rthAlt` (or stay higher), fly home, land as 7.3. Cancelled by
 pitch/roll stick > 30 % if `rthStickCancel`=1. `homeDist`, `homeBearing`,
 `rthEta` in FLIGHT. On models without GNSS the command is rejected (`NO_GPS`)
@@ -781,8 +785,8 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 32 | gfMaxDist | 150 | 20 | 500 | m | GNSS models. **Not applied by the firmware**, hidden in the app until it is |
 | 33 | gfAction | 0 | 0 | 2 | enum | 0 stop and move back, 1 hover, 2 RTH. **Not applied by the firmware**, hidden in the app until it is |
 | 34 | flightArea | 0 | 0 | 2 | enum | 0 auto (indoor when no GNSS board is found), 1 indoor, 2 outdoor. Indoor: ACRO, LAUNCH and FLIP refused, ARM only with a ToF that answers, whatever `armRequireChecks` says. Kept from ARM to DISARM — firmware 0.18.0. Magnetometer not used while armed — firmware 0.21.0 |
-| 40 | rthAlt | 30 | 5 | 60 | m | GNSS models |
-| 41 | rthStickCancel | 1 | 0 | 1 | bool | GNSS models |
+| 40 | rthAlt | 30 | 5 | 60 | m | GNSS models. Not used yet, hidden in the app (§7.4) |
+| 41 | rthStickCancel | 1 | 0 | 1 | bool | GNSS models. Not used yet, hidden in the app (§7.4) |
 | 50 | armRequireChecks | 1 | 0 | 1 | bool | |
 | 60 | compassPrimary | 1 | 0 | 1 | enum | 0 FC compass, 1 GPS compass (MAG_GPS models) |
 | 70 | logMode | 1 | 0 | 2 | enum | flight log: 0 off, 1 each flight (arm → 1 s after disarm), 2 always (FLASH_LOG models) — firmware 0.5.0 |
