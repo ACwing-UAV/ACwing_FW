@@ -40,6 +40,7 @@ typedef struct {
     /** the IMU stopped: recovers the bus and configures the IMU again (imu_init on floop_cfg_t.imu); IMU_OK = done. A delay
      *  inside it that can reach the watchdog period calls floop_wdg_feed() */
     int32_t  (*imu_restart)(void);
+    uint32_t (*idle_cycles)(void);            /**< cycles spent in the idle task; NULL: cpu_pct covers this loop only */
     void     (*wdg_feed)(void);
     void     (*on_state)(const est_t *e);     /**< after every accelerometer window (telemetry); may be NULL */
     void     (*on_init)(const est_t *e);      /**< end of the static calibration (telemetry); may be NULL    */

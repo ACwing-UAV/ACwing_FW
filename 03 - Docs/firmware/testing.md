@@ -18,6 +18,8 @@ the tests that run without a board, and what each one proves.
 | Flight loop | same `make` (`flight_loop_test`) | 142 | the ImuTask of `app_main.c` on a simulated board, down to the PWM values: 43 s with take-off, position hold, landing, bus errors, a FIFO overrun, the IMU lost and found. Order, times and rates of every call against a reference taken from the loop before it was moved ([below](#flight-loop)); the loop alone at 960 and 1920 gyro steps/s |
 | Optical flow | same `make` (`flow_test`) | 40 | from the raw counts of a geometric camera to the ground speed: slides at three heights, tilts in place, `flowScale`; the position hold on it with four sizes of a count ([page](sensors.md#from-counts-to-speed)) |
 | Attitude IEKF, cold start | same `make` (`iekf_test`) | 32 | the production estimator pipeline (`app_est_config()`) re-initialised 30°–179° off, static and moving, with and without the tangential innovation ([Cold start](../theory/iekf-embedded.md#cold-start-and-re-initialisation)) |
+| Attitude IEKF, covariance | same `make` (`cov_test`) | 4 | the 3×3 block algebra against the full matrices in double precision: 20,000 random steps, 10 min of filter, P symmetric and positive |
+| I²C bus of the IMU | same `make` (`i2c_test`) | 23 | `bsp/imu_i2c.c` on a simulated HAL: a DMA read that never ends or does not start restarts the bus under its lock, and the next read is good |
 | Heading without the magnetometer | same `make` (`heading_test`) | 34 | the production estimator pipeline with the indoor hold: 10 min of flight with a disturbed field, DISARM, a wrong heading and gyro bias at ARM, ARM at rest or in the hand; position hold with a heading that is wrong, drifts or swings ([Heading indoors](flight-core.md#heading-indoors)) |
 | Vertical loop, two frames | same `make` (`vert_test`) | 286 | flight core, cascade law, mixer, hover estimate and altitude filter with noisy sensors, at a hover of 0.09 … 0.30 (Mech B1, **assumed** plant) and 0.51 (bench vehicle); ToF + baro, baro only, no height, the motor limit in a climb, the height dying in flight, in TAKEOFF (aborted: idle whatever the stick) and in LAND: after the app falls silent the drone descends and disarms. Expiry of the altitude validity, range of `hoverThr`. `./vert_test -v` prints every run |
 | Crash detection | same `make` (`crash_test`) | 2364 | flight core, cascade law and mixer on a 6-DOF plant with a floor, for the bench vehicle and Mech B1 (**assumed**), indoors and outdoors: gusts, off-centre battery, vibration, stick reversals with a low battery, hard landings, touch and go, take-offs with a wrong hover thrust, a covered ToF lens at 20 m, hits, ACRO and flip must not stop the motors, and use at most 70 % of each time; a drone held by hand, upside down, tipped over or without a propeller (within 1.5 s from 1.5 m) must be stopped. The attitude is the true one: errors of the estimator are not covered. `./crash_test -v` prints the margins |
@@ -27,6 +29,7 @@ the tests that run without a board, and what each one proves.
 | Flow bridge | `make test` in `01 - FLOW_FW` | 22 | register map against the FC driver, I²C target protocol, PMW3901 sequences |
 | Frames vs app decoders | `frames.bin` and `power_frames.bin` from the FC host tests, decoded by the app (`src/protocol`) | every v2 frame | byte-for-byte layout of CAPS, FLIGHT, POWER, NAV, MOTORS, SYSTEM, EVENT, PARAM, CALIB (battery too), ACK, CHECKS |
 | Python tools | `pytest` in `02 - Tools/01 - Python` | 33 | parity of the Python filters and parsers with MATLAB; flight-log decoder on a log written by the firmware code (`log_test` → `flightlog_sample.bin`), download client against an emulated drone |
+| Instructions of the flight loop | `python3 Tests/target/perf_fw.py` in `00 - FC_FW` | 2 budgets | the flight of `flight_loop_test` compiled for the Cortex-M4F and run in QEMU ([below](#instructions-of-the-flight-loop)) |
 | Portable sources on the Cortex-M7 | `python3 Tests/target/build_m7.py` in `00 - FC_FW` | – | `App/` without `bsp/` compiles for the STM32H743 (ADR 0016) |
 | STM32H743 | `make check` in `04 - FC_H7_FW` | about 111,000 | flight loop on a simulated IMU over SPI at 960 and 1920 Hz (attitude, unplugged sensor, bus errors, no INT1), flight core that cannot arm, no motor output in the image, pin table against the hardware pin map and ST's pin data, flash map against the linker script and MCUboot's rules, both boards built with the shared `App/`, bindings still missing, watchdog rule ([page](h7.md)) |
 | Flight end of the link | `make check` in `04 - FC_H7_FW` (`link_test`) | 103 | write of the phone → bridge → H7 → protocol task → flight core → answer: first frames, ARM refused, KILL with the protocol task blocked, bridge silent (reset, no arming, one event each), bridge that does not read, phone gone |
@@ -126,8 +129,7 @@ converge below 5° for good within 10 s, the worst time, the lockouts and the
 final error. It repeats the runs with the full innovation, with the production
 $P_0$ and without the grace period. The table is in
 [IEKF on the microcontroller](../theory/iekf-embedded.md#cold-start-and-re-initialisation).
-It takes about 20 s with the sanitizers. `Tests/host/stubs/arm_math.h`
-replaces CMSIS-DSP on the PC.
+It takes about 20 s with the sanitizers.
 
 The C filter, the Python port (`acwing_tools.filters.embedded`) and the MATLAB
 reference (`iekfCore*.m`) were checked to give the same state to 6 digits, with
@@ -157,6 +159,23 @@ make flight_loop_ref      # needs the full Git history
 This runs that old `app_main.c` with the modules of the working tree, writes the reference and requires the same
 record, about 240 000 calls with every float bit by bit, from the current loop. A change of the loop itself does not
 pass it. When that is intended, move `FLOOP_REF` in the Makefile to a commit that contains it.
+
+## Instructions of the flight loop
+
+`python3 Tests/target/perf_fw.py` (in `00 - FC_FW`, needs `qemu-system-arm`) compiles the sources of `flight_loop_test`
+for the Cortex-M4F at the level of Release and runs its flight of 43 s in the emulator. It prints the instructions of
+`est_process` (filters, control, motor outputs) and of `fc_service` (flight core), and fails above a budget about 10 %
+over the present values. `--profile 30` lists the functions that cost most.
+
+| Millions of instructions per second of flight | `est_process` | `fc_service` |
+|---|---|---|
+| 0.31.0, Release (-Os) | 7.46 | 0.65 |
+| 0.32.0, Release (-O2) | 2.69 | 0.59 |
+| 0.31.0, Debug (-Og) | 8.74 | 0.72 |
+| 0.32.0, Debug (-Og) | 4.31 | 0.72 |
+
+The emulator counts instructions, not cycles: flash wait states and the time of the interrupts are not in these numbers.
+They compare two builds. The load of the CPU is `cpu` in the SYSTEM frame, on the board.
 
 ## Flight log across languages
 

@@ -44,7 +44,7 @@ static fc_config_t s_cfg;
 static volatile uint16_t s_sensors;
 
 /* ---- ground information from the AppTask ---- */
-static volatile uint8_t s_checks_ready, s_batt_fail, s_calibrating;
+static volatile uint8_t s_checks_ready, s_batt_fail, s_calibrating, s_flash_busy;
 
 /* ---- flight state (owned by the flight-control context) ---- */
 static uint8_t  s_area_indoor;     /* indoor rules, as they were at the arming */
@@ -152,7 +152,7 @@ void fc_init(const fc_config_t *cfg)
     memset(&s_radio, 0, sizeof s_radio); s_radio_took = 0u; s_exec_radio = 0u;
     s_test_motor = 0u;
     s_kill_wait = s_kill_ever = 0u; s_br_total = s_br_seen = s_br_arm = 0u; s_app_ever = 0u;
-    s_checks_ready = s_batt_fail = s_calibrating = 0u;
+    s_checks_ready = s_batt_fail = s_calibrating = s_flash_busy = 0u;
     g_fc_dbg_in_air = 0u; g_fc_dbg_no_alt = 0u;
     s_have_v = 0u; s_dbg_forced = 0u; s_landed = 0u; s_geofence = s_geofence_ev = 0u;
     s_touch_ms = s_flow_bad_ms = s_floor_ms = 0u;
@@ -199,6 +199,18 @@ uint8_t fc_is_core_op(uint8_t op)
 int fc_post(const fc_cmd_t *c)            { return spsc_push(&s_cmdq, c); }
 int fc_take_result(fc_res_t *r)           { return spsc_pop(&s_resq, r); }
 int fc_take_event(fc_event_t *e)          { return spsc_pop(&s_evq, e); }
+
+/* The task that writes has a lower priority than the core: between the two lines below the core either sees the flag and
+ * refuses, or has armed already */
+int fc_flash_begin(void)
+{
+    s_flash_busy = 1u;
+    if (!s_armed) return 0;
+    s_flash_busy = 0u;
+    return -1;
+}
+
+void fc_flash_end(void) { s_flash_busy = 0u; }
 
 void fc_set_ground_info(uint8_t ready, uint8_t batt_fail, uint8_t calibrating)
 {
@@ -367,6 +379,7 @@ static uint8_t arm_refusal(uint32_t now, uint8_t est_running)
 {
     if (s_armed)       return PV2_R_ARMED;
     if (s_calibrating) return PV2_R_CALIBRATING;
+    if (s_flash_busy)  return PV2_R_CHECKS_FAILING;   /* for some 50 ms */
     if (s_in_air)      return PV2_R_NOT_LANDED;
     if (s_radio_ctrl && !s_exec_radio) return PV2_R_RADIO_OVERRIDE;     /* the RC radio flies (input_arb.c) */
     if (s_rc.have && age_ms(now, s_rc.t_ms) < FC_ARM_RC_FRESH_MS &&

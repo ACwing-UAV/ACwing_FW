@@ -19,7 +19,7 @@ NOT_YET = {                                      # they include the HAL (main.h)
     "app/app_main.c", "app/app_task.c", "app/batt_task.c", "app/ext_sens.c", "app/log_task.c",
     "telemetry/tlm_uart.c",
 }
-FLAGS = ("-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -std=gnu11 -Og -Wall -DARM_MATH_CM7 -c").split()
+FLAGS = ("-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -std=gnu11 -O2 -Wall -c").split()
 
 
 def walk():

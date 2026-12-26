@@ -8,7 +8,7 @@
    kept). Relevant settings already in the `.ioc`: SYSCLK 64 MHz; I2C1 on PB8/PB9 with
    DMA RX and event/error IRQs; USART1 921600 baud with DMA TX (**Memory increment
    enabled**) and global IRQ; PA15 EXTI rising edge (`IMU_INT1`); FreeRTOS
-   CMSIS_V2, 1 kHz tick, 52 KB heap; HAL timebase on a TIM; Serial Wire debug;
+   CMSIS_V2, 1 kHz tick, 32 KB heap; HAL timebase on a TIM; Serial Wire debug;
    STM32_WPAN (BLE) with HSEM, IPCC, RTC, RNG, RF ([CubeMX configuration](ble.md#cubemx-configuration));
    TIM2 CH1–CH4 PWM on PA0–PA3 for the motors (prescaler 0, period 1999: 32 kHz).
    Interrupts that call RTOS functions need priority ≥ 5.
@@ -18,7 +18,7 @@
      HSI48 trimmed by the CRS, the CPU2 clock semaphore). PA11/PA12 stay as plain `USB_DM`/`USB_DP` signals.
      Enabling it generates a second `hpcd_USB_FS` and `HAL_PCD_MspInit`: the link fails. It also moves PLLSAI1 to
      48 MHz, and the ADC clock with it;
-   - **every configuration optimised**: Debug at **-Og**, Release at -Os. At -O0, the default when no level is set,
+   - **every configuration optimised**: Debug at **-Og**, Release at -O2. At -O0, the default when no level is set,
      the firmware does not keep its real time. On the bench the IMU read fell behind (94 % catch-up reads, FIFO
      at its 48-word limit, 15.8 ms per batch) and the flight core ran at ~43 Hz instead of ~250 Hz. At -Og:
      ~500 IMU interrupts/s, 2.4 ms per batch at most (issue #80). `Tests/target/build_fw.py` builds with the level
@@ -43,22 +43,21 @@
    python3 "00 - FC_FW/Tests/target/build_fw.py" --config Debug
    ```
 
-   It compiles every source folder of the configuration with the same paths and defines (at `-O2`), links with
+   It compiles every source folder of the configuration with the same paths and defines (at its own optimisation level), links with
    `STM32WB55RGVX_FLASH.ld` and prints the memory usage. It fails above 90 % of the static RAM or of the flash
    (`--max-ram-pct`, `--max-flash-pct`): the RAM left is the boot stack, which the interrupts use after the kernel
    starts, and the margin for growth. `--define "APP_HW_REV='A'"` builds the rev A flight board, whose flight log is
    on the W25Q flash instead of a 48 KB RAM buffer; the CI holds it to 80 % of the RAM.
 
-   | Firmware 0.14 | Flash (504 KB) | RAM (192 KB) |
+   | NUCLEO bench, firmware 0.32 (log in RAM) | Flash (504 KB) | RAM (192 KB) |
    |---|---|---|
-   | rev A (flight) | 168 KB, 33.5 % | 114 KB, 59.5 % |
-   | NUCLEO bench (log in RAM) | 159 KB, 31.6 % | 162 KB, 84.1 % |
+   | Release, -O2 | 178 KB, 35.3 % | 143 KB, 74.5 % |
+   | Debug, -Og | 178 KB, 35.2 % | 143 KB, 74.6 % |
 
-   The static RAM includes the FreeRTOS heap (52 KB, task stacks and queues). What is really used of it, and the
+   The static RAM includes the FreeRTOS heap (32 KB, task stacks and queues; the sum of what is allocated is about 25 KB). What is really used of it, and the
    stack margin of each task, is in the SYSTEM frame (HANDOVER_FW §4, `heapMinFree`, `stackMinFree`). It does not replace the IDE build (optimisation and
    warning flags may differ), it catches missing paths, missing files and link errors.
-3. Linker: library `arm_cortexM4lf_math` from `App/third_party/cmsis_dsp/Lib`
-   (the **GCC** `.a`, not the Keil `.lib`). FPU: FPv4-SP-D16, hard ABI.
+3. FPU: FPv4-SP-D16, hard ABI. No library beside newlib-nano: CMSIS-DSP is no longer used (firmware 0.32.0).
 4. `main.c` already calls `app_start()` and forwards the HAL callbacks
    (`HAL_GPIO_EXTI_Callback`, `HAL_I2C_MemRxCpltCallback`,
    `HAL_I2C_ErrorCallback`, `HAL_UART_TxCpltCallback`).

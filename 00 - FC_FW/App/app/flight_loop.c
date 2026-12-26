@@ -61,6 +61,7 @@ static struct {
     uint8_t  was_armed;
     /* statistics, 1 s windows */
     uint32_t cpu_cyc, stat_ms, stat_win;
+    uint32_t stat_cyc, idle_cyc;             /* counters at the start of the window */
     float    loop_hz, cpu_pct;
     uint32_t pub_ms, log50_ms, log10_ms;
 } s;
@@ -237,6 +238,15 @@ static float    vib_mg(void)         { return sqrtf(s.vib2) * 1000.0f; }
 static float    mag_interf_pct(void) { return fabsf(s_est.f.last_mag_dev) * 100.0f; }
 static uint32_t baro_pa(void)        { return s_alt.baro_ok ? (uint32_t)(s_alt.pressure + 0.5f) : 0u; }
 
+static float cpu_pct(uint32_t dt_ms)             /* all tasks and interrupts, or the loop alone where the board cannot say */
+{
+    if (!s_board.idle_cycles) return (float)s.cpu_cyc * 100.0f / ((float)s_cfg.cycles_hz * (float)dt_ms * 1e-3f);
+    const uint32_t t = s_board.cycles(), idle = s_board.idle_cycles();
+    const float free_part = (float)(idle - s.idle_cyc) / (float)(t - s.stat_cyc);
+    s.stat_cyc = t; s.idle_cyc = idle;
+    return free_part < 1.0f ? 100.0f * (1.0f - free_part) : 0.0f;
+}
+
 /* loop rate and CPU over 1 s windows */
 static void statistics(uint32_t now)
 {
@@ -244,7 +254,7 @@ static void statistics(uint32_t now)
     const uint32_t dtw = now - s.stat_ms;
     const uint32_t from = (s_est.win_count < s.stat_win) ? 0u : s.stat_win;      /* the estimator restarted: it counts from 0 */
     s.loop_hz = (float)(s_est.win_count - from) * 1000.0f / (float)dtw;
-    s.cpu_pct = (float)s.cpu_cyc * 100.0f / ((float)s_cfg.cycles_hz * (float)dtw * 1e-3f);
+    s.cpu_pct = cpu_pct(dtw);
     s.stat_win = s_est.win_count; s.stat_ms = now; s.cpu_cyc = 0u;
 }
 

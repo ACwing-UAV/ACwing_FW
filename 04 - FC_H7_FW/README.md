@@ -99,7 +99,7 @@ Every second the console gives one line:
 | `irq` | about half of `gyro`. 0 = INT1 not wired: the loop still works, but slower to react |
 | `odr`, `jitter_us` | sample rate measured; variation of the interrupt period |
 | `loop_hz` | about 240. `nan` for one second after a restart of the IMU |
-| `cpu_loop`, `cpu` | % for the estimator and the control; % for everything |
+| `cpu` | %, all tasks and interrupts; also in the SYSTEM frame |
 | `max_us` | longest time of the estimator and the control for one interrupt |
 | `bus_err`, `ovr`, `lost`, `back` | 0. Failed reads, FIFO too full, stops of the IMU, returns |
 | `roll`, `pitch`, `yaw` | degrees. Yaw starts at 0 and drifts: there is no compass yet |

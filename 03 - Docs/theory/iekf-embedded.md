@@ -100,11 +100,17 @@ $$
   $(1-\cos\theta)/\theta^2$ loses all digits for $\theta \sim 10^{-3}$, the typical
   $\omega h$.
 - $\hat R$ is re-orthonormalised (Gram–Schmidt) after every product.
-- **Covariance conditioning** after every propagation and update: exact
-  symmetrisation and a floor on the diagonal ($10^{-12}$ rad², $10^{-16}$ (rad/s)²).
+- **Covariance conditioning** after every propagation and update: $P$ is written
+  exactly symmetric, with a floor on the diagonal ($10^{-12}$ rad², $10^{-16}$ (rad/s)²).
   The Joseph form guarantees $P \succeq 0$ only in exact arithmetic.
-- The 6×6 covariance algebra uses CMSIS-DSP (`arm_mat_*`); static workspaces keep
-  large matrices off the RTOS task stack.
+- The covariance algebra (`iekf_cov.c`, firmware 0.32.0) works on 3×3 blocks and leaves out the zeros and identities of
+  $F$ and $H$. With $P = \begin{bmatrix} A & B \\ B^\top & D \end{bmatrix}$ and $E = \mathrm{Exp}(\phi)$:
+
+    $$A' = E^\top A E - h(E^\top B + B^\top E) + h^2 D + Q_g, \quad B' = E^\top B - h D, \quad D' = D + Q_b$$
+
+    The Joseph update is $W = P - K M^\top$ with $M = P H^\top$, then $P' = W - (W H^\top - rK) K^\top$: the same result
+    for any gain. `cov_test` compares both with the full matrices in double precision, one step at a time and over
+    10 minutes of filter: the error is that of the full matrices in single precision.
 
 ## Error reset after the retraction
 
