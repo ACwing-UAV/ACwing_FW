@@ -13,7 +13,9 @@
 #include "imu_int.h"
 #include "log_feed.h"
 #if MOTORS_ENABLE
+#include "esc_uart.h"
 #include "motor_out.h"
+#include "motor_select.h"
 #include "with_motors.h"
 #else
 #include "no_arm.h"
@@ -209,6 +211,27 @@ static void report_loop(void)
     irq_last = irq;
 }
 
+#if MOTORS_ENABLE
+/* one line: the wires, then speed, temperature and voltage of every motor that answers */
+static void report_escs(const mout_info_t *i)
+{
+    console_str("\r\nesc");
+    console_kv("answers", i->tlm_good);
+    console_kv("missed", i->tlm_missed);
+    console_kv("bad", i->tlm_bad);
+    console_kv("line", g_esc_uart_errors);
+    for (uint8_t m = 1u; m <= ml_now()->layout->n; ++m) {
+        esc_tlm_t t;
+        if (!with_motors_tlm(m, &t)) continue;
+        console_str(" |");
+        console_kv("m", m);
+        console_kv("erpm", t.erpm);
+        console_kd("c", t.temp_c);
+        console_kd("v", t.volts);
+    }
+}
+#endif
+
 static void report_motors(void)
 {
 #if MOTORS_ENABLE
@@ -220,6 +243,7 @@ static void report_motors(void)
     console_kv("stuck", i.stuck);
     console_kv("gaps", i.gaps);
     console_kv("refused", i.refused);
+    report_escs(&i);
 #endif
 }
 

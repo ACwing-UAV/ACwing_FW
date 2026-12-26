@@ -17,12 +17,14 @@ static float       s_duty[MOTORS_N];
 static uint8_t     s_have;                      /* s_duty is of this turn */
 static uint8_t     s_test;                      /* output under test, 0 = none */
 static float       s_test_duty;
+static etl_t       s_tlm[DSO_TIMERS];           /* one wire for each ESC */
 static uint32_t    s_frames, s_stuck, s_refused;
 
 void mout_init(const mout_port_t *p, dso_mem_t *mem, uint8_t hw_ok, uint32_t timer_hz)
 {
     s_p = *p;
     s_have = s_test = 0u;
+    for (unsigned k = 0; k < DSO_TIMERS; ++k) etl_init(&s_tlm[k], p->tlm_read ? (uint8_t)(p->tlm_outputs >> (4u * k)) : 0u);
     s_frames = s_stuck = s_refused = 0u;
     s_up = (uint8_t)(dso_init(&s_o, mem, MOTORS_N, timer_hz, DSHOT_RATE_DEFAULT) == 0 && hw_ok);
 }
@@ -59,6 +61,18 @@ static uint8_t wait_ready(void)
     return 1u;
 }
 
+/* what the ESCs have said, then whom to ask with the next frame. The bytes are taken away also when nobody asked */
+static void telemetry(uint32_t now)
+{
+    uint8_t b[2u * ETL_BYTES], ask = 0u;
+    if (!s_p.tlm_read) return;
+    for (uint8_t k = 0; k < DSO_TIMERS; ++k) {
+        for (uint32_t n; (n = s_p.tlm_read(k, b, sizeof b)) != 0u;) etl_feed(&s_tlm[k], b, n, now);
+        ask |= (uint8_t)(etl_ask(&s_tlm[k], now) << (4u * k));
+    }
+    (void)dso_request(&s_o, ask);               /* refused: no answer will come, and the question ends by itself */
+}
+
 /* 1 = there is a frame to send */
 static uint8_t build(uint32_t now)
 {
@@ -66,8 +80,9 @@ static uint8_t build(uint32_t now)
     const uint8_t have = s_have;
     s_have = 0u;
     if (kill) s_test = 0u;
+    if (s_o.armed && !have && !kill) return 0u;
+    telemetry(now);                             /* only with a frame that leaves */
     if (s_o.armed) {
-        if (!have && !kill) return 0u;
         dso_throttle(&s_o, have ? s_duty : NULL, kill, now);
     } else if (s_test) {
         dso_test(&s_o, s_test, s_test_duty, 0u, now);
@@ -104,6 +119,12 @@ uint8_t mout_refusal(uint8_t op)
     return PV2_R_NONE;
 }
 
+uint8_t mout_tlm(uint8_t output, uint32_t now, esc_tlm_t *t)
+{
+    if (!s_up || output == 0u || output > MOTORS_N) return 0u;
+    return etl_read(&s_tlm[(output - 1u) / ETL_MOTORS], (uint8_t)((output - 1u) % ETL_MOTORS), now, t);
+}
+
 void mout_info(mout_info_t *i)
 {
     i->up = s_up;
@@ -113,4 +134,7 @@ void mout_info(mout_info_t *i)
     i->stuck = s_stuck;
     i->gaps = s_o.gaps;
     i->refused = s_refused;
+    i->tlm_good = s_tlm[0].good + s_tlm[1].good;
+    i->tlm_missed = s_tlm[0].missed + s_tlm[1].missed;
+    i->tlm_bad = s_tlm[0].bad + s_tlm[1].bad;
 }

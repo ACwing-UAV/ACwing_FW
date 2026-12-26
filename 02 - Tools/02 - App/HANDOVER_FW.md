@@ -220,7 +220,7 @@ models** (ToF, flow, baro).
 
 `n u8`, then for each motor (M1…Mn, Betaflight numbering, see §10.7). From firmware 0.7.0 `out` is the PWM duty
 the mixer applies while armed (0 when disarmed, the test output during MOTOR_TEST):
-`rpm u16` (`0xFFFF` = n/a, e.g. brushed motors), `temp i8` °C (`-128` = n/a),
+`rpm u16` (`0xFFFF` = n/a, e.g. brushed motors), `temp i8` °C of the ESC (`-128` = n/a), both from the telemetry of the ESCs (firmware 0.40.0),
 `out u8` commanded output 0…100 %.
 
 ### 0x0A SYSTEM (31 B; 23 B before firmware 0.14)
@@ -819,6 +819,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 110 | frame | 0 | 0 | 3 | enum | frame profile: 0 not chosen (no ARM: `NO_FRAME`), 1 Mech B1, 2 bench, 3 custom. A SET writes hoverThr, thrCurve, motorMax and battCells (1 and 2), and the drone sends a PARAM for each; refused while armed — firmware 0.30.0 |
 | 111 | motorLayout | 0 | 0 | 4 | enum | 0 quad X, 1 hexa X, 2 octo X, 3 Y6, 4 X8 (as `CAPS.frame`). Read at start-up: save, then restart. Refused while armed — firmware 0.30.0 |
 | 112–119 | motorOut1 … motorOut8 | 0 | 0 | 8 | – | output of M1 … M8: 1–4 ESC A, 5–8 ESC B. All 0 = default of the layout. Read at start-up — firmware 0.30.0 |
+| 120 | motorPoles | 14 | 2 | 40 | – | magnets of the rotor: rpm shown = electrical speed / (motorPoles / 2); listed with CAPS ESC_TLM — firmware 0.40.0 |
 
 The loop gains (90–95) are in **normalised thrust per motor**: a roll torque of 0.1 raises the left motors and lowers
 the right ones by 0.1 of the maximum thrust. The mixer compensates the battery and the thrust curve, so the gains do
@@ -1012,7 +1013,7 @@ calibrated).
 | 33 | ERROR | BATTERY_MONITOR_LOST | – | the battery task stopped: battery unknown, ARM refused (`BATTERY_LOW`) — firmware 0.5.0. The app shows a red pre-flight blocker and, in flight, a critical banner |
 | 40 | WARN | MAG_INTERFERENCE | % | > 30 %, rate-limited 1/30 s |
 | 41 | WARN | HIGH_VIBRATION | mg | rate-limited |
-| 42 | WARN | MOTOR_HOT | motor | > 80 °C |
+| 42 | WARN | MOTOR_HOT | motor | its ESC at 80 °C or more (the motors have no sensor); again only after 70 °C — sent from firmware 0.40.0 |
 | 43 | WARN | RADIO_OVERRIDE | – | ELRS takes control |
 | 44 | WARN | HOVER_THRUST | hover thrust × 1000 | the in-flight hover estimate left 0.69…1.47 × `hoverThr` or rose above 0.75 (0.35…0.75 fixed before firmware 0.17.0; wrong `hoverThr`, lost propeller, damaged motor); once per flight — firmware 0.7.0 |
 | 45 | ERROR | IMU_LOST | outages since boot | no gyro sample for 50 ms: the IMU or its I2C bus stopped. The firmware recovers the bus and re-initialises the sensor every 250 ms; armed, the rate-loop watchdog has already cut the motors; disarmed and still lost after 5 s, the MCU resets (IWDG) — firmware 0.16.9, #106 |
@@ -1024,6 +1025,7 @@ calibrated).
 | 54 | ERROR | TOF_LOST | – | indoors, no height from the ToF for 2 s: landing — firmware 0.28.0 |
 | 55 | CRITICAL | ESC_LOST | 0 = ESC A, 1 = ESC B | X8 and octo X: one ESC stopped in flight, the drone lands at once on the other — firmware 0.33.0 |
 | 56 | WARN, ERROR, INFO | COMPASS | 1, 2, 3 | in flight the compass in use stopped: 1 (WARN) the heading comes from the other one, 2 (ERROR) from the gyro alone, it drifts, 3 (INFO) the compass measures again — firmware 0.38.0 |
+| 57 | CRITICAL | MOTOR_STOPPED | motor | armed, the motor does not turn although it is asked to (telemetry of its ESC); once until the next ARM, no reaction of the drone — firmware 0.40.0 |
 | 50 | INFO | CALIB_DONE | type | after CAL_SAVE |
 | 51 | ERROR | CALIB_FAILED | type | |
 | 52 | ERROR | FC_RESTARTED | reason << 24 \| address | the previous run ended badly: 1 fault, 2 failed check, 3 stack overflow, 4 no memory, 5 watchdog, 6 reset while armed. Address from the start of the flash, 0 = not known. Sent at every connection until the first ARM — firmware 0.27.0 |

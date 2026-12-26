@@ -20,9 +20,10 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "calib_mgr.h"
+#include "esc_tlm.h"
 
 #define APP_FW_MAJOR  0u
-#define APP_FW_MINOR  39u
+#define APP_FW_MINOR  40u
 #define APP_FW_PATCH  0u
 
 typedef struct {
@@ -37,6 +38,9 @@ typedef struct {
     uint16_t board_sensors;       /**< CAPS bits of the board itself (CURRENT, FLASH_LOG)        */
     /** flash log used %, 0xFF = no log; may be NULL */
     uint8_t (*log_pct)(void);
+    /** what the ESC of motor 1..n said last (0 = nothing recent), as in fc_config_t; NULL = no telemetry. CAPS says
+     *  ESC_TLM from the first answer */
+    uint8_t (*esc_tlm)(uint8_t motor, esc_tlm_t *t);
     /** memory health for SYSTEM: lowest free heap, smallest stack margin (bytes) and its task; NULL = n/a */
     void    (*mem_health)(uint16_t *heap_min_free, uint16_t *stack_min_free, char task[4]);
     /** MCUboot build: confirm the running image (bsp/boot_slot.c, ADR 0015); NULL = no bootloader, nothing to do */

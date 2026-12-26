@@ -39,6 +39,7 @@ typedef struct {
     uint8_t  stepped;              /**< last_ms is valid                                    */
     uint8_t  zeros;                /**< the frames since zero_ms are all stops              */
     uint8_t  cmd, cmd_left, cmd_motor;
+    uint8_t  ask;                  /**< bit i: the next frame of motor i+1 asks for telemetry   */
     uint8_t  side;                 /**< buffer of the last frame                            */
     uint8_t  fresh[DSO_TIMERS];    /**< frame not taken yet                                 */
     uint32_t last_ms, zero_ms;
@@ -61,6 +62,10 @@ void     dso_test(dso_t *o, uint8_t motor, float duty, uint8_t kill, uint32_t no
 void     dso_idle(dso_t *o, uint32_t now_ms);
 /** Queues a command (DSO_CMD_REPEAT frames of dso_idle) for motor 1..n, 0 = all. 1 = accepted. */
 uint8_t  dso_command(dso_t *o, uint8_t motor, dshot_cmd_t cmd);
+
+/** Telemetry (esc_tlm.h): the next frame of these motors carries the request bit, that frame only, stops too. mask: bit 0 =
+ *  motor 1. 0 = refused: a command is in progress, its frames carry the bit by themselves. */
+uint8_t  dso_request(dso_t *o, uint8_t mask);
 
 /** A frame was cut on the wire, or never left: the 4 s start again. An armed output stays armed: in flight the only hope is
  * that the ESCs still follow. */

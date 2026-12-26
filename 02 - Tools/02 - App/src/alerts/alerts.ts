@@ -74,6 +74,10 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
     const v = translate(lang, k, { n: e.arg ?? 1 });
     if (v !== k) return v;
   }
+  if ((e.code === EventCode.MOTOR_STOPPED || e.code === EventCode.MOTOR_HOT) && e.arg) {
+    const v = translate(lang, `${k}n`, { n: e.arg });
+    if (v !== `${k}n`) return v;
+  }
   if (e.code === EventCode.COMPASS && e.arg !== undefined) {
     const c = `alerts.compass.${e.arg}`, v = translate(lang, c);
     if (v !== c) return v;

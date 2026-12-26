@@ -14,5 +14,7 @@
 
 /** Outputs and flight core. Before the first turn of the flight loop, in its task. */
 void with_motors_init(uint8_t (*kill_take)(void), void (*on_event)(const fc_event_t *e));
+/** what the ESC of motor 1..n said last: esc_tlm of fc_config_t and of app_task_cfg_t. Any task below the imu task. */
+uint8_t with_motors_tlm(uint8_t motor, esc_tlm_t *t);
 
 #endif /* WITH_MOTORS_H */

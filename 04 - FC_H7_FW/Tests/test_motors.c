@@ -16,6 +16,7 @@
 #include "params.h"
 #include "proto_v2.h"
 #include "usb_link.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -26,7 +27,7 @@ uint16_t ext_sensors(void) { return 0u; }
 int      ext_take(ext_sample_t *s) { (void)s; return 0; }
 
 /* ================================================================ wires and ESCs */
-typedef struct { uint8_t armed; int value; double zero_us, last_us; uint32_t frames; } esc_t;
+typedef struct { uint8_t armed; int value; double zero_us, last_us; uint32_t frames, asked; uint8_t blocked, mute; } esc_t;
 static esc_t     E[8];
 static dso_mem_t s_mem;
 static double    s_busy_us, s_kill_us, s_off_us;      /* wire busy until; KILL latched; first stop on all the wires after it */
@@ -39,6 +40,35 @@ static int value_of(const uint32_t *w, unsigned ch)
     for (unsigned b = 0; b < 16u; ++b) f = (f << 1) | (w[b * 4u + ch] > 333u ? 1u : 0u);
     return ((f ^ (f >> 4) ^ (f >> 8) ^ (f >> 12)) & 0xFu) ? -1 : (int)(f >> 5);
 }
+static uint8_t asks(const uint32_t *w, unsigned ch) { return w[11u * 4u + ch] > 333u; }
+
+/* the telemetry wire of each 4-in-1: a byte every 87 us, 0.3 ms after the frame */
+static struct { double at; uint8_t b; } s_wire[2][256];
+static uint32_t s_wn[2], s_wr[2], s_clash;
+static uint8_t crc8(const uint8_t *b, unsigned n)
+{
+    uint8_t c = 0u;
+    for (; n; --n) { c ^= *b++; for (int k = 0; k < 8; ++k) c = (uint8_t)(((unsigned)c << 1) ^ (c & 0x80u ? 7u : 0u)); }
+    return c;
+}
+static unsigned speed(unsigned i) { return E[i].value && !E[i].blocked ? 200u + (unsigned)E[i].value / 4u + i : 0u; }     /* 100 erpm */
+static void esc_answer(unsigned i)
+{
+    const unsigned k = i / 4u, r = speed(i);
+    uint8_t b[10] = { (uint8_t)(50u + i), 1600u >> 8, 1600u & 255u, 0u, 100u, 0u, 7u, (uint8_t)(r >> 8), (uint8_t)r, 0u };
+    E[i].asked++;
+    if (E[i].mute) return;
+    b[9] = crc8(b, 9u);
+    if (s_wn[k] != s_wr[k] && s_wire[k][(s_wn[k] - 1u) & 255u].at > g_m.us) s_clash++;
+    for (unsigned j = 0; j < 10u; ++j) { s_wire[k][s_wn[k] & 255u].at = g_m.us + 300.0 + 87.0 * j; s_wire[k][s_wn[k]++ & 255u].b = b[j]; }
+}
+static uint32_t port_tlm(uint8_t k, uint8_t *b, uint32_t cap)
+{
+    uint32_t n = 0u;
+    while (n < cap && s_wr[k] != s_wn[k] && s_wire[k][s_wr[k] & 255u].at <= g_m.us) b[n++] = s_wire[k][s_wr[k]++ & 255u].b;
+    return n;
+}
+
 static void esc_time(esc_t *e)
 {
     if (g_m.us - e->last_us > 500000.0) { e->armed = 0u; e->value = 0; e->zero_us = g_m.us; }
@@ -61,6 +91,7 @@ static void port_start(const uint32_t *a, const uint32_t *b)
     if (g_m.us < s_busy_us) s_overlap++;
     s_busy_us = g_m.us + 110.0;
     for (unsigned i = 0; i < 4u; ++i) { esc_hear(&E[i], value_of(a, i)); esc_hear(&E[4u + i], value_of(b, i)); }
+    for (unsigned i = 0; i < 4u; ++i) { if (asks(a, i)) esc_answer(i); if (asks(b, i)) esc_answer(4u + i); }
     if (s_kill_us > 0.0 && s_off_us == 0.0 && !turning()) s_off_us = g_m.us;
 }
 static uint32_t s_aborts, s_cuts;
@@ -91,18 +122,24 @@ static uint8_t wait_samples(uint32_t ms, uint32_t *edge)
     *edge = (uint32_t)(uint64_t)(g_m.edge_us * 400.0);
     return came;
 }
+static uint8_t esc_tlm(uint8_t m, esc_tlm_t *t) { return mout_tlm(ml_output(ml_now(), m), now_ms(), t); }
+static uint8_t s_no_wires;                                   /* a board without the telemetry wires */
 static void test_hook(uint8_t m, float duty) { motors_test(ml_output(ml_now(), m), duty); }
+
+static struct { unsigned n; int32_t arg; uint8_t level; } s_ev[64];
 
 static void set_up(uint8_t hw_ok, float layout)
 {
     static const float along[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
     static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_ms, now_ms, cycles, idle_cycles, wait_samples, feed, 400000000u, NULL, NULL, NULL, along, along };
-    static const mout_port_t port = { port_ready, port_start, port_abort, port_cut, cycles, 400u, kill_pending, bridge_ok };
+    mout_port_t port = { port_ready, port_start, port_abort, port_cut, cycles, 400u, kill_pending, bridge_ok, s_no_wires ? NULL : port_tlm, 0u };
     static const float none[3];
     cal_set_t c;
     uint8_t why;
     memset(&g_m, 0, sizeof g_m);
     memset(E, 0, sizeof E);
+    memset(s_ev, 0, sizeof s_ev);
+    s_wn[0] = s_wn[1] = s_wr[0] = s_wr[1] = s_clash = 0u;
     s_busy_us = s_kill_us = s_off_us = 0.0;
     s_kill = s_dead = 0u; s_bridge = s_phone = 1u;
     s_overlap = s_damaged = s_aborts = s_cuts = s_seen = s_beat_ms = 0u;
@@ -120,9 +157,10 @@ static void set_up(uint8_t hw_ok, float layout)
     cal_set_defaults(&c, none);
     (void)fsh_apply_post(PV2_CAL_GYRO, &c);
     (void)fsh_apply_post(PV2_CAL_ACCEL, &c);
+    for (uint8_t m = 1u; m <= ml_now()->layout->n; ++m) port.tlm_outputs |= (uint8_t)(1u << (ml_output(ml_now(), m) - 1u));
     mout_init(&port, &s_mem, hw_ok, 200000000u);
     const fc_config_t fc = { .n_motors = ml_now()->layout->n, .motors_built = 1u, .motors_arm = motors_arm, .motor_test = test_hook,
-                             .board_refusal = mout_refusal, .kill_take = kill_take, .usb_host = usbl_host };
+                             .board_refusal = mout_refusal, .kill_take = kill_take, .esc_tlm = esc_tlm, .usb_host = usbl_host };
     usbl_reset();
     fc_init(&fc);
     fc_set_ground_info(1u, 0u, 0u);
@@ -144,7 +182,7 @@ static void run(double s)
         }
         floop_step();
         mout_step(now_ms());
-        while (fc_take_event(&e)) { }
+        while (fc_take_event(&e)) if (e.code < 64u) { s_ev[e.code].n++; s_ev[e.code].arg = e.arg; s_ev[e.code].level = e.level; }
     }
 }
 
@@ -172,6 +210,7 @@ static mout_info_t info(void) { mout_info_t i; mout_info(&i); return i; }
 static void check_wires(void)
 {
     CHECK(!s_overlap && !s_damaged, "%u frames over another, %u damaged", (unsigned)s_overlap, (unsigned)s_damaged);
+    CHECK(!s_clash && !info().tlm_bad, "telemetry: %u answers together, %u wrong", (unsigned)s_clash, (unsigned)info().tlm_bad);
     CHECK(info().refused == 0u, "the core armed and the outputs did not");
 }
 
@@ -342,6 +381,61 @@ static void test_no_hardware(void)
     CHECK(s_cuts == 1u, "the fault handler reaches the driver");
 }
 
+/* speed and temperature of every motor, whatever the output it is wired to; from the first stop frames on */
+static unsigned right(uint8_t n)
+{
+    unsigned ok = 0u;
+    for (uint8_t m = 1u; m <= n; ++m) {
+        const unsigned o = ml_output(ml_now(), m) - 1u;
+        esc_tlm_t t;
+        if (!esc_tlm(m, &t)) continue;
+        const float want = 100.0f * (float)speed(o);         /* the answer is some ms old: the throttle has moved a little */
+        ok += t.temp_c == (int)(50u + o) && fabsf((float)t.erpm - want) <= 0.1f * want;
+    }
+    return ok;
+}
+
+static void test_telemetry(void)
+{
+    esc_tlm_t t;
+    for (float id = 0.0f; id <= 4.0f; id += 1.0f) {
+        set_up(1u, id);
+        const uint8_t n = ml_now()->layout->n;
+        run(5.5);
+        CHECK(right(n) == n, "layout %.0f, stopped: %u of %u", (double)id, right(n), n);
+        (void)arm(); run(1.0);
+        CHECK(core_armed() && turning() == n && right(n) == n, "layout %.0f, armed: %u of %u", (double)id, right(n), n);
+        run(1.0);
+        unsigned other = 0u;
+        for (unsigned i = 0; i < 8u; ++i) other += !(right(n), (E[i].asked != 0u) == (E[i].value != 0));
+        CHECK(!other && !s_ev[PV2_E_MOTOR_STOPPED].n && !s_ev[PV2_E_MOTOR_HOT].n, "only the outputs with a motor are asked; no event");
+        CHECK(info().tlm_good > 250u && !info().tlm_missed, "%u answers, %u missed", (unsigned)info().tlm_good, (unsigned)info().tlm_missed);
+        check_wires();
+    }
+    /* motor 2 is on output 4 */
+    set_up(1u, 0.0f);
+    run(5.5); (void)arm(); run(1.5);
+    const uint8_t o = ml_output(ml_now(), 2u);
+    E[o - 1u].blocked = 1u;
+    run(0.4);
+    CHECK(s_ev[PV2_E_MOTOR_STOPPED].n == 1u && s_ev[PV2_E_MOTOR_STOPPED].arg == 2 && s_ev[PV2_E_MOTOR_STOPPED].level == PV2_EV_CRITICAL && core_armed(),
+          "motor 2 stops: event %u, motor %d; no reaction", s_ev[PV2_E_MOTOR_STOPPED].n, (int)s_ev[PV2_E_MOTOR_STOPPED].arg);
+    /* a wire that breaks: the values go away, nobody says that the motors have stopped */
+    set_up(1u, 0.0f);
+    run(5.5); (void)arm(); run(1.5);
+    for (unsigned i = 0; i < 4u; ++i) E[i].mute = 1u;
+    const uint32_t frames = info().frames;
+    run(1.0);
+    CHECK(!esc_tlm(1u, &t) && !s_ev[PV2_E_MOTOR_STOPPED].n && core_armed() && turning() == 4u && info().frames - frames > 400u && info().tlm_missed > 20u,
+          "broken wire: the motors go on");
+    check_wires();
+    s_no_wires = 1u;
+    set_up(1u, 0.0f);
+    run(5.5); (void)arm(); run(1.5);
+    CHECK(core_armed() && !esc_tlm(1u, &t) && !E[0].asked && !s_ev[PV2_E_MOTOR_STOPPED].n, "a board without the wires asks nobody");
+    s_no_wires = 0u;
+}
+
 int main(void)
 {
     test_arm();
@@ -352,6 +446,7 @@ int main(void)
     test_stuck();
     test_layouts();
     test_no_hardware();
+    test_telemetry();
     printf("motors: %d checks, %d failed\n", s_checks, s_fail);
     return s_fail ? 1 : 0;
 }

@@ -133,6 +133,7 @@ export function Controls() {
           <ParamSelect k="motorLayout" hint={t("controls.layoutHint")} />
           <MotorOutputs />
           <ParamNumber k="motorMax" hint={t("controls.motorMaxHint")} />
+          <ParamNumber k="motorPoles" hint={t("controls.motorPolesHint")} />
           <ParamNumber k="hoverThr" hint={t("controls.hoverHint")} />
           <ParamSelect k="ctlLaw" hint={t("controls.ctlLawHint")} />
           <ParamNumber k="flipRate" hint={t("controls.flipHint")} />

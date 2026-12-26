@@ -174,7 +174,8 @@ change of tilt in a hover, at most 25° when the pilot was asking for 14 to 20°
 
 - ESC A supplies the flight controller. A fault that takes the supply away is the end of the flight.
 - A short circuit is not seen as a loss: the current goes up.
-- One motor alone that stops is not seen: the current is the one of the four together.
+- One motor alone that stops is not seen here, where the current is the one of the four together. The telemetry of the ESCs sees it and
+  tells the pilot, nothing more: [A motor that does not turn](dshot.md#a-motor-that-does-not-turn).
 - The sag of the battery and the heat of four motors at double thrust are not in the simulation.
 - No ESC may draw less than 2 A at a hover, or it is not watched. To be measured on the frame.
 
