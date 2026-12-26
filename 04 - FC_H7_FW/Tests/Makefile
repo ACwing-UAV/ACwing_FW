@@ -8,7 +8,7 @@ $(shell mkdir -p build && ln -sfn "../../../00 - FC_FW" $(FC))
 # the flight loop and all that it calls, as in the image, with a simulated IMU
 IMU_DIR = app control filters filters/iekf filters/altitude_kf filters/hover_est telemetry log bsp drivers/common \
           drivers/imu_lsm6dsv16x drivers/rc drivers/vl53l1x drivers/flow_bridge drivers/ublox drivers/teseo drivers/iis2mdc third_party/st_lsm6dsv16x
-IMU_APP = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c est_pipeline.c est_config.c imu_watch.c \
+IMU_APP = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c compass_sel.c sample_clock.c est_pipeline.c est_config.c imu_watch.c \
             ctrl_loop.c params.c fc_shared.c batt_task.c) \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/*/*.c $(APP)/drivers/rc/*.c) $(APP)/log/log_queue.c $(APP)/log/log_feed.c \
@@ -21,7 +21,7 @@ MOT     = test_motors.c imu_model.c ../app/imu_spi.c ../app/imu_app.c ../app/mot
           $(filter-out %/motors.c,$(IMU_APP))
 
 JRN    = test_journal.c flash_model.c ../app/journal.c ../app/cfg_flash.c \
-         $(addprefix $(APP)/,app/cfg_store.c app/params.c control/calib_mgr.c control/cal_sticks.c control/cal_motors.c telemetry/proto_v2.c telemetry/telemetry.c)
+         $(addprefix $(APP)/,app/cfg_store.c app/params.c control/calib_mgr.c control/cal_compass.c control/cal_sticks.c control/cal_motors.c telemetry/proto_v2.c telemetry/telemetry.c)
 
 # the link to the BLE bridge, both ends, with the protocol task and the flight core
 LINK    = test_link.c ../app/bridge_app.c ../app/no_arm.c \

@@ -792,7 +792,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 40 | rthAlt | 30 | 5 | 60 | m | GNSS models. Not used yet, hidden in the app (§7.4) |
 | 41 | rthStickCancel | 1 | 0 | 1 | bool | GNSS models. Not used yet, hidden in the app (§7.4) |
 | 50 | armRequireChecks | 1 | 0 | 1 | bool | |
-| 60 | compassPrimary | 1 | 0 | 1 | enum | 0 FC compass, 1 GPS compass (MAG_GPS models) |
+| 60 | compassPrimary | 1 | 0 | 1 | enum | 0 FC compass, 1 GPS compass (MAG_GPS models). Used from firmware 0.38.0: on the ground; a compass that is calibrated comes before one that is not |
 | 70 | logMode | 1 | 0 | 2 | enum | flight log: 0 off, 1 each flight (arm → 1 s after disarm), 2 always (FLASH_LOG models) — firmware 0.5.0 |
 | 80 | hoverThr | 0.51 | 0.08 | 0.85 | – | hover thrust of the frame (normalised): the seed of the in-flight estimate at every arm; T400 0.51, T800 0.58, T1200 0.65, +0.04 with the GPS board (ADR 0010) — firmware 0.7.0 |
 | 81 | thrCurve | 1.0 | 0 | 1 | – | thrust curve θ of the mixer, f(u) = θu² + (1−θ)u: 1 quadratic (brushed motors), 0 linear; from the thrust stand (ADR 0010) — firmware 0.7.0 |
@@ -844,7 +844,7 @@ no item in FAIL.
 |---|---|---|---|
 | 1 | Battery | average cell mV; **0** = no battery measured | N/A without a monitor; WARN with value 0 = no battery (USB power); FAIL with value 0 = battery monitor stopped; else FAIL < battCrit (or latched CRITICAL), WARN < battWarn (or latched LOW) |
 | 2 | IMU & level | 0 | FAIL if IMU missing / not calibrated (accel never calibrated) |
-| 3 | Compass | interference % | WARN > 15 % or compass recommended; FAIL if uncalibrated on GNSS models (from firmware 0.15: once the GNSS is a navigation source, ADR 0014) |
+| 3 | Compass | bits 0–7 interference %; from firmware 0.38.0 also 0x100 = the two compasses do not agree, 0x200 = the one in use does not measure | WARN > 15 %, compass recommended, 0x100 or 0x200; FAIL if uncalibrated on GNSS models (from firmware 0.15: once the GNSS is a navigation source, ADR 0014) |
 | 4 | GNSS | satellites | N/A without GNSS; WARN < 3D or < 8 sats (or the solution older than 2 s) |
 | 5 | Home | horizontal accuracy dm (value/10 = m) | N/A without GNSS; WARN not set |
 | 6 | ELRS radio | LQ % | N/A without receiver/not bound; WARN LQ < 70. From firmware 0.7.0 any RC receiver: LQ from CRSF link statistics, from the SBUS lost frames, 100 for i-BUS/DSM while frames arrive, 0 when the link is lost |
@@ -920,7 +920,9 @@ exactly when the data is good enough for the fit is fine. `progress` =
 coverage %. At 100 %: ellipsoid fit per compass → DONE, step 3,
 `qualityFc/qualityGps` and `interfFc/interfGps` (% field deviation with motors
 off; optional motor-current compensation later). The user picks the primary
-compass with PARAM_SET `compassPrimary` before CAL_SAVE.
+compass with PARAM_SET `compassPrimary` before CAL_SAVE. From firmware 0.38.0 the
+firmware does all three options: with `0` a sector counts when both compasses
+have seen it, and with only one compass on board it calibrates that one.
 
 ### 10.5 FLOW_TOF (type 5)
 
@@ -1021,6 +1023,7 @@ calibrated).
 | 53 | ERROR | NO_STICKS | action | the app sends HEARTBEAT but no RC: 4 (HOLD) after 0.5 s, 2 (LAND) after `fsHoverTime` — firmware 0.28.0 |
 | 54 | ERROR | TOF_LOST | – | indoors, no height from the ToF for 2 s: landing — firmware 0.28.0 |
 | 55 | CRITICAL | ESC_LOST | 0 = ESC A, 1 = ESC B | X8 and octo X: one ESC stopped in flight, the drone lands at once on the other — firmware 0.33.0 |
+| 56 | WARN, ERROR, INFO | COMPASS | 1, 2, 3 | in flight the compass in use stopped: 1 (WARN) the heading comes from the other one, 2 (ERROR) from the gyro alone, it drifts, 3 (INFO) the compass measures again — firmware 0.38.0 |
 | 50 | INFO | CALIB_DONE | type | after CAL_SAVE |
 | 51 | ERROR | CALIB_FAILED | type | |
 | 52 | ERROR | FC_RESTARTED | reason << 24 \| address | the previous run ended badly: 1 fault, 2 failed check, 3 stack overflow, 4 no memory, 5 watchdog, 6 reset while armed. Address from the start of the flash, 0 = not known. Sent at every connection until the first ARM — firmware 0.27.0 |

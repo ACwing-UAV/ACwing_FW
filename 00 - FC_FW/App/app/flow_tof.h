@@ -11,6 +11,7 @@
 
 #include <stdint.h>
 #include "alt_est.h"
+#include "ext_sens.h"
 
 #define FTOF_SILENT_MS 200u
 
@@ -31,7 +32,9 @@ typedef struct {
 } flow_tof_t;
 
 void ftof_init(flow_tof_t *f);
-/** takes every queued sample; omega: body rates (rad/s), cos_tilt: R33 of the attitude */
-void ftof_step(flow_tof_t *f, alt_est_t *alt, uint32_t now_ms, float cos_tilt, const float omega[3]);
+/** one sample of the queue (other kinds are ignored); omega: body rates (rad/s), cos_tilt: R33 of the attitude */
+void ftof_sample(flow_tof_t *f, alt_est_t *alt, const ext_sample_t *x, uint32_t now_ms, float cos_tilt, const float omega[3]);
+/** after the samples, at every service: clears what has gone silent */
+void ftof_silence(flow_tof_t *f, uint32_t now_ms);
 
 #endif /* FLOW_TOF_H */

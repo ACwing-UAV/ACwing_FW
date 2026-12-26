@@ -6,7 +6,7 @@ FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_fa
 SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/ack_cache.c \
        $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/app/restart.c $(APP)/telemetry/tlm_ble.c \
        $(APP)/app/params.c $(APP)/app/cfg_store.c $(APP)/app/fc_shared.c $(APP)/app/app_task.c \
-       $(FC) $(APP)/control/calib_mgr.c $(APP)/control/cal_motors.c $(APP)/control/checks.c \
+       $(FC) $(APP)/control/calib_mgr.c $(APP)/control/cal_compass.c $(APP)/control/cal_motors.c $(APP)/control/checks.c \
        $(APP)/control/battery.c $(APP)/app/batt_task.c $(APP)/log/log_queue.c $(APP)/log/log_feed.c \
        $(APP)/log/log_store.c $(APP)/app/log_task.c $(APP)/telemetry/usb_link.c \
        $(APP)/filters/altitude_kf/alt_est.c $(APP)/control/alt_ctrl.c \
@@ -91,7 +91,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test land_test layout_test failsafe_test flow_test dshot_test esc_test
+run: host_test ext_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test
 	./host_test
 	./ext_test
 	./gnss_test
@@ -113,6 +113,7 @@ run: host_test ext_test gnss_test teseo_test boot_test power_test log_test link_
 	./vert_test
 	./crash_test
 	./heading_test
+	./compass_test
 	./land_test
 	./layout_test
 	./esc_test
@@ -137,7 +138,7 @@ FLOOP_WRAP = imu_init imu_fifo_level lsm6dsv16x_xl_data_rate_set lsm6dsv16x_gy_d
 FLOOP_CC   = $(CC) $(CFLAGS) -DMOTORS_ENABLE=1 $(FLOOP_INC)
 FLOOP_LD   = $(addprefix -Wl$(comma)--wrap=,$(FLOOP_WRAP)) -lm
 comma      = ,
-FLOOP_NEW  = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c)
+FLOOP_NEW  = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c compass_sel.c)
 flight_loop_test: $(FLOOP_SRC) $(APP)/app/app_main.c $(wildcard $(APP)/*/*.h stubs_board/*.h)
 	$(FLOOP_CC) -UHOST_TEST -c $(APP)/app/app_main.c -o flight_loop_main.o
 	$(FLOOP_CC) $(FLOOP_SRC) flight_loop_main.o $(FLOOP_LD) -o $@
@@ -190,6 +191,12 @@ launch_test: $(LAUNCH_SRC) $(APP)/control/launch.h plant6.h
 POS_SRC = $(APP)/control/pos_ctrl.c test_pos.c
 # optical flow from the raw counts to the position hold
 FLOW_SRC = $(APP)/app/flow_tof.c $(APP)/app/params.c $(APP)/filters/altitude_kf/alt_est.c $(APP)/control/pos_ctrl.c test_flow.c
+# the two compasses: flight loop, estimator and calibration on a simulated drone, the flight core is a stub
+COMPASS_SRC = $(filter-out test_iekf.c,$(IEKF_SRC)) $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c compass_sel.c imu_watch.c fc_shared.c params.c) \
+              $(addprefix $(APP)/control/,calib_mgr.c cal_compass.c cal_motors.c cal_sticks.c) $(APP)/filters/altitude_kf/alt_est.c \
+              $(APP)/log/log_queue.c $(APP)/log/log_feed.c $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c test_compass.c
+compass_test: $(COMPASS_SRC) $(wildcard $(APP)/*/*.h $(APP)/*/*/*.h)
+	$(CC) $(IEKF_CFLAGS) $(INC) $(IEKF_INC) $(COMPASS_SRC) -lm -o $@
 flow_test: $(FLOW_SRC) $(wildcard $(APP)/app/*.h $(APP)/control/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(FLOW_SRC) -lm -o $@
 pos_test: $(POS_SRC) $(APP)/control/pos_ctrl.h
@@ -224,5 +231,5 @@ gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/teseo/
 teseo_test: $(TES_SRC) teseo_model.h $(wildcard $(APP)/drivers/teseo/*.h $(APP)/drivers/common/*.h $(APP)/app/*.h)
 	$(CC) $(CFLAGS) $(INC) $(TES_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test layout_test ext_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test land_test failsafe_test flow_test dshot_test esc_test frames.bin power_frames.bin log_sample.bin
+	rm -rf boot_img; rm -f host_test layout_test ext_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test compass_test land_test failsafe_test flow_test dshot_test esc_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test flight_loop_ref

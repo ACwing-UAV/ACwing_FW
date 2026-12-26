@@ -2,6 +2,7 @@
  * @file  qwiic_board.c
  */
 #include "qwiic_board.h"
+#include "compass_sel.h"
 #include "console.h"
 #include "ext_i2c.h"
 #include "fc_shared.h"
@@ -59,6 +60,17 @@ static void report_gnss(void)
     console_kv("sats", g.pvt.num_sv);
 }
 
+/* which compass gives the heading, and what the other one says (ADR 0019) */
+static void report_heading(const fsh_est_t *e)
+{
+    console_str("; heading ");
+    console_str(e->mag_src == CSEL_GPS ? "gps" : e->mag_src == CSEL_FC ? "fc" : "none");
+    if (e->mag_lost) console_str(" LOST");
+    if (!e->mag_compared) return;
+    console_kd("mag_diff", e->mag_diff_deg);
+    if (e->mag_differ) console_str(" DIFFER");
+}
+
 void qwiic_report(void)
 {
     static fsh_est_t e;                          /* a race keeps the previous one */
@@ -76,6 +88,7 @@ void qwiic_report(void)
     if (ext_sensors() & PV2_S_TOF) console_kv("tof_mm", e.tof_mm);
     if (ext_sensors() & PV2_S_FLOW) console_kv("flow_q", e.flow_q);
     report_gnss();
+    report_heading(&e);
     console_kv("err", ext_errors());
     console_kv("off_a", i.faults[0]);
     console_kv("off_b", i.faults[1]);

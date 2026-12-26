@@ -83,9 +83,8 @@ flowchart LR
 
 - **Solution:** NAV-PVT (or the sentences of the Teseo) into a latest-value slot (`ext_gnss_read`, seqlock), with its reception time. Usable =
   3D (or GNSS + DR) fix, `gnssFixOK`, position valid, younger than 2 s (`gnss_nav.c`).
-- **Compass:** raw samples into the ExtTask queue (`EXT_MAG`, sensor axes, 1.5 mG/LSB). Not used yet: the mounting
-  matrix, the calibration and the choice between the GPS compass (primary) and the FC compass (cross-check and
-  fallback) come with the horizontal estimator.
+- **Compass:** raw samples into the ExtTask queue (`EXT_MAG`, sensor axes, 1.5 mG/LSB). The flight loop turns them into the body
+  axes, corrects them and gives them to the estimator: [Two compasses](#two-compasses).
 - **Detected is not usable.** CAPS `GNSS` / `MAG_GPS` say that the hardware answered. The flight core navigates on the
   GNSS only when the estimator fuses it (`gnss()` in `fc_int.h` is 0 until then). With the GPS board alone,
   POS_HOLD is refused (`SENSOR_MISSING`), the takeoff ends in ALT_HOLD, RTH is refused (`NO_GPS`).
@@ -170,3 +169,25 @@ but the last. So `flowScale` (id 109) must be **measured before the first positi
 4. The sign: forward and left must be positive. If not, `APP_FLOW_SIGN_X/Y` in `app_config.h` (they follow the frame-C2
    mounting and still have to be confirmed on the first board).
 5. Tilt the drone by hand, ±15° in place: `dist` must come back to within a few centimetres.
+
+## Two compasses
+
+The heading comes from one compass at a time ([ADR 0019](../decisions/0019-two-compasses.md)). `app/compass_sel.c` chooses it, and
+compares the two all the time.
+
+```mermaid
+flowchart TD
+  G["GPS compass, 50 Hz"] --> S["compass_sel.c"]
+  F["FC compass, 100 Hz<br/>(H7: 50 Hz)"] --> S
+  S -- "the one in use" --> E["estimator: heading"]
+  S -- "difference, lost" --> C["pre-flight check 3,<br/>EVENT 56, console"]
+```
+
+| When | What happens |
+|---|---|
+| on the ground | a calibrated compass first, then `compassPrimary`; a change restarts the estimator |
+| in flight, the one in use stops (0.5 s) | the other one, if calibrated and if the two agreed; the heading does not jump |
+| in flight, no compass to trust | gyro alone, with an ERROR message; the first compass is taken again when it measures |
+| indoors in flight | no compass is used, nothing changes |
+
+The GPS board goes flat, with its arrow forward. The GPS board **rev B** needs another matrix (`APP_GPS_MAG_MAP`): see the ADR.

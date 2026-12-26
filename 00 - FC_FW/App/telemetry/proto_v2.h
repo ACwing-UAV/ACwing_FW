@@ -174,6 +174,7 @@ enum {
     PV2_E_NO_STICKS = 53,            /**< firmware 0.28 (ERROR): the app sends no RC but its link works; arg = PV2_AUTO_* started (HOLD, then LAND) */
     PV2_E_TOF_LOST = 54,             /**< firmware 0.28 (ERROR): indoors, no height from the ToF for 2 s: landing     */
     PV2_E_ESC_LOST = 55,             /**< firmware 0.33 (CRITICAL): one ESC of two stopped, landing at once on the other; arg 0 = A, 1 = B */
+    PV2_E_COMPASS = 56,              /**< firmware 0.38: the compass in use stopped in flight; arg PV2_COMPASS_*, level WARN, ERROR, INFO */
     PV2_E_CALIB_DONE = 50, PV2_E_CALIB_FAILED = 51,
     PV2_E_PARAMS_SAVED = 60, PV2_E_MOTOR_KILLED = 70
 };
@@ -191,6 +192,17 @@ enum {
     PV2_DISARM_CRASH      = 8,  /**< firmware 0.19: crash or grab detected (crash_detect.h)            */
     PV2_DISARM_CONTROL    = 9   /**< firmware 0.27: the control gave a number that is not one         */
 };
+
+/** EVENT COMPASS arg */
+enum {
+    PV2_COMPASS_OTHER = 1,      /**< the heading now comes from the other compass */
+    PV2_COMPASS_NONE  = 2,      /**< from the gyro alone: it drifts slowly        */
+    PV2_COMPASS_BACK  = 3       /**< the compass measures again                   */
+};
+
+/** CHECKS item COMPASS: bits 0-7 of the value = interference %, above them why it is a warning (firmware 0.38) */
+#define PV2_CHKV_COMPASS_DIFFER  0x100   /**< the two compasses do not agree */
+#define PV2_CHKV_COMPASS_LOST    0x200   /**< the compass in use does not measure */
 
 enum { PV2_CAL_ACCEL = 1, PV2_CAL_LEVEL = 2, PV2_CAL_GYRO = 3, PV2_CAL_COMPASS = 4,
        PV2_CAL_FLOW_TOF = 5, PV2_CAL_BATTERY = 6, PV2_CAL_MOTORS = 7, PV2_CAL_STICKS = 8 };

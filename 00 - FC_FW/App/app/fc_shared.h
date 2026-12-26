@@ -18,7 +18,11 @@ typedef struct {
     uint8_t  imu_ok, running, acc_gated, mag_gated;
     float    q[4];               /**< body -> world NWU                       */
     float    att_unc_deg;        /**< 1 sigma, largest axis                   */
-    float    mag_interf_pct;
+    float    mag_interf_pct;     /**< of the compass in use                   */
+    uint8_t  mag_src;            /**< CSEL_*: compass in use (compass_sel.h)  */
+    uint8_t  mag_lost;           /**< it does not measure                     */
+    uint8_t  mag_compared, mag_differ;   /**< the two compasses were compared; they do not agree */
+    float    mag_diff_deg;       /**< from the FC to the GPS compass, to the left */
     float    vib_mg;             /**< RMS of |a| - 1 g over ~1 s              */
     uint16_t acc_clip;           /**< samples near full scale since arm       */
     float    loop_hz, jitter_us, cpu_pct, imu_temp_c;

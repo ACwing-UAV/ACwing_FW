@@ -38,6 +38,13 @@
 #define EST_F_ACC_GATED  0x04u
 #define EST_F_MAG_GATED  0x08u
 #define EST_F_STILL      0x20u   /**< stillness detector active */
+/** The compass that gives the samples: the fields of est_config_t with the same names */
+typedef struct {
+    const float *map;                /**< 3x3 by rows, sensor -> body                */
+    const float *hard_iron, *scale;
+    float        latency_s, latency_std_s;
+} est_compass_t;
+
 typedef struct {
     uint8_t       gyro_per_step;     /**< 2 with ODR 1920 Hz, 1 with 960 Hz      */
     uint8_t       steps_per_acc;     /**< 4 -> acc update at 240 Hz             */
@@ -102,6 +109,9 @@ struct est_s {
      *  stillness detector, the acc window and the callbacks run as usual. */
     uint8_t      vector_hold;
     uint8_t      mag_hold;           /**< see est_mag_hold() */
+    uint8_t      mag_turned;         /**< see est_align_mag() */
+    float        mag_turn[2];        /**< cos, sin                                   */
+    float        mag_gain;
     float        rest_sum[3];        /**< gyro at rest, for est_mag_hold()       */
     float        win_s;              /**< s, last acc window                     */
     uint16_t     rest_n;             /**< windows in rest_sum; 0 = it moves      */
@@ -140,6 +150,11 @@ void est_init(est_t *e, const est_config_t *cfg, est_cb_t on_state, est_cb_t on_
  * The bias step is not in the filter trace: record traces disarmed or outdoors.
  */
 void est_mag_hold(est_t *e, uint8_t on);
+/** Another compass for the samples that follow. On cfg of a running filter: only together with est_align_mag() */
+void est_set_compass(est_config_t *cfg, const est_compass_t *c);
+/** From now on the samples are turned by yaw (rad) about z of the drone and multiplied by gain, so that they agree with the ones
+ *  of the compass that the filter started with: its heading does not jump. Until the next est_init(). */
+void est_align_mag(est_t *e, float yaw, float gain);
 /** dt_sample: IMU sample period measured by the MCU (s) */
 void est_process(est_t *e, const imu_event_t *ev, size_t n, float dt_sample);
 

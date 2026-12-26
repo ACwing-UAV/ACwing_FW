@@ -634,6 +634,34 @@ static void test_checks(void)
     CHECK(t13->state == PV2_CK_NA && n == 13, "no battery: N/A; 13 items");
 }
 
+/* item 3 and item 11 with one compass or the other */
+static void test_check_compass(void)
+{
+    const uint32_t done = 0xFFu, never = 0xFFu & ~(1u << (PV2_CAL_COMPASS - 1u));
+    const uint16_t fc = PV2_S_MAG_FC, gps = PV2_S_MAG_GPS;
+    const struct { uint16_t mag; float interf; uint8_t lost, differ; uint32_t done; uint8_t st; int16_t val; uint8_t rec; } t[] = {
+        { 0, 5, 0, 0, never, PV2_CK_NA, 0, 0 },     { fc, 5, 0, 0, done, PV2_CK_OK, 5, 0 },
+        { gps, 5, 0, 0, done, PV2_CK_OK, 5, 0 },    { gps, 5, 0, 0, never, PV2_CK_WARN, 5, 1 },
+        { gps, 16, 0, 0, done, PV2_CK_WARN, 16, 0 }, { gps, 31, 0, 0, done, PV2_CK_WARN, 31, 1 },
+        { fc | gps, 5, 0, 1, done, PV2_CK_WARN, 5 | PV2_CHKV_COMPASS_DIFFER, 1 },
+        { fc | gps, 5, 1, 0, done, PV2_CK_WARN, 5 | PV2_CHKV_COMPASS_LOST, 0 },
+        { fc | gps, 900, 1, 1, done, PV2_CK_WARN, 255 | PV2_CHKV_COMPASS_LOST | PV2_CHKV_COMPASS_DIFFER, 1 },
+    };
+    for (unsigned k = 0; k < sizeof t / sizeof t[0]; ++k) {
+        checks_in_t in; memset(&in, 0, sizeof in);
+        in.frame_ok = in.imu_ok = in.est_running = 1u;
+        in.sensors = PV2_S_IMU | t[k].mag; in.mag_interf_pct = t[k].interf; in.mag_lost = t[k].lost; in.mag_differ = t[k].differ;
+        in.cal_done_mask = t[k].done;
+        pv2_check_t it[PV2_CHECKS_MAX]; uint8_t ready, bf;
+        const uint8_t n = checks_build(&in, it, &ready, &bf);
+        for (uint8_t j = 0; j < n; ++j) {
+            int16_t v; memcpy(&v, &it[j].value, 2);
+            if (it[j].id == PV2_CHK_COMPASS) CHECK(it[j].state == t[k].st && v == t[k].val, "compass %u: state %u value %d", k, it[j].state, v);
+            if (it[j].id == PV2_CHK_CALIBRATION) CHECK(((v >> (8 + PV2_CAL_COMPASS - 1)) & 1) == t[k].rec, "compass %u: recommended %x", k, (unsigned)v);
+        }
+    }
+}
+
 /* ================================================================== */
 static size_t fake_init(uint8_t *dst, size_t cap) { (void)dst; (void)cap; return 0; }
 
@@ -857,10 +885,16 @@ static void test_migration_v2(void)
           "reload the current version (seq %u)", (unsigned)img2.seq);
 }
 
+/* calibrations of versions 3 and 4: one compass */
+typedef struct {
+    cal_accel_t accel; cal_level_t level; cal_gyro_t gyro; cal_compass_t compass; cal_motors_t motors;
+    cal_battery_t battery; uint32_t done_mask; cal_sticks_t sticks;
+} cal_v4_t;
+
 /* version 3 image, as firmware 0.8-0.9 wrote it: 48 parameter slots, 56 reserved bytes */
 typedef struct {
     uint32_t magic; uint16_t version, size; uint32_t seq;
-    cfg_param_t params[48]; char name[16]; cal_set_t cal, bak; uint32_t bak_mask;
+    cfg_param_t params[48]; char name[16]; cal_v4_t cal, bak; uint32_t bak_mask;
     float batt_used_mah, batt_used_scale_i; uint8_t reserved[56]; uint32_t crc;
 } img_v3_t;
 
@@ -890,16 +924,59 @@ static void test_migration_v3(void)
     CHECK(empty, "the new slots are empty");
     CHECK(!strcmp(img.name, "Three") && img.cal.sticks.centre[1] == 1496 && img.cal.sticks.max[0] == 1990 &&
           img.cal.sticks.aux_pos[1] == 3 && img.cal.done_mask == 0xFF && img.bak.accel.off[2] == 0.03f &&
-          img.bak_mask == 1, "v3 name and calibrations kept");
+          img.bak_mask == 1 && img.cal.compass_done == CAL_COMPASS_FC && img.cal.compass_gps.scale[1] == 1.0f, "v3 name and calibrations kept");
     CHECK(img.batt_used_mah == 210.0f && img.batt_used_scale_i == 1.05f, "v3 last flight kept");
-    /* every parameter fits, then a save writes version 4 and reads back */
+    /* every parameter fits, then a save writes the version of today and reads back */
     cfg_params_put(&img, v);
-    CHECK(cfg_save(&img) == 0, "save v4");
+    CHECK(cfg_save(&img) == 0, "save");
     static cfg_image_t img2;
-    CHECK(cfg_load(&img2) == 0 && img2.version == 4u && img2.seq == 91 && img2.cal.sticks.centre[1] == 1496,
-          "reload v4 (seq %u)", (unsigned)img2.seq);
+    CHECK(cfg_load(&img2) == 0 && img2.version == CFG_VERSION && img2.seq == 91 && img2.cal.sticks.centre[1] == 1496,
+          "reload (seq %u)", (unsigned)img2.seq);
     cfg_params_get(&img2, v);
-    CHECK(v[P_RC_MODE_MAP] == 2.0f, "v4 parameters");
+    CHECK(v[P_RC_MODE_MAP] == 2.0f, "parameters after the save");
+}
+
+/* version 4 image, as firmware 0.10-0.37 wrote it: one compass, 128 reserved bytes */
+typedef struct {
+    uint32_t magic; uint16_t version, size; uint32_t seq;
+    cfg_param_t params[128]; char name[16]; cal_v4_t cal, bak; uint32_t bak_mask;
+    float batt_used_mah, batt_used_scale_i; uint8_t reserved[128]; uint32_t crc;
+} img_v4_t;
+
+static void test_migration_v4(void)
+{
+    static img_v4_t v4;
+    static cfg_image_t img, img2;
+    const uint32_t compass = 1u << (PV2_CAL_COMPASS - 1u);
+    CHECK(sizeof(img_v4_t) == 1420u, "test layout of version 4 (%u)", (unsigned)sizeof(img_v4_t));
+    for (int with = 0; with < 2; ++with) {
+        host_flash_erase();
+        memset(&v4, 0, sizeof v4);
+        v4.magic = CFG_MAGIC; v4.version = 4; v4.size = sizeof v4; v4.seq = 300;
+        v4.params[0].id = g_param_def[P_TAKEOFF_ALT].id; v4.params[0].value = 2.1f;
+        v4.params[127].id = g_param_def[P_RC_MODE_MAP].id; v4.params[127].value = 2.0f;
+        memcpy(v4.name, "Four", 4);
+        v4.cal.accel.off[0] = 0.01f; v4.cal.compass.hi[2] = -7.5f; v4.cal.compass.scale[1] = 1.04f;
+        v4.cal.battery.scale_v = 109.0f; v4.cal.sticks.max[0] = 1990; v4.cal.sticks.aux_pos[1] = 3;
+        v4.cal.done_mask = with ? 0xFFu : (0xFFu & ~compass);
+        v4.bak.compass.hi[0] = 3.0f; v4.bak.sticks.centre[1] = 1496; v4.bak.done_mask = compass; v4.bak_mask = compass;
+        v4.batt_used_mah = 210.0f; v4.batt_used_scale_i = 1.05f;
+        v4.crc = cfg_crc32(&v4, offsetof(img_v4_t, crc));
+        (void)cfg_flash_write(0, &v4, sizeof v4);
+
+        CHECK(cfg_load(&img) == 0 && img.seq == 300, "v4 image loaded");
+        CHECK(img.params[0].value == 2.1f && img.params[127].value == 2.0f && !strcmp(img.name, "Four"), "parameters and name");
+        CHECK(img.cal.accel.off[0] == 0.01f && img.cal.compass.hi[2] == -7.5f && img.cal.compass.scale[1] == 1.04f &&
+              img.cal.battery.scale_v == 109.0f && img.cal.sticks.max[0] == 1990 && img.cal.sticks.aux_pos[1] == 3 &&
+              img.cal.done_mask == v4.cal.done_mask, "calibrations");
+        CHECK(img.bak.compass.hi[0] == 3.0f && img.bak.sticks.centre[1] == 1496 && img.bak_mask == compass && img.bak.compass_done == CAL_COMPASS_FC, "previous calibrations");
+        CHECK(img.batt_used_mah == 210.0f && img.batt_used_scale_i == 1.05f, "last flight");
+        CHECK(img.cal.compass_done == (with ? CAL_COMPASS_FC : 0u), "done: the FC compass, %u", img.cal.compass_done);
+        CHECK(img.cal.compass_gps.hi[0] == 0.0f && img.cal.compass_gps.scale[0] == 1.0f && img.cal.compass_gps.scale[2] == 1.0f, "GPS compass: no correction");
+        img.cal.compass_gps.hi[1] = 6.0f; img.cal.compass_done |= CAL_COMPASS_GPS;
+        CHECK(cfg_save(&img) == 0 && cfg_load(&img2) == 0 && img2.version == CFG_VERSION && img2.seq == 301, "saved as version 5");
+        CHECK(img2.cal.compass_gps.hi[1] == 6.0f && (img2.cal.compass_done & CAL_COMPASS_GPS) && img2.params[127].value == 2.0f, "and read back");
+    }
 }
 
 int main(void)
@@ -909,10 +986,12 @@ int main(void)
     test_adc_silent();
     test_calibration();
     test_checks();
+    test_check_compass();
     test_power_frame();
     test_migration();
     test_migration_v2();
     test_migration_v3();
+    test_migration_v4();
     printf("power: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

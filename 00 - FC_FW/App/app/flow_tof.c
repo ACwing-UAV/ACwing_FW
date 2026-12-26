@@ -5,7 +5,6 @@
 #include "flow_tof.h"
 #include "app_config.h"
 #include "params.h"
-#include "ext_sens.h"
 #include "proto_v2.h"
 #include <string.h>
 
@@ -65,7 +64,7 @@ static void take_flow(flow_tof_t *f, const alt_est_t *alt, const ext_sample_t *x
     ground_speed(f, alt, x, omega);
 }
 
-static void silence(flow_tof_t *f, uint32_t now)
+void ftof_silence(flow_tof_t *f, uint32_t now)
 {
     if (f->flow_ms && (now - f->flow_ms) > FTOF_SILENT_MS) {    /* bridge silent */
         f->flow_q = 0u; f->flow_ok = 0u; f->flow_usable = 0u;
@@ -75,12 +74,8 @@ static void silence(flow_tof_t *f, uint32_t now)
     if (f->tof_ms && (now - f->tof_ms) > FTOF_SILENT_MS) f->tof_mm = 0xFFFFu;
 }
 
-void ftof_step(flow_tof_t *f, alt_est_t *alt, uint32_t now, float cos_tilt, const float omega[3])
+void ftof_sample(flow_tof_t *f, alt_est_t *alt, const ext_sample_t *x, uint32_t now, float cos_tilt, const float omega[3])
 {
-    ext_sample_t x;
-    while (ext_take(&x)) {
-        if (x.kind == EXT_TOF)       take_tof(f, alt, &x, now, cos_tilt);
-        else if (x.kind == EXT_FLOW) take_flow(f, alt, &x, now, omega);
-    }
-    silence(f, now);
+    if (x->kind == EXT_TOF)       take_tof(f, alt, x, now, cos_tilt);
+    else if (x->kind == EXT_FLOW) take_flow(f, alt, x, now, omega);
 }

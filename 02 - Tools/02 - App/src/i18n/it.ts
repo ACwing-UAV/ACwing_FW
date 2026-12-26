@@ -157,7 +157,7 @@ const it: Translation = {
     battMonitorLost: "Monitor batteria fermo: livello della batteria sconosciuto e armamento bloccato. Riavvia il drone.",
   },
   checks: {
-    noBattery: "Nessuna batteria (alimentazione USB)", battMonitor: "Monitor batteria fermo", thrustNeeded: "{p}% della spinta per l'hover", noFrame: "Scegli il telaio e controlla le celle della batteria", layoutBad: "Uscite dei motori: mancanti, doppie o non presenti sulla scheda", layoutRestart: "Disposizione dei motori cambiata: salva e riavvia il drone", layoutEsc: "Un ESC si è fermato in volo: controlla ESC e cablaggio, poi stacca la batteria",
+    compassDiffer: "le due bussole non concordano", compassLost: "non misura", noBattery: "Nessuna batteria (alimentazione USB)", battMonitor: "Monitor batteria fermo", thrustNeeded: "{p}% della spinta per l'hover", noFrame: "Scegli il telaio e controlla le celle della batteria", layoutBad: "Uscite dei motori: mancanti, doppie o non presenti sulla scheda", layoutRestart: "Disposizione dei motori cambiata: salva e riavvia il drone", layoutEsc: "Un ESC si è fermato in volo: controlla ESC e cablaggio, poi stacca la batteria",
     1: "Batteria", 2: "IMU e livello", 3: "Bussola", 4: "GNSS", 5: "Home impostata", 6: "Radio ELRS", 7: "Stato EKF",
     8: "Quota max", 9: "Flusso ottico", 10: "Gas al minimo", 11: "Calibrazione", 12: "USB scollegato", 13: "Margine di spinta",
     state: { 0: "OK", 1: "Verifica", 2: "Non pronto", 3: "n/d" },
@@ -218,7 +218,7 @@ const it: Translation = {
     20: "Link app perso: failsafe", 21: "Link radio perso: failsafe", 22: "Failsafe batteria", 23: "Geofence raggiunto",
     24: "GPS perso", 25: "Flusso ottico perso", 30: "Batteria bassa", 31: "Batteria critica", 32: "Batteria scarica: atterraggio",
     40: "Interferenza bussola", 41: "Vibrazioni elevate", 42: "Motore o ESC caldo", 43: "La radio ELRS ha il controllo", 44: "Spinta di hover anomala", 45: "IMU persa: riavvio del sensore", 46: "IMU di nuovo attiva", 47: "Urto o presa rilevati: motori fermati", 48: "Volo: silenzio più lungo dell’app {s} s, {n} oltre 0,25 s. {why}", 49: "Modulo Bluetooth del drone riavviato ({n})",
-    53: "Nessun comando dall’app: il drone resta in hover", 54: "Sensore di altezza perso: atterraggio", 55: "Un ESC si è fermato: atterraggio immediato sull’altro",
+    53: "Nessun comando dall’app: il drone resta in hover", 54: "Sensore di altezza perso: atterraggio", 55: "Un ESC si è fermato: atterraggio immediato sull’altro", 56: "Bussola in uso cambiata",
     50: "Calibrazione salvata", 51: "Calibrazione fallita", 52: "Il controllore di volo si è riavviato: {why}", 60: "Impostazioni salvate", 70: "Motori fermati",
   },
   reasons: {
@@ -398,6 +398,7 @@ const it: Translation = {
     landReason: { 0: "Nessun atterraggio", 1: "Posato con lo stick", 2: "Atterraggio comandato", 3: "Atterraggio: collegamento con l’app perso", 4: "Atterraggio: radio persa", 5: "Atterraggio: batteria", 6: "Atterraggio: flusso ottico perso", 7: "Atterraggio: lancio o flip non riuscito", 8: "Atterraggio: sensore di altezza perso", 9: "Atterraggio: nessun comando dall’app", 10: "Atterraggio: ESC perso" },
     noSticksLand: "Nessun comando dall’app: il drone atterra",
     bridgeResets: ". Riavvii del bridge Bluetooth: {n}",
+    compass: { 1: "Una bussola si è fermata: si continua con l’altra", 2: "Nessuna bussola affidabile: la direzione è stimata col giroscopio e deriva lentamente", 3: "La bussola misura di nuovo" },
     disarmCause: { 1: "Disarmato: nessun decollo entro 10 s", 2: "Disarmato: atterrato", 3: "Disarmato: collegamento con l’app perso", 4: "Disarmato: collegamento radio perso", 5: "Disarmato: motori arrestati", 6: "Disarmato: lancio a mano annullato", 7: "Disarmato: IMU persa", 8: "Disarmato: urto rilevato", 9: "Disarmato: errore del controllo, riavvia il drone" }, restartCause: { 1: "errore del programma", 2: "controllo interno fallito", 3: "stack esaurito", 4: "memoria esaurita", 5: "un task si è fermato (watchdog)", 6: "calo di tensione o reset da armato" },
     launchAbort: { 1: "10 s in mano", 2: "collegamento perso", 3: "non recuperato, atterraggio", 4: "stima d’assetto persa", 5: "lancio troppo debole, motori fermi", 6: "cavo USB verso un PC" },
     flipAbort: { 1: "rotazione troppo lenta", 2: "stick mosso", 3: "collegamento perso", 4: "giroscopio saturato", 5: "non in piano in tempo, atterraggio", 6: "stima d’assetto persa, atterraggio" },

@@ -340,7 +340,8 @@ static void ext_samples(uint32_t ms)                 /* every 10 ms */
         x.status = (uint8_t)(in(t, 14.0, 14.1) ? 4u : 0u);
         s_ext[s_ext_w++ % 64u] = x;
     }
-    x.kind = ((ms / 10u) % 50u == 7u) ? EXT_MAG : EXT_FLOW;
+    x.kind = ((ms / 10u) % 100u == 7u) ? EXT_MAG : EXT_FLOW;          /* one per second: a compass that is not used */
+    x.mag[0] = 200;
     x.status = (uint8_t)(in(t, 14.5, 14.6) ? 0u : 1u);
     x.squal = 85u;
     x.dx = (int16_t)lround(4.0 * sin(1.3 * t)); x.dy = (int16_t)lround(5.0 * cos(1.1 * t));
@@ -748,8 +749,8 @@ void __wrap_fc_imu_lost(void) { REC(imu_lost, 0); __real_fc_imu_lost(); }
 void __real_fsh_est_write(const fsh_est_t *s);
 void __wrap_fsh_est_write(const fsh_est_t *s);
 /* the CPU load is left out, here and in the log: the old loop gave its own share, now it is that of all the tasks
- * (tested in 04 - FC_H7_FW/Tests/test_imu.c) */
-void __wrap_fsh_est_write(const fsh_est_t *s) { s_pub = *s; s_pub.cpu_pct = 0.0f; REC_B(publish, &s_pub, sizeof s_pub, 0); __real_fsh_est_write(s); }
+ * (tested in 04 - FC_H7_FW/Tests/test_imu.c). mag_lost: not in the old loop */
+void __wrap_fsh_est_write(const fsh_est_t *s) { s_pub = *s; s_pub.cpu_pct = 0.0f; s_pub.mag_lost = 0u; REC_B(publish, &s_pub, sizeof s_pub, 0); __real_fsh_est_write(s); }
 int __wrap_fsh_cal_push(const cal_sample_t *c);
 int __wrap_fsh_cal_push(const cal_sample_t *c)
 {

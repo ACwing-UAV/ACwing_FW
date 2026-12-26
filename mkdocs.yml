@@ -102,6 +102,7 @@ nav:
       - decisions/0016-h7-and-ble-bridge.md
       - decisions/0017-h7-flash-map-and-configuration-journal.md
       - decisions/0018-teseo-gnss-receiver.md
+      - decisions/0019-two-compasses.md
   - Project:
       - Lessons learned: project/lessons-learned.md
       - Roadmap: project/roadmap.md

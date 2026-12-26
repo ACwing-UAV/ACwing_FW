@@ -13,7 +13,7 @@ import { haptic } from "../input/haptics";
 
 /** Which "Warnings" toggle silences an event; codes not listed are always announced. */
 const WARN_OF: Record<number, keyof AppSettings["warn"]> = {
-  30: "battLow", 24: "gps", 25: "flow", 23: "fence", 40: "compass", 41: "vibration", 42: "hot", 43: "link",
+  30: "battLow", 24: "gps", 25: "flow", 23: "fence", 40: "compass", 56: "compass", 41: "vibration", 42: "hot", 43: "link",
 };
 /** Events worth a spoken line even at INFO level. */
 const SPOKEN_INFO = new Set([1, 2, 3, 4, 6, 50, 51]);
@@ -73,6 +73,10 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
   if (e.code === EventCode.BRIDGE_RESET) {
     const v = translate(lang, k, { n: e.arg ?? 1 });
     if (v !== k) return v;
+  }
+  if (e.code === EventCode.COMPASS && e.arg !== undefined) {
+    const c = `alerts.compass.${e.arg}`, v = translate(lang, c);
+    if (v !== c) return v;
   }
   if (e.code === EventCode.NO_STICKS && e.arg === AutoAction.LAND) return translate(lang, "alerts.noSticksLand");
   if (e.code === EventCode.FLIP_DONE && e.arg !== undefined) {

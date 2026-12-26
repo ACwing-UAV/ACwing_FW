@@ -18,7 +18,12 @@ export function checkValue(c: CheckItem, t: (k: string, v?: Record<string, strin
       // value 0: no battery measured -- USB power only (WARN) or the battery monitor stopped (FAIL)
       if (c.value === 0) return c.state === CheckState.FAIL ? t("checks.battMonitor") : t("checks.noBattery");
       return `${cells || "?"}S · ${(c.value / 1000).toFixed(2)} V/cell`;
-    case CheckId.COMPASS: return t("calib.compass.interference", { i: c.value });
+    case CheckId.COMPASS: {
+      // low byte: interference %; 0x100: the two compasses disagree, 0x200: the one in use does not measure (firmware >= 0.38)
+      if (c.value & 0x200) return t("checks.compassLost");
+      const i = t("calib.compass.interference", { i: c.value & 0xff });
+      return c.value & 0x100 ? `${i} · ${t("checks.compassDiffer")}` : i;
+    }
     case CheckId.GNSS: return c.state === CheckState.NA ? t("common.na") : `3D · ${c.value} sat`;
     case CheckId.HOME: return c.state === CheckState.NA ? t("common.na") : `± ${(c.value / 10).toFixed(1)} m`;
     case CheckId.RADIO: return c.state === CheckState.NA ? t("common.na") : `LQ ${c.value}%`;
@@ -143,10 +148,12 @@ export function ConnectScreen() {
           <li key={c.id} style={vp.wide ? { borderTop: "none", borderBottom: "1px solid var(--line)" } : undefined}>
             <Dot state={c.state === CheckState.OK ? "ok" : c.state === CheckState.WARN ? "warn" : "fail"} />
             <span style={{ flex: 1 }}>{t(`checks.${c.id}`)}</span>
-            {c.id === CheckId.COMPASS && c.state !== CheckState.OK ? (
-              <a href="#/calib/4" style={{ color: "var(--warn)", fontSize: 13 }}>{t("connect.calibrate")}</a>
-            ) : (
+            {/* the compass: the reason when a calibration alone does not explain it, the link when a calibration helps */}
+            {(c.id !== CheckId.COMPASS || c.state === CheckState.OK || c.value > 0xff) && (
               <span className="v">{checkValue(c, t, s.power?.cells || caps?.cells || 0)}</span>
+            )}
+            {c.id === CheckId.COMPASS && c.state !== CheckState.OK && !(c.value & 0x200) && (
+              <a href="#/calib/4" style={{ color: "var(--warn)", fontSize: 13 }}>{t("connect.calibrate")}</a>
             )}
           </li>
         ))}

@@ -157,7 +157,7 @@ const es: Translation = {
     battMonitorLost: "Monitor de batería detenido: nivel de batería desconocido y armado bloqueado. Reinicia el dron.",
   },
   checks: {
-    noBattery: "Sin batería (alimentación USB)", battMonitor: "Monitor de batería detenido", thrustNeeded: "{p} % del empuje para el vuelo estacionario", noFrame: "Elige el chasis y comprueba las celdas de la batería", layoutBad: "Salidas de los motores: faltan, están repetidas o no existen en esta placa", layoutRestart: "Disposición de los motores cambiada: guarda y reinicia el dron", layoutEsc: "Un ESC se paró en vuelo: revisa el ESC y su cableado y desconecta la batería",
+    compassDiffer: "las dos brújulas no coinciden", compassLost: "sin datos", noBattery: "Sin batería (alimentación USB)", battMonitor: "Monitor de batería detenido", thrustNeeded: "{p} % del empuje para el vuelo estacionario", noFrame: "Elige el chasis y comprueba las celdas de la batería", layoutBad: "Salidas de los motores: faltan, están repetidas o no existen en esta placa", layoutRestart: "Disposición de los motores cambiada: guarda y reinicia el dron", layoutEsc: "Un ESC se paró en vuelo: revisa el ESC y su cableado y desconecta la batería",
     1: "Batería", 2: "IMU y nivel", 3: "Brújula", 4: "GNSS", 5: "Home fijado", 6: "Radio ELRS", 7: "Estado EKF",
     8: "Altitud máx.", 9: "Flujo óptico", 10: "Acelerador al mínimo", 11: "Calibración", 12: "USB desconectado", 13: "Margen de empuje",
     state: { 0: "OK", 1: "Revisar", 2: "No listo", 3: "n/d" },
@@ -218,7 +218,7 @@ const es: Translation = {
     20: "Enlace de la app perdido: failsafe", 21: "Enlace de radio perdido: failsafe", 22: "Failsafe de batería", 23: "Geovalla alcanzada",
     24: "GPS perdido", 25: "Flujo óptico perdido", 30: "Batería baja", 31: "Batería crítica", 32: "Batería agotada: aterrizando",
     40: "Interferencia de brújula", 41: "Vibración alta", 42: "Motor o ESC caliente", 43: "La radio ELRS tiene el control", 44: "Empuje de estacionario anómalo", 45: "IMU perdida: reiniciando el sensor", 46: "IMU de nuevo activa", 47: "Choque o agarre detectado: motores parados", 48: "Vuelo: silencio más largo de la app {s} s, {n} de más de 0,25 s. {why}", 49: "Módulo Bluetooth del dron reiniciado ({n})",
-    53: "Sin mandos desde la app: vuelo estacionario", 54: "Sensor de altura perdido: aterrizando", 55: "Un ESC se ha parado: aterrizaje inmediato con el otro",
+    53: "Sin mandos desde la app: vuelo estacionario", 54: "Sensor de altura perdido: aterrizando", 55: "Un ESC se ha parado: aterrizaje inmediato con el otro", 56: "Brújula en uso cambiada",
     50: "Calibración guardada", 51: "Calibración fallida", 52: "El controlador de vuelo se ha reiniciado: {why}", 60: "Ajustes guardados", 70: "Motores parados",
   },
   reasons: {
@@ -398,6 +398,7 @@ const es: Translation = {
     landReason: { 0: "Sin aterrizaje", 1: "Posado con el stick", 2: "Aterrizaje ordenado", 3: "Aterrizaje: enlace con la app perdido", 4: "Aterrizaje: radio perdida", 5: "Aterrizaje: batería", 6: "Aterrizaje: flujo óptico perdido", 7: "Aterrizaje: lanzamiento o flip no recuperado", 8: "Aterrizaje: sensor de altura perdido", 9: "Aterrizaje: sin mandos desde la app", 10: "Aterrizaje: ESC perdido" },
     noSticksLand: "Sin mandos desde la app: aterrizando",
     bridgeResets: ". Reinicios del puente Bluetooth: {n}",
+    compass: { 1: "Una brújula se ha parado: se sigue con la otra", 2: "Ninguna brújula fiable: el rumbo viene del giroscopio y deriva lentamente", 3: "La brújula vuelve a medir" },
     disarmCause: { 1: "Desarmado: sin despegue en 10 s", 2: "Desarmado: aterrizado", 3: "Desarmado: enlace con la app perdido", 4: "Desarmado: enlace de radio perdido", 5: "Desarmado: motores parados", 6: "Desarmado: lanzamiento a mano cancelado", 7: "Desarmado: IMU perdida", 8: "Desarmado: choque detectado", 9: "Desarmado: error del control, reinicia el dron" }, restartCause: { 1: "fallo del programa", 2: "comprobación interna fallida", 3: "desbordamiento de pila", 4: "sin memoria", 5: "una tarea se detuvo (watchdog)", 6: "caída de tensión o reinicio estando armado" },
     launchAbort: { 1: "10 s en la mano", 2: "enlace perdido", 3: "no recuperado, aterrizando", 4: "estimación de actitud perdida", 5: "lanzamiento demasiado débil, motores parados", 6: "cable USB a un PC" },
     flipAbort: { 1: "giro demasiado lento", 2: "stick movido", 3: "enlace perdido", 4: "giroscopio saturado", 5: "no nivelado a tiempo, aterrizando", 6: "estimación de actitud perdida, aterrizando" },

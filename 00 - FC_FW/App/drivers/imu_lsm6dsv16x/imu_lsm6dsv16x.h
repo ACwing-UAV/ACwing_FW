@@ -50,7 +50,7 @@ typedef enum {
     IMU_ERR_SH_TIMEOUT = -4, IMU_ERR_ARG = -5
 } imu_status_t;
 
-typedef enum { IMU_EV_GYRO = 1, IMU_EV_ACC = 2, IMU_EV_MAG = 3, IMU_EV_BARO = 4 } imu_ev_type_t;
+typedef enum { IMU_EV_NONE = 0, IMU_EV_GYRO = 1, IMU_EV_ACC = 2, IMU_EV_MAG = 3, IMU_EV_BARO = 4 } imu_ev_type_t;
 
 /** gyro full scale (ADR 0011 §2): 4000 dps, 140 mdps/LSB; a sample above IMU_GYRO_SAT_RADS on an axis is saturated */
 #define IMU_GYRO_FS_DPS     4000.0f

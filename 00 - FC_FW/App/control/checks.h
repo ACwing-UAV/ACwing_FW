@@ -17,7 +17,8 @@ typedef struct {
     uint8_t  est_running;      /**< attitude estimate converged and running        */
     float    att_unc_deg;      /**< 1 sigma                                       */
     float    mag_interf_pct;
-    uint32_t cal_done_mask;    /**< bit (type-1): calibration done and saved      */
+    uint8_t  mag_lost, mag_differ;   /**< fsh_est_t                               */
+    uint32_t cal_done_mask;    /**< bit (type-1): calibration done and saved. COMPASS: of the compass in use */
     uint8_t  rc_fresh;         /**< RC from the app in the last 0.5 s             */
     int16_t  rc_thr;
     uint8_t  hold_mode;        /**< ALT_HOLD / POS_HOLD: centre stick = hold        */

@@ -19,6 +19,7 @@
 #include "params.h"
 #include "cfg_store.h"
 #include "checks.h"
+#include "compass_sel.h"
 #include "fc_shared.h"
 #include "ext_sens.h"
 #include "gnss_nav.h"
@@ -158,6 +159,7 @@ static const char *ev_text(uint16_t code)
     case PV2_E_MOTOR_HOT:          return "Motor hot";
     case PV2_E_RADIO_OVERRIDE:     return "Radio took control";
     case PV2_E_HOVER_THRUST:       return "Hover thrust abnormal";
+    case PV2_E_COMPASS:            return "Compass in use changed";
     case PV2_E_IMU_LOST:           return "IMU lost: restarting the sensor";
     case PV2_E_IMU_RECOVERED:      return "IMU back";
     case PV2_E_CRASH_STOP:         return "Crash or grab: motors stopped";
@@ -407,7 +409,11 @@ static void build_checks(pv2_check_t *it, uint8_t *n)
     in.est_running = e.running;
     in.att_unc_deg = e.att_unc_deg;
     in.mag_interf_pct = e.mag_interf_pct;
+    in.mag_lost = e.mag_lost;
+    in.mag_differ = e.mag_differ;
     in.cal_done_mask = s_img.cal.done_mask;
+    if (!(s_img.cal.compass_done & (e.mag_src == CSEL_GPS ? CAL_COMPASS_GPS : CAL_COMPASS_FC)))
+        in.cal_done_mask &= ~(1u << (PV2_CAL_COMPASS - 1u));
     {
         appl_rc_t rc; uint32_t t;
         if (appl_rc_read(&rc, &t) && (f.silence_ms < FC_ARM_RC_FRESH_MS) && !f.rc_stale) {
@@ -913,7 +919,7 @@ static void events(uint32_t now)
     fsh_est_t s;
     memset(&s, 0, sizeof s);
     fsh_est_read(&s);
-    if (s.running && (s_sensors & PV2_S_MAG_FC) && s.mag_interf_pct > 30.0f &&
+    if (s.running && (s_sensors & (PV2_S_MAG_FC | PV2_S_MAG_GPS)) && s.mag_interf_pct > 30.0f &&
         (!s_have_ev_mag || (now - s_t_ev_mag) > EV_RATE_MS)) {
         send_event(PV2_EV_WARN, PV2_E_MAG_INTERFERENCE, (int32_t)(s.mag_interf_pct + 0.5f), now);
         s_t_ev_mag = now; s_have_ev_mag = 1u;
