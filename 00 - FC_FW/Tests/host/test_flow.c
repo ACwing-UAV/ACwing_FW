@@ -70,7 +70,9 @@ static void sample(cam_t *c, const float omega[3])
         s_q[s_n++] = x;
     }
     axis_on_ground(c); c->have = 1;
-    ftof_step(&c->f, &c->alt, c->t, (float)(cos(c->pitch) * cos(c->roll)), omega);
+    ext_sample_t q;
+    while (ext_take(&q)) ftof_sample(&c->f, &c->alt, &q, c->t, (float)(cos(c->pitch) * cos(c->roll)), omega);
+    ftof_silence(&c->f, c->t);
 }
 static void cam_init(cam_t *c, double h, double count_rad)
 {

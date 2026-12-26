@@ -92,6 +92,33 @@ void est_mag_hold(est_t *e, uint8_t on)
     e->mag_hold = on;
 }
 
+void est_set_compass(est_config_t *cfg, const est_compass_t *c)
+{
+    memcpy(cfg->mag_map, c->map, sizeof cfg->mag_map);
+    memcpy(cfg->mag_hard_iron, c->hard_iron, sizeof cfg->mag_hard_iron);
+    memcpy(cfg->mag_scale, c->scale, sizeof cfg->mag_scale);
+    cfg->mag_latency_s = c->latency_s;
+    cfg->mag_latency_std_s = c->latency_std_s;
+}
+
+void est_align_mag(est_t *e, float yaw, float gain)
+{
+    e->mag_turn[0] = cosf(yaw);
+    e->mag_turn[1] = sinf(yaw);
+    e->mag_gain = gain;
+    e->mag_turned = 1u;
+}
+
+/* rotation about z of the drone, not about the vertical: two compasses differ because of how they are mounted, and that turns
+ * with the drone */
+static void turn_mag(const est_t *e, float m[3])
+{
+    const float c = e->mag_turn[0], s = e->mag_turn[1], x = m[0], y = m[1];
+    m[0] = e->mag_gain * (c * x - s * y);
+    m[1] = e->mag_gain * (s * x + c * y);
+    m[2] *= e->mag_gain;
+}
+
 static void static_calibration(est_t *e, const float mag[3]);
 
 /* no magnetometer: the horizontal direction in which the board points takes its place, only for the static calibration.
@@ -195,6 +222,7 @@ static void on_mag(est_t *e, const float m_sensor[3])
         e->mag[i] = k * (M[3*i]*m_sensor[0] + M[3*i + 1]*m_sensor[1] + M[3*i + 2]*m_sensor[2]
                          - e->cfg.mag_hard_iron[i]);
     }
+    if (e->mag_turned) turn_mag(e, e->mag);
 
     if (e->running) {
         /* A world-fixed vector seen from the body evolves as v' = -omega x v:

@@ -108,6 +108,15 @@
  * near the sensor changes (cables, battery, screws, motors). */
 #define MAG_AXIS_MAP   { 1.0f, 0.0f, 0.0f,   0.0f, -1.0f, 0.0f,   0.0f, 0.0f, -1.0f }
 #define MAG_HARD_IRON  { 31.61f, 16.44f, -26.23f }   /**< uT, body frame */
+/* IIS2MDC of the GPS board -> body (x forward, y left, z up), board mounted with the chevrons to the front. Rev A and rev C,
+ * from the layout and the data sheet: bottom side, 0 deg, so x to the right, y forward, z up. On rev B the layout has it
+ * turned by 180 deg: { 0, -1, 0,  1, 0, 0,  0, 0, 1 }. */
+#ifndef APP_GPS_MAG_MAP
+#define APP_GPS_MAG_MAP { 0.0f, 1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, 1.0f }
+#endif
+/** Age of a sample when the estimator uses it: 0 to 10 ms for the ExtTask, 0 to 4 ms for the flight loop, 1 ms on the bus */
+#define APP_GPS_MAG_LATENCY_S      0.008f
+#define APP_GPS_MAG_LATENCY_STD_S  0.0031f
 /* ---------------- telemetry (phase 1: ST-LINK virtual COM port) ---------------- */
 #define APP_TLM_DECIMATION     1u      /**< 1 = every acc update (240 Hz), ~18.5 kB/s */
 #define APP_TLM_DECIM_REPLAY   8u      /* with REPLAY on, STATE drops to 30 Hz:

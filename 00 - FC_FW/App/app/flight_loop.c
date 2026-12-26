@@ -5,13 +5,18 @@
 #include "flight_loop.h"
 #include "alt_est.h"
 #include "batt_task.h"
+#include "compass_sel.h"
+#include "app_config.h"
 #include "control_hooks.h"
+#include "ext_sens.h"
 #include "fc_core.h"
 #include "fc_shared.h"
 #include "flow_tof.h"
+#include "iis2mdc.h"
 #include "imu_watch.h"
 #include "log_feed.h"
 #include "log_queue.h"
+#include "params.h"
 #include "proto_v2.h"
 #include "sample_clock.h"
 #include <math.h>
@@ -22,6 +27,7 @@
 #define WAIT_MS     5u                       /* longest wait for an interrupt; also after an empty FIFO */
 #define ACC_SAT_WINDOWS 3u                   /* a saturated sample is in this accelerometer window or one of the next */
 #define MORE_EVENTS 2u                       /* compass and barometer that are not in the FIFO */
+#define GPS_EVENTS  1u                       /* compass of the GPS board */
 #define PUBLISH_MS  20u                      /* 50 Hz */
 
 volatile uint8_t g_dbg_imu_off;
@@ -32,11 +38,14 @@ static est_t          s_est;
 static est_config_t   s_ec;                  /* estimator config (restart after a calibration) */
 static alt_est_t      s_alt;
 static flow_tof_t     s_ft;
+static csel_t         s_cs;                  /* which compass gives the heading */
+static float          s_fc_map[9], s_fc_latency[2];   /* compass of the flight controller: axes; age and its spread, s */
+static const float    s_gps_map[9] = APP_GPS_MAG_MAP;
 static sample_clock_t s_clk;
 static imw_t          s_imw;                 /* IMU stall watch (#106) */
 static cal_set_t      s_calset;              /* calibration in effect, applied at event level */
 static uint8_t        s_fifo[IMU_FIFO_MAX_WORDS * IMU_FIFO_WORD_BYTES];
-static imu_event_t    s_ev[IMU_FIFO_MAX_WORDS + MORE_EVENTS];
+static imu_event_t    s_ev[IMU_FIFO_MAX_WORDS + MORE_EVENTS + GPS_EVENTS];
 static volatile floop_diag_t s_diag;
 
 /* state of the loop, cleared by floop_init */
@@ -60,6 +69,8 @@ static struct {
     uint8_t  gyro_sat;                       /* a gyro axis saturated since the last fc_service (launch) */
     float    baro_temp;
     uint8_t  was_armed;
+    float    gps_mag[3];                     /* last sample of the GPS compass, uT, axes of the sensor */
+    uint8_t  gps_mag_new;                    /* it still has to go to the estimator */
     /* statistics, 1 s windows */
     uint32_t cpu_cyc, stat_ms, stat_win;
     uint32_t stat_cyc, idle_cyc;             /* counters at the start of the window */
@@ -99,6 +110,19 @@ static void vibration(const float a[3], float nom)
 
 static float scale_or_1(float k) { return (k > 0.0f) ? k : 1.0f; }
 
+/* the compass in use as the estimator took it, the other one as it came; both without calibration */
+static void cal_compasses(const est_t *e, cal_sample_t *c)
+{
+    memcpy(c->mag, s_cs.d[CSEL_FC].raw, sizeof c->mag);
+    memcpy(c->mag_gps, s_cs.d[CSEL_GPS].raw, sizeof c->mag_gps);
+    c->mag_new = s_cs.d[CSEL_FC].fresh;
+    c->mag_gps_new = s_cs.d[CSEL_GPS].fresh;
+    s_cs.d[CSEL_FC].fresh = s_cs.d[CSEL_GPS].fresh = 0u;
+    if (s_cs.src != CSEL_FC) return;
+    for (int i = 0; i < 3; ++i) c->mag[i] = e->mag[i] / scale_or_1(s_calset.compass.scale[i]) + s_calset.compass.hi[i];
+    c->mag_new = (uint8_t)((e->flags & EST_F_MAG_NEW) != 0u);
+}
+
 /* raw samples (calibration in effect removed) for a calibration in progress, ~48 Hz */
 static void cal_sample(const est_t *e, const float q[4])
 {
@@ -107,10 +131,9 @@ static void cal_sample(const est_t *e, const float q[4])
     for (int i = 0; i < 3; ++i) {
         c.acc[i]  = e->acc_mean[i] / scale_or_1(s_calset.accel.scale[i]) + s_calset.accel.off[i];
         c.gyro[i] = e->gyro_mean[i] + s_calset.gyro.bias[i];
-        c.mag[i]  = e->mag[i] / scale_or_1(s_calset.compass.scale[i]) + s_calset.compass.hi[i];
     }
+    cal_compasses(e, &c);
     memcpy(c.q, q, sizeof c.q);
-    c.mag_new = (uint8_t)((e->flags & EST_F_MAG_NEW) != 0u);
     c.running = e->running;
     (void)fsh_cal_push(&c);
 }
@@ -180,7 +203,7 @@ static size_t more_events(imu_event_t *ev)
     const size_t n = s_board.more_events(ev, MORE_EVENTS);
     for (size_t j = 0; j < n; ++j) {
         if (ev[j].type == IMU_EV_BARO) s.sensors |= PV2_S_BARO;
-        if (ev[j].type == IMU_EV_MAG && !s_ec.no_mag) s.sensors |= PV2_S_MAG_FC;
+        if (ev[j].type == IMU_EV_MAG && !s_cs.optional) s.sensors |= PV2_S_MAG_FC;
     }
     return n;
 }
@@ -199,10 +222,66 @@ static void correct_events(imu_event_t *ev, size_t n)
     }
 }
 
+/* ================================================================ compasses (compass_sel.h) */
+/* the axes, the calibration and the latency of the compass in use. None: the board without a compass, or one that waits
+ * for its own */
+static void compass_to(est_config_t *cfg)
+{
+    const uint8_t gps = (uint8_t)(s_cs.src == CSEL_GPS);
+    const cal_compass_t *const cal = gps ? &s_calset.compass_gps : &s_calset.compass;
+    const est_compass_t c = {
+        .map = gps ? s_gps_map : s_fc_map, .hard_iron = cal->hi, .scale = cal->scale,
+        .latency_s = gps ? APP_GPS_MAG_LATENCY_S : s_fc_latency[0],
+        .latency_std_s = gps ? APP_GPS_MAG_LATENCY_STD_S : s_fc_latency[1]
+    };
+    est_set_compass(cfg, &c);
+}
+
 static void compass_to_est(void)
 {
-    memcpy(s_ec.mag_hard_iron, s_calset.compass.hi, sizeof s_ec.mag_hard_iron);
-    memcpy(s_ec.mag_scale, s_calset.compass.scale, sizeof s_ec.mag_scale);
+    s_ec.no_mag = (uint8_t)(s_cs.src == CSEL_NONE && s_cs.optional);
+    compass_to(&s_ec);
+}
+
+static void compass_calibrations(void)
+{
+    csel_set_cal(&s_cs, CSEL_FC, &s_calset.compass, (uint8_t)((s_calset.compass_done & CAL_COMPASS_FC) != 0u));
+    csel_set_cal(&s_cs, CSEL_GPS, &s_calset.compass_gps, (uint8_t)((s_calset.compass_done & CAL_COMPASS_GPS) != 0u));
+}
+
+static float spin(void)
+{
+    const float *w = s_est.omega;
+    return sqrtf(w[0]*w[0] + w[1]*w[1] + w[2]*w[2]);
+}
+
+/* a sample of the GPS board, from the queue of the ExtTask */
+static void gps_compass(const ext_sample_t *x, uint32_t now)
+{
+    for (int i = 0; i < 3; ++i) s.gps_mag[i] = (float)x->mag[i] * (0.1f * IIS2MDC_MG_PER_LSB);     /* 1 mG = 0.1 uT */
+    s.gps_mag_new = 1u;
+    csel_sample(&s_cs, CSEL_GPS, s.gps_mag, now);
+    if (s_est.running) csel_compare(&s_cs, spin(), now);
+}
+
+/* The estimator takes the samples of one compass: the ones of the flight controller become empty events when it is not the
+ * one, the last one of the GPS board is added when it is. Returns the events. */
+static size_t compass_events(imu_event_t *ev, size_t n)
+{
+    const uint32_t now = s_board.now_ms();
+    for (size_t j = 0; j < n; ++j) {
+        if (ev[j].type != IMU_EV_MAG || s_cs.optional) continue;
+        csel_sample(&s_cs, CSEL_FC, ev[j].v, now);
+        if (s_cs.src != CSEL_FC) ev[j].type = IMU_EV_NONE;
+    }
+    if (s.gps_mag_new && s_cs.src == CSEL_GPS) {
+        memset(&ev[n], 0, sizeof ev[n]);
+        ev[n].type = IMU_EV_MAG;
+        memcpy(ev[n].v, s.gps_mag, sizeof s.gps_mag);
+        n++;
+    }
+    s.gps_mag_new = 0u;
+    return n;
 }
 
 /* one calibration takes effect; returns 1 if the estimator must start again */
@@ -218,7 +297,8 @@ static uint8_t apply_calibration(const fsh_apply_t *a)
         s_calset.accel = a->set.accel;
         return 1u;                               /* gravity reference changes */
     case PV2_CAL_COMPASS:
-        s_calset.compass = a->set.compass;
+        cal_copy_type(&s_calset, &a->set, PV2_CAL_COMPASS);
+        compass_calibrations();
         compass_to_est();
         return 1u;                               /* magnetic reference changes */
     case PV2_CAL_LEVEL:
@@ -246,7 +326,29 @@ static void saved_calibrations(void)
     fsh_apply_t a;
     while (fsh_apply_take(&a)) cal_copy_type(&s_calset, &a.set, a.type);
     ctrl_set_level_trim(s_calset.level.roll_deg, s_calset.level.pitch_deg);
+    compass_calibrations();
     compass_to_est();
+}
+
+/* The heading of the drone comes from another compass, or from none. Not while a calibration takes samples (it would stop
+ * the estimator that gives them) and not indoors in flight, where no compass is used. */
+static void compass_choice(uint32_t now, uint8_t armed)
+{
+    if (g_fsh_cal_want || fc_mag_hold()) return;
+    switch (csel_step(&s_cs, (uint8_t)(PARAM(P_COMPASS_PRIMARY) > 0.5f), armed, now)) {
+    case CSEL_RESTART:
+        compass_to_est();
+        est_restart();
+        break;
+    case CSEL_FALLBACK:
+        compass_to(&s_est.cfg);
+        est_align_mag(&s_est, s_cs.yaw, s_cs.gain);
+        fc_raise_event(PV2_EV_WARN, PV2_E_COMPASS, PV2_COMPASS_OTHER);
+        break;
+    case CSEL_LOST: fc_raise_event(PV2_EV_ERROR, PV2_E_COMPASS, PV2_COMPASS_NONE); break;
+    case CSEL_BACK: fc_raise_event(PV2_EV_INFO, PV2_E_COMPASS, PV2_COMPASS_BACK);  break;
+    default: break;
+    }
 }
 
 /* ================================================================ published estimate and flight log */
@@ -292,6 +394,10 @@ static void publish_attitude(fsh_est_t *o)
     iekf_get_quat(&s_est.f, o->q);
     o->att_unc_deg = s_est.running ? att_unc_deg() : 180.0f;
     o->mag_interf_pct = mag_interf_pct();
+    o->mag_src = s_cs.src;
+    o->mag_lost = (uint8_t)(!s_ec.no_mag && !csel_measures(&s_cs, s_cs.src, s_board.now_ms()));
+    o->mag_differ = csel_differ(&s_cs);
+    o->mag_compared = csel_diff_deg(&s_cs, &o->mag_diff_deg);
     o->vib_mg = vib_mg();
     o->acc_clip = s.acc_clip;
     o->loop_hz = s.loop_hz;
@@ -381,6 +487,17 @@ static void vertical_state(fc_vert_t *v, uint8_t est_ok, const float q[4], float
     v->v_cell = cell_voltage();
 }
 
+/* the queue of the ExtTask: height and flow, compass of the GPS board */
+static void expansion_samples(uint32_t now, float cos_tilt)
+{
+    ext_sample_t x;
+    while (ext_take(&x)) {
+        if (x.kind == EXT_MAG) gps_compass(&x, now);
+        else ftof_sample(&s_ft, &s_alt, &x, now, cos_tilt, s_est.omega);
+    }
+    ftof_silence(&s_ft, now);
+}
+
 static void flight_service(void)
 {
     const uint32_t now = s_board.now_ms();
@@ -392,7 +509,7 @@ static void flight_service(void)
     float q[4];
     iekf_get_quat(&s_est.f, q);
     const float ct = 1.0f - 2.0f * (q[1]*q[1] + q[2]*q[2]);         /* R33 */
-    ftof_step(&s_ft, &s_alt, now, ct, s_est.omega);
+    expansion_samples(now, ct);
 
     /* a stalled IMU (bus error, sensor reset) makes the estimate unusable at once */
     const uint8_t est_ok = (uint8_t)(s_est.running && (now - s.gyro_ms) < FLOOP_IMU_STALE_MS);
@@ -407,6 +524,7 @@ static void flight_service(void)
     fc_setpoint(&sp);
     if (sp.armed && !s.was_armed) s.acc_clip = 0u;   /* SYSTEM.accClip counts since arm */
     s.was_armed = sp.armed;
+    compass_choice(now, sp.armed);
     log_records(now, q, &v, &sp);                    /* the attitude / rate loops read sp in ctrl_loop.c */
     publish_est(now);
 }
@@ -500,6 +618,7 @@ static size_t decode(uint16_t words, uint32_t edge_cyc)
     imu_to_body(s_ev, n);
     n += more_events(&s_ev[n]);
     correct_events(s_ev, n);
+    n = compass_events(s_ev, n);
     /* After a restart that failed, samples can come back by themselves (a cable touching again). They do not count: the
      * attitude across the gap is unknown, so the watch must go on until a restart succeeds and the estimator starts again. */
     if (ps.gyro && s.imu_up) { s.gyro_ms = s_board.now_ms(); imw_sample(&s_imw, s.gyro_ms); }
@@ -527,6 +646,10 @@ void floop_init(const floop_board_t *board, const floop_cfg_t *cfg)
     s_board = *board;
     s_cfg = *cfg;
     s_ec = *cfg->est;
+    memcpy(s_fc_map, s_ec.mag_map, sizeof s_fc_map);
+    s_fc_latency[0] = s_ec.mag_latency_s;
+    s_fc_latency[1] = s_ec.mag_latency_std_s;
+    csel_init(&s_cs, s_fc_map, s_gps_map, s_ec.no_mag);
     memset(&s, 0, sizeof s);
     memset(&s_calset, 0, sizeof s_calset);
     s.wait_ms = WAIT_MS;

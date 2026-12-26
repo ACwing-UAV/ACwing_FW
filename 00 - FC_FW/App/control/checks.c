@@ -35,13 +35,16 @@ uint8_t checks_build(const checks_in_t *in, pv2_check_t *it, uint8_t *ready, uin
     put(&it[n++], PV2_CHK_IMU,
         (!in->imu_ok || !(done & (1u << (PV2_CAL_ACCEL - 1u)))) ? PV2_CK_FAIL : PV2_CK_OK, 0);
 
-    /* 3 compass: WARN above 15 % interference or if a calibration is recommended */
-    if (!(S & PV2_S_MAG_FC)) put(&it[n++], PV2_CHK_COMPASS, PV2_CK_NA, 0);
+    /* 3 compass: WARN above 15 % interference, without a calibration, when it does not measure or the two do not agree */
+    if (!(S & (PV2_S_MAG_FC | PV2_S_MAG_GPS))) put(&it[n++], PV2_CHK_COMPASS, PV2_CK_NA, 0);
     else {
-        const int32_t i = (int32_t)(in->mag_interf_pct + 0.5f);
+        int32_t i = (int32_t)(in->mag_interf_pct + 0.5f);
         const uint8_t never = !(done & (1u << (PV2_CAL_COMPASS - 1u)));
-        uint8_t st = (i > 15 || never) ? PV2_CK_WARN : PV2_CK_OK;
+        uint8_t st = (i > 15 || never || in->mag_lost || in->mag_differ) ? PV2_CK_WARN : PV2_CK_OK;
         if (never && (S & PV2_S_GNSS) && in->gnss_nav) st = PV2_CK_FAIL;   /* GNSS navigation needs it */
+        if (i > 255) i = 255;
+        if (in->mag_differ) i |= PV2_CHKV_COMPASS_DIFFER;
+        if (in->mag_lost)   i |= PV2_CHKV_COMPASS_LOST;
         put(&it[n++], PV2_CHK_COMPASS, st, i);
     }
 
@@ -99,8 +102,8 @@ uint8_t checks_build(const checks_in_t *in, pv2_check_t *it, uint8_t *ready, uin
         if (!(done & (1u << (PV2_CAL_ACCEL - 1u)))) req |= 1u << (PV2_CAL_ACCEL - 1u);
         if (!(done & (1u << (PV2_CAL_LEVEL - 1u)))) rec |= 1u << (PV2_CAL_LEVEL - 1u);
         if (!(done & (1u << (PV2_CAL_GYRO  - 1u)))) rec |= 1u << (PV2_CAL_GYRO - 1u);
-        if ((S & PV2_S_MAG_FC) &&
-            (!(done & (1u << (PV2_CAL_COMPASS - 1u))) || in->mag_interf_pct > 30.0f))
+        if ((S & (PV2_S_MAG_FC | PV2_S_MAG_GPS)) &&
+            (!(done & (1u << (PV2_CAL_COMPASS - 1u))) || in->mag_interf_pct > 30.0f || in->mag_differ))
             rec |= 1u << (PV2_CAL_COMPASS - 1u);
         put(&it[n++], PV2_CHK_CALIBRATION, req ? PV2_CK_FAIL : (rec ? PV2_CK_WARN : PV2_CK_OK),
             (int32_t)((uint16_t)req | ((uint16_t)rec << 8)));

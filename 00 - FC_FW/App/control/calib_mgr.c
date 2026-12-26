@@ -16,8 +16,6 @@
 #define LEVEL_MS            5000u
 #define GYRO_MS             5000u
 #define GYRO_MAX_RESTARTS   3u
-#define COMPASS_MIN_SAMPLES 150u
-#define COMPASS_KEEP        256u             /* samples kept for the quality figure */
 
 static cal_config_t s_cfg;
 static cal_set_t   *s_active;       /* set in effect (caller-owned)            */
@@ -53,10 +51,8 @@ static struct {                      /* BATTERY */
     float vbat, used, scale_i_used;
 } B;
 static struct {                      /* COMPASS */
-    double N[6][6], b[6]; uint32_t n;
-    uint8_t cov[5];
-    float   keep[COMPASS_KEEP][3]; uint16_t nkeep, kidx;
-    uint8_t interf, qual;
+    cal_compass_fit_t fit[2];        /* flight controller, GPS board */
+    uint8_t           sel;           /* CAL_COMPASS_* being calibrated */
 } C;
 
 /* ================================================================== */
@@ -67,6 +63,7 @@ void cal_set_defaults(cal_set_t *s, const float hi[3])
         s->accel.scale[i] = 1.0f;
         s->compass.scale[i] = 1.0f;
         s->compass.hi[i] = hi ? hi[i] : 0.0f;
+        s->compass_gps.scale[i] = 1.0f;
     }
     s->battery.scale_v = 110.0f;          /* 100k/10k divider of the ACwing FC */
     s->battery.scale_i = 1.0f;
@@ -78,7 +75,7 @@ void cal_copy_type(cal_set_t *d, const cal_set_t *s, uint8_t type)
     case PV2_CAL_ACCEL:   d->accel   = s->accel;   break;
     case PV2_CAL_LEVEL:   d->level   = s->level;   break;
     case PV2_CAL_GYRO:    d->gyro    = s->gyro;    break;
-    case PV2_CAL_COMPASS: d->compass = s->compass; break;
+    case PV2_CAL_COMPASS: d->compass = s->compass; d->compass_gps = s->compass_gps; d->compass_done = s->compass_done; break;
     case PV2_CAL_MOTORS:  d->motors  = s->motors;  break;
     case PV2_CAL_BATTERY: d->battery = s->battery; break;
     case PV2_CAL_STICKS:  d->sticks  = s->sticks;  break;
@@ -153,6 +150,8 @@ uint8_t cal_take_failed(void)
     return t;
 }
 
+static uint8_t compass_select(uint8_t option);
+
 uint8_t cal_start(uint8_t type, uint8_t option, uint8_t armed, uint32_t now, uint8_t *reason)
 {
     *reason = PV2_R_NONE;
@@ -173,7 +172,7 @@ uint8_t cal_start(uint8_t type, uint8_t option, uint8_t armed, uint32_t now, uin
         if (!s_cfg.motors_built) { *reason = PV2_R_MOTORS_DISABLED; return PV2_ACK_REJECTED; }
         break;
     case PV2_CAL_COMPASS:
-        if (!(s_cfg.sensors & PV2_S_MAG_FC) || option == 2u) { *reason = PV2_R_SENSOR_MISSING; return PV2_ACK_REJECTED; }
+        if (!compass_select(option)) { *reason = PV2_R_SENSOR_MISSING; return PV2_ACK_REJECTED; }
         break;
     default:
         break;
@@ -208,7 +207,8 @@ uint8_t cal_start(uint8_t type, uint8_t option, uint8_t armed, uint32_t now, uin
         set_state(PV2_CS_RUNNING, 1);
         break;
     case PV2_CAL_COMPASS:
-        memset(&C, 0, sizeof C);
+        cc_start(&C.fit[0]); cc_start(&C.fit[1]);
+        C.sel = compass_select(option);
         set_state(PV2_CS_RUNNING, 2);
         break;
     case PV2_CAL_BATTERY:
@@ -410,110 +410,51 @@ static void gyro_feed(const cal_sample_t *s, uint32_t now)
 /* ================================================================== */
 /* COMPASS                                                             */
 /* ================================================================== */
-static void bin(int ring, float a, float b)
+/* the two compasses are calibrated with one movement: a sector counts when all the selected ones have seen it */
+static uint8_t selected(unsigned k) { return (uint8_t)((C.sel >> k) & 1u); }
+
+static void compass_coverage(uint8_t cov[5])
 {
-    if (sqrtf(a*a + b*b) < 0.3f) return;      /* direction too close to the ring axis */
-    int k = (int)((atan2f(b, a) + 3.14159265f) * (12.0f / 6.2831853f));
-    if (k < 0) k = 0;
-    if (k > 11) k = 11;
-    const int i = ring * 12 + k;
-    C.cov[i >> 3] |= (uint8_t)(1u << (i & 7));
+    memset(cov, 0xFF, 5);
+    for (unsigned k = 0; k < 2u; ++k)
+        for (int i = 0; selected(k) && i < 5; ++i) cov[i] &= C.fit[k].cov[i];
 }
 
-static uint8_t coverage_count(void)
+static uint8_t compass_ready(void)
 {
-    uint8_t n = 0;
-    for (int i = 0; i < 36; ++i) n += (C.cov[i >> 3] >> (i & 7)) & 1u;
-    return n;
+    for (unsigned k = 0; k < 2u; ++k) if (selected(k) && !cc_ready(&C.fit[k])) return 0u;
+    return 1u;
 }
 
-/* Gaussian elimination with partial pivoting, 6x6 */
-static int solve6(double A6[6][6], double b6[6], double x[6])
+static void compass_finish(void)
 {
-    double M[6][7];
-    for (int i = 0; i < 6; ++i) { for (int j = 0; j < 6; ++j) M[i][j] = A6[i][j]; M[i][6] = b6[i]; }
-    for (int c = 0; c < 6; ++c) {
-        int p = c;
-        for (int r = c + 1; r < 6; ++r) if (fabs(M[r][c]) > fabs(M[p][c])) p = r;
-        if (fabs(M[p][c]) < 1e-12) return -1;
-        if (p != c) for (int j = 0; j < 7; ++j) { const double t = M[c][j]; M[c][j] = M[p][j]; M[p][j] = t; }
-        for (int r = c + 1; r < 6; ++r) {
-            const double f = M[r][c] / M[c][c];
-            for (int j = c; j < 7; ++j) M[r][j] -= f * M[c][j];
-        }
+    uint8_t q = 100u;
+    for (unsigned k = 0; k < 2u; ++k) {
+        if (!selected(k)) continue;
+        if (cc_finish(&C.fit[k], k ? &s_res.compass_gps : &s_res.compass) != 0) { fail(PV2_R_OUT_OF_RANGE); return; }
+        if (C.fit[k].qual < q) q = C.fit[k].qual;
     }
-    for (int i = 5; i >= 0; --i) {
-        double s = M[i][6];
-        for (int j = i + 1; j < 6; ++j) s -= M[i][j] * x[j];
-        x[i] = s / M[i][i];
-    }
-    return 0;
-}
-
-static void compass_fit(void)
-{
-    double p[6];
-    if (solve6(C.N, C.b, p) != 0 || p[0] <= 0.0 || p[1] <= 0.0 || p[2] <= 0.0) { fail(PV2_R_OUT_OF_RANGE); return; }
-    /* p0 x^2 + p1 y^2 + p2 z^2 + p3 x + p4 y + p5 z = 1
-     * -> centre c_i = -p_{3+i} / (2 p_i), radius r_i = sqrt(G / p_i), G = 1 + sum p_i c_i^2 */
-    double c[3], r[3], Gs = 1.0;
-    for (int i = 0; i < 3; ++i) { c[i] = -p[3 + i] / (2.0 * p[i]); Gs += p[i] * c[i] * c[i]; }
-    if (Gs <= 0.0) { fail(PV2_R_OUT_OF_RANGE); return; }
-    double rm = 0.0;
-    for (int i = 0; i < 3; ++i) { r[i] = sqrt(Gs / p[i]); rm += r[i] / 3.0; }
-    for (int i = 0; i < 3; ++i) {
-        const double sc = rm / r[i];
-        if (r[i] < 15.0 || r[i] > 150.0 || sc < 0.7 || sc > 1.4) { fail(PV2_R_OUT_OF_RANGE); return; }
-        s_res.compass.hi[i] = (float)c[i];
-        s_res.compass.scale[i] = (float)sc;
-    }
-    /* residual: spread of the corrected field magnitude over the kept samples */
-    double s1 = 0.0, s2 = 0.0;
-    for (uint16_t k = 0; k < C.nkeep; ++k) {
-        double n2 = 0.0;
-        for (int i = 0; i < 3; ++i) {
-            const double v = s_res.compass.scale[i] * (C.keep[k][i] - c[i]);
-            n2 += v * v;
-        }
-        const double n = sqrt(n2);
-        s1 += n; s2 += n * n;
-    }
-    const double mean = s1 / C.nkeep, var = s2 / C.nkeep - mean * mean;
-    const double rel = (var > 0 ? sqrt(var) : 0.0) / (mean > 1e-6 ? mean : 1.0);
-    const double q = 100.0 - 1000.0 * rel;                 /* 1 % spread -> 90 */
-    C.qual   = (uint8_t)(q < 0.0 ? 0.0 : (q > 100.0 ? 100.0 : q));
-    C.interf = (uint8_t)(rel * 100.0 > 100.0 ? 100.0 : rel * 100.0 + 0.5);
-    s_quality = C.qual;
+    s_res.compass_done |= C.sel;
+    s_quality = q;
     done(3);
 }
 
 static void compass_feed(const cal_sample_t *s)
 {
-    if (!s->mag_new) return;
-    const float *m = s->mag;
-    /* coverage: direction of the field corrected with the calibration in effect */
-    float u[3], n = 0.0f;
-    for (int i = 0; i < 3; ++i) { u[i] = s_prev.compass.scale[i] * (m[i] - s_prev.compass.hi[i]); n += u[i]*u[i]; }
-    n = sqrtf(n);
-    if (n < 1e-3f) return;
-    for (int i = 0; i < 3; ++i) u[i] /= n;
-    bin(0, u[0], u[1]);       /* ring 0: rotation about the vertical (spin flat)  */
-    bin(1, u[0], u[2]);       /* ring 1: nose up / down                           */
-    bin(2, u[1], u[2]);       /* ring 2: roll left / right                        */
+    if (s->mag_new && selected(0u)) cc_add(&C.fit[0], s->mag, &s_prev.compass);
+    if (s->mag_gps_new && selected(1u)) cc_add(&C.fit[1], s->mag_gps, &s_prev.compass_gps);
+    uint8_t cov[5];
+    compass_coverage(cov);
+    s_progress = (uint8_t)(cc_count(cov) * 100u / CC_SECTORS);
+    if (compass_ready()) compass_finish();
+}
 
-    const double phi[6] = { (double)m[0]*m[0], (double)m[1]*m[1], (double)m[2]*m[2], m[0], m[1], m[2] };
-    for (int i = 0; i < 6; ++i) {
-        C.b[i] += phi[i];
-        for (int j = 0; j < 6; ++j) C.N[i][j] += phi[i] * phi[j];
-    }
-    C.n++;
-    memcpy(C.keep[C.kidx], m, sizeof C.keep[0]);
-    C.kidx = (uint16_t)((C.kidx + 1u) % COMPASS_KEEP);
-    if (C.nkeep < COMPASS_KEEP) C.nkeep++;
-
-    const uint8_t cnt = coverage_count();
-    s_progress = (uint8_t)(cnt * 100u / 36u);
-    if (cnt == 36u && C.n >= COMPASS_MIN_SAMPLES) compass_fit();
+/* option of CAL_START: 0 = all there are, 1 = flight controller, 2 = GPS board. 0 = nothing to calibrate */
+static uint8_t compass_select(uint8_t option)
+{
+    const uint8_t here = (uint8_t)(((s_cfg.sensors & PV2_S_MAG_FC) ? CAL_COMPASS_FC : 0u) |
+                                   ((s_cfg.sensors & PV2_S_MAG_GPS) ? CAL_COMPASS_GPS : 0u));
+    return option == 0u ? here : (uint8_t)(here & (option == 1u ? CAL_COMPASS_FC : option == 2u ? CAL_COMPASS_GPS : 0u));
 }
 
 /* ================================================================== */
@@ -663,12 +604,13 @@ size_t cal_frame(uint8_t *out, size_t cap)
         break;
     }
     case PV2_CAL_COMPASS: {
-        memcpy(d.c.coverage, C.cov, 5);
+        compass_coverage(d.c.coverage);
+        d.c.coverage[4] &= 0x0Fu;
         const uint8_t fin = (s_state == PV2_CS_DONE || s_state == PV2_CS_SAVED);
-        d.c.interf_fc   = fin ? C.interf : 0u;
-        d.c.interf_gps  = 0xFFu;
-        d.c.quality_fc  = fin ? C.qual : 0xFFu;
-        d.c.quality_gps = 0xFFu;
+        d.c.interf_fc   = (fin && selected(0u)) ? C.fit[0].interf : 0u;
+        d.c.quality_fc  = (fin && selected(0u)) ? C.fit[0].qual : 0xFFu;
+        d.c.interf_gps  = selected(1u) ? (fin ? C.fit[1].interf : 0u) : 0xFFu;
+        d.c.quality_gps = (fin && selected(1u)) ? C.fit[1].qual : 0xFFu;
         n = sizeof d.c;
         break;
     }

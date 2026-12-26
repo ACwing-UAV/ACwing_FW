@@ -51,7 +51,8 @@ typedef struct {
 
 typedef struct {
     imu_t              *imu;                  /**< initialised by the board                                  */
-    const est_config_t *est;                  /**< copied; the compass calibration replaces its mag offsets  */
+    const est_config_t *est;                  /**< copied; the compass calibration replaces its mag offsets. no_mag:
+                                                   the board has no compass of its own (compass_sel.h)          */
     const float        *imu_map;              /**< 3x3 by rows, IMU axes -> body FLU (est->mag_map is the one of the compass).
                                                    Kept by reference; NULL: the IMU is mounted along the body axes */
     uint32_t            step_hz;              /**< gyro steps per s: propagation and rate loop               */

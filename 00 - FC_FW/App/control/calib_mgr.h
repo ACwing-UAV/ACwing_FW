@@ -9,7 +9,8 @@
  * the previous set as the backup for CAL_RESTORE.
  *
  * Available on the current hardware (LSM6DSV16X + LIS2MDL):
- *   1 ACCEL six positions, 2 LEVEL trim, 3 GYRO bias, 4 COMPASS (FC compass).
+ *   1 ACCEL six positions, 2 LEVEL trim, 3 GYRO bias, 4 COMPASS (FC compass
+ *   and compass of the GPS board, cal_compass.h).
  * Not built (REJECTED / SENSOR_MISSING): 5 FLOW_TOF, 6 BATTERY, 8 STICKS, and
  * 7 MOTORS while the motor outputs are disabled.
  *
@@ -20,13 +21,15 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include "cal_compass.h"
 #include "cal_sticks.h"
 
 /* ---- calibration sets (RAM and flash) ---- */
 typedef struct { float off[3], scale[3]; } cal_accel_t;     /**< g: a = scale * (raw - off) */
 typedef struct { float roll_deg, pitch_deg; } cal_level_t;  /**< trim added to the attitude setpoint */
 typedef struct { float bias[3]; } cal_gyro_t;                /**< rad/s: w = raw - bias */
-typedef struct { float hi[3], scale[3]; } cal_compass_t;    /**< uT body: m = scale * (raw - hi) */
+#define CAL_COMPASS_FC   1u
+#define CAL_COMPASS_GPS  2u
 typedef struct { uint8_t rev_mask, pad[3]; } cal_motors_t;
 typedef struct { float scale_v, scale_i; } cal_battery_t;  /**< vbat = pin*scale_v/10, I = I_nom*scale_i */
 
@@ -39,6 +42,9 @@ typedef struct {
     cal_battery_t battery;
     uint32_t      done_mask;     /**< bit (type-1): this calibration was done and saved */
     cal_sticks_t  sticks;        /**< STICKS (cfg image version 3); zeros = not calibrated */
+    cal_compass_t compass_gps;   /**< compass of the GPS board (cfg image version 5)       */
+    uint8_t       compass_done;  /**< CAL_COMPASS_*: compasses with a calibration           */
+    uint8_t       pad[3];
 } cal_set_t;
 
 void cal_set_defaults(cal_set_t *s, const float mag_hi_default[3]);
@@ -51,7 +57,8 @@ typedef struct {
     float   gyro[3];   /**< rad/s, body */
     float   mag[3];    /**< uT, body (axis map applied, no hard/soft iron) */
     float   q[4];      /**< attitude, body -> world NWU [w x y z] */
-    uint8_t mag_new;
+    float   mag_gps[3]; /**< the same, compass of the GPS board */
+    uint8_t mag_new, mag_gps_new;
     uint8_t running;   /**< estimator running */
 } cal_sample_t;
 
