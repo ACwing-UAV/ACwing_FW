@@ -221,6 +221,10 @@ void    fc_imu_lost(void);
 void    fc_snapshot(fc_state_t *out);
 /** ground information computed by the AppTask (atomic byte stores) */
 void    fc_set_ground_info(uint8_t checks_ready, uint8_t battery_fail, uint8_t calibrating);
+/** The internal flash is about to be written: an erase stops the CPU for about 22 ms, which no armed drone may meet.
+ *  0 = may write, and ARM and LAUNCH are refused until fc_flash_end(); -1 = armed, do not write */
+int     fc_flash_begin(void);
+void    fc_flash_end(void);
 /** resets of the Bluetooth bridge since the start (any task): EVENT BRIDGE_RESET, and the record of the flight */
 void    fc_bridge_resets(uint16_t total);
 /** the AppTask is alive: at every step */

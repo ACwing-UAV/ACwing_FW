@@ -232,7 +232,7 @@ the mixer applies while armed (0 when disarmed, the test output during MOTOR_TES
 | 2 | i8 | snr | dB (ELRS) |
 | 3 | u16 | pktRate | Hz (ELRS) |
 | 5 | u16 | txPower | mW (ELRS telemetry) |
-| 7 | u8 | cpu | % |
+| 7 | u8 | cpu | %, all tasks and interrupts over 1 s (firmware 0.32.0; before, the estimator and the control only) |
 | 8 | u16 | loopHz | measured control loop rate |
 | 10 | u16 | jitter | µs |
 | 12 | u8 | log | flash log used % |
@@ -652,7 +652,8 @@ Accept only if **all** of:
 - not armed (`ARMED`), no calibration running (`CALIBRATING`), on the ground (`NOT_LANDED`);
 - ELRS not in control (`RADIO_OVERRIDE`);
 - throttle low on the active input: **ACRO/ANGLE ≤ −900**, **ALT_HOLD/POS_HOLD ≤ +100** (centre stick = hold altitude) → else `THROTTLE_NOT_LOW`. If the app sent no RC in the last 0.5 s (slide-to-arm from the pre-flight screen), the throttle rule is satisfied;
-- if `armRequireChecks`=1: CHECKS `ready` (`CHECKS_FAILING`); battery FAIL → `BATTERY_LOW`.
+- if `armRequireChecks`=1: CHECKS `ready` (`CHECKS_FAILING`); battery FAIL → `BATTERY_LOW`;
+- while the internal flash is being written, some 50 ms after a SAVE (`CHECKS_FAILING`, firmware 0.32.0).
 
 On success: motors at idle, EVENT 1, HOME set now if GNSS 3D fix (EVENT 7),
 flight time reset. Auto-disarm if not taken off within 10 s.

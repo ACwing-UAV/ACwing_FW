@@ -22,7 +22,7 @@ typedef enum { OP_ERASE, OP_PROGRAM } op_t;
 static int single_op(op_t op, uint32_t addr, uint64_t dw)
 {
     for (int attempt = 0; attempt < 2000; ++attempt) {          /* ~2 s worst case */
-        while (HAL_HSEM_FastTake(CFG_HW_FLASH_SEMID) != HAL_OK) osDelay(1);
+        if (HAL_HSEM_FastTake(CFG_HW_FLASH_SEMID) != HAL_OK) { osDelay(1); continue; }     /* held by the CPU2 */
         HAL_FLASH_Unlock();
         __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_ALL_ERRORS);
         HAL_StatusTypeDef st = HAL_BUSY;

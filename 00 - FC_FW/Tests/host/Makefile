@@ -75,17 +75,17 @@ BOOT_CFLAGS = -std=gnu11 -O1 -g -Wall -Wno-unused-function -DHOST_TEST -fsanitiz
               -ffunction-sections -Wl,--gc-sections \
               -DKEY_C='"$(abspath $(BOOT)/keys/dev_pubkey.c)"' -DMBEDTLS_CONFIG_FILE='"mbedtls/mbedtls_config.h"'
 
-IEKF_SRC = $(APP)/filters/iekf/iekf.c $(APP)/filters/iekf/so3.c $(APP)/filters/iekf/calib.c $(APP)/filters/iekf/accwin.c \
+IEKF_SRC = $(APP)/filters/iekf/iekf.c $(APP)/filters/iekf/iekf_cov.c $(APP)/filters/iekf/so3.c $(APP)/filters/iekf/calib.c $(APP)/filters/iekf/accwin.c \
            $(APP)/app/est_pipeline.c $(APP)/app/est_config.c $(APP)/control/control_hooks.c test_iekf.c
 HEAD_SRC = $(filter-out test_iekf.c,$(IEKF_SRC)) $(APP)/control/pos_ctrl.c test_heading.c
-IEKF_INC = -Istubs -I$(APP)/app -I$(APP)/filters/iekf -I$(APP)/control -I$(APP)/drivers/imu_lsm6dsv16x \
+IEKF_INC = -I$(APP)/app -I$(APP)/filters/iekf -I$(APP)/control -I$(APP)/drivers/imu_lsm6dsv16x \
            -I$(APP)/drivers/common -I$(APP)/third_party/st_lsm6dsv16x
 IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -fsanitize=address,undefined
 
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test land_test layout_test failsafe_test flow_test dshot_test
+run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test land_test layout_test failsafe_test flow_test dshot_test
 	./host_test
 	./ext_test
 	./gnss_test
@@ -94,6 +94,8 @@ run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_t
 	./log_test
 	./link_test
 	./iekf_test
+	./cov_test
+	./i2c_test
 	./ctrl_test
 	./pos_test
 	./flow_test
@@ -131,6 +133,8 @@ FLOOP_NEW  = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c)
 flight_loop_test: $(FLOOP_SRC) $(APP)/app/app_main.c $(wildcard $(APP)/*/*.h stubs_board/*.h)
 	$(FLOOP_CC) -UHOST_TEST -c $(APP)/app/app_main.c -o flight_loop_main.o
 	$(FLOOP_CC) $(FLOOP_SRC) flight_loop_main.o $(FLOOP_LD) -o $@
+flight_loop_lists:                                  # for Tests/target/perf_fw.py
+	@printf '%s\n' "SRC $(FLOOP_SRC)" "INC $(patsubst -I%,%,$(FLOOP_INC))" "WRAP $(FLOOP_WRAP)"
 flight_loop_ref: flight_loop_test
 	git show $(FLOOP_REF):./$(APP)/app/app_main.c > flight_loop_old.c
 	sed -i 's/s_est.vector_hold = fc_vector_hold();/& est_mag_hold(\&s_est, fc_mag_hold());/' flight_loop_old.c
@@ -193,6 +197,11 @@ power_test: $(PWR_SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(PWR_SRC) -lm -o $@
 heading_test: $(HEAD_SRC) $(wildcard $(APP)/app/est_*.h $(APP)/app/app_config.h $(APP)/filters/iekf/*.h $(APP)/control/pos_ctrl.h)
 	$(CC) $(IEKF_CFLAGS) $(IEKF_INC) $(HEAD_SRC) -lm -o $@
+i2c_test: $(APP)/bsp/imu_i2c.c $(APP)/bsp/imu_i2c.h test_i2c.c $(wildcard stubs_i2c/*.h)
+	$(CC) $(CFLAGS) -Istubs_i2c -I$(APP)/bsp -I$(APP)/drivers/common $(APP)/bsp/imu_i2c.c test_i2c.c -o $@
+COV_SRC = $(addprefix $(APP)/filters/iekf/,iekf_cov.c so3.c) test_cov.c
+cov_test: $(COV_SRC) $(APP)/filters/iekf/iekf_cov.h
+	$(CC) $(CFLAGS) -I$(APP)/filters/iekf $(COV_SRC) -lm -o $@
 iekf_test: $(sort $(IEKF_SRC)) $(wildcard $(APP)/*/*.h $(APP)/filters/iekf/*.h)
 	$(CC) $(IEKF_CFLAGS) $(IEKF_INC) $(sort $(IEKF_SRC)) -lm -o $@
 ext_test:
@@ -203,5 +212,5 @@ boot_test: $(BOOT_SRC) $(BOOT)/port/acwing_flash_layout.h make_boot_images.sh
 gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/iis2mdc/*.h $(APP)/app/ext_sens.h $(APP)/app/gnss_nav.h)
 	$(CC) $(CFLAGS) $(INC) $(GNSS_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test layout_test ext_test gnss_test boot_test power_test log_test link_test iekf_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test land_test failsafe_test flow_test dshot_test frames.bin power_frames.bin log_sample.bin
+	rm -rf boot_img; rm -f host_test layout_test ext_test gnss_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test land_test failsafe_test flow_test dshot_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test flight_loop_ref

@@ -169,6 +169,7 @@ static void     wdg_feed(void)
     if (!fc_app_stuck(osKernelGetTickCount())) IWDG->KR = 0xAAAAu;
 }
 static uint32_t cycles(void)     { return DWT->CYCCNT; }
+static uint32_t idle_cycles(void) { return ulTaskGetIdleRunTimeCounter(); }
 
 static uint8_t wait_samples(uint32_t timeout_ms, uint32_t *edge_cyc)
 {
@@ -234,7 +235,7 @@ static void loop_init(void)
 {
     _Static_assert(APP_STEP_HZ / APP_STEPS_PER_ACC == FLOOP_ACC_HZ, "accelerometer window rate of the flight loop");
     static const floop_board_t board = {
-        .now_ms = osKernelGetTickCount, .cycles = cycles, .wait_samples = wait_samples, .fifo_read = fifo_read,
+        .now_ms = osKernelGetTickCount, .cycles = cycles, .idle_cycles = idle_cycles, .wait_samples = wait_samples, .fifo_read = fifo_read,
         .imu_restart = imu_restart, .wdg_feed = wdg_feed, .on_state = on_state, .on_init = on_init
     };
     static const float M[9] = MAG_AXIS_MAP;

@@ -48,6 +48,19 @@ void fc_batt_heartbeat(uint32_t now)       { fc.batt_hb_ms = now; SPSC_BARRIER()
 void fc_bridge_resets(uint16_t total)  { fc.br_total = total; }
 void fc_set_sensors(uint16_t sensors) { fc.sensors = sensors; }
 
+/* The task that writes has a lower priority than the core: between the two lines below the core either sees the flag and
+ * refuses, or has armed already */
+int fc_flash_begin(void)
+{
+    fc.flash_busy = 1u;
+    SPSC_BARRIER();
+    if (!fc.armed) return 0;
+    fc.flash_busy = 0u;
+    return -1;
+}
+
+void fc_flash_end(void) { fc.flash_busy = 0u; }
+
 void fc_set_ground_info(uint8_t ready, uint8_t batt_fail, uint8_t calibrating)
 {
     fc.checks_ready = ready; fc.batt_fail = batt_fail; fc.calibrating = calibrating;

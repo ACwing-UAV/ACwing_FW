@@ -511,7 +511,10 @@ static cfg_image_t *image_begin(void) { s_next = s_img; return &s_next; }
 
 static int image_commit(void)
 {
-    if (cfg_save(&s_next) != 0) return -1;
+    if (fc_flash_begin() != 0) return -1;                 /* armed since the command was checked */
+    const int rc = cfg_save(&s_next);
+    fc_flash_end();
+    if (rc != 0) return -1;
     s_img = s_next;
     return 0;
 }
@@ -1006,7 +1009,9 @@ static void boot_confirm_step(uint32_t now)
     memset(&e, 0, sizeof e);
     fsh_est_read(&e);
     const bc_in_t in = { e.imu_ok, e.running, armed_now() };
-    if (bc_step(&s_bc, &in, now)) bc_result(&s_bc, s_cfg.boot_confirm(), now);
+    if (!bc_step(&s_bc, &in, now) || fc_flash_begin() != 0) return;
+    bc_result(&s_bc, s_cfg.boot_confirm(), now);
+    fc_flash_end();
 }
 
 /* the previous run ended with a fault, a watchdog reset or armed: told at every connection until the first ARM */

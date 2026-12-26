@@ -45,6 +45,7 @@
 typedef struct {
     volatile uint16_t sensors;
     volatile uint8_t  checks_ready, batt_fail, calibrating;     /* ground information from the AppTask */
+    volatile uint8_t  flash_busy;                               /* a flash write runs: no arming */
     volatile uint32_t batt_hb_ms;                               /* heartbeat of the BattTask */
     volatile uint8_t  batt_hb_set;
     volatile uint16_t br_total;                                 /* resets of the Bluetooth bridge */

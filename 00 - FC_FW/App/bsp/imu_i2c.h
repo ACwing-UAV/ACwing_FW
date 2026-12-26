@@ -23,7 +23,7 @@ void    imu_i2c_unlock(void);
 I2C_HandleTypeDef *imu_i2c_handle(void);
 void    imu_i2c_make_bus(sensor_bus_t *bus, I2C_HandleTypeDef *hi2c, uint8_t addr7);
 /** Starts the DMA read and blocks the calling task until completion.
- * 0 = OK, -1 error/timeout. */
+ * 0 = OK, -1 error/timeout. After a timeout the bus is already restarted (as imu_i2c_recover). */
 int32_t imu_i2c_read_dma(uint8_t reg, uint8_t *buf, uint16_t len, uint32_t timeout_ms);
 /** Bus recovery (#106): de-initialises the I2C peripheral, clocks SCL 9 times with SDA released (a slave holding
  *  SDA low in the middle of a byte lets it go), sends a STOP, and initialises the peripheral again (timing,

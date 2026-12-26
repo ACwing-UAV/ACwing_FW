@@ -34,6 +34,7 @@ int      ext_take(ext_sample_t *s) { (void)s; return 0; }
 
 static uint32_t now_ms(void) { return (uint32_t)(g_m.us / 1000.0); }
 static uint32_t cycles(void) { return (uint32_t)(uint64_t)(g_m.us * 400.0); }
+static uint32_t idle_cycles(void) { return (uint32_t)(uint64_t)(g_m.us * 300.0); }      /* load 25 % */
 static void feed(void)
 {
     s_feeds++;
@@ -63,7 +64,7 @@ static uint8_t wait_samples(uint32_t ms, uint32_t *edge)
 
 static void set_up(void)
 {
-    static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_any, now_ms, cycles, wait_samples, feed, 400000000u, drone_tlm_state, drone_tlm_init_frame };
+    static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_any, now_ms, cycles, idle_cycles, wait_samples, feed, 400000000u, drone_tlm_state, drone_tlm_init_frame };
     static const float none[3];
     cal_set_t c;
     memset(&g_m, 0, sizeof g_m);
@@ -181,6 +182,7 @@ static void test_loop(void)
     fsh_est_read(&e);
     CHECK(fabs((d->n_gyro - g0) / 5.0 - g_m.odr_hz) < 2.0, "gyro samples %.1f per s", (d->n_gyro - g0) / 5.0);
     CHECK(fabsf(d->odr_hz - (float)g_m.odr_hz) < 1.0f, "rate measured %.1f", (double)d->odr_hz);
+    CHECK(fabsf(e.cpu_pct - 25.0f) < 0.1f, "CPU load of all the tasks %.2f", (double)e.cpu_pct);
     CHECK(fabsf(e.loop_hz - 240.0f * 0.985f) < 1.5f, "attitude loop %.1f Hz", (double)e.loop_hz);
     CHECK(d->bus_err == err0 && d->fifo_ovr == ovr0 && s_lost == 0u, "no errors");
     CHECK(s_gap_us < 10000.0, "%.0f us without a report", s_gap_us);

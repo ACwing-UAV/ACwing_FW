@@ -24,4 +24,3 @@
 | Motor test: "No, reverse it" → "brushed motors turn one way only" | the brushed 8520 motors cannot be reversed in software: swap the two wires of that motor, or fit the motor of the other direction (CW and CCW differ) |
 | Motor outputs in the IDE: how to turn them on | use the **Debug-Motors** configuration (`MOTORS_ENABLE=1`) and its launch, not a define added to Debug: `check_cubemx.py` refuses `MOTORS_ENABLE` in any other configuration, so a bench or flight build never drives the motor pins by accident ([Building and flashing](../firmware/build.md)) |
 | Arm refused: "IMU & level (not ready)" and "calibration" failing | the accelerometer was never calibrated: Settings › Calibration › Accelerometer (6 positions), then Level trim |
-| `undefined reference to arm_mat_*` | CMSIS-DSP GCC library not linked ([Building and flashing](../firmware/build.md)) |

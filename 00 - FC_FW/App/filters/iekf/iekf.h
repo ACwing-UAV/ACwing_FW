@@ -6,7 +6,7 @@
  *   left-invariant error   R_true = R_hat * exp(delta)
  *   error state            x = [delta; beta],  beta = b_true - b_hat
  *   F = [exp(-w*h), -h*I; 0, I],   H = [skew(y_hat), 0]
- * 6x6 covariance with CMSIS-DSP (arm_mat_*), 3x3 geometry hand-written.
+ * 6x6 covariance in 3x3 blocks (iekf_cov.h), geometry in so3.h.
  *
  * Multi-rate use (phase 1, see 03 - Docs/theory/iekf-embedded.md):
  *   960 Hz : iekf_propagate_dtheta(&f, dtheta, dt)   dtheta = sum of omega*dt
@@ -115,9 +115,6 @@ typedef struct {
     float    innov_w_pow;               /**< moving mean of |innovation|^2             */
     float    last_acc_innov_b[3];       /**< acc innovation (body) before the update   */
     float E_last[9];                    /**< rotation of the last propagation step     */
-    /** static workspace: no large matrices on the RTOS task stack */
-    float wF[36], wA[36], wB[36];
-    float wH[18], wHt[18], wPHt[18], wK[18];
 } iekf_t;
 
 void iekf_default_config(iekf_config_t *cfg);

@@ -58,6 +58,7 @@ static void bus_reset(void)
 
 static void     delay_ms(uint32_t ms) { (void)osDelay(ms); }
 static uint32_t cycles(void)           { return DWT->CYCCNT; }
+static uint32_t idle_cycles(void)      { return ulTaskGetIdleRunTimeCounter(); }
 
 static void check_disarmed(void)
 {
@@ -107,7 +108,7 @@ static void imu_task(void *arg)
     (void)arg;
     const imu_app_board_t b = {
         .xfer = spi_imu_xfer, .bus_reset = bus_reset, .delay_ms = wait_alive, .now_ms = osKernelGetTickCount,
-        .cycles = cycles, .wait_samples = wait_samples, .wdg_feed = s_alive, .cycles_hz = SystemCoreClock,
+        .cycles = cycles, .idle_cycles = idle_cycles, .wait_samples = wait_samples, .wdg_feed = s_alive, .cycles_hz = SystemCoreClock,
         .on_state = drone_tlm_state, .on_init = drone_tlm_init_frame
     };
     s_task = osThreadGetId();
@@ -134,16 +135,6 @@ void imu_task_start(osThreadId_t *id, void (*alive)(void))
 }
 
 /* ------------------------------------------------------------ console */
-static float cpu_total(void)                    /* %, all tasks and interrupts, since the last call */
-{
-    static uint32_t t_last, idle_last;
-    const uint32_t t = DWT->CYCCNT, idle = ulTaskGetIdleRunTimeCounter();
-    const float part = (float)(idle - idle_last) / (float)(t - t_last);
-    t_last = t;
-    idle_last = idle;
-    return part < 1.0f ? 100.0f * (1.0f - part) : 0.0f;
-}
-
 static void report_attitude(const float q[4])
 {
     const float s = 2.0f * (q[0] * q[2] - q[3] * q[1]);
@@ -174,7 +165,7 @@ static void report_loop(void)
     console_kd("odr", d->odr_hz);
     console_kd("jitter_us", e.jitter_us);
     console_kd("loop_hz", e.loop_hz);
-    console_kd("cpu_loop", e.cpu_pct);
+    console_kd("cpu", e.cpu_pct);
     console_kv("max_us", d->proc_cyc_max / (SystemCoreClock / 1000000u));
     console_kv("bus_err", d->bus_err);
     console_kv("ovr", d->fifo_ovr);
@@ -189,6 +180,5 @@ void imu_report(void)
 {
     if (g_imu.in_loop) report_loop();
     else               report_missing();
-    console_kd("cpu", cpu_total());
     console_str("\r\n");
 }
