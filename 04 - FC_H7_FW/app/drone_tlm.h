@@ -1,8 +1,9 @@
 /**
  * @file  drone_tlm.h
- * @brief STATE, STATUS and INIT frames for the phone, straight into the low-priority queue of tlm_ble.h.
+ * @brief STATE, STATUS and INIT frames for the phone, straight into the low-priority queue of tlm_ble.h, and for the PC
+ *        when a program has the USB port open (usb_link.h, USBL_SRC_TLM).
  *
- * All calls from the task of the flight loop: that queue has one producer. No RTOS, no HAL.
+ * All calls from the task of the flight loop: those queues have one producer. No RTOS, no HAL.
  */
 #ifndef DRONE_TLM_H
 #define DRONE_TLM_H

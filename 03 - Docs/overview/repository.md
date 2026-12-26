@@ -37,7 +37,8 @@ ACwing_FW/
 │   │   │                           binding, bus lock), ble_tlm_svc (GATT service + TX thread on STM32_WPAN),
 │   │   │                           cfg_flash_wb (flash pages shared with CPU2), ext_i2c (HAL binding of the
 │   │   │                           Qwiic devices for the vl53l1x / flow_bridge drivers), batt_adc (ADC1
-│   │   │                           injected group), usb_cdc + usb/ (USB CDC device: usbd_conf, descriptors)
+│   │   │                           injected group), usb_cdc + usb/ (USB CDC device: usbd_conf, descriptors;
+│   │   │                           usb_cdc and usbd_glue are shared with the STM32H743)
 │   │   ├── telemetry/              frame format and CRC (telemetry.h), UART + DMA transport;
 │   │   │                           tlm_ble: BLE queues HI/LO + link state; proto_v2 (app protocol ids and
 │   │   │                           layouts), app_link (CMD receive side), app_time (delay of the

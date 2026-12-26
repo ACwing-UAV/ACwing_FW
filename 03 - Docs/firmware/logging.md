@@ -13,7 +13,7 @@ card of the STM32H743 board, and sends it to the PC over the FC's USB port. Reco
 | W25Q128JV driver | `App/drivers/w25q/w25q.c` |
 | microSD card (STM32H743) | `app/log_file.c`, `app/sd_card.c`, `bsp/sdmmc.c` in `04 - FC_H7_FW` |
 | RAM "flash" for the bench | `App/log/log_flash_ram.c` |
-| USB link (framing) and CDC binding | `App/telemetry/usb_link.c`, `App/bsp/usb_cdc.c`, `App/bsp/usb/` |
+| USB link (framing) and CDC binding | `App/telemetry/usb_link.c`, `App/bsp/usb_cdc.c`, `App/bsp/usb/`; STM32H743: `bsp/usb_otg.c` in `04 - FC_H7_FW` |
 | PC: download and decode | `acwing-tools log …` (Python, USB or BLE), `acwingLogDownload` (USB or BLE) / `acwingLogDecode` (MATLAB) |
 
 ## Data path
@@ -157,8 +157,8 @@ flowchart LR
 - **Cards:** FAT32 or FAT16, 16 MB free. exFAT (cards above 32 GB as sold) is refused: format them as FAT32.
 - The firmware deletes nothing. An `ACWING.LOG` that it cannot use stays there, and there is no log.
 - **Card lost in flight:** seen at the next write. A new attempt every 5 s, in flight too; the recording goes on in a new log.
-- The app shows the log only when a card is ready, and the last flight over Bluetooth works as with the flash. USB is not
-  written yet on this board.
+- The app shows the log only when a card is ready, and the last flight over Bluetooth works as with the flash. All the
+  logs, and the erase, over [USB](#usb-link).
 
 To read the card on a PC, copy the file and split it:
 
@@ -263,7 +263,8 @@ streams never hides a lost ACK). Tests: `tests/test_flightlog.py` and
 - **ACwing FC rev A**: the W25Q128JV driver is written and tested against a
   simulated chip; its SPI1 binding (shared with the IMU, CS on PE4) comes with
   the rev A port, together with the IMU on SPI.
-- **STM32H743**: the card has been used only on the PC and in the emulator, never a real one.
+- **STM32H743**: the card has been used only on the PC and in the emulator, never a real one. USB only with a
+  simulated PC, in the emulator.
 - **Not run on hardware yet**: the USB CDC device (ST USB device library
   2.11.6, HSI48 trimmed by the CRS on the USB SOF) and the ADC binding.
 - **The app**: ACwing Pilot has a Flight logs screen (Settings › Drone &

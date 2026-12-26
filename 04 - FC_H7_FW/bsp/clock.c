@@ -11,6 +11,9 @@
 #define PLL_P      2u
 #define PLL_Q      8u
 #define PLL_R      2u
+#define PLL3_N     96u                           /* VCO 384 MHz                       */
+#define PLL3_Q     8u
+_Static_assert(PLL_IN_HZ * PLL3_N / PLL3_Q == 48000000u, "PLL3 Q is the USB clock");
 _Static_assert(BOARD_HSE_HZ % PLL_IN_HZ == 0u, "HSE must be a multiple of 4 MHz");
 _Static_assert((uint64_t)PLL_IN_HZ * PLL_N / PLL_P == CLOCK_CPU_HZ, "PLL1 P is the CPU clock");
 
@@ -81,4 +84,17 @@ clock_source_t clock_init(void)
     if (!ok || !switch_to_pll1()) s = CLOCK_FAILED;
     SystemCoreClock = (s == CLOCK_FAILED) ? 64000000u : CLOCK_CPU_HZ;
     return s;
+}
+
+uint8_t clock_usb48(void)
+{
+    if ((RCC->CFGR & RCC_CFGR_SWS) != RCC_CFGR_SWS_PLL1 || (RCC->PLLCKSELR & RCC_PLLCKSELR_PLLSRC) != RCC_PLLCKSELR_PLLSRC_HSE) return 0u;
+    if (RCC->CR & RCC_CR_PLL3ON) return 1u;
+    RCC->PLLCKSELR = (RCC->PLLCKSELR & ~RCC_PLLCKSELR_DIVM3) | ((BOARD_HSE_HZ / PLL_IN_HZ) << RCC_PLLCKSELR_DIVM3_Pos);
+    RCC->PLLCFGR = (RCC->PLLCFGR & ~(RCC_PLLCFGR_PLL3RGE | RCC_PLLCFGR_PLL3VCOSEL | RCC_PLLCFGR_PLL3FRACEN | RCC_PLLCFGR_DIVP3EN |
+                                     RCC_PLLCFGR_DIVR3EN)) | (2u << RCC_PLLCFGR_PLL3RGE_Pos) | RCC_PLLCFGR_DIVQ3EN;
+    RCC->PLL3DIVR = ((PLL3_N - 1u) << RCC_PLL3DIVR_N3_Pos) | (1u << RCC_PLL3DIVR_P3_Pos) |
+                    ((PLL3_Q - 1u) << RCC_PLL3DIVR_Q3_Pos) | (1u << RCC_PLL3DIVR_R3_Pos);
+    RCC->CR |= RCC_CR_PLL3ON;
+    return (uint8_t)wait_set(&RCC->CR, RCC_CR_PLL3RDY);
 }

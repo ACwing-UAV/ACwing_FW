@@ -5,7 +5,8 @@
  * The Ethernet PHY of the NUCLEO drives PA1 and PA7, which are motor outputs on the FC, so the outputs are on other pins of
  * the same timers: 1-4 on PC6, PC7, PB0 and PC9 (PC8 is the data line of the microSD card), 5 and 8 on their own PA0 and PA3. Outputs 6 and 7 have no pin here: inputs with a
  * pull-down, as all of them until the timers start. IMU1 is on the pins of the flight board, for a breakout board. The link to the
- * BLE bridge is on USART2, because USART3 is the serial port of the ST-LINK: pins D52 to D55 and D57.
+ * BLE bridge is on USART2, because USART3 is the serial port of the ST-LINK: pins D52 to D55 and D57. USB: the user connector,
+ * not the one of the ST-LINK.
  */
 #ifndef BOARD_PINS_H
 #define BOARD_PINS_H
@@ -52,6 +53,8 @@
     X(SD_D0,        C, 8,  SDMMC1_D0,           12,    KEEP) \
     X(SD_CK_MCU,    C, 12, SDMMC1_CK,           12,    KEEP) \
     X(SD_CMD,       D, 2,  SDMMC1_CMD,          12,    KEEP) \
+    X(USB_DM,       A, 11, USB_OTG_FS_DM,       10,    KEEP) \
+    X(USB_DP,       A, 12, USB_OTG_FS_DP,       10,    KEEP) \
     X(CONSOLE_TX,   D, 8,  USART3_TX,           7,     KEEP) \
     X(BLE_TX,       D, 5,  USART2_TX,           7,     KEEP) \
     X(BLE_RX,       D, 6,  USART2_RX,           7,     KEEP) \

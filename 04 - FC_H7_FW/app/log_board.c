@@ -13,6 +13,7 @@
 #include "log_task.h"
 #include "sd_card.h"
 #include "sdmmc.h"
+#include "usb_board.h"
 #include <string.h>
 
 /* ------------------------------------------------------------ hardware */
@@ -33,7 +34,7 @@ void log_board_start(osThreadId_t *id)
     static const sd_hw_t hw = { start, sdmmc_full_speed, cmd, sdmmc_read, sdmmc_write, delay_ms, osKernelGetTickCount };
     const log_task_cfg_t c = {
         .hw_rev = BOARD_HW_REV, .fw = { APP_FW_MAJOR, APP_FW_MINOR, APP_FW_PATCH }, .sensors = sensors,
-        .open = log_file_open, .present = sd_present,
+        .open = log_file_open, .present = sd_present, .usb_pump = usb_board_pump,
     };
     sd_init(&hw);
     logf_set_clock(osKernelGetTickCount);

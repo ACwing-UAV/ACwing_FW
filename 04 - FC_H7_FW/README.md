@@ -26,12 +26,12 @@ make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 
 | Folder | Content |
 |---|---|
-| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), barometer and compass (`sens_app`, its task `sens_task`), Qwiic ports (`qwiic`, `qwiic_board`), battery and ESC currents (`batt_board`, `cur_sum`), flight log on the microSD card (`sd_card`, `log_file`, `log_board`), no arming (`no_arm`), or DShot outputs and arming (`motor_out`, `with_motors`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`) |
-| `bsp/` | ADC of the battery (`adc_meas`), timers and DMA of the motor outputs (`dshot_tim`), SPI and DMA of the IMU, its interrupt, the three I2C buses (`i2c_bus`), microSD card (`sdmmc`), serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
+| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), barometer and compass (`sens_app`, its task `sens_task`), Qwiic ports (`qwiic`, `qwiic_board`), battery and ESC currents (`batt_board`, `cur_sum`), flight log on the microSD card (`sd_card`, `log_file`, `log_board`), no arming (`no_arm`), or DShot outputs and arming (`motor_out`, `with_motors`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`), USB (`usb_board`) |
+| `bsp/` | ADC of the battery (`adc_meas`), timers and DMA of the motor outputs (`dshot_tim`), SPI and DMA of the IMU, its interrupt, the three I2C buses (`i2c_bus`), microSD card (`sdmmc`), USB device (`usb_otg`, and in `usb/` two small headers in place of ST's HAL), serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
 | `board/` | one pin table for each board; for the flight board also the copy of the hardware pin map |
 | `rtos/` | `FreeRTOSConfig.h` |
 | `vendor/` | files of ST, FreeRTOS and FatFs, unchanged |
-| `Tests/` | pin check, flash map check, check of the missing bindings, host tests, simulated IMU, barometer, compass and Flow board, Renode script |
+| `Tests/` | pin check, flash map check, check of the missing bindings, host tests, simulated IMU, barometer, compass and Flow board, Renode scripts with the simulated sensors and PC |
 
 The shared code is compiled from `../00 - FC_FW/App`, and the FreeRTOS kernel, CMSIS-RTOS2 and CMSIS-Core from
 `../00 - FC_FW`: there is no second copy. Three files of `App/` are left out: `app_main.c` and
@@ -47,11 +47,12 @@ code for this chip: none today.
 | `vendor/cmsis_device_h7` (3 headers, `system_stm32h7xx.c`, start-up file) | STMicroelectronics/cmsis_device_h7 | v1.10.8 | `277b283ad9ab79ea85ee42920e371b019d7defb0` | Apache-2.0 |
 | `vendor/freertos_cm7` (`port.c`, `portmacro.h`: `portable/GCC/ARM_CM7/r0p1`) | STMicroelectronics/stm32-mw-freertos | v10.6.2_20260327 | `b9beb62c79545d6ebef1a46dd3b54d96de4a1b8d` | MIT |
 | `vendor/fatfs` (`ff.c`, `ff.h`, `diskio.h`) | STMicroelectronics/stm32-mw-fatfs | R0.16, r0.16_stm32cube_20261120 | `620520d23f72b49503f7cd030a14197a3598a36a` | BSD-3-Clause |
+| `vendor/st_hal_pcd` (USB device driver: `hal_pcd`, `hal_pcd_ex`, `ll_usb`) | STMicroelectronics/stm32h7xx-hal-driver | v1.11.7 | `65e5c7e40456f4d76d79f972738a16cb3a17762c` | BSD-3-Clause |
 | `board/fc_b/pin_af.csv` (extract: alternate functions of our pins) | STMicroelectronics/STM32_open_pin_data, `GPIO-STM32H747_gpio_v1_0_Modes.xml` | – | `45c04599e2e0a788c5ed9b6218dc5a28a36041f7` | BSD-3-Clause |
 | `board/fc_b/ACwing_FC_B_pinmap.csv` (copy) | ACwing_HW, `00 - Docs/00 - FC_Docs` | rev B design | `1517c9da42ead3711fd7309818f01f3a583b492a` | – |
 
-The kernel in `00 - FC_FW` is FreeRTOS 10.6.2 too. ST's HAL is not here: the start-up needs few registers. It can be added
-with the first driver that is worth it.
+The kernel in `00 - FC_FW` is FreeRTOS 10.6.2 too. Of ST's HAL there is only the USB driver, unchanged: `bsp/usb`
+gives it the few definitions it needs. The USB device library above it is the one of `00 - FC_FW` (2.11.6).
 
 ## First start on a NUCLEO
 
@@ -203,6 +204,29 @@ sold as "SDIO" or "SDMMC". The usual "SPI" modules with a level shifter do not w
 | `BAD FILE` | an `ACWING.LOG` in pieces: copy it to the PC and delete it from the card |
 | `write_max_ms` | longest write: below 250. The log bridges about 1200 |
 
+## USB on the NUCLEO
+
+For telemetry, logs, parameters and calibrations from a PC ([what goes over it](../03%20-%20Docs/firmware/protocol-v2.md#usb-a-ground-link)).
+
+1. Leave the cable on the ST-LINK connector: it supplies the board. Put a second one on the **user USB connector** (CN13, PA11 and
+   PA12; check it on UM2407). Nothing to wire.
+2. The PC finds a serial port named "ACwing FC", without drivers.
+3. Read the list of the logs, with a card in: `acwing-tools log list --port <port>`.
+
+| `usb` line | Meaning |
+|---|---|
+| `no PC` | no cable, or a charger |
+| `connected` | the PC has configured the device: **arming, take-off, launch and motor test are refused** |
+| `port open` | a program has the port open: telemetry goes out, 240 STATE per second. It stays open for 3 s after the last command |
+| `DOES NOT START` | no external clock (`clock` is not 0), or no USB supply |
+| `off` | the log task has not started it yet |
+| `lost_tlm` | 0. It grows when the PC does not read, or while the card is slow: the log task serves both |
+| `bad` | 0: commands with a wrong checksum |
+
+- **Without the external clock there is no USB:** its 48 MHz come from there.
+- A PC that goes to sleep counts as no PC, and the drone can arm again.
+- It is not a way to load the firmware: that needs the bootloader, not written yet.
+
 ## BLE bridge on the NUCLEO
 
 A **NUCLEO-WB55** with the firmware of `05 - BRIDGE_FW` (`make BOARD=nucleo_wb55`) takes the place of the module. USART3 of the
@@ -329,16 +353,19 @@ was removed before the first save: the test erases everything when it starts.
 | Teseo-LIV4F with the factory configuration, on port A | configured, one save, restarted, then `fix=3 sats=17` |
 | 70 saves of the configuration, three sector erases | all read back, the other tasks run |
 | reset in the middle of the saves | last configuration read; with one word of it damaged, the one before |
+| USB, with a simulated PC | found and configured, telemetry without gaps, 200 control requests while the data flow, ARM refused, a command cut in two packets, port closed and opened, configuration removed and given again |
 | flight board image | the eight motor pins are outputs at 0 |
 | image with the motors on | starts, runs, no reset. The emulator has no conversions of the ADC (`battery NO SAMPLES`) and no DMA on the timers: every transfer is `stuck` and is started again, so the frames were **not** seen |
 | nothing connected to the link | bridge reset every 3 s, no watchdog reset, everything else runs |
 
-The simulated sensors are in `Tests/renode/`. `log.resc` there is the run with the card. The emulator does the SPI transfers in no time and does not model the wires, the SPI
+The simulated sensors are in `Tests/renode/`. `log.resc` there is the run with the card, `usb.resc` the one with the PC (`usb_check.py` reads its result). The emulator does the SPI transfers in no time and does not model the wires, the SPI
 mode, the chip select, the DMA memory rules or errors: the CPU load and `max_us` seen there mean nothing.
+Of the USB block it does not model the 48 MHz, the wires, the size of the packet memories, a suspended bus and the data that the PC sends
+on endpoint 0 (the baud rate, which the firmware ignores). A task and the USB interrupt on the same register at the same moment was not seen either.
 
-**Not tested anywhere:** the serial port to the bridge (the emulator has no DMA on it), the IMU, barometer and compass drivers and the Qwiic ports with real sensors, the Teseo-LIV4F, a real microSD card, the regulators of the ports, an I2C line held low, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
+**Not tested anywhere:** the serial port to the bridge (the emulator has no DMA on it), the IMU, barometer and compass drivers and the Qwiic ports with real sensors, the Teseo-LIV4F, a real microSD card, USB with a real PC, the regulators of the ports, an I2C line held low, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
 reset, the start on the internal clock.
 
 ## Next
 
-1. Drivers: second IMU, USB, bootloader.
+1. Drivers: second IMU, ESC telemetry, bootloader.

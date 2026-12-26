@@ -11,6 +11,7 @@
 #include "motor_out.h"
 #include "motor_select.h"
 #include "stm32h7xx.h"
+#include "usb_link.h"
 #include <string.h>
 
 static MEM_DMA_D2 dso_mem_t s_frames;
@@ -47,6 +48,7 @@ void with_motors_init(uint8_t (*kill_take)(void), void (*on_event)(const fc_even
 #if BATT_ENABLE
     c.esc_amps = esc_amps;
 #endif
+    c.usb_host = usbl_host;                          /* no arming with a cable to a PC (ADR 0009) */
     c.on_event = on_event;
     fc_init(&c);
 }

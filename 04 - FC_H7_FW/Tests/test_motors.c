@@ -15,6 +15,7 @@
 #include "motor_select.h"
 #include "params.h"
 #include "proto_v2.h"
+#include "usb_link.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -121,7 +122,8 @@ static void set_up(uint8_t hw_ok, float layout)
     (void)fsh_apply_post(PV2_CAL_ACCEL, &c);
     mout_init(&port, &s_mem, hw_ok, 200000000u);
     const fc_config_t fc = { .n_motors = ml_now()->layout->n, .motors_built = 1u, .motors_arm = motors_arm, .motor_test = test_hook,
-                             .board_refusal = mout_refusal, .kill_take = kill_take };
+                             .board_refusal = mout_refusal, .kill_take = kill_take, .usb_host = usbl_host };
+    usbl_reset();
     fc_init(&fc);
     fc_set_ground_info(1u, 0u, 0u);
     imu_app_init(&b);
@@ -188,6 +190,12 @@ static void test_arm(void)
     r = arm();
     CHECK(r.reason == PV2_R_NO_BRIDGE, "no bridge: %u/%u", r.result, r.reason);
     s_bridge = 1u;
+    usbl_set_configured(1u);
+    r = arm();
+    CHECK(r.reason == PV2_R_USB_CONNECTED && !core_armed(), "with a PC on the cable: %u/%u", r.result, r.reason);
+    r = test(1u, 10u, 500u);
+    CHECK(r.reason == PV2_R_USB_CONNECTED && turning() == 0u, "motor test too: %u/%u", r.result, r.reason);
+    usbl_set_configured(0u);
     r = arm();
     CHECK(r.result == PV2_ACK_OK && core_armed() && info().armed, "ARM: %u/%u", r.result, r.reason);
     run(0.1);

@@ -1,7 +1,7 @@
 /**
  * @file  pilot.h
- * @brief The AppTask of the shared code on this board: the protocol of the app (app_task.h). With the battery monitor (batt_board.h) if BATT_ENABLE; without log
- *        and USB, which are still to be written: the checks say so to the phone.
+ * @brief The AppTask of the shared code on this board: the protocol of the app (app_task.h). With the battery monitor (batt_board.h) if BATT_ENABLE.
+ *        The commands come from the BLE bridge and from USB; the second ones never fly the drone (ADR 0009).
  */
 #ifndef PILOT_H
 #define PILOT_H

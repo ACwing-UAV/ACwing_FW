@@ -1,0 +1,45 @@
+# As imu.resc, with a PC on the USB port (UsbPc.cs): plugged, port opened, closed and opened, commands, configuration removed
+# and given again.
+#   renode ... -e '$elf=@<elf>; $out=@<work>/console.txt; $control=@<work>/control.txt; $data=@<work>/data.bin; include @<this folder>/usb.resc'
+#   python3 usb_check.py <work>
+include $ORIGIN/LSM6DSV16X.cs
+include $ORIGIN/I2CSensors.cs
+include $ORIGIN/QwiicFlow.cs
+include $ORIGIN/Teseo.cs
+include $ORIGIN/UsbPc.cs
+mach create
+machine LoadPlatformDescription $ORIGIN/imu.repl
+logLevel 3
+machine LoadPlatformDescription $ORIGIN/sensor.repl
+machine LoadPlatformDescription $ORIGIN/usb.repl
+usart3 CreateFileBackend $out true
+sysbus.pc Files $control $data
+sysbus LoadELF $elf
+emulation RunFor "2.2"
+sysbus.pc Plug
+emulation RunFor "0.05"
+sysbus.pc Enumerate
+emulation RunFor "1.2"
+sysbus.pc Dtr true
+emulation RunFor "1.2"
+sysbus.pc Dtr false
+emulation RunFor "1.2"
+sysbus.pc Dtr true
+emulation RunFor "0.1"
+# ARM: refused. SET_TIME in two packets. PARAM_GET of battWarn
+sysbus.pc Send "a55a20041201a55ad56a"
+emulation RunFor "0.1"
+sysbus.pc Send "a55a200a43"
+sysbus.pc Send "0280bfb16a00003c004cc9"
+emulation RunFor "0.1"
+sysbus.pc Send "a55a200420031400b713"
+emulation RunFor "0.1"
+sysbus.pc ReadLine 200
+emulation RunFor "0.5"
+sysbus.pc Configure 0
+emulation RunFor "1.2"
+sysbus.pc Configure 1
+emulation RunFor "0.05"
+sysbus.pc Dtr true
+emulation RunFor "1.2"
+quit

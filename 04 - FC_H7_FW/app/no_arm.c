@@ -5,6 +5,7 @@
 #include "no_arm.h"
 #include "fc_core.h"
 #include "proto_v2.h"
+#include "usb_link.h"
 #include <string.h>
 
 static uint8_t no_motors(uint8_t op) { (void)op; return PV2_R_MOTORS_DISABLED; }
@@ -19,6 +20,7 @@ void no_arm_init(uint8_t (*kill_take)(void), void (*on_event)(const fc_event_t *
     c.board_refusal = no_motors;
     c.kill_take = kill_take;
     c.batt_monitor = BATT_ENABLE;
+    c.usb_host = usbl_host;
     c.on_event = on_event;
     fc_init(&c);
     refuse();
