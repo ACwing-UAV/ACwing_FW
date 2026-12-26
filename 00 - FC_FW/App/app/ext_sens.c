@@ -1,10 +1,10 @@
 /**
  * @file  ext_sens.c
- * @brief ExtTask: VL53L1X, flow bridge, M10 GNSS and IIS2MDC on the Qwiic bus (see ext_sens.h).
+ * @brief ExtTask: VL53L1X, flow bridge, GNSS receiver and IIS2MDC on the Qwiic bus (see ext_sens.h).
  */
 #include "ext_sens.h"
 #include "flow_bridge.h"
-#include "m10.h"
+#include "gnss_rx.h"
 #include "iis2mdc.h"
 #include "proto_v2.h"
 #include "spsc.h"
@@ -16,11 +16,10 @@ SPSC_DEFINE(s_q, ext_sample_t, 16u);
 static ext_buses_t       s_bus;
 static vl53_t            s_tof;
 static flow_t            s_flow;
-static m10_t             s_gnss;
 static iis2mdc_t         s_mag;
 static uint8_t           s_gnss_ok;
 static uint32_t          s_tof_last, s_mag_last;   /* last sample, or the probe time */
-static uint32_t          s_gnss_last;          /* last NAV-PVT, or the probe time */
+static uint32_t          s_gnss_last;          /* last solution, or the probe time */
 static uint32_t          s_next_probe, s_tof_err, s_flow_err, s_gnss_err, s_mag_err;
 /* GNSS latest-value slot (seqlock, one writer: ExtTask) */
 static volatile uint32_t s_gseq;
@@ -35,6 +34,7 @@ void ext_init(const ext_buses_t *b)
     s_tof.ok = 0; s_flow.ok = 0; s_gnss_ok = 0; s_mag.ok = 0;
     s_tof_err = s_flow_err = s_gnss_err = s_mag_err = 0; s_err = 0;
     s_gseq = 0; s_gfix.count = 0;
+    gnss_rx_reset();
     s_probed = 0; s_sens = 0;
     spsc_reset(&s_q);
 }
@@ -50,10 +50,10 @@ static uint8_t fitted(const sensor_bus_t *b) { return (uint8_t)(b->read != 0); }
 
 static uint8_t missing(void)
 {
-    return (uint8_t)(!s_tof.ok || !s_flow.ok || (fitted(&s_bus.gnss) && !s_gnss_ok) || (fitted(&s_bus.mag) && !s_mag.ok));
+    return (uint8_t)(!s_tof.ok || !s_flow.ok || ((fitted(&s_bus.gnss) || s_bus.teseo.recv) && !s_gnss_ok) || (fitted(&s_bus.mag) && !s_mag.ok));
 }
 
-static void gnss_store(const ubx_pvt_t *p, uint32_t now)
+static void gnss_store(const gnss_pvt_t *p, uint32_t now)
 {
     s_gseq++;
     SPSC_BARRIER();
@@ -71,17 +71,18 @@ static void lost(uint8_t *ok, uint32_t now) { *ok = 0; s_next_probe = now + prob
 
 static void gnss_step(uint32_t now)
 {
-    ubx_pvt_t p;
-    const int32_t r = m10_poll(&s_gnss, now, &p);
-    if (r == M10_E_CONFIG) { lost(&s_gnss_ok, now); return; }
+    gnss_pvt_t p;
+    const int32_t r = gnss_rx_poll(now, &p);
+    if (r == GNSS_RX_E_LOST) { lost(&s_gnss_ok, now); return; }
     if (r < 0) {
         s_err++;
         if (++s_gnss_err > EXT_ERR_LIMIT) lost(&s_gnss_ok, now);
         return;
     }
     s_gnss_err = 0;
-    if (r == M10_NEW_PVT) { s_gnss_last = now; gnss_store(&p, now); }
-    else if ((now - s_gnss_last) > EXT_GNSS_SILENT_MS && s_gnss.state == M10_RUN) lost(&s_gnss_ok, now);
+    if (r == GNSS_RX_NEW) { s_gnss_last = now; gnss_store(&p, now); }
+    else if (!gnss_rx_running()) s_gnss_last = now;             /* its configuration can take seconds */
+    else if ((now - s_gnss_last) > EXT_GNSS_SILENT_MS) lost(&s_gnss_ok, now);
 }
 
 static void mag_step(uint32_t now)
@@ -106,7 +107,8 @@ static void probe(uint32_t now)
     const uint16_t here = s_bus.find ? s_bus.find() : 0xFFFFu;
     if (!s_tof.ok && (here & PV2_S_TOF) && vl53_init(&s_tof, &s_bus.tof, EXT_TOF_BUDGET_MS) == 0) { s_tof_err = 0; s_tof_last = now; }
     if (!s_flow.ok && (here & PV2_S_FLOW) && flow_init(&s_flow, &s_bus.flow) == 0) s_flow_err = 0;
-    if (fitted(&s_bus.gnss) && !s_gnss_ok && (here & PV2_S_GNSS) && m10_init(&s_gnss, &s_bus.gnss, now) == 0) {
+    /* a receiver that already gave a solution is not restarted for its configuration: the drone can be flying */
+    if (!s_gnss_ok && (here & PV2_S_GNSS) && gnss_rx_probe(&s_bus.gnss, &s_bus.teseo, now, (uint8_t)(s_gfix.count == 0u)) == 0) {
         s_gnss_ok = 1; s_gnss_err = 0; s_gnss_last = now;
     }
     if (fitted(&s_bus.mag) && !s_mag.ok && (here & PV2_S_MAG_GPS) && iis2mdc_init(&s_mag, &s_bus.mag) == 0) { s_mag_err = 0; s_mag_last = now; }
@@ -201,7 +203,7 @@ void *ext_sens_start(void)
     ext_i2c_buses(&b);
     ext_init(&b);
     static const osThreadAttr_t a = { .name = "ext", .priority = osPriorityBelowNormal,
-                                      .stack_size = 1024 };   /* + the 64-byte DDC chunk and the NAV-PVT */
+                                      .stack_size = 1024 };   /* + the 64-byte DDC chunk and the solution */
     return osThreadNew(ExtTask, NULL, &a);
 }
 #endif

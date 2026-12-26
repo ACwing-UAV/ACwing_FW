@@ -125,7 +125,7 @@ static xfer_t begin(i2c_bus_t b, uint16_t len)
     return x;
 }
 
-static uint8_t bad(uint8_t reg_size, uint16_t len) { return (uint8_t)(reg_size - 1u > 1u || len == 0u || len > I2C_BUS_MAX); }
+static uint8_t bad(uint8_t reg_size, uint16_t len) { return (uint8_t)(reg_size > 2u || len == 0u || len > I2C_BUS_MAX); }
 
 /* The register number. Its first byte is there before the start: with a late one the transfer can stall (ES0392) */
 static int32_t send_reg(const xfer_t *x, uint8_t addr7, uint16_t reg, uint8_t size, uint32_t n, uint32_t mode)
@@ -143,7 +143,8 @@ int32_t i2c_bus_read(i2c_bus_t b, uint8_t addr7, uint16_t reg, uint8_t reg_size,
 {
     if (bad(reg_size, len)) return -1;
     const xfer_t x = begin(b, len);
-    if (send_reg(&x, addr7, reg, reg_size, reg_size, 0u) != 0 || wait_flag(&x, I2C_ISR_TC) != 0) return give_up(&x);
+    if (reg_size == 0u) { if (x.r->ISR & I2C_ISR_BUSY) return give_up(&x); }
+    else if (send_reg(&x, addr7, reg, reg_size, reg_size, 0u) != 0 || wait_flag(&x, I2C_ISR_TC) != 0) return give_up(&x);
     start(&x, addr7, len, I2C_CR2_RD_WRN | I2C_CR2_AUTOEND);
     for (uint16_t i = 0; i < len; ++i) {
         if (wait_flag(&x, I2C_ISR_RXNE) != 0) return give_up(&x);
@@ -154,7 +155,7 @@ int32_t i2c_bus_read(i2c_bus_t b, uint8_t addr7, uint16_t reg, uint8_t reg_size,
 
 int32_t i2c_bus_write(i2c_bus_t b, uint8_t addr7, uint16_t reg, uint8_t reg_size, const uint8_t *d, uint16_t len)
 {
-    if (bad(reg_size, len)) return -1;
+    if (reg_size == 0u || bad(reg_size, len)) return -1;
     const xfer_t x = begin(b, len);
     if (send_reg(&x, addr7, reg, reg_size, (uint32_t)len + reg_size, I2C_CR2_AUTOEND) != 0) return give_up(&x);
     for (uint16_t i = 0; i < len; ++i) {

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-14); implemented in firmware 0.15.0, host validation below
 - **Date:** 2026-11-14
+- **Extended by:** [ADR 0018](0018-teseo-gnss-receiver.md), the Teseo-LIV4F of the GPS board rev C
 
 ## Context
 

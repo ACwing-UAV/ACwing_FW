@@ -2,7 +2,7 @@
  * @file  ext_sens.h
  * @brief Expansion sensors on the Qwiic bus. Own low-priority task (ExtTask).
  *        ACwing Flow rev A: VL53L1X ToF and the optical-flow bridge.
- *        ACwing GPS: u-blox M10 (DDC, 0x42) and its IIS2MDC compass (0x1E).
+ *        ACwing GPS: its receiver, u-blox M10 (0x42) or Teseo-LIV4F (0x3A, rev C), and its IIS2MDC compass (0x1E).
  *
  * Logic (ext_init / ext_step) is portable and host-tested: the devices are
  * probed at boot and every 5 s while one is missing (the board can be plugged
@@ -19,14 +19,14 @@
 #include <stdint.h>
 #include "vl53l1x.h"
 #include "sensor_bus.h"
-#include "ubx.h"
+#include "gnss_pvt.h"
 
 #define EXT_PERIOD_MS   10u
 #define EXT_PROBE_MS    5000u
 #define EXT_FIND_MS     1000u    /**< the same, on a board that has ext_buses_t.find */
 #define EXT_ERR_LIMIT   50u      /**< consecutive errors: device lost, probe again */
 #define EXT_SILENT_MS   500u     /**< ToF or compass that answers and does not measure (supply lost for a moment): lost, probe again */
-#define EXT_GNSS_SILENT_MS 2000u /**< no NAV-PVT for this long: GNSS lost, probe again */
+#define EXT_GNSS_SILENT_MS 2000u /**< no solution for this long: GNSS lost, probe again */
 enum { EXT_TOF = 1, EXT_FLOW = 2, EXT_MAG = 3 };
 
 typedef struct {
@@ -44,6 +44,7 @@ typedef struct {
     vl53_bus_t   tof;
     sensor_bus_t flow;
     sensor_bus_t gnss;        /**< M10 DDC (8-bit registers)                        */
+    sensor_bus_t teseo;       /**< Teseo-LIV4F of the GPS rev C: write and recv     */
     sensor_bus_t mag;         /**< IIS2MDC of the GPS board                         */
     /** Optional: called before each probe; frees the bus and says which devices answer, PV2_S_TOF | FLOW | GNSS | MAG_GPS.
      *  The others are not probed: a missing ToF costs 100 ms, in which the other devices are not read. */
@@ -52,9 +53,9 @@ typedef struct {
 
 /** latest GNSS solution */
 typedef struct {
-    ubx_pvt_t pvt;
+    gnss_pvt_t pvt;
     uint32_t  t_ms;           /**< ExtTask time of reception                        */
-    uint32_t  count;          /**< NAV-PVT received since boot                      */
+    uint32_t  count;          /**< solutions received since boot                    */
 } ext_gnss_t;
 
 /* ---- logic (ExtTask context; host-testable) ---- */

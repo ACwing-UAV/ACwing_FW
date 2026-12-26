@@ -55,7 +55,7 @@ typedef struct {
 /** probe and send the configuration; 0 = the device answered, <0 not there */
 int32_t m10_init(m10_t *g, const sensor_bus_t *bus, uint32_t now_ms);
 /** reads the stream; M10_NEW_PVT with *pvt filled (the last one if several), M10_NONE, or an error */
-int32_t m10_poll(m10_t *g, uint32_t now_ms, ubx_pvt_t *pvt);
+int32_t m10_poll(m10_t *g, uint32_t now_ms, gnss_pvt_t *pvt);
 
 /** the configuration frame (host tests, documentation) */
 uint16_t m10_config_frame(uint8_t *out, uint16_t cap);
