@@ -29,4 +29,5 @@ flight_loop_main.o
 heading_test
 land_test
 app_time_test
+flow_test
 failsafe_test

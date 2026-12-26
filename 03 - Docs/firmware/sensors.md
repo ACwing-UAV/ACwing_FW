@@ -115,6 +115,33 @@ flowchart LR
   T -- yes --> V["usable: velocity =<br/>(flow rate − body rate) × height"]
 ```
 
-The flow velocity uses about 0.0205 rad per count (42° / 35 px), with the axis
-signs `APP_FLOW_SIGN_X/Y` in `app_config.h`. They follow the frame-C2
-mounting and still have to be confirmed on the first board.
+### From counts to speed
+
+`App/app/flow_tof.c`. With $\omega$ the body rates (x forward, y left, z up) and $h$ the height of the ToF:
+
+$$v_x = (f_x + \omega_y)\,h \qquad v_y = (f_y - \omega_x)\,h$$
+
+Nose down ($\omega_y > 0$) turns the camera to the back, and the floor seems to move as in a flight backwards: that part is given
+back. $f$ is counts per second times the size of a count.
+
+**Fixed in firmware 0.29.0**, both found by `flow_test`, which starts from the raw counts:
+
+| | Until 0.28 | Now |
+|---|---|---|
+| size of a count | 0.0205 rad: the one of a **pixel** (42° / 35 px), 10 times too large | 0.00205 rad × `flowScale` |
+| rotation | sign inverted: tilting in place read as a movement of 2 ω h | tilting ±15° at 1 Hz, 1 m high: < 0.25 m/s |
+
+With the old values a drone moving at 0.5 m/s read 5 m/s, and the position hold asked for the full tilt from side to side
+(30° in simulation).
+
+The datasheet does not give the size of a count, and the open firmwares disagree: Crazyflie 0.00205 (measured), PX4
+0.0026, INAV 0.0017, ArduPilot 0.00126. In simulation the hold is stable with all of them up to 1 m, and at 2 m with all
+but the last. So `flowScale` (id 109) must be **measured before the first position hold**:
+
+1. Propellers removed, drone level, at a constant height of 0.5 to 1 m above a floor with a clear texture (a trolley, or a
+   board that slides on two rails), board on.
+2. In Live Expressions read `s_ft.dist` (`flight_loop.c`): the metres seen since the start, x forward, y left.
+3. Slide the drone 1 m forward without turning it. `flowScale` = 1 / difference of `dist[0]`. Repeat on y, and backwards.
+4. The sign: forward and left must be positive. If not, `APP_FLOW_SIGN_X/Y` in `app_config.h` (they follow the frame-C2
+   mounting and still have to be confirmed on the first board).
+5. Tilt the drone by hand, ±15° in place: `dist` must come back to within a few centimetres.
