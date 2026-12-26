@@ -24,3 +24,10 @@ void motor_pwm_set(unsigned motor, uint32_t cmp)
     if (cmp > MOTORS_PWM_TOP) cmp = MOTORS_PWM_TOP;
     __HAL_TIM_SET_COMPARE(&htim2, k_ch[motor], cmp);
 }
+
+void motor_pwm_cut(void)
+{
+    GPIOA->BSRR = 0xFu << 16;                                             /* PA0..PA3 low ... */
+    GPIOA->MODER = (GPIOA->MODER & ~0xFFu) | 0x55u;                       /* ... as outputs, away from TIM2 */
+    __DSB();
+}

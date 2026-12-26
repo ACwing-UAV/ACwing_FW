@@ -14,6 +14,7 @@
 #include "clock.h"
 #include "console.h"
 #include "fault.h"
+#include "fc_core.h"
 #include "flash_test.h"
 #include "imu_task.h"
 #include "iwdg.h"
@@ -64,7 +65,8 @@ static void sup_task(void *arg)
 {
     (void)arg;
     for (;;) {
-        if (watch_ok(&s_watch, osKernelGetTickCount())) iwdg_feed();
+        const uint32_t now = osKernelGetTickCount();
+        if (watch_ok(&s_watch, now) && !fc_app_stuck(now)) iwdg_feed();
         osDelay(10u);
     }
 }

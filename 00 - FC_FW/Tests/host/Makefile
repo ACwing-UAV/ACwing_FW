@@ -2,7 +2,7 @@
 #   make        build and run
 APP  = ../../App
 SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/ack_cache.c \
-       $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/tlm_ble.c \
+       $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/app/restart.c $(APP)/telemetry/tlm_ble.c \
        $(APP)/app/params.c $(APP)/app/cfg_store.c $(APP)/app/fc_shared.c $(APP)/app/app_task.c \
        $(APP)/control/fc_core.c $(APP)/control/calib_mgr.c $(APP)/control/cal_motors.c $(APP)/control/checks.c \
        $(APP)/control/battery.c $(APP)/app/batt_task.c $(APP)/log/log_queue.c $(APP)/log/log_feed.c \
@@ -40,7 +40,7 @@ RC_SRC = $(APP)/drivers/rc/rc_crsf.c $(APP)/drivers/rc/rc_sbus.c $(APP)/drivers/
 HOVER_SRC = $(APP)/filters/hover_est/hover_est.c $(APP)/control/hover_track.c $(APP)/control/alt_ctrl.c test_hover.c
 
 # fc_core with the cascade law, the mixer and the altitude filter on the vertical plants of plant6.h
-VERT_SRC = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/app/params.c \
+VERT_SRC = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/app/params.c \
            $(addprefix $(APP)/control/,fc_core.c alt_ctrl.c att_ctrl.c mixer.c hover_track.c rc_input.c input_arb.c radio_fs.c \
              cal_sticks.c rc_switches.c pos_ctrl.c launch.c flip.c indoor_rules.c crash_detect.c land_lock.c flight_rec.c hover_timeout.c ctl_io.c ctl_law_cascade.c) \
            $(APP)/filters/hover_est/hover_est.c $(APP)/filters/altitude_kf/alt_est.c \
@@ -136,7 +136,7 @@ flight_loop_ref: flight_loop_test
 	./flight_loop_test --trace flight_loop_new.trace
 	cmp flight_loop_old.trace flight_loop_new.trace && wc -l flight_loop_new.trace
 	./flight_loop_test
-APP_TIME_SRC = $(addprefix $(APP)/telemetry/,app_time.c app_link.c proto_v2.c telemetry.c) test_app_time.c
+APP_TIME_SRC = $(addprefix $(APP)/telemetry/,app_time.c app_link.c bridge_link.c proto_v2.c telemetry.c) test_app_time.c
 app_time_test: $(APP_TIME_SRC) $(wildcard $(APP)/telemetry/*.h)
 	$(CC) $(CFLAGS) -I$(APP)/telemetry $(APP_TIME_SRC) -o $@
 
