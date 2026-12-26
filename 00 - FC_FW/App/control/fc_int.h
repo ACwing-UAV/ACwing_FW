@@ -1,0 +1,213 @@
+/**
+ * @file  fc_int.h
+ * @brief Inside of the flight core: its state and the functions its files share. Only for fc_*.c.
+ *
+ *   fc_core.c       queues, one step (fc_service), snapshot for the other tasks
+ *   fc_cmd.c        commands of the app and of the radio switches, KILL
+ *   fc_arm.c        conditions to arm, arming, disarming, motor test
+ *   fc_sticks.c     who flies and with which sticks, HOLD cancelled by them
+ *   fc_failsafe.c   app link, sticks, radio, battery, ToF, flow
+ *   fc_air.c        lift-off, touchdown, aborted take-off, when the hover thrust can be learned
+ *   fc_ref.c        geofence and reference of the control law
+ *   fc_manoeuvre.c  hand launch, flip, crash detection
+ *
+ * One state for all of them, `fc`, written only in the context of the flight core (ImuTask). The members of the first
+ * group are written by other tasks.
+ */
+#ifndef FC_INT_H
+#define FC_INT_H
+
+#include "fc_core.h"
+#include "app_link.h"
+#include "params.h"
+#include "proto_v2.h"
+#include "ctl_io.h"
+#include "hover_track.h"
+#include "input_arb.h"
+#include "rc_input.h"
+#include "radio_fs.h"
+#include "launch.h"
+#include "flight_rec.h"
+#include "flip.h"
+#include "indoor_rules.h"
+#include "land_lock.h"
+#include "rc_gone.h"
+#include "tof_watch.h"
+#include "hover_timeout.h"
+#include "crash_detect.h"
+#include "floor_near.h"
+#include <string.h>
+#include <math.h>
+
+#define DEG2RAD 0.017453292519943295f
+
+/* ---- set by other tasks: one writer each, read here ---- */
+typedef struct {
+    volatile uint16_t sensors;
+    volatile uint8_t  checks_ready, batt_fail, calibrating;     /* ground information from the AppTask */
+    volatile uint32_t batt_hb_ms;                               /* heartbeat of the BattTask */
+    volatile uint8_t  batt_hb_set;
+    volatile uint16_t br_total;                                 /* resets of the Bluetooth bridge */
+    volatile uint32_t app_ms;                                   /* last step of the AppTask */
+    volatile uint8_t  app_ever;
+
+    /* flight */
+    uint8_t  armed, mode, autom, in_air;
+    uint8_t  failsafe;                      /* PV2_FS_* */
+    uint8_t  area_indoor;                   /* indoor rules, as they were at the arming */
+    uint8_t  took_off, landed;
+    uint32_t now, last_ms, arm_ms, landed_ms, lift_ms, flight_ms;
+    uint8_t  have_last;
+    fr_t     rec;                           /* link and landing record of this flight (flight_rec.c) */
+
+    /* sticks and radio (fc_sticks.c) */
+    ia_sticks_t app;                        /* last app RC */
+    ia_sticks_t rc;                         /* sticks of the source in control (input_arb.c) */
+    rc_state_t  radio;                      /* last receiver state (switches) */
+    uint8_t     radio_ctrl, radio_took;     /* the RC radio has control; it took it on this step */
+    uint32_t    radio_sil;                  /* since the last valid radio frame */
+    uint8_t     exec_radio;                 /* the command being executed comes from the radio switches */
+    float       stick[4];                   /* throttle, yaw, pitch, roll: -1 .. 1 */
+    float       last_thr;
+    uint8_t     rc_stale;
+    uint8_t     hold_prev;                  /* HOLD active at the previous step (stick-cancel reference) */
+    float       hold_thr;                   /* throttle stick when HOLD began */
+
+    /* failsafes (fc_failsafe.c) */
+    uint32_t silence;                       /* of the app link, or of the AppTask */
+    uint8_t  fs_long, fs_short_hold;
+    uint8_t  rfs_hold;                      /* the radio failsafe chose HOLD */
+    uint32_t flow_bad_ms;
+    ll_t     ll;                            /* indoors: a landing that is not given back (land_lock.c) */
+    rcg_t    rcg;
+    tofw_t   tofw;
+    uint8_t  batt_level, batt_present, batt_lock, batt_stale, batt_have_hb;
+
+    /* vertical estimate, take-off and touchdown (fc_air.c) */
+    fc_vert_t v;
+    uint8_t   have_v;
+    float     h_ref;                        /* take-off point (FLIGHT.altRel = 0) */
+    float     h_ground;                     /* ground level for lift-off detection */
+    float     to_target;                    /* TAKEOFF target height (h frame) */
+    uint32_t  to_t0;
+    uint8_t   to_lifted;
+    uint8_t   dbg_forced;                   /* in the air because the debugger says so (g_fc_dbg_in_air) */
+    uint32_t  touch_ms;
+    uint32_t  floor_ms;                     /* ToF "on the floor" with little thrust, descent commanded */
+    uint32_t  desc_ms, sink_ms;             /* no ToF: descent commanded for, sinking for (#98) */
+    uint8_t   land_idle;                    /* touched down: idle until disarm or stick at the bottom */
+    uint8_t   air_thr;                      /* in air detected from the collective */
+    uint32_t  air_thr_ms;                   /* collective above the lift-off level for this long */
+    float     hover;                        /* hover thrust in use (hover_track.c) */
+
+    /* reference of the control law (fc_ref.c) */
+    float         h_sp;                     /* height held */
+    uint8_t       prev_alt_ok, prev_autom;  /* of the previous step */
+    uint8_t       geofence, geofence_ev;
+    uint8_t       land_ol;                  /* open-loop LAND running (no altitude estimate) */
+    uint32_t      land_ol_t0;
+    float         land_ol_from;             /* collective when it started */
+    ctl_ref_t     ref;                      /* for the law (ctl_api.h) */
+    fc_setpoint_t ref_sp;                   /* its manager part, before the law */
+    fc_setpoint_t sp;                       /* the same, with what the law did */
+    uint8_t       ctl_sat;                  /* the law's collective at a limit */
+
+    /* hand launch, flip, crash detection (fc_manoeuvre.c) */
+    ln_t     ln;
+    ln_out_t lno;
+    fl_t     fl;
+    fl_out_t flo;
+    uint8_t  fl_mode;                       /* mode before the flip, restored after it */
+    float    fl_h0, fl_hmin;
+    cd_t     cd;
+    fn_t     fn;                            /* how close the floor is, for the crash detection */
+
+    /* commands (fc_cmd.c) */
+    uint8_t  kill_wait;                     /* KILL latched by the receive interrupt: its copy is still in the queue */
+    uint8_t  kill_ever;
+    uint32_t kill_ms;
+    uint16_t br_seen, br_arm;
+    uint8_t  test_motor, test_pct;
+    uint32_t test_until;
+} fc_ctx_t;
+
+extern fc_ctx_t     fc;
+extern fc_config_t  g_fc_cfg;
+
+/* ---- fc_core.c ---- */
+void     fci_event(uint8_t level, uint16_t code, int32_t arg);
+void     fci_result(const fc_cmd_t *c, uint8_t res, uint8_t why);   /**< a command of the radio has no ACK */
+int      fci_next_cmd(fc_cmd_t *c);
+int      fci_next_batt(fc_batt_sig_t *b);
+uint32_t fci_app_task_silence(uint32_t now);
+
+/* ---- fc_cmd.c ---- */
+void     fci_kill_latch(uint32_t now);
+void     fci_commands(uint32_t now, uint8_t est_running);
+void     fci_radio_switches(uint32_t now, uint8_t est_running);
+
+/* ---- fc_arm.c ---- */
+uint8_t  fci_area_indoor(void);
+uint8_t  fci_tof_ok(void);
+float    fci_thrust_top(void);
+uint8_t  fci_batt_unusable(void);
+uint8_t  fci_arm_refusal(uint32_t now, uint8_t est_running);
+void     fci_arm_now(uint32_t now);
+void     fci_disarm(uint8_t cause);
+void     fci_auto_disarm(uint32_t now);
+void     fci_test_stop(void);
+void     fci_test_end(uint32_t now);
+
+/* ---- fc_sticks.c ---- */
+void     fci_update_sticks(uint32_t now);
+void     fci_stick_cancel(void);
+
+/* ---- fc_failsafe.c ---- */
+uint8_t  fci_pilot_link_ok(void);
+void     fci_app_link_failsafe(uint32_t now);
+void     fci_no_sticks_failsafe(uint32_t dt);
+void     fci_tof_failsafe(uint32_t dt);
+void     fci_radio_failsafe(void);
+void     fci_flow_failsafe(uint32_t dt);
+void     fci_battery(uint32_t now);
+
+/* ---- fc_air.c ---- */
+void     fci_lift_off(void);
+void     fci_air_ground(uint32_t now, uint32_t dt);
+void     fci_hover_update(uint32_t now);
+
+/* ---- fc_ref.c ---- */
+float    fci_ceiling_h(void);
+void     fci_setpoints(uint32_t now);
+void     fci_horizontal_ref(void);
+void     fci_control_step(uint32_t dt_ms);
+
+/* ---- fc_manoeuvre.c ---- */
+uint8_t  fci_launch_refusal(void);
+uint8_t  fci_flip_refusal(void);
+void     fci_flip_start(uint8_t axis);
+void     fci_launch_start(uint8_t drop);
+void     fci_launch_service(uint8_t est_running, uint32_t dt_ms);
+void     fci_flip_service(uint8_t est_running, uint32_t dt_ms);
+void     fci_crash_service(uint8_t est_running, uint32_t dt_ms);
+
+/* ---- what the flight core knows ---- */
+static inline uint8_t has(uint16_t bits) { return (uint8_t)((fc.sensors & bits) != 0u); }
+/* GNSS usable for navigation. The GPS board found (PV2_S_GNSS, CAPS) is not enough: without a position estimate
+ * that fuses it, POS_HOLD would fly as ALT_HOLD and RTH would have no position. 0 until the horizontal estimator
+ * exists (GNSS step 2); then: board found, 3D fix, accuracy within the limits. */
+static inline uint8_t gnss(void)         { return 0u; }
+/* a horizontal position source for POS_HOLD: the GNSS solution outdoors, the optical flow indoors */
+static inline uint8_t pos_source(void)   { return (uint8_t)(gnss() || has(PV2_S_FLOW)); }
+static inline uint8_t home_set(void)     { return 0u; }   /* no GNSS on this hardware yet */
+static inline uint8_t alt_sensor(void)   { return has(PV2_S_BARO | PV2_S_TOF); }
+static inline uint8_t alt_ok(void)       { return (uint8_t)(alt_sensor() && fc.have_v && fc.v.valid); }
+static inline uint8_t hold_mode(void)    { return fc.mode == PV2_MODE_ALT_HOLD || fc.mode == PV2_MODE_POS_HOLD; }
+/* age of a timestamp from another task: it may be a few ms newer than `now` */
+static inline uint32_t age_ms(uint32_t now, uint32_t t) { const int32_t d = (int32_t)(now - t); return d > 0 ? (uint32_t)d : 0u; }
+
+static inline float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+/* less authority for a beginner */
+static inline float beginner_k(void) { return (PARAM(P_BEGINNER) > 0.5f) ? 0.5f : 1.0f; }
+
+#endif /* FC_INT_H */

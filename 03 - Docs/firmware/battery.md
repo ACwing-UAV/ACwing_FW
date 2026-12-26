@@ -10,7 +10,7 @@ estimator, the calibration, the checks, the failsafes and how to test them.
 | Estimator (pure C, host-tested) | `App/control/battery.c` |
 | BattTask: ADC sampling, signals, last-flight charge | `App/app/batt_task.c` |
 | ADC binding (injected group, VREFINT) | `App/bsp/batt_adc.c` |
-| Failsafes and events | `App/control/fc_core.c`, `battery()` |
+| Failsafes and events | `App/control/fc_failsafe.c`, `fci_battery()` |
 | POWER frame, CHECKS item 1, BATTERY calibration glue | `App/app/app_task.c`, `App/control/checks.c`, `App/control/calib_mgr.c` |
 | Settings | `APP_BATT_*` in `App/app/app_config.h`; parameters 20–24 |
 

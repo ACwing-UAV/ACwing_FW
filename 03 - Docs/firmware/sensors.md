@@ -62,7 +62,7 @@ sequenceDiagram
   matrix, the calibration and the choice between the GPS compass (primary) and the FC compass (cross-check and
   fallback) come with the horizontal estimator.
 - **Detected is not usable.** CAPS `GNSS` / `MAG_GPS` say that the hardware answered. The flight core navigates on the
-  GNSS only when the estimator fuses it (`gnss()` in `fc_core.c` is 0 until then). With the GPS board alone,
+  GNSS only when the estimator fuses it (`gnss()` in `fc_int.h` is 0 until then). With the GPS board alone,
   POS_HOLD is refused (`SENSOR_MISSING`), the takeoff ends in ALT_HOLD, RTH is refused (`NO_GPS`).
 - **Telemetry:** NAV `fix`, `sats`, `lat`, `lon`, `altMsl`, `vel NED` from the receiver; the `hdop` field carries the
   **pDOP** (NAV-PVT has no hDOP). CHECKS item 4 (3D and ≥ 8 satellites) and item 5 (home not set) are WARN, not FAIL.

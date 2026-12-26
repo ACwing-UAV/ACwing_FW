@@ -8,6 +8,21 @@ setpoints for the control loops of phase 3 (`fc_setpoint()`) and a state
 snapshot for the AppTask. The module has no HAL and no RTOS, and is
 host-tested against a vertical plant ([Testing](testing.md)).
 
+The code is in eight files with one state, `fc` (`fc_int.h`, only for these files):
+
+| File | Content |
+|---|---|
+| `fc_core.c` | queues, one step (`fc_service()`), snapshot for the other tasks |
+| `fc_cmd.c` | commands of the app and of the radio switches, one function each; KILL |
+| `fc_arm.c` | conditions to arm, arming, disarming, motor test |
+| `fc_sticks.c` | who flies and with which sticks, HOLD cancelled by them |
+| `fc_failsafe.c` | app link, sticks, radio, battery, ToF, flow |
+| `fc_air.c` | lift-off, touchdown, aborted take-off, when the hover thrust can be learned |
+| `fc_ref.c` | geofence and reference of the control law |
+| `fc_manoeuvre.c` | hand launch, flip, crash detection |
+
+The order of the calls in `fc_service()` is part of the behaviour: a later failsafe sees what an earlier one decided.
+
 ```mermaid
 flowchart LR
   RC["app_link<br/>RC seqlock, silence"] --> CORE
