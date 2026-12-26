@@ -213,7 +213,7 @@ counted from the last frame) the drone lands by itself, or returns if `fsAppLong
 | app silent, outdoors (`fsAppShort` = 0) | `fsAppLong`: LAND or RTH |
 | radio lost (`fsRadio` = 0), indoors too | LAND |
 | app covered, link up | LAND ordered by the app (`flightGuard.ts`) |
-| pilot (HOLD) or geofence (`gfAction` = 1), link up | no limit: the pilot has the controls |
+| pilot (HOLD), link up | no limit: the pilot has the controls |
 
 A LAND that runs is not replaced: before, outdoors, 1 s of silence turned a LAND of the pilot into a hover.
 

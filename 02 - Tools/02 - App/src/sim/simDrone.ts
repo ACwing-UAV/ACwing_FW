@@ -972,14 +972,6 @@ export class SimDrone {
           tgtVN += 0.4;
         }
       }
-      // geofence
-      if (this.outdoor && Math.hypot(this.posN, this.posE) > this.p("gfMaxDist") && this.auto === AutoAction.NONE) {
-        const d = Math.hypot(this.posN, this.posE);
-        tgtVN = (-this.posN / d) * 2;
-        tgtVE = (-this.posE / d) * 2;
-        if (!(this.failsafe & FS.GEOFENCE)) this.event(EventLevel.WARN, EventCode.GEOFENCE_BREACH, "Geofence reached");
-        this.failsafe |= FS.GEOFENCE;
-      } else this.failsafe &= ~FS.GEOFENCE;
       if (this.alt >= this.ceiling().m && tgtVz > 0) tgtVz = 0;
     }
 
@@ -1428,7 +1420,7 @@ export class SimDrone {
       { id: CheckId.FLOW, state: this.sensors & SENSOR.FLOW ? CheckState.OK : CheckState.NA, value: 82 },
       { id: CheckId.RADIO, state: this.elrsLinked ? CheckState.OK : CheckState.NA, value: this.elrsLinked ? 100 : 0 },
       { id: CheckId.EKF, state: CheckState.OK, value: 0 },
-      { id: CheckId.FAILSAFE, state: CheckState.OK, value: Math.round(this.p("gfMaxDist")) },
+      { id: CheckId.FAILSAFE, state: CheckState.OK, value: Math.round(this.p(gnss ? "gfMaxDist" : "gfMaxAlt")) },
       // 10 throttle low on the active input (§7.1), as checks.c: only RC younger than 0.5 s counts
       { id: CheckId.THROTTLE, state: this.appInput && this.t - this.rcT < 0.5 && this.rc.throttle > (this.mode === FlightMode.ALT_HOLD || this.mode === FlightMode.POS_HOLD ? 100 : -900) ? CheckState.FAIL : CheckState.OK, value: 0 },
       // value: low byte = calibrations required (bit = CalType - 1), high byte = recommended

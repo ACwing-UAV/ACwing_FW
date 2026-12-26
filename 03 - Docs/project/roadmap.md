@@ -56,7 +56,7 @@ flowchart LR
   without the flight controls (the firmware side is done, ADR 0009 and
   [ACwing Pilot protocol v2](../firmware/protocol-v2.md#usb-a-ground-link)).
 - GNSS (ACwing GPS board): input done in 0.15 (M10 on Qwiic, NAV, checks; ADR 0014); next the horizontal estimator
-  with home and compass selection, then POS_HOLD outdoors, RTH, distance geofence, then the app map.
+  with home and compass selection, then POS_HOLD outdoors, RTH, distance geofence (`gfMaxDist`, `gfAction`: hidden in the app until the firmware applies them), then the app map.
 - ELRS receiver: input arbitration, radio failsafe, STICKS calibration.
 - Firmware and app updates (ADR 0015, proposed): MCUboot on the FC with signed images, update over USB and BLE
   from the app, the FC as gateway for the flow board, version check against a release manifest on GitHub Pages.

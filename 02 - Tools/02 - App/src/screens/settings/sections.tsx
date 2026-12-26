@@ -194,8 +194,6 @@ export function Safety() {
             <div className="row first" style={{ minHeight: 48 }}><h2>{t("safety.geofence")}</h2></div>
             <ParamSlider k="gfMaxAlt" hint={t("safety.altAll")} />
             <ParamSlider k="gfCeiling" hint={t("safety.tofHint")} />
-            <ParamSlider k="gfMaxDist" />
-            <ParamSelect k="gfAction" />
           </section>
           {visible("rthAlt") && (
             <section className="card tight">

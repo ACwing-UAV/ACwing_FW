@@ -189,7 +189,7 @@ export function CockpitScreen() {
     const ekf = s.system ? (s.system.estFlags & 1 ? t("cockpit.ekfOk") : t("cockpit.ekfBad")) : t("cockpit.ekfOk");
     if (!gps) return `${t("cockpit.indoorStatus")} · ${ekf}`;
     const comp = s.system && s.system.estFlags & 8 ? t("cockpit.compassBad", { p: s.system.magInterfPct }) : t("cockpit.compassOk");
-    return `${ekf} · ${comp} · ${t("cockpit.geofence", { d: Math.round(drone.param("gfMaxDist")) })}`;
+    return `${ekf} · ${comp} · ${t("cockpit.geofence", { d: Math.round(drone.param("gfMaxAlt")) })}`;
   };
   const statusDot = advice ? advice.color : s.link === "lost" || (f && f.failsafe) ? "var(--crit)" : s.system && s.system.estFlags & 8 ? "var(--warn)" : "var(--ok)";
 

@@ -630,7 +630,7 @@ available) — firmware 0.6.1, simulator alike:
 | ELRS lost (receiver fitted and was linked) | **fsRadio** (`0` hover, then land after fsHoverTime, `1` land, `2` RTH) | 21 ERROR |
 | battery < battCrit per cell (sagged, filtered ≥ 2 s) | RTH if GNSS+home and enough margin, else land | 31 ERROR, then 22 |
 | battery < battEmerg | land now, no override except KILL | 32 CRITICAL |
-| geofence: alt > gfMaxAlt, ToF height > gfCeiling (indoor), dist > gfMaxDist (GNSS) | **gfAction** (`0` stop and move back inside, `1` hover, `2` RTH) | 23 WARN |
+| geofence: alt > gfMaxAlt, ToF height > gfCeiling (indoor), dist > gfMaxDist (GNSS, **not applied yet**, see §13) | climb stopped at the limit; **gfAction** (`0` stop and move back inside, `1` hover, `2` RTH) is **not applied yet** | 23 WARN |
 | GNSS lost in POS_HOLD/RTH | **fsGpsLost** (`0` use optical flow if fitted, `1` ALT_HOLD, `2` land) | 24 WARN |
 | flow lost (quality < threshold) in POS_HOLD indoor | **fsFlowLost** (`0` ALT_HOLD + warning, `1` land) | 25 WARN |
 
@@ -772,8 +772,8 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 24 | battCells | 0 | 0 | 6 | cells | 0 = detected when the pack is connected — firmware 0.5.0 |
 | 30 | gfMaxAlt | 30 | 5 | 120 | m | all models (baro) |
 | 31 | gfCeiling | 2.0 (2.5 before firmware 0.24.1; a saved value stays) | 1 | 4 | m | ToF models, indoors only (`flightArea`, firmware 0.20.0). Without a ToF reading only gfMaxAlt is left |
-| 32 | gfMaxDist | 150 | 20 | 500 | m | GNSS models |
-| 33 | gfAction | 0 | 0 | 2 | enum | 0 stop and move back, 1 hover, 2 RTH |
+| 32 | gfMaxDist | 150 | 20 | 500 | m | GNSS models. **Not applied by the firmware**, hidden in the app until it is |
+| 33 | gfAction | 0 | 0 | 2 | enum | 0 stop and move back, 1 hover, 2 RTH. **Not applied by the firmware**, hidden in the app until it is |
 | 34 | flightArea | 0 | 0 | 2 | enum | 0 auto (indoor when no GNSS board is found), 1 indoor, 2 outdoor. Indoor: ACRO, LAUNCH and FLIP refused, ARM only with a ToF that answers, whatever `armRequireChecks` says. Kept from ARM to DISARM — firmware 0.18.0. Magnetometer not used while armed — firmware 0.21.0 |
 | 40 | rthAlt | 30 | 5 | 60 | m | GNSS models |
 | 41 | rthStickCancel | 1 | 0 | 1 | bool | GNSS models |
@@ -831,7 +831,7 @@ no item in FAIL.
 | 5 | Home | horizontal accuracy dm (value/10 = m) | N/A without GNSS; WARN not set |
 | 6 | ELRS radio | LQ % | N/A without receiver/not bound; WARN LQ < 70. From firmware 0.7.0 any RC receiver: LQ from CRSF link statistics, from the SBUS lost frames, 100 for i-BUS/DSM while frames arrive, 0 when the link is lost |
 | 7 | EKF | 0 | FAIL if not converged; WARN if attUnc > 3° |
-| 8 | Geofence · failsafe | geofence radius m (gfMaxDist), or gfMaxAlt without GNSS | WARN if a failsafe action cannot be executed |
+| 8 | Geofence · failsafe | geofence radius m (gfMaxDist), or gfMaxAlt without GNSS. The app shows gfMaxAlt on every model: the radius is not applied (§13) | WARN if a failsafe action cannot be executed |
 | 9 | Optical flow | quality % | N/A without FLOW; WARN < 50 |
 | 10 | Throttle low | 0 | FAIL if the active input throttle is not low (§7.1) |
 | 11 | Calibration | **low byte = required** calibrations, **high byte = recommended** (bit = CalType − 1) | FAIL if any required, WARN if any recommended |
@@ -1020,7 +1020,7 @@ is the same on every device.
 | **Telemetry** (charts, all values, messages, CSV export) | STATE (q, gyro, acc, mag, bias); FLIGHT; POWER; NAV; MOTORS; SYSTEM (all); STATUS (bleDrop, bleMtu); EVENT log | – |
 | **Settings › General** | CAPS.name | SET_NAME |
 | **Settings › Controls & sticks** | PARAM 1–8; SYSTEM.lq (ELRS linked) | PARAM_SET, PARAM_SAVE |
-| **Settings › Safety & failsafe** | PARAM 10–14, 20–22, 30–33, 40–41, 50; CAPS.sensors (hides GNSS/TOF/FLOW items); POWER.cells | PARAM_SET, PARAM_SAVE |
+| **Settings › Safety & failsafe** | PARAM 10–14, 20–22, 30–31, 40–41, 50; CAPS.sensors (hides GNSS/TOF/FLOW items); POWER.cells | PARAM_SET, PARAM_SAVE |
 | **Settings › Calibration** | CHECKS item 11; SYSTEM.magInterf; CAPS.sensors | CAL_RESTORE; opens the wizards |
 | **Calibration wizards** (8) | CALIB (all types); POWER; CAPS.nMotors/frame; PARAM 60 | CAL_START, CAL_CAPTURE, CAL_SET_REF, CAL_ABORT, CAL_SAVE, MOTOR_TEST, MOTOR_REVERSE, PARAM_SET 60 |
 | **Settings › Connection** | SYSTEM (lq, rssi, snr, pktRate, txPower); STATUS (bleMtu, bleDrop) | `[0x02 N]` (telemetry rate) |
@@ -1043,7 +1043,9 @@ The app does not know model names; it reads CAPS:
 
 **Firmware 0.15 (ADR 0014):** CAPS `GNSS` / `MAG_GPS` mean the GPS board answered. Until the horizontal
 estimator fuses the solution the drone does not navigate on it: RTH → `NO_GPS`, POS_HOLD needs the flow, the
-`gfMaxDist` fence is not enforced. The app still shows the GNSS data and the outdoor items.
+`gfMaxDist` fence is not enforced. The app still shows the GNSS data and the outdoor items, but not the fence: `gfMaxDist`
+and `gfAction` have no control in Settings, and the cockpit and CHECKS item 8 show `gfMaxAlt`. Show them again together with the
+firmware that applies them.
 
 Reference configurations in the simulator: outdoor = 4S, IMU, BARO, MAG_FC,
 MAG_GPS, GNSS, FLOW, TOF, ESC_TLM, CURRENT, ELRS, LEDS, FLASH_LOG; indoor = 1S,

@@ -140,7 +140,7 @@ phone upright, they are at the ends of a bar with Land and the way back. Indoors
 confirmation in the air if the setting asks for it.
 
 Indoor models (no GPS) are detected from the drone's CAPS frame: every
-GPS-only item (RTH, home, distance geofence, GPS failsafe, GPS compass)
+GPS-only item (RTH, home, GPS failsafe, GPS compass)
 disappears and "Return to home" becomes "Land".
 
 ## Run
