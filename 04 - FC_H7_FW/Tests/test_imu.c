@@ -8,6 +8,7 @@
 #include "imu_model.h"
 #include "app_link.h"
 #include "drone_tlm.h"
+#include "usb_link.h"
 #include "telemetry.h"
 #include "tlm_ble.h"
 #include "ext_sens.h"
@@ -437,6 +438,61 @@ static void test_telemetry(void)
     tlm_ble_reset();
 }
 
+/* the same frames to a PC: all the STATE frames, and only while a program has the port open */
+static uint32_t s_usb[4];
+static uint16_t s_usb_seq;
+static uint32_t s_usb_gaps;
+static void take_usb(void)
+{
+    static uint8_t d[8192];
+    static uint32_t n;
+    uint32_t i = 0, k;
+    while ((k = usbl_tx_peek(d + n, 64u)) > 0u) { usbl_tx_consume(k); n += k; }
+    while (i + 6u <= n && i + d[i + 3u] + 6u <= n) {
+        CHECK(d[i] == TLM_SYNC0 && d[i + 1u] == TLM_SYNC1, "USB frame limit");
+        if (d[i] != TLM_SYNC0) { n = 0; return; }
+        if (d[i + 2u] < 4u) s_usb[d[i + 2u]]++;
+        if (d[i + 2u] == TLM_TYPE_STATE) {
+            const uint16_t seq = (uint16_t)(d[i + 4u] | d[i + 5u] << 8);
+            s_usb_gaps += (uint16_t)(seq - s_usb_seq) != 1u;
+            s_usb_seq = seq;
+        }
+        i += d[i + 3u] + 6u;
+    }
+    memmove(d, d + i, n - i);
+    n -= i;
+}
+static void usb_for(double s)
+{
+    const double end = g_m.us + s * 1e6;
+    memset(s_usb, 0, sizeof s_usb);
+    s_usb_gaps = 0;
+    while (g_m.us < end) { floop_step(); drone_tlm_step(now_ms(), 0, 0u); take_usb(); }
+}
+static void test_telemetry_usb(void)
+{
+    set_up();
+    tlm_ble_reset();
+    usbl_reset();
+    loop_begin();
+    usb_for(15.0);                                   /* longer than test_telemetry(): the periods of drone_tlm.c go on from there */
+    CHECK(s_usb[TLM_TYPE_STATE] + s_usb[TLM_TYPE_STATUS] + s_usb[TLM_TYPE_INIT] == 0u, "no PC, no frames");
+    usbl_set_configured(1u);
+    usb_for(2.0);
+    CHECK(s_usb[TLM_TYPE_STATE] + s_usb[TLM_TYPE_STATUS] + s_usb[TLM_TYPE_INIT] == 0u, "port closed, no frames");
+    usbl_set_dtr(1u);
+    usb_for(5.0);
+    CHECK(s_usb[TLM_TYPE_STATE] > 1180u && s_usb[TLM_TYPE_STATE] < 1220u && s_usb_gaps <= 1u, "STATE at 240 Hz: %u in 5 s, %u gaps",
+          (unsigned)s_usb[TLM_TYPE_STATE], (unsigned)s_usb_gaps);
+    CHECK(s_usb[TLM_TYPE_STATUS] >= 48u && s_usb[TLM_TYPE_STATUS] <= 52u, "STATUS at 10 Hz: %u", (unsigned)s_usb[TLM_TYPE_STATUS]);
+    CHECK(s_usb[TLM_TYPE_INIT] >= 4u && s_usb[TLM_TYPE_INIT] <= 6u, "INIT at 1 Hz: %u", (unsigned)s_usb[TLM_TYPE_INIT]);
+    CHECK(usbl_tx_dropped(USBL_SRC_TLM) == 0u, "none lost");
+    usbl_set_configured(0u);
+    usb_for(1.0);
+    CHECK(s_usb[TLM_TYPE_STATE] <= 1u && s_usb[TLM_TYPE_STATUS] == 0u, "cable out, no frames");
+    usbl_reset();
+}
+
 /* ================================================================ no arming */
 static uint8_t s_arm_calls;
 static void motors_arm_cb(uint8_t on) { s_arm_calls = (uint8_t)(s_arm_calls + on); }
@@ -520,6 +576,7 @@ int main(void)
     test_bus_errors();
     test_no_int1();
     test_telemetry();
+    test_telemetry_usb();
     test_no_arm();
     printf("imu, %u Hz: %d checks, %d failed\n", (unsigned)IMU_ODR, s_checks, s_fail);
     return s_fail ? 1 : 0;

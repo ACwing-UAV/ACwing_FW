@@ -7,7 +7,7 @@
  * With FLASH_TEST=1 it also exercises the configuration flash (flash_test.h) and erases what is saved there.
  *
  * Tasks: imu (the flight loop, imu_task.h), sens (barometer and compass, sens_task.h), ext (Qwiic ports, ext_sens.h), log (the flight
- * log on the microSD card, log_board.h), link (the BLE bridge, link_task.h), app (the protocol, pilot.h), sup (feeds the watchdog when the others are alive), led (1 Hz: all good; 5 Hz: read g_boot), report
+ * log on the microSD card, log_board.h, and the USB port, usb_board.h), link (the BLE bridge, link_task.h), app (the protocol, pilot.h), sup (feeds the watchdog when the others are alive), led (1 Hz: all good; 5 Hz: read g_boot), report
  * (figures of tick, stacks and heap once per second, in g_boot and on the console of the NUCLEO).
  */
 #include "batt_board.h"
@@ -29,6 +29,7 @@
 #include "qwiic_board.h"
 #include "selftest.h"
 #include "sens_task.h"
+#include "usb_board.h"
 #include "watch.h"
 #include <string.h>
 #include "cmsis_os2.h"
@@ -154,6 +155,7 @@ static void report_task(void *arg)
         sens_report();
         qwiic_report();
         log_report();
+        usb_board_report();
 #if BATT_ENABLE && !FLASH_TEST
         batt_board_report();
 #endif

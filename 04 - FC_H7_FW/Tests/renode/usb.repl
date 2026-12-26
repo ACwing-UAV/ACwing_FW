@@ -1,0 +1,3 @@
+// The PC of UsbPc.cs, at an address that nothing uses
+pc: USB.AcwUsbPc @ sysbus 0x50000000
+    device: usb2
