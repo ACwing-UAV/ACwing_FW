@@ -4,6 +4,7 @@
  *        real protocol task (app_task.c) and the real flight core: from the write of the phone to its answer.
  */
 #include "bridge_app.h"
+#include "test_frame.h"
 #include "bridge_tx.h"
 #include "bridge_wb.h"
 #include "app_link.h"
@@ -152,6 +153,7 @@ static void set_up_normal(void)
     fc_init(&c);
     fc_set_ground_info(1u, 0u, 0u);
     (void)params_set(g_param_def[P_FLIGHT_AREA].id, 2.0f, &why);
+    test_frame(FRAME_BENCH);
 }
 static void dispatch(void)
 {

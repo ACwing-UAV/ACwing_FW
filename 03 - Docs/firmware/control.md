@@ -13,7 +13,7 @@ the same task as the estimator and the flight core, so there are no locks betwee
 | `App/control/alt_ctrl.c` | default law | 250 Hz | vertical: height P, climb-rate PI around the hover thrust |
 | `App/control/pos_ctrl.c` | default law | 250 Hz | horizontal position hold from the optical flow |
 | `App/control/att_ctrl.c` | default law | 240 Hz / 960 Hz | tilt loop (P) and body-rate loops (PID), gyro filters |
-| `App/control/mixer.c` | actuators | 960 Hz | quad-X mixer: priorities, airmode, thrust curve, battery compensation |
+| `App/control/mixer.c` | actuators | 960 Hz | mixer of the motor layout: priorities, airmode, thrust curve, battery compensation |
 | `App/app/ctrl_loop.c` | actuators | 240 / 960 Hz | hooks, allocation, `motors_set()`, motors_off, stall watchdog |
 
 The theory, the design numbers and the block diagrams of every loop and flight condition are in
@@ -67,7 +67,7 @@ slope does not spin up one side.
 
 ## Mixer
 
-Motor numbering as the app (HANDOVER_FW §10.7): M1 rear right CW, M2 front right CCW, M3 rear left CCW, M4 front
+The number of motors and their factors come from the [motor layout](#motor-layout). The quad X, numbered as in the app (HANDOVER_FW §10.7): M1 rear right CW, M2 front right CCW, M3 rear left CCW, M4 front
 left CW.
 
 | | roll | pitch | yaw |
@@ -78,7 +78,7 @@ left CW.
 | M4 FL | +1 | −1 | +1 |
 
 Saturation keeps the attitude first: roll/pitch are scaled only if they alone do not fit in the span
-$[t_{idle}, 1]$, then yaw gets the room left, then the collective is moved down at full throttle or up at low
+$[t_{idle}, t_{top}]$, then yaw gets the room left, then the collective is moved down at full throttle or up at low
 throttle (airmode), so every motor keeps its share of the torque.
 
 Each motor thrust $t_i$ (normalised, 0…1) becomes a duty through the inverse thrust curve and the battery
@@ -88,6 +88,66 @@ $$u_i = f^{-1}(t_i)\cdot\frac{4.2\ \text{V}}{V_{cell}},\qquad f(u) = \theta u^2 
 
 $V_{cell}$ is the sagged cell voltage of the BattTask (filtered 0.5 s). Without a battery monitor the factor is 1.
 $\theta$ is `thrCurve` (1 for the brushed 8520 motors until the thrust stand says otherwise).
+
+**Motor limit** (firmware 0.30.0, requirement F12). `motorMax` is the highest ESC throttle. The mixer turns it into a
+ceiling of the thrust per motor, which takes the place of the full thrust in every step above:
+
+$$t_{top} = f\!\left(\frac{u_{max}}{\max(1,\ 4.2\ \text{V}/V_{cell})}\right)$$
+
+- The limit is applied before the priorities, not by clipping the result: roll and pitch keep their torque at full throttle.
+- It holds on a sagging pack too, where the battery factor would raise the command above it.
+- The vertical loop stops at the same ceiling (at most 0.95): no wind-up, and no hover estimate read from a thrust that the
+  motors did not give. The thrust-to-weight of launch and flip, CHECKS item 13 and the crash detection use it as well.
+- `MOTOR_TEST` does not pass through the mixer; it has its own limit of 20 %.
+
+## Motor layout
+
+`App/control/motor_layout.c` (tables, output maps) and `motor_select.c` (the choice of the user), firmware 0.30.0, from
+[`HANDOVER_FRAMES.md`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/02%20-%20Tools/02%20-%20App/HANDOVER_FRAMES.md).
+One firmware for every frame:
+
+| `motorLayout` (111), `CAPS.frame` | Motors | Numbers, seen from above | Default outputs of M1, M2, … |
+|---|---|---|---|
+| 0 quad X | 4 | Betaflight | 1 2 3 4 |
+| 1 hexa X | 6 | Betaflight: rear right, front right, rear left, front left, right, left | 1 2 3 4 5 6 |
+| 2 octo X, flat | 8 | clockwise round the ring from the front right arm, M1 clockwise. **Not** the Betaflight order | 1 2 5 6 3 4 7 8 |
+| 3 Y6 | 6 | Betaflight: rear, front right, front left; M4–M6 below them | 1 2 3 4 5 6 |
+| 4 X8 | 8 | Betaflight: M1–M4 above as the quad, M5–M8 below them | 1 2 3 4 5 6 7 8 |
+
+- Outputs 1–4 are ESC A, 5–8 ESC B. `motorOut1..8` (112–119) say on which output each motor is; all 0 = the default. If one is set, all
+  the motors of the layout must be.
+- **Read at start-up.** After a change: PARAM_SAVE, then restart. Until then, and with an output missing, used twice or not on the
+  board, ARM and MOTOR_TEST are refused with reason `27` MOTOR_LAYOUT, and CHECKS item 13 is FAIL with value −1 (not possible)
+  or −2 (restart). A layout with more motors than the board has outputs is refused at the PARAM_SET.
+- An output without a motor always gets a stop. With 6 motors DShot runs with 8 outputs.
+- The factors are √2 times the position of the motor on a circle of radius 1. One unit of roll, pitch or yaw is then the same share of the
+  total thrust on every layout; the gains still have to be tuned on each frame.
+- The default outputs of octo X and X8 leave a controllable aircraft without one ESC (checked in `layout_test`; the flat octo is weak on
+  one axis). **The firmware does not use this yet**: it does not detect the loss, and the mixer keeps commanding eight motors.
+- A control law that sets the thrust of each motor by itself (`ctl_set_motor_thrust()`) works on the quad X only. On another
+  layout the motors stop and the drone disarms.
+- Boards: the WB55 has 4 outputs, so quad X only. The STM32H743 has 8, but its motor outputs are not driven yet.
+
+## Frame profile
+
+`App/control/frame.c`, firmware 0.30.0. Four numbers belong to the airframe and no sensor finds them. The parameter `frame` (110)
+writes them together:
+
+| `frame` | hoverThr | thrCurve | motorMax | battCells |
+|---|---|---|---|---|
+| 0 not chosen (default) | – | – | – | – |
+| 1 Mech B1 (brushless, 4S) | 0.17 | 0.35 | 0.80 | 4 |
+| 2 bench (brushed, 1S, T400) | 0.51 | 1.0 | 1.0 | 1 |
+| 3 custom | kept | kept | kept | kept |
+
+- **Without a profile, or with `battCells` 0, the drone does not arm**: reason `26` NO_FRAME, CHECKS item 13 FAIL with value 0. It
+  does not depend on `armRequireChecks`. The same above 4.5 V per cell, which means that the number of cells is too low.
+- Each value can be changed after the choice. PARAM_SAVE stores them; a reset of the settings goes back to "not chosen".
+- The frame is not changed while armed (`REJECTED / ARMED`).
+- Why: with the values of the bench a Mech B1 starts from three times its hover thrust. With the cells counted from the voltage, a
+  4S at 3.20 V per cell is a full 3S at 4.27 V, and the battery warnings never come.
+- The values of Mech B1 come from the maker's table and the calculated mass. Nothing is measured yet.
+- Not found by the firmware: too many cells set for the pack. It reads as an empty battery, and the arming is refused for that.
 
 ## Hover thrust
 

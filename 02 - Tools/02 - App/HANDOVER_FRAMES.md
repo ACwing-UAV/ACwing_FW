@@ -2,9 +2,21 @@
 
 Owner decision, 2026-12-25: **no platform constraint**. The same stack (FC + one or two identical 4-in-1 ESCs) must fly quad, hexa and octo frames, flat or coaxial. The boards do not know the frame: it is a setting of the firmware. Hardware side: `ACwing_ESC4in1_A_spec.md` and `ACwing_ESC4in1_A_design_study.md` in ACwing_HW.
 
-Status: to do, not needed for Mech B1 (quad X). STM32H743 board only.
+Status: **FR1–FR5 done** in firmware 0.30.0, host tests only ([Control](../../03%20-%20Docs/firmware/control.md#motor-layout)). FR6 and FR7 open. Not needed for Mech B1 (quad X). STM32H743 board only.
 
-## State today (firmware 0.25.0)
+| | State |
+|---|---|
+| FR1 | parameter 111 `motorLayout`; `CAPS.frame` 3 = Y6, 4 = X8. Until the restart after a change the drone does not arm |
+| FR2 | `motor_layout.c`; the limit F12 holds on every motor |
+| FR3, FR4 | parameters 112–119 `motorOut1..8`, all 0 = default map. Reason 27 MOTOR_LAYOUT |
+| FR5 | outputs without a motor always at stop, in `ml_route()` |
+| FR6 | to do: needs eRPM and telemetry of the ESCs, which the firmware does not read yet |
+| FR7 | to do: needs the current inputs of the STM32H743 board |
+| Bench | to do: the STM32H743 firmware has no motor output yet |
+
+The flat octo is numbered round the ring, as FR4 asks, not as Betaflight: M1 is the front right arm nearest to the nose, clockwise.
+
+## State before (firmware 0.25.0)
 
 - `mixer.c` is quad X only (`MIXER_MOTORS` = 4); `MOTORS_N` is a build constant.
 - DShot drives 4 or 8 outputs; `dso_init()` refuses 6.

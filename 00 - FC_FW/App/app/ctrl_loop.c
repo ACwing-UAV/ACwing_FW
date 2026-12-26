@@ -22,14 +22,13 @@
 #include "mixer.h"
 #include "params.h"
 #include "motors.h"
+#include "motor_select.h"
 #include "battery.h"
 #include <math.h>
 #include <string.h>
 
 #define DEG2RAD 0.017453292519943295f
 #define CTRL_BAD_STEPS 20u                         /* 21 ms at 960 Hz */
-
-_Static_assert(MOTORS_N == MIXER_MOTORS, "the quad-X mixer drives 4 motors");
 
 static mixer_cfg_t    s_mix;
 static ctl_ref_t      s_r;                         /* reference seen at the last attitude step */
@@ -51,6 +50,8 @@ static void mixer_from_params(void)
 {
     s_mix.idle = PARAM(P_MOTOR_IDLE);
     s_mix.theta = PARAM(P_THR_CURVE);
+    s_mix.max = PARAM(P_MOTOR_MAX);
+    s_mix.layout = ml_now()->layout;
 }
 
 void ctrl_init(void)
@@ -88,7 +89,7 @@ void ctrl_attitude_step(const ctrl_att_in_t *in)
 
 static void outputs_zero(void)
 {
-    static const float zero[MIXER_MOTORS] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    static const float zero[MOTORS_N];
     motors_set(zero);
     for (unsigned i = 0; i < MIXER_MOTORS; ++i) s_pct[i] = 0u;
 }
@@ -117,11 +118,15 @@ void ctrl_rate_step(const ctrl_rate_in_t *in)
     }
     s_was_armed = 1u;
     if (s_r.motors_off || c.kind == CTL_CMD_NONE) { outputs_zero(); return; }
+    /* a law with its own allocation knows the quad X only: on another layout it drives nothing */
+    if (c.kind == CTL_CMD_MOTORS && s_mix.layout->id != ML_QUAD_X) { (void)bad_step(1u); return; }
     mixer_out_t mo;
     if (c.kind == CTL_CMD_MOTORS) mixer_direct(c.motor, s_vcell, &s_mix, &mo);
-    else                          mixer_quadx(c.collective, c.torque, s_vcell, &s_mix, &mo);
+    else                          mixer_run(c.collective, c.torque, s_vcell, &s_mix, &mo);
     if (bad_step((uint8_t)(!all_finite(mo.duty, MIXER_MOTORS) || !all_finite(in->gyro, 3u) || s_q_bad))) return;
-    motors_set(mo.duty);
+    float out[MOTORS_N];
+    ml_route(ml_now(), mo.duty, out, MOTORS_N);
+    motors_set(out);
     for (unsigned i = 0; i < MIXER_MOTORS; ++i) s_pct[i] = (uint8_t)(mo.duty[i] * 100.0f + 0.5f);
 }
 

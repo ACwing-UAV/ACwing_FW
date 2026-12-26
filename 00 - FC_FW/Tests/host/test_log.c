@@ -5,6 +5,7 @@
  * Writes log_sample.bin (one downloaded log) for the PC decoder tests.
  */
 #include "w25q.h"
+#include "test_frame.h"
 #include "log_store.h"
 #include "log_flash_ram.h"
 #include "log_queue.h"
@@ -356,6 +357,7 @@ static void test_task(void)
     log_flash_ram_init(&s_rf, s_ram, sizeof s_ram);
     appl_reset();
     params_defaults();
+    test_frame(FRAME_BENCH);
     { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor, this drone has no ToF */
     const fc_config_t fcc = { PV2_S_IMU, 4, 0, NULL, NULL, logf_event, 0, NULL, NULL, NULL };
     fc_init(&fcc);
@@ -539,6 +541,7 @@ static void test_ble(void)
     appl_reset();
     tlm_ble_reset();
     params_defaults();
+    test_frame(FRAME_BENCH);
     { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor, this drone has no ToF */
     { uint8_t why; params_set(50, 0.0f, &why); }
     const fc_config_t fcc = { PV2_S_IMU, 4, 0, NULL, NULL, logf_event, 0, NULL, NULL, NULL };

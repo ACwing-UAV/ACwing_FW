@@ -155,7 +155,7 @@ const en = {
     battMonitorLost: "Battery monitor stopped: the battery level is unknown and arming is blocked. Restart the drone.",
   },
   checks: {
-    noBattery: "No battery (USB power)", battMonitor: "Battery monitor stopped", thrustNeeded: "{p}% of the thrust to hover",
+    noBattery: "No battery (USB power)", battMonitor: "Battery monitor stopped", thrustNeeded: "{p}% of the thrust to hover", noFrame: "Choose the frame and check the battery cells", layoutBad: "Motor outputs: missing, used twice or not on this board", layoutRestart: "Motor layout changed: save and restart the drone",
     1: "Battery", 2: "IMU & level", 3: "Compass", 4: "GNSS", 5: "Home set", 6: "ELRS radio", 7: "EKF status",
     8: "Geofence · failsafe", 9: "Optical flow", 10: "Throttle low", 11: "Calibration", 12: "USB unplugged", 13: "Thrust margin",
     state: { 0: "OK", 1: "Check", 2: "Not ready", 3: "n/a" },
@@ -225,7 +225,7 @@ const en = {
     10: "the drone is not armed", 11: "a calibration is running", 12: "no calibration running", 13: "the drone is moving",
     14: "value out of range", 15: "unknown setting", 16: "sensor not fitted",
     17: "a USB cable to a computer is connected, unplug it", 18: "not allowed over USB (ground link)", 19: "another device has control of the settings", 20: "not enough thrust now (battery or weight)", 21: "motor outputs disabled in this firmware (MOTORS_ENABLE = 0)", 22: "brushed motors turn one way only, so swap the two wires of that motor or fit a motor of the other direction",
-    23: "not allowed indoors (Settings, Safety, Flight area)", 24: "indoor flight needs the ToF height sensor, and it does not answer", 25: "the Bluetooth module of the drone does not answer"
+    23: "not allowed indoors (Settings, Safety, Flight area)", 24: "indoor flight needs the ToF height sensor, and it does not answer", 25: "the Bluetooth module of the drone does not answer", 26: "choose the frame of the drone (Settings, Controls) and check the number of battery cells (Settings, Safety)", 27: "the motor layout or its outputs are not possible on this drone, or they changed; save and restart it"
   },
   cmdError: { rejected: "Not done: {why}", timeout: "No answer from the drone", offline: "Not connected", other: "The drone refused the command" },
   settings: {
@@ -244,6 +244,10 @@ const en = {
   },
   controls: {
     rcProtocolHint: "The protocol of the receiver wired to the flight controller (ACwing FC: connector J5).", rcMapHint: "AETR for ExpressLRS, Crossfire and FrSky; TAER for most Spektrum, Futaba and FlySky transmitters.", rcArmSwKillHint: "Arm switch on AUX1: off → on arms (only if seen off first), on → off disarms on the ground. In flight it stops the motors (as Betaflight) or is refused.", rcModeMapHint: "AUX2 selects the flight mode while the radio has control. Off by default: receivers send the centre value on channels without a switch.", launchDropHint: "Off: only a toss up starts the motors (they start 10 cm from the hand or at the top of the toss). On: a drop is accepted too; it costs 0.4–1.3 m of height and needs more thrust.", ctlLawHint: "The control law flown at the next arm (it changes only while disarmed). 0 is the built-in cascade; 1–3 are laws added to the firmware (ADR 0013). An index without a law flies the built-in one.", flipHint: "Rotation rate of the flip. Higher turns faster, with less height lost, but needs a well-tuned rate loop (ADR 0012).", flipMinHHint: "The flip is refused below this height above the floor (ToF) or the take-off point.", flipMinTwHint: "The flip is refused when the thrust-to-weight available now (battery and weight) is below this. Below 1.6 the height lost grows quickly.", rcCompatible: "Compatible receivers",
+    layoutHint: "How many motors and where they are. It takes effect when the drone restarts: save, then disconnect the battery.",
+    outputs: "ESC output of each motor", outputsHint: "Leave “Default” everywhere if the motors are wired as in the drawing of the motor test. Otherwise set all of them: 1–4 first ESC, 5–8 second ESC.", outputsBad: "Every motor needs an output of its own.",
+    frameHint: "The drone does not arm until a frame is chosen. The choice sets hover thrust, thrust curve, motor limit and battery cells; then save. Choose it with the motors stopped.",
+    motorMaxHint: "Limit of each motor, as a fraction of the full ESC throttle. Mech B1: 0.80 for the first flights, then 0.90; the battery plug does not carry full throttle. Brushed motors: 1.",
     hoverHint: "Hover thrust of the frame, the starting value of the in-flight estimate: T400 0.51, T800 0.58, T1200 0.65, +0.04 with the GPS board.",
     tuning: "Flight tuning (advanced)", tuningHint: "Loop gains and filters of the flight controller. Change one value at a time, props off first; Save writes them to the drone.", notchHint: "0 = off. Set it to the motor noise peak seen in the flight log.",
     idleHint: "Thrust of each motor when armed, as a fraction of the maximum.", curveHint: "1 = thrust quadratic in the duty (brushed motors), 0 = linear. Measured on the thrust stand.", flowScaleHint: "True distance divided by the one measured by the sensor. A wrong value makes the position hold swing or drift.",
@@ -260,6 +264,8 @@ const en = {
   },
   params: {
     rcProtocol: "Receiver protocol", rcMap: "Channel order", rcArmSwKill: "Arm switch off in flight", rcModeMap: "Mode switch (AUX2)", launchDrop: "Hand launch", ctlLaw: "Control law", flipRate: "Flip rate", flipMinH: "Flip: least height", flipMinTw: "Flip: least thrust-to-weight",
+    motorLayout: "Motor layout", motorOut1: "Output of M1", motorOut2: "Output of M2", motorOut3: "Output of M3", motorOut4: "Output of M4", motorOut5: "Output of M5", motorOut6: "Output of M6", motorOut7: "Output of M7", motorOut8: "Output of M8",
+    frame: "Frame", motorMax: "Highest motor command",
     hoverThr: "Hover thrust",
     rateP: "Roll/pitch rate P", rateI: "Roll/pitch rate I", rateD: "Roll/pitch rate D", yawP: "Yaw rate P", yawI: "Yaw rate I", attP: "Angle P", gyroLpf: "Gyro low-pass", dtermLpf: "D-term low-pass", gyroNotch: "Gyro notch", motorIdle: "Motor idle", thrCurve: "Thrust curve", flowScale: "Optical flow scale",
     battCapacity: "Capacity", battCells: "Cells", logMode: "Flight log",
@@ -276,11 +282,11 @@ const en = {
     swRefused: "Refused", swKill: "Motors off", modeMapOff: "Off", modeMapHold: "Angle · Alt hold · Pos hold", modeMapAcro: "Acro · Angle · Alt hold", launchTossOnly: "Toss up only", launchDropToo: "Toss or drop", ctlLawCascade: "Built-in cascade PID", ctlLawUser1: "Custom law 1", ctlLawUser2: "Custom law 2", ctlLawUser3: "Custom law 3",
     auto: "Automatic", logOff: "Off", logArmed: "Each flight", logAlways: "Always",
     hover: "Hover", land: "Land", rth: "Return to home", useFlow: "Use optical flow", altHold: "Alt hold", altHoldWarn: "Alt hold + warn",
-    stopBack: "Stop and move back", areaAuto: "Automatic", areaIndoor: "Indoor", areaOutdoor: "Outdoor", compassFc: "Flight controller", compassGps: "GPS module (farther from motors)",
+    stopBack: "Stop and move back", areaAuto: "Automatic", areaIndoor: "Indoor", cellsNotSet: "Not set", layoutQuad: "Quad X", layoutHexa: "Hexa X", layoutOcto: "Octo X", layoutY6: "Y6", layoutX8: "X8", outDefault: "Default", frameNone: "Not chosen: no arming", frameB1: "Mech B1 (brushless, 4S)", frameBench: "Bench (brushed, 1S)", frameCustom: "Custom", areaOutdoor: "Outdoor", compassFc: "Flight controller", compassGps: "GPS module (farther from motors)",
   },
   safety: {
     areaHint: "Indoors the drone refuses ACRO, hand launch and flip, and arms only with a working ToF height sensor. Automatic: indoor when the drone has no GPS board.",
-    capacityHint: "0 = unknown: no flight time left", cellsHint: "Automatic: counted when the battery is connected",
+    capacityHint: "0 = unknown: no flight time left", cellsHint: "From the frame. A wrong number hides an empty battery: the drone does not arm until it is set",
     banner: "Options tagged GPS appear only on outdoor models. On indoor models they are hidden and every “Return to home” action becomes “Land”.",
     failsafe: "Failsafe actions", battery: "Battery", cellsDetected: "{n}S detected automatically", perCell: "V/cell",
     alert: "alert", rthOrLand: "RTH or land", landNow: "land now", geofence: "Geofence", altAll: "Barometer · all models",
@@ -357,7 +363,7 @@ const en = {
       question: "Is {m} ({pos}) spinning {dir}?", yes: "Yes", reverse: "No, reverse it", remap: "Wrong motor moved? Remap motor order",
       checked: "Motor layout checked", hint: "Reversed motors are changed in the ESC settings, no rewiring needed. Fit the propellers matching each direction.",
       fixedDirection: "Not done. Brushed motors turn one way only: swap the two wires of that motor, or fit a motor of the other direction", fixWiring: "Motor wiring to fix", wrongWay: "wrong direction", hintBrushed: "Brushed motors: a motor that turns the wrong way needs its two wires swapped (or the motor for the other direction). Fit the propellers matching each direction.", testAgain: "Test again", spinning: "spinning", reversed: "reversed", notTested: "not tested", cw: "clockwise", ccw: "counter‑clockwise",
-      front: "Front", pos: { fl: "front left", fr: "front right", rl: "rear left", rr: "rear right" },
+      front: "Front", pos: { fl: "front left", fr: "front right", rl: "rear left", rr: "rear right", r: "right", l: "left", rear: "rear", ring: "arm {n} clockwise from the nose" }, above: "above", below: "below",
     },
     sticks: {
       centre: "Centre", range: "Full range", result: "Result", centreIntro: "Turn on the radio and let go of both sticks. Throttle stays at the bottom.",
@@ -402,7 +408,7 @@ const en = {
     imu: "IMU (gyro + accelerometer)", baro: "Barometer", compass: "Compass", gps: "GPS module", flow: "Optical flow + ToF rangefinder",
     esc: "ESC telemetry", battery: "Battery", outdoor: "Outdoor model", indoor: "Indoor model", absent: "not fitted",
     motorsFrame: "{n} motors · {frame}", logs: "Logs and app", logsOnDrone: "Flight logs on the drone", download: "Download", app: "ACwing Pilot",
-    reset: "Restore default settings", resetBtn: "Reset", resetConfirm: "Restore every drone setting to its default value?", frames: { 0: "Quad X", 1: "Hexa X", 2: "Octo X" },
+    reset: "Restore default settings", resetBtn: "Reset", resetConfirm: "Restore every drone setting to its default value?", frames: { 0: "Quad X", 1: "Hexa X", 2: "Octo X", 3: "Y6", 4: "X8" },
   },
   logs: {
     title: "Flight logs",

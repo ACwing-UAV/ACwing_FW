@@ -9,7 +9,7 @@
  *   CD_BLOCKED  the attitude loop pushes (torque above CD_TORQUE) towards the wanted attitude, and the attitude stays
  *               more than CD_ERR_DEG away and does not turn back: something holds the drone. The torque alone is not enough: an off-centre
  *               battery or a steady wind needs torque too, with no attitude error. Not judged with the collective at the
- *               limit of the battery: the motors have no torque left to turn even a free drone.
+ *               limit of the battery or of motorMax: the motors have no torque left to turn even a free drone.
  *   CD_SPIN     yaw rate above CD_SPIN_RATE, more than twice the fastest one a pilot can ask for: a motor or a
  *               propeller is lost.
  *
@@ -32,7 +32,6 @@
 #define CD_ERR_DEG      15.0f
 #define CD_STILL_RATE   1.0f     /**< rad/s towards the wanted attitude: a free drone turns back faster   */
 #define CD_MIN_THR_K    0.3f     /**< CD_BLOCKED: collective above this x hover: not at idle on the floor */
-#define CD_V_FULL       4.2f     /**< V, cell voltage of full thrust (MIXER_VREF)            */
 #define CD_SPIN_RATE    15.0f    /**< rad/s                                                 */
 
 /* the condition must hold for this long, without a break */
@@ -52,7 +51,7 @@ typedef struct {
     float   torque[2];      /**< roll, pitch torque commanded, normalised thrust per motor        */
     float   w[3];           /**< rad/s, measured body rates                                       */
     float   thrust, hover;  /**< collective commanded, hover thrust                               */
-    float   v_cell;         /**< V, 0 = not measured                                              */
+    float   top;            /**< highest thrust of a motor now: battery and motorMax, mixer_ceiling()  */
 } cd_in_t;
 
 typedef struct {

@@ -22,12 +22,13 @@
 #include "calib_mgr.h"
 
 #define APP_FW_MAJOR  0u
-#define APP_FW_MINOR  29u
+#define APP_FW_MINOR  30u
 #define APP_FW_PATCH  0u
 
 typedef struct {
     char     hw_rev;              /**< CAPS hwRev: 'N' Nucleo bench, 'A' ACwing FC rev A */
     uint8_t  n_motors;
+    uint8_t  motor_outputs;      /**< outputs of the board: a layout with more motors is refused (0 = 4) */
     uint8_t  motors_built;
     uint32_t uid[3];              /**< MCU unique id -> serial "ACW-xxxxxxxx"         */
     /** INIT frame of the estimator (copy; 0 if not ready yet) */
