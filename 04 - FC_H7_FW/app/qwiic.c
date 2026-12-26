@@ -6,6 +6,7 @@
 #include "iis2mdc.h"
 #include "m10.h"
 #include "proto_v2.h"
+#include "teseo.h"
 #include <string.h>
 
 typedef struct { uint8_t addr, port; uint16_t bit; } dev_t;
@@ -28,6 +29,7 @@ static int32_t wr(const void *h, uint16_t reg, uint8_t size, const uint8_t *d, u
 }
 static int32_t rd8(void *h, uint8_t reg, uint8_t *d, uint16_t n)         { return rd(h, reg, 1u, d, n); }
 static int32_t wr8(void *h, uint8_t reg, const uint8_t *d, uint16_t n)   { return wr(h, reg, 1u, d, n); }
+static int32_t recv(void *h, uint8_t *d, uint16_t n)                     { return rd(h, 0u, 0u, d, n); }
 static int32_t rd16(void *h, uint16_t reg, uint8_t *d, uint16_t n)       { return rd(h, reg, 2u, d, n); }
 static int32_t wr16(void *h, uint16_t reg, const uint8_t *d, uint16_t n) { return wr(h, reg, 2u, d, n); }
 
@@ -91,6 +93,7 @@ void qw_init(const qw_hw_t *hw, ext_buses_t *b)
         [QW_TOF]  = { VL53L1X_ADDR_7BIT,     QW_NO_PORT, PV2_S_TOF },
         [QW_FLOW] = { FLOW_BRIDGE_ADDR_7BIT, QW_NO_PORT, PV2_S_FLOW },
         [QW_GNSS] = { M10_ADDR_7BIT,         QW_NO_PORT, PV2_S_GNSS },
+        [QW_TESEO] = { TESEO_ADDR_7BIT,      QW_NO_PORT, PV2_S_GNSS },
         [QW_MAG]  = { IIS2MDC_ADDR_7BIT,     QW_NO_PORT, PV2_S_MAG_GPS },
     };
     s_hw = *hw;
@@ -100,8 +103,10 @@ void qw_init(const qw_hw_t *hw, ext_buses_t *b)
     memset(s_faults, 0, sizeof s_faults);
     b->tof  = (vl53_bus_t){ .write = wr16, .read = rd16, .delay_ms = hw->delay_ms, .handle = &s_dev[QW_TOF] };
     b->flow = (sensor_bus_t){ .write = wr8, .read = rd8, .delay_ms = hw->delay_ms, .handle = &s_dev[QW_FLOW] };
-    b->gnss = b->mag = b->flow;
+    b->gnss = b->teseo = b->mag = b->flow;
     b->gnss.handle = &s_dev[QW_GNSS];
+    b->teseo.handle = &s_dev[QW_TESEO];
+    b->teseo.recv = recv;
     b->mag.handle = &s_dev[QW_MAG];
     b->find = find;
 }

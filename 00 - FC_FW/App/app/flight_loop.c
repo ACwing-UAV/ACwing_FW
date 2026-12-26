@@ -395,9 +395,11 @@ static void publish_attitude(fsh_est_t *o)
     o->att_unc_deg = s_est.running ? att_unc_deg() : 180.0f;
     o->mag_interf_pct = mag_interf_pct();
     o->mag_src = s_cs.src;
-    o->mag_lost = (uint8_t)(!s_ec.no_mag && !csel_measures(&s_cs, s_cs.src, s_board.now_ms()));
-    o->mag_differ = csel_differ(&s_cs);
-    o->mag_compared = csel_diff_deg(&s_cs, &o->mag_diff_deg);
+    const uint32_t now = s_board.now_ms();
+    const uint8_t both = (uint8_t)(csel_measures(&s_cs, CSEL_FC, now) && csel_measures(&s_cs, CSEL_GPS, now));
+    o->mag_lost = (uint8_t)(!s_ec.no_mag && !csel_measures(&s_cs, s_cs.src, now));
+    o->mag_differ = (uint8_t)(both && csel_differ(&s_cs));      /* a board that was unplugged is no reason for a warning */
+    o->mag_compared = (uint8_t)(csel_diff_deg(&s_cs, &o->mag_diff_deg) && both);
     o->vib_mg = vib_mg();
     o->acc_clip = s.acc_clip;
     o->loop_hz = s.loop_hz;

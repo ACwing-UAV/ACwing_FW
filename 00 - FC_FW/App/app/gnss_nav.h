@@ -15,7 +15,7 @@
 #include "proto_v2.h"
 
 /** NAV fix code: 0 none, 2 2D, 3 3D (3 also for GNSS + dead reckoning) */
-uint8_t gnss_fix_code(const ubx_pvt_t *p);
+uint8_t gnss_fix_code(const gnss_pvt_t *p);
 /** the solution is younger than EXT_GNSS_SILENT_MS */
 uint8_t gnss_fresh(const ext_gnss_t *g, uint32_t now_ms);
 /** usable and fresh: position and velocity can be shown / used */

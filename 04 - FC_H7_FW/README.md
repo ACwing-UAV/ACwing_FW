@@ -112,7 +112,8 @@ To test the recovery: pull the CS wire and put it back within 5 s. After 5 s wit
 once; then it stays on and says `NOT FOUND` until the sensor is there.
 
 **Without a compass** the estimator takes the direction in which the board points as north (`no_mag` in `est_config_t`). It is
-for the NUCLEO only, when no compass answers at the start. The flight board waits for its compass: no attitude, so no arming.
+for the NUCLEO only, when no compass answers at the start. The flight board waits for a compass, its own or the one of the GPS
+board: no attitude, so no arming. A GPS board plugged in later gives the heading after 1 s; the estimator starts again.
 
 **1920 Hz.** `IMU_ODR=1920` reads twice the samples; the loops stay at 960 and 240 Hz, so no filter gain changes. Before
 using it for flight, the low-pass filters inside the sensor must be chosen again, because their cut-off depends on the
@@ -147,7 +148,7 @@ The compass is used only if it answers at the start: connect it, then reset.
 
 ## Qwiic ports on the NUCLEO
 
-The two ports of the flight board, for the ACwing Flow (ToF and flow) and the compass of the GPS board. Any device works on either
+The two ports of the flight board, for the ACwing Flow (ToF and flow) and the GPS board (receiver and compass). Any device works on either
 port, and both boards can share one. A VL53L1X breakout alone is enough for the ToF. **Disconnect the USB cable before wiring.**
 
 | Port | SCL | SDA |
@@ -164,9 +165,13 @@ port, and both boards can share one. A VL53L1X breakout alone is enough for the 
 | Field of the `qwiic` line | Good value |
 |---|---|
 | `tof`, `flow`, `compass`, `gnss` | port and `ok`. `-`: never seen. `LOST`: it stopped, a new search every second |
+| `heading` | compass in use: `gps`, `fc`, or `none` (gyro alone). `LOST`: it does not measure |
+| `mag_diff` | degrees from the FC compass to the GPS compass, positive to the left. `DIFFER`: more than 15°, or 25 % in strength |
 | `tof_mm` | height in mm, 65535 = no valid range |
 | `flow_q` | quality of the floor, %; 0 below 80 mm |
-| `fix`, `sats` | only with a u-blox M10. The Teseo-LIV4F of the GPS board has **no driver yet** |
+| `gnss teseo` | the Teseo-LIV4F of the GPS board was found; `gnss` alone is a u-blox M10 |
+| `fix`, `sats` | 3 = 3D; satellites in use |
+| `NOT CONFIGURED` | some seconds at the first start of a new Teseo. If it stays: 1 Hz only, no vertical velocity ([ADR 0018](../03%20-%20Docs/decisions/0018-teseo-gnss-receiver.md)) |
 | `err` | 0; grows when a cable is pulled |
 | `off_a`, `off_b` | short circuits seen by the regulators of the flight board; always 0 here |
 
@@ -320,6 +325,8 @@ was removed before the first save: the test erases everything when it starts.
 | barometer unplugged 3 s | `LOST`, found again; compass and flight loop go on |
 | microSD card in FAT32, `logMode` 2 | file made in less than 1 s, 8 s recorded, then split and decoded on the PC: attitude, height and pressure of the simulated sensors |
 | Flow board and GPS compass, on port A and then on port B | found, 1200 and 800 mm read, I2C1 and I2C4 in use |
+| GPS compass plugged in, out and in again | the heading comes from it after 1 s, from the other one when it is out, from it again; the angle between the two is right |
+| Teseo-LIV4F with the factory configuration, on port A | configured, one save, restarted, then `fix=3 sats=17` |
 | 70 saves of the configuration, three sector erases | all read back, the other tasks run |
 | reset in the middle of the saves | last configuration read; with one word of it damaged, the one before |
 | flight board image | the eight motor pins are outputs at 0 |
@@ -329,10 +336,9 @@ was removed before the first save: the test erases everything when it starts.
 The simulated sensors are in `Tests/renode/`. `log.resc` there is the run with the card. The emulator does the SPI transfers in no time and does not model the wires, the SPI
 mode, the chip select, the DMA memory rules or errors: the CPU load and `max_us` seen there mean nothing.
 
-**Not tested anywhere:** the serial port to the bridge (the emulator has no DMA on it), the IMU, barometer and compass drivers and the Qwiic ports with real sensors, a real microSD card, the regulators of the ports, an I2C line held low, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
+**Not tested anywhere:** the serial port to the bridge (the emulator has no DMA on it), the IMU, barometer and compass drivers and the Qwiic ports with real sensors, the Teseo-LIV4F, a real microSD card, the regulators of the ports, an I2C line held low, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
 reset, the start on the internal clock.
 
 ## Next
 
-1. GPS board: Teseo-LIV4F driver, its compass in the estimator.
-2. Drivers: second IMU, USB, bootloader.
+1. Drivers: second IMU, USB, bootloader.

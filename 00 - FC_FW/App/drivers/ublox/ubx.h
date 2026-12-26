@@ -12,6 +12,7 @@
 #define UBX_H
 
 #include <stdint.h>
+#include "gnss_pvt.h"
 
 #define UBX_SYNC1            0xB5u
 #define UBX_SYNC2            0x62u
@@ -37,9 +38,6 @@
 #define UBX_KEY_NAVSPG_DYNMODEL    0x20110021u   /**< E1: dynamic platform model           */
 #define UBX_DYN_AIRBORNE_4G        8u
 
-/** NAV-PVT fixType */
-enum { UBX_FIX_NONE = 0, UBX_FIX_DR = 1, UBX_FIX_2D = 2, UBX_FIX_3D = 3, UBX_FIX_GNSS_DR = 4, UBX_FIX_TIME = 5 };
-
 typedef struct {
     uint8_t  state;
     uint8_t  cls, id;
@@ -61,30 +59,7 @@ typedef struct { uint32_t key; uint32_t value; } ubx_kv_t;
 /** CFG-VALSET frame (version 0, the given layers) for n keys; returns its length, 0 if it does not fit */
 uint16_t ubx_valset(uint8_t layers, const ubx_kv_t *kv, uint8_t n, uint8_t *out, uint16_t cap);
 
-/** NAV-PVT, the fields used (units of the message) */
-typedef struct {
-    uint32_t itow_ms;
-    uint16_t year;
-    uint8_t  month, day, hour, min, sec;
-    uint8_t  valid;               /**< bit0 date, bit1 time, bit2 fully resolved                 */
-    uint8_t  fix_type;            /**< UBX_FIX_*                                                 */
-    uint8_t  flags;               /**< bit0 gnssFixOK                                            */
-    uint8_t  num_sv;
-    int32_t  lon_e7, lat_e7;
-    int32_t  h_ellips_mm, h_msl_mm;
-    uint32_t h_acc_mm, v_acc_mm;
-    int32_t  vel_ned_mms[3];
-    int32_t  gspeed_mms;
-    int32_t  head_mot_e5;         /**< heading of motion, 1e-5 deg                               */
-    uint32_t s_acc_mms;
-    uint16_t pdop_x100;
-    uint8_t  invalid_llh;         /**< flags3 bit0: lat / lon / height not valid                 */
-} ubx_pvt_t;
-
 /** 0 on success, -1 on a wrong length */
-int ubx_decode_pvt(const uint8_t *payload, uint16_t len, ubx_pvt_t *pvt);
-
-/** the solution can be used for navigation: 3D (or GNSS + DR) fix, gnssFixOK, position valid */
-uint8_t ubx_pvt_usable(const ubx_pvt_t *pvt);
+int ubx_decode_pvt(const uint8_t *payload, uint16_t len, gnss_pvt_t *pvt);
 
 #endif /* UBX_H */

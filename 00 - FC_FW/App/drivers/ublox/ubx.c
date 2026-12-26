@@ -97,7 +97,7 @@ uint16_t ubx_valset(uint8_t layers, const ubx_kv_t *kv, uint8_t n, uint8_t *out,
 static uint16_t u16le(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
 static uint32_t u32le(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
 
-int ubx_decode_pvt(const uint8_t *d, uint16_t len, ubx_pvt_t *v)
+int ubx_decode_pvt(const uint8_t *d, uint16_t len, gnss_pvt_t *v)
 {
     if (len != UBX_LEN_NAV_PVT) return -1;
     v->itow_ms = u32le(&d[0]);
@@ -120,10 +120,4 @@ int ubx_decode_pvt(const uint8_t *d, uint16_t len, ubx_pvt_t *v)
     v->pdop_x100 = u16le(&d[76]);
     v->invalid_llh = (uint8_t)(d[78] & 0x01u);
     return 0;
-}
-
-uint8_t ubx_pvt_usable(const ubx_pvt_t *v)
-{
-    return (uint8_t)((v->fix_type == UBX_FIX_3D || v->fix_type == UBX_FIX_GNSS_DR) &&
-                     (v->flags & 0x01u) && !v->invalid_llh);
 }

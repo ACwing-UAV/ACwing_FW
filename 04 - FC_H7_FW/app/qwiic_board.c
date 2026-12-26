@@ -2,9 +2,11 @@
  * @file  qwiic_board.c
  */
 #include "qwiic_board.h"
+#include "compass_sel.h"
 #include "console.h"
 #include "ext_i2c.h"
 #include "fc_shared.h"
+#include "gnss_rx.h"
 #include "i2c_bus.h"
 #include "pins.h"
 #include "proto_v2.h"
@@ -52,9 +54,21 @@ static void report_device(const char *name, uint16_t bit, uint8_t port)
 static void report_gnss(void)
 {
     ext_gnss_t g;
+    if (gnss_rx_kind() != GNSS_RX_NONE && !gnss_rx_configured()) console_str(" NOT CONFIGURED");
     if (!ext_gnss_read(&g)) return;
     console_kv("fix", g.pvt.fix_type);
     console_kv("sats", g.pvt.num_sv);
+}
+
+/* which compass gives the heading, and what the other one says (ADR 0019) */
+static void report_heading(const fsh_est_t *e)
+{
+    console_str("; heading ");
+    console_str(e->mag_src == CSEL_GPS ? "gps" : e->mag_src == CSEL_FC ? "fc" : "none");
+    if (e->mag_lost) console_str(" LOST");
+    if (!e->mag_compared) return;
+    console_kd("mag_diff", e->mag_diff_deg);
+    if (e->mag_differ) console_str(" DIFFER");
 }
 
 void qwiic_report(void)
@@ -69,10 +83,12 @@ void qwiic_report(void)
     report_device(" tof", PV2_S_TOF, i.port[QW_TOF]);
     report_device("; flow", PV2_S_FLOW, i.port[QW_FLOW]);
     report_device("; compass", PV2_S_MAG_GPS, i.port[QW_MAG]);
-    report_device("; gnss", PV2_S_GNSS, i.port[QW_GNSS]);
+    report_device(gnss_rx_kind() == GNSS_RX_TESEO ? "; gnss teseo" : "; gnss", PV2_S_GNSS,
+                  i.port[gnss_rx_kind() == GNSS_RX_TESEO ? QW_TESEO : QW_GNSS]);
     if (ext_sensors() & PV2_S_TOF) console_kv("tof_mm", e.tof_mm);
     if (ext_sensors() & PV2_S_FLOW) console_kv("flow_q", e.flow_q);
     report_gnss();
+    report_heading(&e);
     console_kv("err", ext_errors());
     console_kv("off_a", i.faults[0]);
     console_kv("off_b", i.faults[1]);

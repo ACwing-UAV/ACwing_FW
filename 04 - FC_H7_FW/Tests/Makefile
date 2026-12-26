@@ -7,7 +7,7 @@ $(shell mkdir -p build && ln -sfn "../../../00 - FC_FW" $(FC))
 
 # the flight loop and all that it calls, as in the image, with a simulated IMU
 IMU_DIR = app control filters filters/iekf filters/altitude_kf filters/hover_est telemetry log bsp drivers/common \
-          drivers/imu_lsm6dsv16x drivers/rc drivers/vl53l1x drivers/flow_bridge drivers/ublox drivers/iis2mdc third_party/st_lsm6dsv16x
+          drivers/imu_lsm6dsv16x drivers/rc drivers/vl53l1x drivers/flow_bridge drivers/ublox drivers/teseo drivers/iis2mdc third_party/st_lsm6dsv16x
 IMU_APP = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c compass_sel.c sample_clock.c est_pipeline.c est_config.c imu_watch.c \
             ctrl_loop.c params.c fc_shared.c batt_task.c) \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
@@ -64,9 +64,10 @@ batt_test: test_batt.c ../bsp/adc_meas.c ../app/cur_sum.c ../app/batt_board.c $(
 sens_test: test_sens.c ../app/sens_app.c ../app/sens_app.h $(wildcard $(APP)/drivers/*/*.h)
 	$(CC) $(CFLAGS) -I../app $(addprefix -I$(APP)/,telemetry drivers/common drivers/imu_lsm6dsv16x drivers/lps22df drivers/iis2mdc third_party/st_lsm6dsv16x) \
 	  test_sens.c ../app/sens_app.c $(APP)/drivers/lps22df/lps22df.c $(APP)/drivers/iis2mdc/iis2mdc.c -lm -o $@
-qwiic_test: test_qwiic.c ../app/qwiic.c ../app/qwiic.h $(APP)/app/ext_sens.c $(wildcard $(APP)/app/*.h $(APP)/drivers/*/*.h)
-	$(CC) $(CFLAGS) -DHOST_TEST -I../app $(addprefix -I$(APP)/,app control telemetry drivers/common drivers/vl53l1x drivers/flow_bridge drivers/ublox drivers/iis2mdc) \
-	  test_qwiic.c ../app/qwiic.c $(addprefix $(APP)/,app/ext_sens.c drivers/vl53l1x/vl53l1x.c drivers/flow_bridge/flow_bridge.c drivers/ublox/m10.c drivers/ublox/ubx.c drivers/iis2mdc/iis2mdc.c) -lm -o $@
+qwiic_test: test_qwiic.c $(wildcard $(FC)/Tests/host/teseo_model.*) ../app/qwiic.c ../app/qwiic.h $(APP)/app/ext_sens.c $(wildcard $(APP)/app/*.h $(APP)/drivers/*/*.h)
+	$(CC) $(CFLAGS) -DHOST_TEST -I../app -I$(FC)/Tests/host $(addprefix -I$(APP)/,app control telemetry drivers/common drivers/vl53l1x drivers/flow_bridge drivers/ublox drivers/teseo drivers/iis2mdc) \
+	  test_qwiic.c $(FC)/Tests/host/teseo_model.c ../app/qwiic.c $(addprefix $(APP)/,app/ext_sens.c drivers/vl53l1x/vl53l1x.c drivers/flow_bridge/flow_bridge.c drivers/ublox/m10.c drivers/ublox/ubx.c drivers/iis2mdc/iis2mdc.c \
+	    app/gnss_rx.c drivers/teseo/teseo.c drivers/teseo/teseo_pvt.c drivers/teseo/nmea.c) -lm -o $@
 # FatFs is not ours: without our warnings
 log_card_test: test_log_card.c ../app/sd_card.c ../app/log_file.c $(wildcard ../app/*.h ../vendor/fatfs/*) $(wildcard $(APP)/log/*) $(APP)/app/log_task.c $(APP)/app/log_task.h
 	@mkdir -p build

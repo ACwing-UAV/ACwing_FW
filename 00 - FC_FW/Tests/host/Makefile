@@ -19,16 +19,19 @@ SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry
        host_stubs.c test_main.c
 INC  = -I$(APP)/log -I$(APP)/drivers/w25q -I$(APP)/telemetry -I$(APP)/app -I$(APP)/control -I$(APP)/bsp -I$(APP)/filters/altitude_kf -I$(APP)/filters/hover_est -I$(APP)/drivers/rc \
        -I$(APP)/drivers/common -I$(APP)/drivers/vl53l1x -I$(APP)/drivers/flow_bridge \
-       -I$(APP)/drivers/ublox -I$(APP)/drivers/iis2mdc
+       -I$(APP)/drivers/ublox -I$(APP)/drivers/teseo -I$(APP)/drivers/iis2mdc
 CFLAGS = -std=c11 -O1 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST \
          -DAPP_BLE_STATE_DECIM_DEFAULT=4 -fsanitize=address,undefined
 
 FLOW = ../../../01 - FLOW_FW
+# both receivers of the GPS boards
+TESEO = $(APP)/app/gnss_rx.c $(APP)/drivers/teseo/teseo.c $(APP)/drivers/teseo/teseo_pvt.c $(APP)/drivers/teseo/nmea.c
 GNSS_SRC = $(APP)/app/ext_sens.c $(APP)/drivers/vl53l1x/vl53l1x.c $(APP)/drivers/flow_bridge/flow_bridge.c \
-           $(APP)/drivers/ublox/ubx.c $(APP)/drivers/ublox/m10.c $(APP)/drivers/iis2mdc/iis2mdc.c \
+           $(APP)/drivers/ublox/ubx.c $(APP)/drivers/ublox/m10.c $(APP)/drivers/iis2mdc/iis2mdc.c $(TESEO) \
            $(APP)/app/gnss_nav.c $(APP)/control/checks.c test_gnss.c
+TES_SRC = $(filter-out test_gnss.c $(APP)/control/checks.c,$(GNSS_SRC)) teseo_model.c test_teseo.c
 EXT_SRC = $(APP)/app/ext_sens.c $(APP)/drivers/vl53l1x/vl53l1x.c $(APP)/drivers/flow_bridge/flow_bridge.c \
-          $(APP)/drivers/ublox/ubx.c $(APP)/drivers/ublox/m10.c $(APP)/drivers/iis2mdc/iis2mdc.c \
+          $(APP)/drivers/ublox/ubx.c $(APP)/drivers/ublox/m10.c $(APP)/drivers/iis2mdc/iis2mdc.c $(TESEO) \
           "$(FLOW)/Core/Src/bridge.c" test_ext.c
 
 PWR_SRC = $(filter-out test_main.c,$(SRC)) test_power.c
@@ -88,10 +91,11 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test gnss_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test
+run: host_test ext_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test
 	./host_test
 	./ext_test
 	./gnss_test
+	./teseo_test
 	./boot_test
 	./power_test
 	./log_test
@@ -222,8 +226,10 @@ ext_test:
 boot_test: $(BOOT_SRC) $(BOOT)/port/acwing_flash_layout.h make_boot_images.sh
 	./make_boot_images.sh
 	$(CC) $(BOOT_CFLAGS) $(BOOT_INC) $(BOOT_SRC) -o $@
-gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/iis2mdc/*.h $(APP)/app/ext_sens.h $(APP)/app/gnss_nav.h)
+gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/teseo/*.h $(APP)/drivers/iis2mdc/*.h $(APP)/app/ext_sens.h $(APP)/app/gnss_nav.h)
 	$(CC) $(CFLAGS) $(INC) $(GNSS_SRC) -lm -o $@
+teseo_test: $(TES_SRC) teseo_model.h $(wildcard $(APP)/drivers/teseo/*.h $(APP)/drivers/common/*.h $(APP)/app/*.h)
+	$(CC) $(CFLAGS) $(INC) $(TES_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test layout_test ext_test gnss_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test compass_test land_test failsafe_test flow_test dshot_test esc_test frames.bin power_frames.bin log_sample.bin
+	rm -rf boot_img; rm -f host_test layout_test ext_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test compass_test land_test failsafe_test flow_test dshot_test esc_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test flight_loop_ref

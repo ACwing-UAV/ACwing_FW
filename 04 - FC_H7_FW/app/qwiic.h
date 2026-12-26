@@ -3,8 +3,8 @@
  * @brief The two Qwiic ports: supply, and on which port each device is. Below the drivers of App/ (app/ext_sens.h).
  *
  * No hardware and no RTOS: host-tested (Tests/test_qwiic.c). Any device on any port: the ToF and the flow of the ACwing Flow,
- * the compass of the GPS board, a u-blox M10. Every second, while one of them is missing, each port is set up again and the
- * four addresses are called.
+ * the compass of the GPS board, its receiver (Teseo-LIV4F or u-blox M10). Every second, while one of them is missing, each port is set up again and the
+ * five addresses are called; of the two receivers one is enough.
  *
  * Supply: on at the start. "Power good" low and no answer on that port = short circuit or no supply: off, and on again after
  * 5 s. With an answer the port stays on, whatever that signal says: it can be the broken part.
@@ -21,7 +21,7 @@
 #define QW_NO_PORT    0xFFu
 
 typedef struct {
-    int32_t (*read)(uint8_t port, uint8_t addr7, uint16_t reg, uint8_t reg_size, uint8_t *d, uint16_t len);   /**< 0 = done */
+    int32_t (*read)(uint8_t port, uint8_t addr7, uint16_t reg, uint8_t reg_size, uint8_t *d, uint16_t len);   /**< 0 = done; reg_size 0: no register */
     int32_t (*write)(uint8_t port, uint8_t addr7, uint16_t reg, uint8_t reg_size, const uint8_t *d, uint16_t len);
     int32_t (*ping)(uint8_t port, uint8_t addr7);               /**< 0 = it answers  */
     void    (*reset)(uint8_t port);                             /**< bus from scratch */
@@ -30,7 +30,7 @@ typedef struct {
     void    (*delay_ms)(uint32_t ms);
 } qw_hw_t;
 
-enum { QW_TOF = 0, QW_FLOW, QW_GNSS, QW_MAG, QW_DEVS };
+enum { QW_TOF = 0, QW_FLOW, QW_GNSS, QW_TESEO, QW_MAG, QW_DEVS };
 
 /** for the console and the debugger */
 typedef struct {

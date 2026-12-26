@@ -147,10 +147,11 @@ than 256 bytes are free in the HI ring, so a list never pushes out an ACK.
   | 1 | 0.4.x | 24 positional parameters, no battery | 284 B |
   | 2 | 0.5–0.6 | parameters by id (48 slots), battery scales, last flight | 652 B |
   | 3 | 0.7–0.9 | STICKS calibration in the calibration sets | 708 B |
-  | 4 | 0.10 | **128** parameter slots (43 used), 128 reserved bytes | 1420 B |
+  | 4 | 0.10–0.37 | **128** parameter slots (43 used), 128 reserved bytes | 1420 B |
+  | 5 | 0.38 | calibration of the second compass, 72 reserved bytes | 1420 B |
 
   An older image is converted at boot, keeping the parameters, the name and
-  every calibration; the next save writes version 4. The old layouts are frozen
+  every calibration; the next save writes version 5. The old layouts are frozen
   by compile-time checks of their sizes, and `power_test` migrates an image of
   each version. There are two pages used alternately (A/B), each image
   with a sequence number and a CRC32, so a reset during a write leaves the
@@ -170,7 +171,7 @@ result when it is DONE.
 | ACCEL | six positions in any order, 2 s still window each | per-axis offset and scale (FAILED outside 0.9–1.1 or offset > 0.25 g) |
 | LEVEL | 5 s average of roll and pitch, the board still | trim = − measured (CAL_SET_REF ≤ 5°) |
 | GYRO | 5 s still window; movement restarts it, more than 3 restarts → FAILED | bias |
-| COMPASS | 36-sector coverage in 3 rings, 6-parameter axis-aligned ellipsoid fit | hard iron + per-axis scale, quality and interference |
+| COMPASS | 36-sector coverage in 3 rings, 6-parameter axis-aligned ellipsoid fit | hard iron + per-axis scale, quality and interference, for each compass; one movement for both |
 
 ACCEL and COMPASS restart the attitude estimator, because the gravity and
 field references change; GYRO moves the IEKF bias by the same amount. BATTERY
@@ -234,6 +235,8 @@ described in
 | EVENT | 53 NO_STICKS (ERROR) | HEARTBEAT without RC in the air: hover, then landing ([rule](flight-core.md#no-sticks-with-the-link-up)) |
 | EVENT | 54 TOF_LOST (ERROR) | indoors, no ToF reading for 2 s: landing ([rule](flight-core.md#tof-lost-indoors)) |
 | EVENT | 55 ESC_LOST (CRITICAL) | X8, octo X: one ESC stopped, landing at once on the other; arg 0 = A, 1 = B ([rule](control.md#loss-of-one-esc)) |
+| EVENT | 56 COMPASS (WARN, ERROR, INFO) | in flight the heading changed compass; arg 1 = the other one, 2 = none, gyro alone, 3 = back ([rule](sensors.md#two-compasses)) |
+| CHECKS | item 3, bits 8 and 9 of the value | 0x100 = the two compasses do not agree, 0x200 = the one in use does not measure |
 | EVENT | 33 BATTERY_MONITOR_LOST (ERROR) | the BattTask stopped: battery unknown, ARM refused |
 | PARAM | 23 battCapacity (mAh, 0 = unknown) | coulomb counting and POWER.remain |
 | PARAM | 24 battCells (0 = detect) | forces the cell count; 0 = no arming (0.30.0) |

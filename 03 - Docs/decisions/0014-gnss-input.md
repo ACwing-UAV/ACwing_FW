@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-14); implemented in firmware 0.15.0, host validation below
 - **Date:** 2026-11-14
+- **Extended by:** [ADR 0018](0018-teseo-gnss-receiver.md), the Teseo-LIV4F of the GPS board rev C
 
 ## Context
 
@@ -96,6 +97,7 @@ The layout does not change.
   - RTH is still refused (`NO_GPS`), POS_HOLD is refused without the flow, and the takeoff ends in ALT_HOLD;
   - this is the honest state until step 3; the documents say so.
 - The GPS-board compass is read but not used; its mounting matrix and calibration come in step 2.
+  *(Done in firmware 0.38.0: [ADR 0019](0019-two-compasses.md).)*
 - ExtTask stack: 768 → 1024 B (the DDC chunk, the frame being built, the decoded solution). The heap and stack
   margins in SYSTEM (FW 0.14) will show the real use.
 - The configuration keys are from the M10 interface description. They have been checked only against synthetic

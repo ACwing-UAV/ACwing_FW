@@ -7,7 +7,8 @@
 | Optical flow | PMW3901 behind the STM32C011 bridge at 0x3B, 100 Hz motion burst | `flow_bridge.c` on the FC; bridge firmware in [`01 - FLOW_FW`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/01%20-%20FLOW_FW/README.md), same register map (checked by its host test). An unprogrammed bridge leaves FLOW at 0 in CAPS | ACwing Flow |
 | Gyroscope, accelerometer | LSM6DSV16X, I²C1 on the bench (SPI on the ACwing FC), FIFO at 960 Hz nominal: the real rate (its RC oscillator, 916 Hz on the bench board) is seeded from `INTERNAL_FREQ_FINE` at start-up, then measured against the MCU clock | `imu_lsm6dsv16x.c` | bench and FC |
 | Compass | LIS2MDL (bench) / IIS2MDC (FC), slave 0 of the sensor hub, 100 Hz, in the same FIFO | `imu_lsm6dsv16x.c` | bench and FC |
-| GNSS | u-blox M10 at 0x42 on the Qwiic bus (DDC), UBX only, NAV-PVT at 5 Hz, airborne < 4 g | `drivers/ublox/ubx.c` (parser, builders), `m10.c` (DDC, configuration) | ACwing GPS |
+| GNSS | u-blox M10 at 0x42 on the Qwiic bus (DDC), UBX only, NAV-PVT at 5 Hz, airborne < 4 g | `drivers/ublox/ubx.c` (parser, builders), `m10.c` (DDC, configuration) | u-blox M10 board |
+| GNSS | Teseo-LIV4F at 0x3A on the Qwiic bus, NMEA and two sentences of ST, 5 Hz | `drivers/teseo`: `nmea.c` (text), `teseo_pvt.c` (solution), `teseo.c` (bus, configuration) | ACwing GPS rev C |
 | GPS compass | IIS2MDC at 0x1E on the Qwiic bus, 50 Hz, offset cancellation, LPF | `drivers/iis2mdc/iis2mdc.c` | ACwing GPS |
 
 On the STM32WB55 the barometer and the compass are read by the **LSM6DSV16X sensor hub** and land
@@ -29,7 +30,7 @@ flowchart LR
   I2C -- "0x29" --> TOF["VL53L1X<br/>direct on the bus"]
   I2C -- "0x3B" --> BR["STM32C011 bridge"] -- SPI --> PMW["PMW3901"]
   BR -. "XSHUT left high-Z" .-> TOF
-  I2C -- "0x42 DDC" --> M10["u-blox M10<br/>ACwing GPS"]
+  I2C -- "0x42 or 0x3A" --> M10["u-blox M10 or Teseo-LIV4F<br/>ACwing GPS"]
   I2C -- "0x1E" --> MAG["IIS2MDC<br/>ACwing GPS"]
 ```
 
@@ -44,7 +45,10 @@ programmed or not. The bridge firmware is described in
 
 ## GNSS (ACwing GPS)
 
-Decision and reasons: [ADR 0014](../decisions/0014-gnss-input.md).
+Decision and reasons: [ADR 0014](../decisions/0014-gnss-input.md), and [ADR 0018](../decisions/0018-teseo-gnss-receiver.md) for the Teseo.
+`app/gnss_rx.c` finds which of the two receivers is there; both give the same solution, `gnss_pvt_t`.
+
+### u-blox M10
 
 ```mermaid
 sequenceDiagram
@@ -60,17 +64,32 @@ sequenceDiagram
   Note over X: no ACK and no NAV-PVT in 1 s: VALSET again, 3 times, then lost<br/>no NAV-PVT for 2 s: lost, probed again in 5 s
 ```
 
-- **Solution:** NAV-PVT into a latest-value slot (`ext_gnss_read`, seqlock), with its reception time. Usable =
+### Teseo-LIV4F (GPS board rev C)
+
+```mermaid
+flowchart LR
+  P["probe"] --> R["read 4 values<br/>from its flash"]
+  R -- "right" --> RUN["run, 5 Hz"]
+  R -- "wrong, and no solution yet" --> W["write, save,<br/>restart"] --> R
+  R -- "no answer, refused,<br/>or already in use" --> F["run as it is, 1 Hz"]
+```
+
+- The text is read in blocks of 16 bytes, without a register number; 0xFF means "nothing more".
+- A solution is GGA + RMC + PSTMPVRAW with the same time. Without PSTMPVRAW there is no vertical velocity: `no_vel_d` = 1.
+- The module is never restarted after the first solution: the drone can be flying. At most two saves for each start.
+- **Not yet confirmed on a real module:** the sign of the vertical velocity and the other points of the table in ADR 0018.
+
+### What the firmware does with it
+
+- **Solution:** NAV-PVT (or the sentences of the Teseo) into a latest-value slot (`ext_gnss_read`, seqlock), with its reception time. Usable =
   3D (or GNSS + DR) fix, `gnssFixOK`, position valid, younger than 2 s (`gnss_nav.c`).
-- **Receiver of the GPS board rev C:** a Teseo-LIV4F at 0x3A, not a u-blox: it needs a new driver.
-- **Compass:** raw samples into the ExtTask queue (`EXT_MAG`, sensor axes, 1.5 mG/LSB). Not used yet: the mounting
-  matrix, the calibration and the choice between the GPS compass (primary) and the FC compass (cross-check and
-  fallback) come with the horizontal estimator.
+- **Compass:** raw samples into the ExtTask queue (`EXT_MAG`, sensor axes, 1.5 mG/LSB). The flight loop turns them into the body
+  axes, corrects them and gives them to the estimator: [Two compasses](#two-compasses).
 - **Detected is not usable.** CAPS `GNSS` / `MAG_GPS` say that the hardware answered. The flight core navigates on the
   GNSS only when the estimator fuses it (`gnss()` in `fc_int.h` is 0 until then). With the GPS board alone,
   POS_HOLD is refused (`SENSOR_MISSING`), the takeoff ends in ALT_HOLD, RTH is refused (`NO_GPS`).
 - **Telemetry:** NAV `fix`, `sats`, `lat`, `lon`, `altMsl`, `vel NED` from the receiver; the `hdop` field carries the
-  **pDOP** (NAV-PVT has no hDOP). CHECKS item 4 (3D and ≥ 8 satellites) and item 5 (home not set) are WARN, not FAIL.
+  **pDOP** (NAV-PVT has no hDOP; from GSA on the Teseo). CHECKS item 4 (3D and ≥ 8 satellites) and item 5 (home not set) are WARN, not FAIL.
 
 ## Altitude estimate
 
@@ -150,3 +169,25 @@ but the last. So `flowScale` (id 109) must be **measured before the first positi
 4. The sign: forward and left must be positive. If not, `APP_FLOW_SIGN_X/Y` in `app_config.h` (they follow the frame-C2
    mounting and still have to be confirmed on the first board).
 5. Tilt the drone by hand, ±15° in place: `dist` must come back to within a few centimetres.
+
+## Two compasses
+
+The heading comes from one compass at a time ([ADR 0019](../decisions/0019-two-compasses.md)). `app/compass_sel.c` chooses it, and
+compares the two all the time.
+
+```mermaid
+flowchart TD
+  G["GPS compass, 50 Hz"] --> S["compass_sel.c"]
+  F["FC compass, 100 Hz<br/>(H7: 50 Hz)"] --> S
+  S -- "the one in use" --> E["estimator: heading"]
+  S -- "difference, lost" --> C["pre-flight check 3,<br/>EVENT 56, console"]
+```
+
+| When | What happens |
+|---|---|
+| on the ground | a calibrated compass first, then `compassPrimary`; a change restarts the estimator |
+| in flight, the one in use stops (0.5 s) | the other one, if calibrated and if the two agreed; the heading does not jump |
+| in flight, no compass to trust | gyro alone, with an ERROR message; the first compass is taken again when it measures |
+| indoors in flight | no compass is used, nothing changes |
+
+The GPS board goes flat, with its arrow forward. The GPS board **rev B** needs another matrix (`APP_GPS_MAG_MAP`): see the ADR.

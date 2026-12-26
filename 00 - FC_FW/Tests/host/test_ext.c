@@ -85,8 +85,7 @@ static uint32_t steps(int n, uint32_t now)
 
 int main(void)
 {
-    ext_buses_t b = { { v_wr, v_rd, NULL, NULL }, { b_wr, b_rd, NULL, NULL },
-                      { NULL, NULL, NULL, NULL }, { NULL, NULL, NULL, NULL }, NULL };   /* no GPS board */
+    ext_buses_t b = { .tof = { .write = v_wr, .read = v_rd }, .flow = { .write = b_wr, .read = b_rd } };   /* no GPS board */
     v_reset_model(); bridge_init();
     v_present = 0; b_present = 0;
     ext_init(&b);

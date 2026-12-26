@@ -405,6 +405,8 @@ static void test_no_fallback(void)
     set_up(20.0);                                              /* same direction, wrong strength */
     d.fc.gain = 1.4;
     power_on(0); run(6.0); CHECK(pub().mag_differ, "wrong strength");
+    d.gps.on = 0u; run(2.0); CHECK(!pub().mag_differ && !pub().mag_compared, "one alone: nothing to compare");
+    d.gps.on = 1u; run(4.0); CHECK(pub().mag_differ && pub().mag_src == CSEL_GPS, "both again");
     take_off(); run(2.0);
     lost_with("strength", 10.0);
 

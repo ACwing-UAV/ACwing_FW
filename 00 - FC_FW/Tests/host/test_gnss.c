@@ -118,7 +118,7 @@ static void test_parser(void)
 {
     ubx_parser_t p; memset(&p, 0, sizeof p); ubx_parser_reset(&p);
     uint8_t f[128];
-    const uint16_t n = make_pvt(f, sizeof f, 1000, UBX_FIX_3D, 1, 14, 455000000, 91000000, 120500, 100, -200, 30);
+    const uint16_t n = make_pvt(f, sizeof f, 1000, GNSS_FIX_3D, 1, 14, 455000000, 91000000, 120500, 100, -200, 30);
     CHECK(n == 100, "NAV-PVT frame is 100 bytes (%u)", n);
     /* garbage, a false sync, then the frame */
     const uint8_t junk[] = { '$', 'G', 'N', 0xB5, 0x00, 0xB5 };
@@ -126,12 +126,12 @@ static void test_parser(void)
     for (unsigned i = 0; i < sizeof junk; ++i) got += ubx_parse_byte(&p, junk[i]);
     for (uint16_t i = 0; i < n; ++i) got += ubx_parse_byte(&p, f[i]);
     CHECK(got == 1 && p.cls == UBX_CLS_NAV && p.id == UBX_ID_NAV_PVT && p.len == 92, "frame found after junk");
-    ubx_pvt_t v;
+    gnss_pvt_t v;
     CHECK(ubx_decode_pvt(p.buf, p.len, &v) == 0, "decode");
     CHECK(v.itow_ms == 1000 && v.fix_type == 3 && v.num_sv == 14 && v.lat_e7 == 455000000 && v.lon_e7 == 91000000 &&
           v.h_msl_mm == 120500 && v.vel_ned_mms[0] == 100 && v.vel_ned_mms[1] == -200 && v.vel_ned_mms[2] == 30 &&
           v.pdop_x100 == 145 && v.h_acc_mm == 1200 && v.head_mot_e5 == -4500000 && v.year == 2026, "fields");
-    CHECK(ubx_pvt_usable(&v), "3D + gnssFixOK usable");
+    CHECK(gnss_pvt_usable(&v), "3D + gnssFixOK usable");
     CHECK(ubx_decode_pvt(p.buf, 91, &v) == -1, "wrong length refused");
 
     /* a corrupted checksum is counted and the parser recovers on the next frame */
@@ -151,10 +151,10 @@ static void test_parser(void)
     CHECK(got == 1 && p.skipped == 1 && p.cls == UBX_CLS_NAV, "oversize skipped, next frame taken");
 
     /* fix types */
-    ubx_pvt_t w = v; w.fix_type = UBX_FIX_2D;             CHECK(!ubx_pvt_usable(&w) && gnss_fix_code(&w) == 2, "2D not usable");
-    w = v; w.flags = 0;                                    CHECK(!ubx_pvt_usable(&w) && gnss_fix_code(&w) == 0, "no gnssFixOK");
-    w = v; w.invalid_llh = 1;                              CHECK(!ubx_pvt_usable(&w), "invalid LLH");
-    w = v; w.fix_type = UBX_FIX_GNSS_DR;                   CHECK(ubx_pvt_usable(&w) && gnss_fix_code(&w) == 3, "GNSS+DR is 3D");
+    gnss_pvt_t w = v; w.fix_type = GNSS_FIX_2D;             CHECK(!gnss_pvt_usable(&w) && gnss_fix_code(&w) == 2, "2D not usable");
+    w = v; w.flags = 0;                                    CHECK(!gnss_pvt_usable(&w) && gnss_fix_code(&w) == 0, "no gnssFixOK");
+    w = v; w.invalid_llh = 1;                              CHECK(!gnss_pvt_usable(&w), "invalid LLH");
+    w = v; w.fix_type = GNSS_FIX_GNSS_DR;                   CHECK(gnss_pvt_usable(&w) && gnss_fix_code(&w) == 3, "GNSS+DR is 3D");
 }
 
 static void test_valset(void)
@@ -178,7 +178,7 @@ static void test_valset(void)
 
 static void test_m10(void)
 {
-    const sensor_bus_t bus = { g_wr, g_rd, NULL, NULL };
+    const sensor_bus_t bus = { .write = g_wr, .read = g_rd };
     m10_t g;
     g_head = g_tail = 0; g_present = 0; g_ack = 1; g_valsets = 0;
     CHECK(m10_init(&g, &bus, 0) < 0, "absent receiver");
@@ -189,14 +189,14 @@ static void test_m10(void)
     for (int k = 0; k < 6; ++k) g_push((const uint8_t *)nmea, (uint16_t)strlen(nmea));
     CHECK(m10_init(&g, &bus, 0) == 0 && g.state == M10_CONFIG && g_valsets == 1, "probe sends the configuration");
     CHECK(g_last_write[0] == 0xB5 && g_last_write[1] == 0x62 && g_last_len == 38, "VALSET written as plain bytes (%u)", g_last_len);
-    ubx_pvt_t v;
+    gnss_pvt_t v;
     uint32_t t = 0; int polls = 0;
     while (g.state != M10_RUN && polls < 20) { (void)m10_poll(&g, t += 10, &v); polls++; }
     CHECK(g.state == M10_RUN && polls >= 4, "ACK found behind the backlog after %d polls (128 B each)", polls);
 
     /* a NAV-PVT arrives across two polls */
     uint8_t f[128];
-    const uint16_t n = make_pvt(f, sizeof f, 2000, UBX_FIX_3D, 1, 12, 1, 2, 3000, 0, 0, 0);
+    const uint16_t n = make_pvt(f, sizeof f, 2000, GNSS_FIX_3D, 1, 12, 1, 2, 3000, 0, 0, 0);
     g_push(f, 60);
     CHECK(m10_poll(&g, t += 10, &v) == M10_NONE, "half a frame");
     g_push(&f[60], (uint16_t)(n - 60));
@@ -234,7 +234,7 @@ static void test_m10(void)
 
 static void test_mag(void)
 {
-    const sensor_bus_t bus = { m_wr, m_rd, NULL, NULL };
+    const sensor_bus_t bus = { .write = m_wr, .read = m_rd };
     iis2mdc_t m;
     m_present = 0;
     CHECK(iis2mdc_init(&m, &bus) < 0, "absent");
@@ -252,8 +252,8 @@ static void test_mag(void)
 
 static void test_ext(void)
 {
-    ext_buses_t b = { { no16w, no16r, NULL, NULL }, { no8w, no8r, NULL, NULL },
-                      { g_wr, g_rd, NULL, NULL }, { m_wr, m_rd, NULL, NULL }, NULL };
+    ext_buses_t b = { .tof = { .write = no16w, .read = no16r }, .flow = { .write = no8w, .read = no8r },
+                      .gnss = { .write = g_wr, .read = g_rd }, .mag = { .write = m_wr, .read = m_rd } };
     g_head = g_tail = 0; g_present = 0; g_ack = 1; m_present = 0; m_reset();
     ext_init(&b);
     uint32_t now = 0;
