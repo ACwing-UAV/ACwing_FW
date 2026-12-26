@@ -11,6 +11,7 @@
 #include "fc_shared.h"
 #include "flight_loop.h"
 #include "imu_int.h"
+#include "log_feed.h"
 #if MOTORS_ENABLE
 #include "motor_out.h"
 #include "with_motors.h"
@@ -125,10 +126,11 @@ static uint8_t without_compass(void)
 
 static size_t more_events(imu_event_t *ev, size_t cap) { return sens_take(osKernelGetTickCount(), ev, cap); }
 
-static void count_event(const fc_event_t *e)
+static void on_event(const fc_event_t *e)
 {
     if (e->code == PV2_E_IMU_LOST) g_imu.lost++;
     if (e->code == PV2_E_IMU_RECOVERED) g_imu.back++;
+    logf_event(e);
 }
 
 static void imu_task(void *arg)
@@ -142,7 +144,7 @@ static void imu_task(void *arg)
         .more_events = more_events, .imu_map = imu_map, .mag_map = mag_map
     };
     s_task = osThreadGetId();
-    core_init(ba_kill_take, count_event);
+    core_init(ba_kill_take, on_event);
     imu_int_init(edge_isr);
     imu_app_init(&b);
     first_start();

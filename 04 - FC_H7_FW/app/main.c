@@ -6,8 +6,8 @@
  *
  * With FLASH_TEST=1 it also exercises the configuration flash (flash_test.h) and erases what is saved there.
  *
- * Tasks: imu (the flight loop, imu_task.h), sens (barometer and compass, sens_task.h), ext (Qwiic ports, ext_sens.h), link (the
- * BLE bridge, link_task.h), app (the protocol, pilot.h), sup (feeds the watchdog when the others are alive), led (1 Hz: all good; 5 Hz: read g_boot), report
+ * Tasks: imu (the flight loop, imu_task.h), sens (barometer and compass, sens_task.h), ext (Qwiic ports, ext_sens.h), log (the flight
+ * log on the microSD card, log_board.h), link (the BLE bridge, link_task.h), app (the protocol, pilot.h), sup (feeds the watchdog when the others are alive), led (1 Hz: all good; 5 Hz: read g_boot), report
  * (figures of tick, stacks and heap once per second, in g_boot and on the console of the NUCLEO).
  */
 #include "batt_board.h"
@@ -21,6 +21,7 @@
 #include "imu_task.h"
 #include "iwdg.h"
 #include "link_task.h"
+#include "log_board.h"
 #include "mem.h"
 #include "nvm.h"
 #include "pilot.h"
@@ -35,8 +36,8 @@
 #include "task.h"
 #include "stm32h7xx.h"
 
-enum { T_SUP, T_LED, T_REPORT, T_IMU, T_LINK, T_SENS, T_EXT, T_APP, T_N };
-static const char *const s_name[T_N] = { "sup", "led", "report", "imu", "link", "sens", "ext", "app" };
+enum { T_SUP, T_LED, T_REPORT, T_IMU, T_LINK, T_SENS, T_EXT, T_LOG, T_APP, T_N };
+static const char *const s_name[T_N] = { "sup", "led", "report", "imu", "link", "sens", "ext", "log", "app" };
 
 /** Everything the debugger needs to see, in one place */
 typedef struct {
@@ -152,6 +153,7 @@ static void report_task(void *arg)
         imu_report();
         sens_report();
         qwiic_report();
+        log_report();
 #if BATT_ENABLE && !FLASH_TEST
         batt_board_report();
 #endif
@@ -243,6 +245,7 @@ int main(void)
     sens_task_start(&s_task[T_SENS]);
     s_task[T_EXT] = ext_sens_start();
     if (!s_task[T_EXT]) fault_stop(FAULT_HEAP);
+    log_board_start(&s_task[T_LOG]);
     link_task_start(&s_task[T_LINK], link_alive);
 #if FLASH_TEST                                       /* the only writer of the flash: the app cannot save meanwhile */
     const osThreadAttr_t ft = { .name = "flash", .stack_size = 4096u, .priority = osPriorityBelowNormal };

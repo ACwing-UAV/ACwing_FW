@@ -1,0 +1,18 @@
+# As imu.resc, with a microSD card and the parameter logMode at 2 (always): records 8 s without arming.
+#   Tests/log_card_test <card.img>              makes an empty card of 48 MB
+#   P=$((0x$(arm-none-eabi-nm <elf> | awk '/ g_param_def$/{print $1}') + 26*20 + 4))      default value of logMode, parameter 26
+#   renode ... -e '$elf=@<elf>; $out=@<console.txt>; $card=@<card.img>; $logmode='$P'; include @<this folder>/log.resc'
+# The recording is in the image: take ACWING.LOG out of it, then "acwing-tools log split".
+include $ORIGIN/LSM6DSV16X.cs
+include $ORIGIN/I2CSensors.cs
+include $ORIGIN/QwiicFlow.cs
+mach create
+machine LoadPlatformDescription $ORIGIN/imu.repl
+logLevel 3
+machine LoadPlatformDescription $ORIGIN/sensor.repl
+usart3 CreateFileBackend $out true
+sysbus LoadELF $elf
+machine SdCardFromFile $card sysbus.sdmmc 0x3000000 True "card"
+sysbus WriteDoubleWord $logmode 0x40000000
+emulation RunFor "9"
+quit

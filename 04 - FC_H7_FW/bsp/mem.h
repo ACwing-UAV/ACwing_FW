@@ -6,7 +6,7 @@
  * |---|---|---|---|
  * | DTCM 128 KB | CPU only (not DMA1, DMA2) | – | stacks, heap, all normal variables |
  * | AXI SRAM 480 KB | every DMA but BDMA | yes | large data; the CPU owns the cache maintenance |
- * | AXI SRAM, last 32 KB | the same, SDMMC1 too | **no** | MEM_DMA_AXI (microSD) |
+ * | AXI SRAM, last 32 KB | the same, SDMMC1 too | **no** | MEM_DMA_AXI (free) |
  * | D2 SRAM 288 KB | DMA1, DMA2 | **no** | MEM_DMA_D2 (serial ports, SPI, I2C1, I2C2, timers) |
  * | SRAM4 64 KB | BDMA | **no** | MEM_DMA_D3 (I2C4, ADC3) |
  * | backup SRAM 4 KB | CPU | **no** | fault record |

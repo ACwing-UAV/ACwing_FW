@@ -31,7 +31,7 @@ LINK    = test_link.c ../app/bridge_app.c ../app/no_arm.c \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 
-run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test batt_test sens_test qwiic_test
+run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test batt_test sens_test qwiic_test log_card_test
 	./watch_test
 	./journal_test
 	./link_test
@@ -42,6 +42,7 @@ run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test ds
 	./batt_test
 	./sens_test
 	./qwiic_test
+	./log_card_test
 watch_test: test_watch.c ../app/watch.c ../app/watch.h
 	$(CC) $(CFLAGS) -I../app test_watch.c ../app/watch.c -o $@
 journal_test: $(JRN) flash_model.h $(wildcard ../app/*.h $(APP)/*/*.h)
@@ -66,7 +67,13 @@ sens_test: test_sens.c ../app/sens_app.c ../app/sens_app.h $(wildcard $(APP)/dri
 qwiic_test: test_qwiic.c ../app/qwiic.c ../app/qwiic.h $(APP)/app/ext_sens.c $(wildcard $(APP)/app/*.h $(APP)/drivers/*/*.h)
 	$(CC) $(CFLAGS) -DHOST_TEST -I../app $(addprefix -I$(APP)/,app control telemetry drivers/common drivers/vl53l1x drivers/flow_bridge drivers/ublox drivers/iis2mdc) \
 	  test_qwiic.c ../app/qwiic.c $(addprefix $(APP)/,app/ext_sens.c drivers/vl53l1x/vl53l1x.c drivers/flow_bridge/flow_bridge.c drivers/ublox/m10.c drivers/ublox/ubx.c drivers/iis2mdc/iis2mdc.c) -lm -o $@
+# FatFs is not ours: without our warnings
+log_card_test: test_log_card.c ../app/sd_card.c ../app/log_file.c $(wildcard ../app/*.h ../vendor/fatfs/*) $(wildcard $(APP)/log/*) $(APP)/app/log_task.c $(APP)/app/log_task.h
+	@mkdir -p build
+	$(CC) -std=c11 -O1 -g -fsanitize=address,undefined -DFF_USE_MKFS=1 -Ddisk_ioctl=pc_ioctl -I../app -I../vendor/fatfs -c ../vendor/fatfs/ff.c -o build/ff.o
+	$(CC) $(CFLAGS) -O2 -DHOST_TEST -DFF_USE_MKFS=1 -I../app -I../vendor/fatfs -I$(FC)/Tests/host/stubs $(addprefix -I$(APP)/,$(IMU_DIR)) test_log_card.c ../app/sd_card.c ../app/log_file.c build/ff.o \
+	  $(addprefix $(APP)/,log/log_store.c log/log_queue.c log/log_feed.c app/log_task.c app/params.c telemetry/usb_link.c telemetry/telemetry.c telemetry/proto_v2.c) -lm -o $@
 clean:
 	rm -rf build
-	rm -f watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test batt_test sens_test qwiic_test
+	rm -f watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test batt_test sens_test qwiic_test log_card_test
 .PHONY: run clean

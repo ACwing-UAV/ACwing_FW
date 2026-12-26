@@ -206,7 +206,8 @@ static uint16_t sensors_now(void)
     fsh_est_read(&e);
     rc_state_t rc;
     const uint16_t radio = rc_input_read(&rc) ? PV2_S_ELRS : 0u;     /* any RC receiver seen (CAPS bit 9) */
-    return (uint16_t)(e.sensors | ext_sensors() | s_cfg.board_sensors | radio);
+    const uint16_t log = s_cfg.log_pct && s_cfg.log_pct() != 0xFFu ? PV2_S_FLASH_LOG : 0u;     /* a card can come and go */
+    return (uint16_t)(e.sensors | ext_sensors() | s_cfg.board_sensors | radio | log);
 }
 
 static batt_state_t batt_now(void)

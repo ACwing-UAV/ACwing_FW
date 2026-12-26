@@ -23,6 +23,7 @@ SPSC_DEFINE(s_usbapp, appl_cmd_t, 8u);
 
 static log_task_cfg_t   s_cfg;
 static uint8_t          s_mounted;
+static uint32_t         s_next_open;
 static volatile uint8_t s_pct = 0xFFu;
 static uint8_t          s_was_armed;
 static uint32_t         s_disarm_ms, s_cmd_ms;
@@ -50,13 +51,19 @@ static struct {
     uint32_t off, end;
 } s_rd;
 
+static void mount(const log_flash_t *f)
+{
+    s_mounted = (uint8_t)(f && log_mount(f) == 0);
+    s_pct = s_mounted ? log_used_pct() : 0xFFu;
+}
+
 void log_task_init(const log_task_cfg_t *cfg)
 {
     s_cfg = *cfg;
     log_q_reset();
     usbl_reset();
-    s_mounted = (uint8_t)(s_cfg.flash && log_mount(s_cfg.flash) == 0);
-    s_pct = s_mounted ? log_used_pct() : 0xFFu;
+    mount(s_cfg.flash);
+    s_next_open = 0u;
     s_was_armed = 0u; s_disarm_ms = 0u; s_have_cmd = 0u; s_npre = 0u;
     memset(&s_rd, 0, sizeof s_rd);
     memset(&s_clk, 0, sizeof s_clk);
@@ -332,8 +339,26 @@ static void to_app(const uint8_t *c, uint32_t n)
     if (spsc_push(&s_usbapp, &a) != 0) ack(PORT_USB, c[0], c[1], PV2_ACK_BUSY, PV2_R_NONE);
 }
 
+/* a card: found, lost, found again */
+static void card(uint32_t now)
+{
+    if (!s_cfg.open) return;
+    uint8_t gone = (uint8_t)(s_mounted && log_failed());
+    if (!gone && (!s_next_open || (int32_t)(now - s_next_open) >= 0)) {
+        s_next_open = (now + LOG_OPEN_MS) | 1u;                  /* 0 = never tried */
+        if (!s_mounted) mount(s_cfg.open());
+        else if (!log_is_open() && !s_rd.on) gone = (uint8_t)(s_cfg.present && !s_cfg.present());
+    }
+    if (!gone) return;
+    if (s_rd.on) { s_rd.on = 0u; ack(s_rd.port, PV2_OP_LOG_READ, s_rd.seq, PV2_ACK_REJECTED, PV2_R_SENSOR_MISSING); }
+    log_q_set_active(0u);
+    mount(NULL);
+    s_next_open = (now + LOG_OPEN_MS) | 1u;
+}
+
 void log_task_step(uint32_t now)
 {
+    card(now);
     fc_state_t f;
     memset(&f, 0, sizeof f);
     fc_snapshot(&f);
@@ -383,12 +408,12 @@ static void LogTask(void *arg)
     }
 }
 
-void log_task_start(const log_task_cfg_t *cfg)
+void *log_task_start(const log_task_cfg_t *cfg)
 {
     log_task_init(cfg);
     /* lowest of the application tasks: erases and page programs may block it */
     static const osThreadAttr_t a = { .name = "log", .priority = osPriorityLow,
                                       .stack_size = 2048 };
-    (void)osThreadNew(LogTask, NULL, &a);
+    return osThreadNew(LogTask, NULL, &a);
 }
 #endif

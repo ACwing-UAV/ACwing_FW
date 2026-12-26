@@ -11,7 +11,7 @@ Commands (MATLAB equivalent in brackets):
   fit-hard-iron  hard-iron sphere fit                     [fitHardIron]
   mag-check      is the firmware mag calibration still valid?  [magCheck]
   info           summary of a capture (.bin) or log (.mat)
-  log            flight logs over the FC USB port: list, get, erase, decode
+  log            flight logs over the FC USB port: list, get, erase, decode; split (microSD card)
                                                           [acwingLogDecode]
   cmd            protocol v2 commands from the PC (USB or BLE): send, listen,
                  test_suite (repeat, bad, rates, usb)
@@ -145,7 +145,11 @@ def _cmd_log(a):
             return 2
         for path in a.target:
             with open(path, "rb") as fh:
-                L = fl.decode_log(fh.read())
+                data = fh.read()
+            if len(fl.split_ring(data)) > 1:
+                print(f"log decode: {path} holds several logs, first use: log split", file=sys.stderr)
+                return 2
+            L = fl.decode_log(data)
             print(f"{path}:")
             print("\n".join("  " + x for x in fl.summary(L)))
             stem = os.path.splitext(os.path.basename(path))[0]
@@ -156,6 +160,16 @@ def _cmd_log(a):
                 out = os.path.join(a.mat, stem + ".mat") if os.path.isdir(a.mat) else a.mat
                 fl.save_mat(L, out)
                 print(f"  -> {out}")
+        return 0
+    if a.action == "split":
+        if not a.target:
+            print("log split: give the ACWING.LOG file of the microSD card", file=sys.stderr)
+            return 2
+        for path in a.target:
+            files = fl.split_file(path, a.out_dir)
+            print(f"{path}: {len(files)} log(s)")
+            for f in files:
+                print(f"  -> {f}")
         return 0
     if not a.port and a.ble is None:
         print(f"log {a.action}: give the FC USB port with --port (e.g. COM7 or /dev/ttyACM0), "
@@ -335,12 +349,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=_cmd_fit)
 
     s = sub.add_parser("log", help="flight logs: list / get / erase over the FC USB port, decode a .bin")
-    s.add_argument("action", choices=("list", "get", "erase", "decode"))
-    s.add_argument("target", nargs="*", help="get: log ids, 'last' for the newest (default all); decode: downloaded .bin files")
+    s.add_argument("action", choices=("list", "get", "erase", "decode", "split"))
+    s.add_argument("target", nargs="*", help="get: log ids, 'last' for the newest (default all); decode: downloaded .bin files; split: ACWING.LOG of the microSD card")
     s.add_argument("--port", help="FC USB port (CDC), e.g. COM7 or /dev/ttyACM0: every log")
     s.add_argument("--ble", nargs="?", const="", metavar="NAME_OR_ADDRESS",
                    help="use BLE instead (needs bleak): the last flight only")
-    s.add_argument("--out-dir", default=".", help="get: folder for the .bin files")
+    s.add_argument("--out-dir", default=".", help="get, split: folder for the .bin files")
     s.add_argument("--csv", metavar="DIR", help="decode: one CSV per record type into DIR")
     s.add_argument("--mat", metavar="FILE_OR_DIR", help="decode: save as .mat (variable F)")
     s.add_argument("--yes", action="store_true", help="erase: confirm")

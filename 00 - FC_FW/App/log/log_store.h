@@ -42,7 +42,8 @@ typedef struct {
     uint32_t t0_ms;
 } log_entry_t;
 
-int      log_mount(const log_flash_t *f);          /**< 0 = ok (empty flash is ok) */
+int      log_mount(const log_flash_t *f);          /**< 0 = ok (empty flash is ok), -1 = the flash cannot be read */
+uint8_t  log_failed(void);                         /**< an access has failed since log_mount() */
 uint8_t  log_count(void);
 const log_entry_t *log_entry(uint8_t index);       /**< oldest first */
 const log_entry_t *log_find(uint16_t id);

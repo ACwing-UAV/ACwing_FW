@@ -1,7 +1,7 @@
 # Flight log and USB download
 
-The firmware records a flight log in the external NOR flash and sends it to
-the PC over the FC's USB port. Recording and download are done by the
+The firmware records a flight log in the external NOR flash, or on the microSD
+card of the STM32H743 board, and sends it to the PC over the FC's USB port. Recording and download are done by the
 **LogTask**; the other tasks only put records in a queue.
 
 | What | Where |
@@ -11,6 +11,7 @@ the PC over the FC's USB port. Recording and download are done by the
 | Record queues, record builders | `App/log/log_queue.c`, `App/log/log_feed.c` |
 | LogTask: recording policy, USB commands | `App/app/log_task.c` |
 | W25Q128JV driver | `App/drivers/w25q/w25q.c` |
+| microSD card (STM32H743) | `app/log_file.c`, `app/sd_card.c`, `bsp/sdmmc.c` in `04 - FC_H7_FW` |
 | RAM "flash" for the bench | `App/log/log_flash_ram.c` |
 | USB link (framing) and CDC binding | `App/telemetry/usb_link.c`, `App/bsp/usb_cdc.c`, `App/bsp/usb/` |
 | PC: download and decode | `acwing-tools log …` (Python, USB or BLE), `acwingLogDownload` (USB or BLE) / `acwingLogDecode` (MATLAB) |
@@ -135,6 +136,39 @@ the format number: older readers skip it as unknown.
 - **Erase**: LOG_ERASE erases the sectors that hold data (or the whole chip
   when the driver offers it); log ids restart from 1.
 
+## microSD card (STM32H743)
+
+The flight board rev B has a card in place of the NOR flash. The store is the same ring of sectors, inside **one file**:
+
+```mermaid
+flowchart LR
+  LT["LogTask<br/>log_store.c"] -- "sectors, pages" --> LF["log_file.c"]
+  LF -- "blocks of 512 bytes" --> SD["sd_card.c<br/>SDMMC1, 1 line, 12.5 MHz"]
+  SD --> F[("ACWING.LOG<br/>16 MB in one piece")]
+  LF -. "only when the card is prepared" .-> FF["FatFs"] -.-> SD
+```
+
+- **In flight the file system is not touched.** The file is made once, with all its space in one piece; then the firmware writes only
+  inside it. A loss of supply costs the last block of 512 bytes, never the other logs or files.
+- **At each start** the firmware looks at the 4096 sectors: some seconds before a log can begin (estimate, to be measured). A flight
+  armed before that is recorded from there on.
+- **First start with a card:** longer, to make the file. If the supply goes in that moment, a card can be left with a damaged
+  folder, as with any device: use an empty card, or one with a copy.
+- **Cards:** FAT32 or FAT16, 16 MB free. exFAT (cards above 32 GB as sold) is refused: format them as FAT32.
+- The firmware deletes nothing. An `ACWING.LOG` that it cannot use stays there, and there is no log.
+- **Card lost in flight:** seen at the next write. A new attempt every 5 s, in flight too; the recording goes on in a new log.
+- The app shows the log only when a card is ready, and the last flight over Bluetooth works as with the flash. USB is not
+  written yet on this board.
+
+To read the card on a PC, copy the file and split it:
+
+```bash
+acwing-tools log split ACWING.LOG --out-dir logs       # one acwing_flight_<id>.bin for each flight
+acwing-tools log decode logs/acwing_flight_00003.bin --csv out
+```
+
+MATLAB reads the same `.bin` files. The date of the file on the card means nothing; the one inside the log comes from the app.
+
 ## USB link
 
 The FC enumerates as a **USB CDC virtual COM port** (ST's development VID/PID
@@ -229,6 +263,7 @@ streams never hides a lost ACK). Tests: `tests/test_flightlog.py` and
 - **ACwing FC rev A**: the W25Q128JV driver is written and tested against a
   simulated chip; its SPI1 binding (shared with the IMU, CS on PE4) comes with
   the rev A port, together with the IMU on SPI.
+- **STM32H743**: the card has been used only on the PC and in the emulator, never a real one.
 - **Not run on hardware yet**: the USB CDC device (ST USB device library
   2.11.6, HSI48 trimmed by the CRS on the USB SOF) and the ADC binding.
 - **The app**: ACwing Pilot has a Flight logs screen (Settings › Drone &

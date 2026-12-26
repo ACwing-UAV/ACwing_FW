@@ -9,7 +9,7 @@ import pytest
 
 from acwing_tools import flightlog as fl
 from acwing_tools.__main__ import main
-from acwing_tools.telemetry import encode_frame, parse_telemetry
+from acwing_tools.telemetry import crc16ccitt, encode_frame, parse_telemetry
 
 DATA = os.path.join(os.path.dirname(__file__), "data", "flightlog_sample.bin")
 
@@ -206,3 +206,37 @@ def test_cli_decode(tmp_path, capsys):
     assert F.att.q.shape[0] == 4 and F.info.fw == "0.5.0"
     assert main(["log", "list"]) == 2                # no port
     assert main(["log", "erase", "--ble"]) == 2      # erase is USB only
+
+
+def _ring(first_sector, logs, size=16):
+    """ACWING.LOG with these logs (id, sectors), written from first_sector on."""
+    sample = open(DATA, "rb").read()
+    ring, serial, at = bytearray(b"\xFF" * (size * fl.SECTOR)), 0, first_sector
+    for log_id, n in logs:
+        for k in range(n):
+            s = bytearray(sample[k * fl.SECTOR:(k + 1) * fl.SECTOR])
+            serial += 1
+            struct.pack_into("<IIHH", s, 0, fl.LOG_MAGIC, serial, log_id, k)
+            struct.pack_into("<H", s, 18, crc16ccitt(bytes(s[:18])))
+            ring[at * fl.SECTOR:(at + 1) * fl.SECTOR] = s
+            at = (at + 1) % size
+    return bytes(ring)
+
+
+def test_split_card(tmp_path, capsys):
+    # the second log goes round the end of the file, the third overwrites the start of the first
+    ring = _ring(9, [(7, 5), (8, 6), (9, 6)])
+    logs = fl.split_ring(ring)
+    assert list(logs) == [7, 8, 9]
+    assert [len(b) // fl.SECTOR for b in logs.values()] == [4, 6, 6]
+    whole, cut = fl.decode_log(logs[8]), fl.decode_log(logs[7])
+    ref = fl.decode_log(open(DATA, "rb").read())
+    assert whole.bad == 0 and whole.att.n == ref.att.n and np.array_equal(whole.att.t, ref.att.t)
+    assert cut.info is None and 0 < cut.att.n < ref.att.n
+    card = tmp_path / "ACWING.LOG"
+    card.write_bytes(ring)
+    assert main(["log", "split", str(card), "--out-dir", str(tmp_path / "out")]) == 0
+    assert sorted(os.listdir(tmp_path / "out")) == [f"acwing_flight_{i:05d}.bin" for i in (7, 8, 9)]
+    assert main(["log", "decode", str(card)]) == 2 and "log split" in capsys.readouterr().err
+    assert main(["log", "decode", str(tmp_path / "out" / "acwing_flight_00008.bin")]) == 0
+    assert fl.split_ring(b"\xFF" * 40960) == {} and main(["log", "split"]) == 2
