@@ -21,6 +21,9 @@
  *   that log, LOG_LIST is refused when armed and LOG_ERASE is UNSUPPORTED:
  *   the whole memory and the erase go over USB.
  *
+ * - **microSD card** (STM32H743): cfg.open. After an error the memory is given up and
+ *   looked for again, also in flight: a new log starts when it is back.
+ *
  * log_task_step() is plain C (host test); the RTOS loop is at the end of
  * log_task.c.
  */
@@ -34,6 +37,7 @@
 
 #define LOG_POSTROLL_MS   1000u    /**< keep logging after DISARM            */
 #define LOG_TIME_MIN_UNIX 1704067200u   /**< 2024-01-01: SET_TIME before this is refused */
+#define LOG_OPEN_MS       5000u    /**< a card that is missing is looked for, one that is there is asked */
 #define LOG_USB_PAUSE_MS  5000u    /**< no recording after a log command (USB or BLE) */
 
 typedef struct {
@@ -45,6 +49,11 @@ typedef struct {
     void     (*usb_pump)(void);
     /** optional whole-chip erase (faster than sector by sector); may be NULL */
     int      (*erase_chip)(void);
+    /** A memory that can come and go (microSD card), in place of `flash`. Called by the LogTask at the start and then every
+     *  LOG_OPEN_MS while there is none; it may take seconds. NULL = nothing there. NULL on the other boards */
+    const log_flash_t *(*open)(void);
+    /** with open: asked every LOG_OPEN_MS while nothing is recorded; 0 = the memory is gone */
+    uint8_t  (*present)(void);
 } log_task_cfg_t;
 
 /** a log command received over BLE (op, seq, arguments as written by the app) */
@@ -70,7 +79,7 @@ int     log_task_ble_take(log_msg_t *m);         /**< 1 if a frame was taken */
 int     log_task_usb_app_take(appl_cmd_t *c);    /**< 1 if a command was taken */
 
 #ifndef HOST_TEST
-void log_task_start(const log_task_cfg_t *cfg);
+void *log_task_start(const log_task_cfg_t *cfg);   /**< its osThreadId_t, NULL = no memory */
 #endif
 
 #endif /* LOG_TASK_H */

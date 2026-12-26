@@ -136,6 +136,38 @@ def decode_log(data: bytes) -> Struct:
     return out
 
 
+def split_ring(data: bytes) -> Dict[int, bytes]:
+    """The logs in ACWING.LOG, the file of the microSD card (STM32H743 board).
+
+    The file is the whole memory: a ring of sectors in which the newest log can
+    go round the end. Returns ``{id: sectors}``, oldest log first, each as a
+    downloaded log. A log whose first sectors were overwritten starts later.
+    """
+    data = memoryview(data)
+    found = []
+    for s in range(0, len(data) - SECTOR + 1, SECTOR):
+        h = HDR.unpack_from(data, s)
+        if h[0] == LOG_MAGIC and h[5] == LOG_FORMAT and h[7] == crc16ccitt(bytes(data[s:s + 18])):
+            found.append((h[1], h[2], s))
+    logs: Dict[int, bytearray] = {}
+    for _serial, log_id, s in sorted(found):
+        logs.setdefault(log_id, bytearray()).extend(data[s:s + SECTOR])
+    return {i: bytes(b) for i, b in logs.items()}
+
+
+def split_file(path: str, out_dir: str) -> List[str]:
+    """Writes every log of ACWING.LOG as ``acwing_flight_<id>.bin``."""
+    with open(path, "rb") as fh:
+        logs = split_ring(fh.read())
+    os.makedirs(out_dir, exist_ok=True)
+    files = []
+    for i, b in logs.items():
+        files.append(os.path.join(out_dir, f"acwing_flight_{i:05d}.bin"))
+        with open(files[-1], "wb") as fh:
+            fh.write(b)
+    return files
+
+
 def _scale(name: str, c: Dict[str, np.ndarray], n: int) -> Struct:
     S = Struct(n=n, t=c["t_ms"] * 1e-3)
     if name == "att":

@@ -7,6 +7,7 @@
 #include "board_pins.h"
 #include "drone_tlm.h"
 #include "fault.h"
+#include "log_task.h"
 #include "motor_select.h"
 #include "proto_v2.h"
 #include "stm32h7xx.h"
@@ -35,6 +36,7 @@ void pilot_start(void (*mem_health)(uint16_t *heap, uint16_t *stack, char task[4
     for (unsigned i = 0; i < 3u; ++i) c.uid[i] = uid[i];
     c.get_init = drone_tlm_get_init;
     c.mem_health = mem_health;
+    c.log_pct = log_task_pct;
 #if BATT_ENABLE
     c.batt_monitor = 1u;
     c.board_sensors = PV2_S_CURRENT;

@@ -6,6 +6,7 @@
 #include <string.h>
 
 static const log_flash_t *F;
+static uint8_t   s_failed;
 static uint16_t  s_nsect;
 static uint16_t  s_wp;            /* next sector to write                 */
 static uint32_t  s_serial;        /* last serial written                  */
@@ -54,6 +55,14 @@ static void     set_used(uint16_t s, uint8_t on)
 }
 static uint8_t  is_used(uint16_t s) { return (uint8_t)((s_used[s >> 3] >> (s & 7u)) & 1u); }
 
+/* every access goes through these three */
+static int seen(int r) { if (r != 0) s_failed = 1u; return r; }
+static int f_read(uint32_t a, void *b, uint32_t n)       { return seen(F->read(F->ctx, a, b, n)); }
+static int f_prog(uint32_t a, const void *b, uint32_t n) { return seen(F->prog(F->ctx, a, b, n)); }
+static int f_erase(uint32_t a)                           { return seen(F->erase(F->ctx, a)); }
+
+uint8_t log_failed(void) { return s_failed; }
+
 static int hdr_ok(const log_sector_hdr_t *h)
 {
     return h->magic == LOG_MAGIC && h->format == LOG_FORMAT &&
@@ -62,7 +71,7 @@ static int hdr_ok(const log_sector_hdr_t *h)
 
 static int read_hdr(uint16_t s, log_sector_hdr_t *h)
 {
-    if (F->read(F->ctx, addr(s), h, sizeof *h) != 0) return -1;
+    if (f_read(addr(s), h, sizeof *h) != 0) return -1;
     return hdr_ok(h) ? 0 : -1;
 }
 
@@ -82,6 +91,7 @@ static void forget_sector(uint16_t sect)
 int log_mount(const log_flash_t *f)
 {
     F = f;
+    s_failed = 0u;
     s_nsect = (uint16_t)(f->size / LOG_SECTOR);
     if (s_nsect == 0u || s_nsect > sizeof s_used * 8u) return -1;
     memset(s_used, 0, sizeof s_used);
@@ -92,7 +102,10 @@ int log_mount(const log_flash_t *f)
     uint16_t newest = 0;
     for (uint16_t s = 0; s < s_nsect; ++s) {
         log_sector_hdr_t h;
-        if (read_hdr(s, &h) != 0) continue;
+        if (read_hdr(s, &h) != 0) {
+            if (s_failed) return -1;           /* not an empty sector: the write position would be wrong */
+            continue;
+        }
         set_used(s, 1);
         if (!any || (int32_t)(h.serial - s_serial) > 0) { s_serial = h.serial; newest = s; s_last_id = h.log_id; }
         any = 1;
@@ -105,7 +118,7 @@ int log_mount(const log_flash_t *f)
     for (uint16_t k = 0; k < s_nsect; ++k, s = next(s)) {
         if (!is_used(s)) continue;
         log_sector_hdr_t h;
-        if (read_hdr(s, &h) != 0) continue;
+        if (read_hdr(s, &h) != 0) { if (s_failed) return -1; continue; }
         log_entry_t *e = s_n ? &s_list[s_n - 1u] : NULL;
         if (e && e->id == h.log_id && (uint16_t)(e->first + e->nsect) % s_nsect == s) { e->nsect++; continue; }
         if (s_n == LOG_LIST_MAX) { memmove(&s_list[0], &s_list[1], (LOG_LIST_MAX - 1u) * sizeof s_list[0]); s_n--; }
@@ -140,7 +153,7 @@ static int flush_page(void)
 {
     const uint32_t used = s_pos - s_page_base;
     if (used == 0u) return 0;
-    const int r = F->prog(F->ctx, addr(s_cur) + s_page_base, s_page, used);
+    const int r = f_prog(addr(s_cur) + s_page_base, s_page, used);
     memset(s_page, 0xFF, sizeof s_page);
     s_page_base = s_pos;
     return r;
@@ -155,7 +168,7 @@ static int start_sector(void)
     }
     s_cur = s_wp;
     forget_sector(s_cur);
-    if (F->erase(F->ctx, addr(s_cur)) != 0) return -1;
+    if (f_erase(addr(s_cur)) != 0) return -1;
     s_wp = next(s_cur);
 
     log_sector_hdr_t h;
@@ -237,7 +250,7 @@ int log_read(uint16_t id, uint32_t off, void *buf, uint32_t n)
         const uint32_t in = off % LOG_SECTOR;
         uint32_t k = LOG_SECTOR - in;
         if (k > n) k = n;
-        if (F->read(F->ctx, addr(sect) + in, b, k) != 0) return -1;
+        if (f_read(addr(sect) + in, b, k) != 0) return -1;
         b += k; off += k; n -= k;
     }
     return 0;
@@ -248,7 +261,7 @@ int log_erase_all(void)
     if (!F || s_open) return -1;
     for (uint16_t s = 0; s < s_nsect; ++s) {
         if (!is_used(s)) continue;
-        if (F->erase(F->ctx, addr(s)) != 0) return -1;
+        if (f_erase(addr(s)) != 0) return -1;
         set_used(s, 0);
     }
     s_n = 0; s_wp = 0; s_last_id = 0;

@@ -363,7 +363,7 @@ static void test_task(void)
     fc_init(&fcc);
     fc_set_ground_info(1, 0, 0);
     logf_set_clock(clock_ms);
-    const log_task_cfg_t lc = { &s_rf, 'N', { 0, 5, 0 }, NULL, pump, NULL };
+    const log_task_cfg_t lc = { &s_rf, 'N', { 0, 5, 0 }, NULL, pump, NULL, NULL, NULL };
     log_task_init(&lc);
     CHECK(log_task_pct() == 0, "RAM log mounted, 0 %%");
     now = 10000;
@@ -524,7 +524,7 @@ static void test_task(void)
     CHECK(log_count() == 0 && log_task_pct() == 0, "empty after ERASE");
 
     /* no log flash */
-    const log_task_cfg_t none = { NULL, 'N', { 0, 5, 0 }, NULL, pump, NULL };
+    const log_task_cfg_t none = { NULL, 'N', { 0, 5, 0 }, NULL, pump, NULL, NULL, NULL };
     log_task_init(&none);
     f0 = s_nf;
     usb_cmd(PV2_OP_LOG_LIST, 10, NULL, 0);
@@ -552,7 +552,7 @@ static void test_ble(void)
         e.imu_ok = 1; e.running = 1; e.q[0] = 1; e.flow_q = 0xFF; e.tof_mm = 0xFFFF; e.sensors = PV2_S_IMU;
         fsh_est_write(&e);
     }
-    const log_task_cfg_t lc = { &s_rf, 'N', { 0, 5, 0 }, NULL, pump, NULL };
+    const log_task_cfg_t lc = { &s_rf, 'N', { 0, 5, 0 }, NULL, pump, NULL, NULL, NULL };
     log_task_init(&lc);
     app_task_cfg_t ac; memset(&ac, 0, sizeof ac);
     ac.hw_rev = 'N'; ac.n_motors = 4; ac.board_sensors = PV2_S_FLASH_LOG; ac.log_pct = log_task_pct;

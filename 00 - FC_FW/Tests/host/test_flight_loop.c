@@ -599,8 +599,8 @@ int app_task_start(const app_task_cfg_t *c) { (void)c;  return 0; }
 void *ext_sens_start(void) { return NULL; }
 void batt_task_start(const batt_task_cfg_t *c);
 void batt_task_start(const batt_task_cfg_t *c) { (void)c; }
-void log_task_start(const log_task_cfg_t *c);
-void log_task_start(const log_task_cfg_t *c) { (void)c; }
+void *log_task_start(const log_task_cfg_t *c);
+void *log_task_start(const log_task_cfg_t *c) { (void)c; return NULL; }
 void motor_pwm_cut(void) { }
 void fault_boot(void) { }
 void fault_bench(void) { }
