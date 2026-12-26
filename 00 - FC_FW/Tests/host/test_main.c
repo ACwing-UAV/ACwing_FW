@@ -29,6 +29,8 @@
 #include "checks.h"
 #include "control_hooks.h"
 #include "mixer.h"
+#include "restart.h"
+#include "ctl_io.h"
 #include "rc_input.h"
 #include "rc_crsf.h"
 #include <stdio.h>
@@ -1658,6 +1660,7 @@ static void pr_rate(float dt)
     static const float zero[3] = { 0, 0, 0 }, mt[4] = { 0.2f, 0.4f, 0.6f, 0.8f };
     if (s_pr_cmd == 0) ctl_set_thrust_torque(0.3f, zero);
     else if (s_pr_cmd == 1) ctl_set_motor_thrust(mt);
+    else if (s_pr_cmd == 3) ctl_set_thrust_torque(NAN, zero);
 }
 static const ctl_law_t k_probe = { "probe", pr_init, pr_reset, pr_outer, pr_attitude, pr_rate };
 
@@ -1698,12 +1701,18 @@ static void test_ctl_api(void)
           "per-motor thrust: own allocation, thrust curve applied");
     s_pr_cmd = 2; ctrl_steps(8, qt, g1);
     CHECK(ctrl_motor_pct(0) == 0 && ctrl_motor_pct(3) == 0, "a rate step without a command: duty 0");
-    s_pr_cmd = 0;
+    s_pr_cmd = 3; ctrl_steps(8, qt, g1);
+    CHECK(ctrl_motor_pct(0) == 0 && ctrl_motor_pct(3) == 0, "a law that gives a number that is not one: motors off");
+    s_pr_cmd = 0; ctrl_steps(8, qt, g1);
+    CHECK(ctrl_motor_pct(0) == pct_of(0.3f), "for less than 21 ms: it goes on");
     /* ctlLaw changed while armed: kept until the disarm */
     { uint8_t why; (void)params_set(105, 0.0f, &why); }
     run_plant(NULL, &v, 40, -1000);
     CHECK(ctl_active() == 1, "ctlLaw changed while armed: the probe keeps flying");
-    (void)post(PV2_OP_DISARM, 2, NULL, 0, &v);
+    { fc_event_t e; while (fc_take_event(&e)) { } }
+    s_pr_cmd = 3; ctrl_steps(40, qt, g1); s_pr_cmd = 0;
+    { fc_event_t e; int32_t cause = -1; while (fc_take_event(&e)) if (e.code == PV2_E_DISARMED) cause = e.arg;
+      CHECK(cause == PV2_DISARM_CONTROL, "the bad number lasts: disarmed (%d)", (int)cause); }
     run_plant(NULL, &v, 40, -1000);
     CHECK(ctl_active() == 0, "disarmed: back to cascade_pid");
     ctrl_init();
@@ -1952,7 +1961,7 @@ static void test_app(void)
     }
     { const fc_config_t c = { 0, 4, 0, NULL, NULL, NULL, 0, NULL, NULL, NULL }; fc_init(&c); }
     app_task_cfg_t ac; memset(&ac, 0, sizeof ac);
-    ac.hw_rev = 'N'; ac.n_motors = 4; ac.uid[0] = 0x12345678; ac.get_init = fake_init;
+    ac.hw_rev = 'N'; ac.n_motors = 4; ac.uid[0] = 0x12345678; ac.get_init = fake_init; ac.restart = 0x01012345u;
     app_init(&ac);
 
     fc_vert_t v = { 1, 0, 0, 0, 0, 0, 1.0f, 0xFF, 0, 0, { 0, 0 }, 0, 1.0f, { 0, 0, 0 }, 0, 0, 0, { 0, 0, 0 } };
@@ -1963,6 +1972,7 @@ static void test_app(void)
     app_run(40, &v, 1);
     CHECK(s_nf - f0 >= 3 && s_f[f0].type == PV2_FT_CAPS && s_f[f0 + 1].type == PV2_FT_INIT && s_f[f0 + 2].type == PV2_FT_CHECKS,
           "subscribe order CAPS, INIT, CHECKS (got %02X %02X %02X)", s_f[f0].type, s_f[f0 + 1].type, s_f[f0 + 2].type);
+    CHECK(find_event(f0, PV2_E_FC_RESTARTED) == 1, "the error of the previous run is told at the connection");
     {
         pv2_caps_t c; memcpy(&c, s_f[f0].p, sizeof c);
         CHECK(c.proto == 2 && (c.sensors & PV2_S_BARO) && !(c.sensors & PV2_S_TOF) && !strcmp(c.name, "ACwing #1") &&
@@ -2116,12 +2126,15 @@ static void test_app(void)
     f0 = s_nf;
     app_run(2000, &v, 1);
     CHECK(count_type(f0, PV2_FT_FLIGHT) >= 3 && count_type(f0, PV2_FT_FLIGHT) <= 5, "STREAM_RATES: FLIGHT 2 Hz (%d in 2 s)", count_type(f0, PV2_FT_FLIGHT));
+    /* the AppTask says that it is alive: without it for 10 s the watchdog is not fed any more */
+    CHECK(!fc_app_stuck(now) && fc_app_stuck(now + FC_APP_STUCK_MS + 100u), "the AppTask is watched");
     /* new connection: the cache restarts, CAPS/INIT/CHECKS again */
     tlm_ble_set_state(TLM_BLE_CONNECTED);
     tlm_ble_set_state(TLM_BLE_STREAMING);
     f0 = s_nf;
     app_run(20, &v, 1);
     CHECK(s_nf - f0 >= 3 && s_f[f0].type == PV2_FT_CAPS && s_f[f0 + 1].type == PV2_FT_INIT && s_f[f0 + 2].type == PV2_FT_CHECKS, "re-subscribe order");
+    CHECK(find_event(f0, PV2_E_FC_RESTARTED) == 0, "armed since: the old restart is not told again");
     /* ... and the stream rates are the defaults again */
     f0 = s_nf;
     app_run(2000, &v, 1);
@@ -2299,6 +2312,130 @@ static void test_bridge_resets(void)
     fc_setup(0);
 }
 
+/* ------------------------------------------------------------ stop of the motors whatever stops working */
+static void stop_setup(void)
+{
+    static const uint8_t mg[2] = { 0xA5, 0x5A };
+    bridge_setup();
+    appl_reset();
+    const fc_config_t c = { PV2_S_IMU | PV2_S_BARO, 4, 1, arm_cb, test_cb, NULL, 0, NULL, board_refusal, appl_kill_take };
+    fc_init(&c);
+    fc_set_ground_info(1, 0, 0);
+    fc_vert_t v; ground(&v);
+    fc_app_alive(now); idle(100, &v); fc_app_alive(now);
+    const fc_res_t r = post(PV2_OP_ARM, 1, mg, 2, &v);
+    CHECK(r.result == PV2_ACK_OK && armed_core(), "armed %u/%u", r.result, r.reason);
+    (void)drain_events(0);
+}
+
+/* the queue of the commands is full and nobody empties it: KILL works all the same */
+static void test_kill_direct(void)
+{
+    fc_vert_t v; ground(&v);
+    stop_setup();
+    for (uint8_t k = 0; k < 64u; ++k) cmd(PV2_OP_PARAM_LIST, k, NULL, 0);
+    cmd(PV2_OP_KILL, 1, "KIL1", 4);
+    now += 4; fc_service(now, 1, &v);
+    CHECK(armed_core(), "a KILL with the wrong word does nothing");
+    cmd(PV2_OP_KILL, 2, "KILL", 4);
+    now += 4; fc_service(now, 1, &v);
+    CHECK(!armed_core() && drain_events(PV2_E_MOTOR_KILLED) == 1, "KILL at the next step of the core");
+    CHECK(!appl_kill_take(), "taken once");
+}
+
+/* the frames of the app still arrive, but the task that executes the commands has stopped */
+static void test_app_task_stopped(void)
+{
+    fc_vert_t v; ground(&v);
+    stop_setup();
+    for (int k = 0; k < 8; ++k) { idle(200, &v); fc_app_alive(now); }
+    CHECK(armed_core() && !fc_app_stuck(now), "alive: nothing happens");
+    int n;
+    idle(FC_GROUND_DISARM_MS - 100u, &v); CHECK(armed_core(), "not yet");
+    idle(200, &v);
+    CHECK(!armed_core(), "stopped for 3 s on the ground: disarmed");
+    CHECK(event_arg(PV2_E_DISARMED, &n) == PV2_DISARM_APP_LINK && n == 1, "cause: link of the app");
+    CHECK(!fc_app_stuck(now), "a flash save takes seconds: no reset yet");
+    idle(FC_APP_STUCK_MS, &v);
+    CHECK(fc_app_stuck(now), "disarmed and stopped for 10 s: the watchdog resets");
+    fc_app_alive(now); CHECK(!fc_app_stuck(now), "back");
+
+    /* in the air: as the app silent, and never a reset */
+    stop_setup();
+    g_fc_dbg_in_air = 1u; v.h = 1.0f;
+    for (int k = 0; k < 5; ++k) { idle(200, &v); fc_app_alive(now); }
+    fc_state_t s; fc_snapshot(&s);
+    CHECK(s.in_air && !(s.failsafe & PV2_FS_APP_LINK), "flying");
+    idle(FC_FS_SHORT_MS + 100u, &v); fc_snapshot(&s);
+    CHECK((s.failsafe & PV2_FS_APP_LINK) && s.autom != PV2_AUTO_NONE, "failsafe of the app link (auto %u)", s.autom);
+    idle(FC_APP_STUCK_MS, &v);
+    CHECK(!armed_core() || !fc_app_stuck(now), "no reset while armed");
+    g_fc_dbg_in_air = 0u;
+}
+
+/* the same bad number for n steps: 1 if still armed */
+static uint8_t bad_number(int n, int gyro_bad, int q_bad)
+{
+    const float q0[4] = { 1, 0, 0, 0 }, g0[3] = { 0, 0, 0 };
+    float q[4] = { 1, 0, 0, 0 }, g[3] = { 0, 0, 0 };
+    fc_vert_t v; ground(&v);
+    stop_setup();
+    ctrl_init(); now += 4; fc_service(now, 1, &v);
+    ctrl_steps(48, q0, g0);
+    CHECK(ctrl_motor_pct(0) > 0u, "motors at idle");
+    if (gyro_bad) g[1] = NAN;
+    if (q_bad) q[2] = INFINITY;
+    ctrl_steps(n, q, g);
+    CHECK(ctrl_motor_pct(0) == 0u && ctrl_motor_pct(3) == 0u, "motors off at once");
+    now += 4; fc_service(now, 1, &v);
+    return armed_core();
+}
+
+static void test_bad_number(void)
+{
+    int n;
+    CHECK(bad_number(4, 1, 0), "a few steps: motors off, still armed");
+    CHECK(!bad_number(40, 1, 0), "gyro: disarmed");
+    CHECK(event_arg(PV2_E_DISARMED, &n) == PV2_DISARM_CONTROL && n == 1, "cause: control");
+    CHECK(!bad_number(40, 0, 1), "attitude: disarmed");
+}
+
+/* the law gives a number that is not one with good sensors: it goes through the mixer to the check on the duty */
+static void test_bad_law(void)
+{
+    static const mixer_cfg_t mc = { 0.05f, 0.5f };
+    const float bad_t[3] = { 0.0f, NAN, 0.0f }, no_t[3] = { 0, 0, 0 }, bad_m[4] = { 0.3f, NAN, 0.3f, 0.3f };
+    ctl_cmd_t c; mixer_out_t o;
+    ctl_set_thrust_torque(NAN, no_t); ctl_io_take_cmd(&c);
+    mixer_quadx(c.collective, c.torque, 4.0f, &mc, &o);
+    CHECK(isnan(o.duty[0]) && isnan(o.duty[3]), "collective");
+    ctl_set_thrust_torque(0.4f, bad_t); ctl_io_take_cmd(&c);
+    mixer_quadx(c.collective, c.torque, 4.0f, &mc, &o);
+    CHECK(isnan(o.duty[0]), "torque");
+    ctl_set_motor_thrust(bad_m); ctl_io_take_cmd(&c);
+    mixer_direct(c.motor, 4.0f, &mc, &o);
+    CHECK(isnan(o.duty[1]), "one motor");
+}
+
+static void test_restart(void)
+{
+    rst_record_t r;
+    memset(&r, 0xA7, sizeof r);
+    CHECK(!rst_valid(&r) && rst_reason(&r, 0u) == RST_WELL, "power-on: random RAM is not a record");
+    CHECK(rst_reason(&r, 1u) == RST_WATCHDOG, "the flag of the watchdog is enough");
+    rst_clear(&r);
+    CHECK(rst_valid(&r) && rst_reason(&r, 0u) == RST_WELL, "button or update");
+    r.armed = 1u; rst_seal(&r);
+    CHECK(rst_reason(&r, 0u) == RST_ARMED && rst_reason(&r, 1u) == RST_WATCHDOG, "armed until the reset");
+    r.reason = RST_STACK; rst_seal(&r);
+    CHECK(rst_reason(&r, 1u) == RST_STACK, "the fault says more than the watchdog");
+    r.pc ^= 4u; CHECK(!rst_valid(&r), "a record changed by the reset");
+    CHECK(rst_event_arg(RST_FAULT, 0x08012345u) == 0x01012345u, "address");
+    CHECK(rst_event_arg(RST_WATCHDOG, 0u) == 0x05000000u, "no address");
+    CHECK(rst_event_arg(RST_FAULT, 0x20001000u) == 0x01000000u, "jump out of the flash");
+    CHECK(rst_event_arg(RST_WELL, 0x08012345u) == 0u, "nothing to say");
+}
+
 int main(void)
 {
     test_frame_profile();
@@ -2309,6 +2446,11 @@ int main(void)
     test_board_refusal();
     test_kill_latch();
     test_bridge_resets();
+    test_kill_direct();
+    test_app_task_stopped();
+    test_bad_number();
+    test_bad_law();
+    test_restart();
     test_mag_hold();
     test_takeoff_land();
     test_touchdown_no_tof();

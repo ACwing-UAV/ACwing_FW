@@ -23,6 +23,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "fault.h"
 #include "app_main.h"
 /* USER CODE END Includes */
 
@@ -679,6 +680,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 void Error_Handler(void)
 {
   /* USER CODE BEGIN Error_Handler_Debug */
+  fault_stop(RST_ASSERT);                          /* motors off, record, reset */
   /* User can add his own implementation to report the HAL error return state */
   __disable_irq();
   while (1)

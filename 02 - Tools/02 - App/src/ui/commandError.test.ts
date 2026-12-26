@@ -25,6 +25,13 @@ describe("command refusal toast", () => {
   });
 });
 
+describe("FC_RESTARTED event text", () => {
+  it("says why, and where when it is known", () => {
+    expect(eventText({ code: EventCode.FC_RESTARTED, text: "", arg: 0x01012345 }, "en")).toBe("The flight controller restarted: program fault (0x12345)");
+    expect(eventText({ code: EventCode.FC_RESTARTED, text: "", arg: 5 << 24 }, "it")).toBe("Il controllore di volo si è riavviato: un task si è fermato (watchdog)");
+  });
+});
+
 describe("DISARMED event text", () => {
   it("says why when the firmware tells (>= 0.16.3)", () => {
     expect(eventText({ code: EventCode.DISARMED, text: "", arg: DisarmCause.NO_TAKEOFF }, "en")).toBe("Disarmed: no take-off within 10 s");

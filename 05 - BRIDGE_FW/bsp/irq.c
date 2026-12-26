@@ -16,6 +16,7 @@ void HardFault_Handler(void)  { Error_Handler(); }
 void MemManage_Handler(void)  { Error_Handler(); }
 void BusFault_Handler(void)   { Error_Handler(); }
 void UsageFault_Handler(void) { Error_Handler(); }
+void fault_assert(void)       { Error_Handler(); }          /* configASSERT of the shared FreeRTOSConfig.h */
 void vApplicationStackOverflowHook(void *task, char *name) { (void)task; (void)name; Error_Handler(); }
 
 /* app_conf.h turns these HAL names into the handlers of the ST stack */

@@ -21,6 +21,7 @@
  *
  * flight_loop_ref.txt comes from the loop before it moved out of app_main.c (`make flight_loop_ref`, see README.md).
  */
+#include "fault.h"
 #include "main.h"
 #include "cmsis_os2.h"
 #include "task.h"
@@ -562,12 +563,18 @@ int  usb_cdc_init(void) { return -1; }
 void usb_cdc_pump(void) { }
 int  batt_adc_init(void) { return -1; }
 int  batt_adc_read(float *v, float *i) { (void)v; (void)i; return -1; }
-void app_task_start(const app_task_cfg_t *c) { (void)c; }
+int app_task_start(const app_task_cfg_t *c) { (void)c;  return 0; }
 void ext_sens_start(void) { }
 void batt_task_start(const batt_task_cfg_t *c);
 void batt_task_start(const batt_task_cfg_t *c) { (void)c; }
 void log_task_start(const log_task_cfg_t *c);
 void log_task_start(const log_task_cfg_t *c) { (void)c; }
+void motor_pwm_cut(void) { }
+void fault_boot(void) { }
+void fault_bench(void) { }
+void fault_note_armed(uint8_t armed) { (void)armed; }
+uint32_t fault_restart_arg(void) { return 0u; }
+void fault_stop(rst_reason_t r) { printf("fault_stop %d\n", (int)r); abort(); }
 void motor_pwm_start(void) { REC(pwm, -1); }
 void motor_pwm_set(unsigned m, uint32_t cmp)
 {

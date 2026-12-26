@@ -168,6 +168,7 @@ enum {
     PV2_E_IMU_RECOVERED = 46,        /**< firmware 0.16.9 (INFO): IMU back after a bus recovery and re-init, arg = outage ms */
     PV2_E_CRASH_STOP = 47,           /**< firmware 0.19 (CRITICAL): crash or grab, motors off; arg = rule << 8 | value (crash_detect.h) */
     PV2_E_FLIGHT_RECORD = 48,        /**< firmware 0.24 (INFO): at every disarm, before DISARMED; arg = flight_rec.h fr_pack() */
+    PV2_E_FC_RESTARTED = 52,         /**< firmware 0.27 (ERROR): the previous run ended badly; arg: restart.h, sent at every connection until the first ARM */
     PV2_E_BRIDGE_RESET = 49,         /**< firmware 0.25 (ERROR): the Bluetooth bridge did not answer and was reset; arg = resets since the start */
     PV2_E_CALIB_DONE = 50, PV2_E_CALIB_FAILED = 51,
     PV2_E_PARAMS_SAVED = 60, PV2_E_MOTOR_KILLED = 70
@@ -183,7 +184,8 @@ enum {
     PV2_DISARM_KILL       = 5,  /**< KILL                                                             */
     PV2_DISARM_LAUNCH     = 6,  /**< hand launch cancelled                                            */
     PV2_DISARM_IMU        = 7,  /**< firmware 0.16.9: no gyro for 50 ms while armed (imu_watch, #106)  */
-    PV2_DISARM_CRASH      = 8   /**< firmware 0.19: crash or grab detected (crash_detect.h)            */
+    PV2_DISARM_CRASH      = 8,  /**< firmware 0.19: crash or grab detected (crash_detect.h)            */
+    PV2_DISARM_CONTROL    = 9   /**< firmware 0.27: the control gave a number that is not one         */
 };
 
 enum { PV2_CAL_ACCEL = 1, PV2_CAL_LEVEL = 2, PV2_CAL_GYRO = 3, PV2_CAL_COMPASS = 4,
