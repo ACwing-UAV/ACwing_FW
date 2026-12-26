@@ -9,7 +9,8 @@
 #             Cortex-M7 of the next board (ADR 0016)
 #   firmware-h7  04 - FC_H7_FW (STM32H743): pin table against the hardware pin map, flash map, host tests (watchdog
 #             rule, configuration journal with power cuts, flight loop on a simulated IMU, no arming, DShot driver on a model of its registers, ARM
-#             and KILL to simulated ESCs, battery on a model of the ADC, link to the BLE bridge from the phone to the flight core), NUCLEO and flight
+#             and KILL to simulated ESCs, battery on a model of the ADC, barometer and compass on
+#             a simulated bus, axes of the flight board, link to the BLE bridge from the phone to the flight core), NUCLEO and flight
 #             board built with the shared App/, with and without motor outputs, FLASH and RAM report
 #   bridge    05 - BRIDGE_FW (STM32WB5MMG): host tests, build with the ST stack of 00 - FC_FW, checks on the image
 #   app       ACwing Pilot: typecheck, unit tests (protocol, simulator, log decoder), production build

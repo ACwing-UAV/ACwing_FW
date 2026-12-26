@@ -20,6 +20,12 @@
 #define BOARD_CH_CUR_B      8u
 #define BOARD_CUR_V_PER_A   0.016f         /**< of the ESC: the planned ACwing 4-in-1. Another ESC: its own value */
 
+/** 3x3 by rows, axes of the sensor -> body (x forward = ESC edge, y left, z up). Parts at 0 degrees on the top side:
+ *  IMU1 (U5) has x to the right, y forward, z up; the compass (U8) x to the right, y backward, z down */
+#define BOARD_IMU_MAP       { 0.0f, 1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, 1.0f }
+#define BOARD_MAG_MAP       { 0.0f, -1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, -1.0f }
+#define BOARD_COMPASS_NEEDED 1             /**< no attitude, so no arming, without it */
+
 /** X(net, port, pin, function, alternate function, state set at start-up and by the fault handler: see pins.h) */
 #define BOARD_PINS(X) \
     X(IMU2_SCK,     E, 2,  SPI4_SCK,            5,     KEEP) \

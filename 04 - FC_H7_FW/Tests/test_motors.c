@@ -94,7 +94,8 @@ static void test_hook(uint8_t m, float duty) { motors_test(ml_output(ml_now(), m
 
 static void set_up(uint8_t hw_ok, float layout)
 {
-    static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_ms, now_ms, cycles, idle_cycles, wait_samples, feed, 400000000u, NULL, NULL };
+    static const float along[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+    static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_ms, now_ms, cycles, idle_cycles, wait_samples, feed, 400000000u, NULL, NULL, NULL, along, along };
     static const mout_port_t port = { port_ready, port_start, port_abort, port_cut, cycles, 400u, kill_pending, bridge_ok };
     static const float none[3];
     cal_set_t c;
@@ -125,7 +126,7 @@ static void set_up(uint8_t hw_ok, float layout)
     fc_set_ground_info(1u, 0u, 0u);
     imu_app_init(&b);
     CHECK(imu_app_start() == IMU_LINK_OK, "start");
-    imu_app_loop_init();
+    imu_app_loop_init(1u);
     floop_start();
 }
 

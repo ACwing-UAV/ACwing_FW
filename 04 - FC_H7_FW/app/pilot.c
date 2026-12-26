@@ -18,7 +18,7 @@ static const cal_set_t *s_saved;
 
 void pilot_load(void)
 {
-    static const float no_offset[3];                /* no compass fitted yet */
+    static const float no_offset[3];                /* until the first calibration */
     s_saved = app_task_boot(no_offset);
     (void)ml_boot(OUTPUTS);
 }

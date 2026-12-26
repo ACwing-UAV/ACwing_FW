@@ -26,12 +26,12 @@ make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 
 | Folder | Content |
 |---|---|
-| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), battery and ESC currents (`batt_board`, `cur_sum`), no arming (`no_arm`), or DShot outputs and arming (`motor_out`, `with_motors`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`) |
-| `bsp/` | ADC of the battery (`adc_meas`), timers and DMA of the motor outputs (`dshot_tim`), SPI and DMA of the IMU, its interrupt, serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
+| `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), barometer and compass (`sens_app`, its task `sens_task`), battery and ESC currents (`batt_board`, `cur_sum`), no arming (`no_arm`), or DShot outputs and arming (`motor_out`, `with_motors`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`) |
+| `bsp/` | ADC of the battery (`adc_meas`), timers and DMA of the motor outputs (`dshot_tim`), SPI and DMA of the IMU, its interrupt, I2C2 of the barometer and the compass (`i2c_sens`), serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
 | `board/` | one pin table for each board; for the flight board also the copy of the hardware pin map |
 | `rtos/` | `FreeRTOSConfig.h` |
 | `vendor/` | files of ST and FreeRTOS, unchanged |
-| `Tests/` | pin check, flash map check, check of the missing bindings, host tests, simulated IMU, Renode script |
+| `Tests/` | pin check, flash map check, check of the missing bindings, host tests, simulated IMU, barometer and compass, Renode script |
 
 The shared code is compiled from `../00 - FC_FW/App`, and the FreeRTOS kernel, CMSIS-RTOS2 and CMSIS-Core from
 `../00 - FC_FW`: there is no second copy. Three files of `App/` are left out: `app_main.c` and
@@ -105,17 +105,44 @@ Every second the console gives one line:
 | `cpu` | %, all tasks and interrupts; also in the SYSTEM frame |
 | `max_us` | longest time of the estimator and the control for one interrupt |
 | `bus_err`, `ovr`, `lost`, `back` | 0. Failed reads, FIFO too full, stops of the IMU, returns |
-| `roll`, `pitch`, `yaw` | degrees. Yaw starts at 0 and drifts: there is no compass yet |
+| `roll`, `pitch`, `yaw` | degrees. Yaw: with the compass 0 = magnetic north, positive to the left; without it, it starts at 0 and drifts |
 
 To test the recovery: pull the CS wire and put it back within 5 s. After 5 s without the IMU the watchdog resets the board
 once; then it stays on and says `NOT FOUND` until the sensor is there.
 
-**Without a compass** the estimator takes the direction in which the board points as north (`no_mag` in `est_config_t`, 0 on
-every other board). It is for the bench only.
+**Without a compass** the estimator takes the direction in which the board points as north (`no_mag` in `est_config_t`). It is
+for the NUCLEO only, when no compass answers at the start. The flight board waits for its compass: no attitude, so no arming.
 
 **1920 Hz.** `IMU_ODR=1920` reads twice the samples; the loops stay at 960 and 240 Hz, so no filter gain changes. Before
 using it for flight, the low-pass filters inside the sensor must be chosen again, because their cut-off depends on the
 sample rate. A rate loop at 1920 Hz is another step: its gains and filters assume 960 Hz.
+
+## Barometer and compass on the NUCLEO
+
+An **LPS22DF** and an **IIS2MDC** or **LIS2MDL** on I2C2, the bus of the flight board. The X-NUCLEO-IKS4A1 has both: use it with four
+wires, **not** plugged on the NUCLEO, with its sensors directly on the I2C of the Arduino connector (jumpers J4 and J5: see its
+manual UM3239). **Disconnect the USB cable before wiring.**
+
+| Signal | NUCLEO label | STM32 pin | X-NUCLEO-IKS4A1 |
+|---|---|---|---|
+| SCL | D36 | PB10 | D15 |
+| SDA | D35 | PB11 | D14 |
+| supply | 3V3 | – | 3V3 |
+| ground | GND | – | GND |
+
+- Wires of 10 cm or shorter. The sensor board needs its pull-ups (the IKS4A1 has them): those in the STM32 are too weak for 400 kHz.
+- Labels from the pin table of ST's Arduino core: check them on UM2407.
+- The x and z arrows of the compass must point like those of the IMU. `BOARD_MAG_MAP` is for the IKS4A1.
+
+| Field | Good value |
+|---|---|
+| `baro`, `compass` | `ok`. `NOT FOUND`: never answered. `LOST`: it stopped, a new attempt every second |
+| `hz` | 50 |
+| `err`, `starts` | 0 and 1. `starts` grows at every return |
+| `pa`, `temp` | pressure at the place, not reduced to sea level: about 12 Pa less for each metre up |
+| `x_ut`, `y_ut`, `z_ut` | axes of the sensor. Length 25 to 65 µT, the same in every direction once calibrated |
+
+The compass is used only if it answers at the start: connect it, then reset.
 
 ## BLE bridge on the NUCLEO
 
@@ -163,7 +190,7 @@ motor pins are still in the safe state; if not, it stops and resets. `make check
 ## Motors on the bench
 
 `make BOARD=nucleo_h743 MOTORS_ENABLE=1` (folder `build/nucleo_h743_motors`). The first console line says
-`MOTOR OUTPUTS ON: PROPELLERS OFF`. **Never for flight:** this firmware has no barometer, compass or distance sensor yet. Rules and reasons: [DShot](../03%20-%20Docs/firmware/dshot.md).
+`MOTOR OUTPUTS ON: PROPELLERS OFF`. **Never for flight:** this firmware has no distance sensor yet and has never run on hardware. Rules and reasons: [DShot](../03%20-%20Docs/firmware/dshot.md).
 
 | Output | STM32 pin | NUCLEO label |
 |---|---|---|
@@ -234,19 +261,21 @@ was removed before the first save: the test erases everything when it starts.
 | IMU: start, 960 Hz, attitude | sample rate and tilt of the simulated sensor found, SPI, DMA and interrupt in use |
 | IMU unplugged 2 s, and supply lost for a moment | `LOST`, started again, right attitude |
 | IMU unplugged for good | one watchdog reset after 5 s, then `NOT FOUND`, no other reset |
+| barometer and compass | 50 Hz each, right values, I2C2 in use |
+| barometer unplugged 3 s | `LOST`, found again; compass and flight loop go on |
 | 70 saves of the configuration, three sector erases | all read back, the other tasks run |
 | reset in the middle of the saves | last configuration read; with one word of it damaged, the one before |
 | flight board image | the eight motor pins are outputs at 0 |
 | image with the motors on | starts, runs, no reset. The emulator has no conversions of the ADC (`battery NO SAMPLES`) and no DMA on the timers: every transfer is `stuck` and is started again, so the frames were **not** seen |
 | nothing connected to the link | bridge reset every 3 s, no watchdog reset, everything else runs |
 
-The simulated sensor is `Tests/renode/`. The emulator does the SPI transfers in no time and does not model the wires, the SPI
+The simulated sensors are in `Tests/renode/`. The emulator does the SPI transfers in no time and does not model the wires, the SPI
 mode, the chip select, the DMA memory rules or errors: the CPU load and `max_us` seen there mean nothing.
 
-**Not tested anywhere:** the serial port to the bridge (the emulator has no DMA on it), the IMU driver with a real sensor, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
+**Not tested anywhere:** the serial port to the bridge (the emulator has no DMA on it), the IMU, barometer and compass drivers with real sensors, an I2C line held low, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
 reset, the start on the internal clock.
 
 ## Next
 
 1. The Qwiic ports.
-2. Drivers: second IMU, barometer and compass, microSD, USB, bootloader.
+2. Drivers: second IMU, microSD, USB, bootloader.

@@ -40,14 +40,16 @@ typedef struct {
     uint32_t cycles_hz;
     void     (*on_state)(const est_t *e);     /**< telemetry, as in floop_board_t; may be NULL */
     void     (*on_init)(const est_t *e);
+    size_t   (*more_events)(imu_event_t *ev, size_t cap);   /**< compass and barometer, see floop_board_t      */
+    const float *imu_map, *mag_map;            /**< 3x3 by rows, axes of each sensor -> body FLU (board_pins.h) */
 } imu_app_board_t;
 
 void imu_app_init(const imu_app_board_t *b);
 /** One attempt to start the sensor. The flight loop may start only after IMU_LINK_OK: samples have been seen, so a
  *  missing or dead sensor never reaches the watchdog of the flight loop. */
 imu_link_t imu_app_start(void);
-/** Sensor started: flight loop ready, floop_step() may be called */
-void imu_app_loop_init(void);
+/** Sensor started: flight loop ready, floop_step() may be called. no_mag: est_config_t.no_mag, a bench without a compass */
+void imu_app_loop_init(uint8_t no_mag);
 
 uint8_t imu_app_id(void);                      /**< last WHO_AM_I read: 0x70 = LSM6DSV16X, 0xFF = nothing connected */
 

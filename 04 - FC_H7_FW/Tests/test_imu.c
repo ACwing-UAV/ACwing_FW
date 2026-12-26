@@ -12,6 +12,7 @@
 #include "tlm_ble.h"
 #include "ext_sens.h"
 #include "no_arm.h"
+#include "board_pins.h"
 #include "calib_mgr.h"
 #include "fc_core.h"
 #include "fc_shared.h"
@@ -62,9 +63,26 @@ static uint8_t wait_samples(uint32_t ms, uint32_t *edge)
     return came;
 }
 
+/* barometer and compass of the board, 50 Hz: values given by the test, in the axes of the sensors */
+static struct { uint8_t on; float mag_ut[3], pa; uint32_t next_ms; } s_x;
+static size_t more_events(imu_event_t *ev, size_t cap)
+{
+    if (!s_x.on || now_ms() < s_x.next_ms) return 0u;
+    s_x.next_ms = now_ms() + 20u;
+    CHECK(cap >= 2u, "room for two");
+    ev[0] = (imu_event_t){ .type = IMU_EV_BARO, .v = { s_x.pa, 25.0f, 0.0f } };
+    ev[1] = (imu_event_t){ .type = IMU_EV_MAG, .v = { s_x.mag_ut[0], s_x.mag_ut[1], s_x.mag_ut[2] } };
+    return 2u;
+}
+
+static const float s_along[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };      /* sensors along the body axes, as on the bench */
+static const float *s_imu_map = s_along, *s_mag_map = s_along;
+static uint8_t s_no_mag = 1u;
 static void set_up(void)
 {
-    static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_any, now_ms, cycles, idle_cycles, wait_samples, feed, 400000000u, drone_tlm_state, drone_tlm_init_frame };
+    const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_any, now_ms, cycles, idle_cycles, wait_samples, feed, 400000000u, drone_tlm_state, drone_tlm_init_frame,
+                                more_events, s_imu_map, s_mag_map };
+    memset(&s_x, 0, sizeof s_x);
     static const float none[3];
     cal_set_t c;
     memset(&g_m, 0, sizeof g_m);
@@ -87,7 +105,7 @@ static void set_up(void)
 static void loop_begin(void)
 {
     CHECK(imu_app_start() == IMU_LINK_OK, "start");
-    imu_app_loop_init();
+    imu_app_loop_init(s_no_mag);
     s_in_loop = 1u;
     floop_start();
     s_fed_us = g_m.us; s_gap_us = 0.0;
@@ -204,6 +222,72 @@ static void test_turn(void)
     euler(&roll, &pitch, &y1);
     CHECK(fabsf(y1 - y0 - 90.0f) < 1.5f, "turned by %.2f deg", (double)(y1 - y0));
     CHECK(fabsf(roll) < 0.5f && fabsf(pitch) < 0.5f, "level: %.2f %.2f", (double)roll, (double)pitch);
+}
+
+/* ---- the flight board: attitude from the directions in which the parts are soldered. right, front, up: the board seen from
+ * above; IMU1 has x right, y front, z up, the compass x right, y rear, z down (data sheets and layout), written here again
+ * without the matrices of board_pins.h */
+static void pose(double roll, double pitch, double yaw)     /* deg, body FLU over a level NWU ground */
+{
+    const double r = roll / 57.29578, p = pitch / 57.29578, y = yaw / 57.29578;
+    const double fwd[3]  = { cos(y)*cos(p), sin(y)*cos(p), -sin(p) };
+    const double left[3] = { cos(y)*sin(p)*sin(r) - sin(y)*cos(r), sin(y)*sin(p)*sin(r) + cos(y)*cos(r), cos(p)*sin(r) };
+    const double up[3]   = { cos(y)*sin(p)*cos(r) + sin(y)*sin(r), sin(y)*sin(p)*cos(r) - cos(y)*sin(r), cos(p)*cos(r) };
+    const double field[3] = { 22.0, 0.0, -42.0 };           /* uT: north and down */
+    double m[3] = { 0, 0, 0 };
+    for (int i = 0; i < 3; ++i) { m[0] += fwd[i]*field[i]; m[1] += left[i]*field[i]; m[2] += up[i]*field[i]; }
+    g_m.acc_g[0] = (float)-left[2]; g_m.acc_g[1] = (float)fwd[2]; g_m.acc_g[2] = (float)up[2];
+    s_x.mag_ut[0] = (float)-m[1]; s_x.mag_ut[1] = (float)-m[0]; s_x.mag_ut[2] = (float)-m[2];
+}
+
+static void test_flight_board_axes(void)
+{
+    static const float im[9] = BOARD_IMU_MAP, mm[9] = BOARD_MAG_MAP;
+    static const float t[][3] = { { 0, 0, 0 }, { 25, 0, 0 }, { 0, 20, 0 }, { 15, -10, 120 }, { -20, 12, -75 } };
+    float roll, pitch, yaw;
+    fsh_est_t e;
+    s_imu_map = im; s_mag_map = mm; s_no_mag = 0u;
+    for (unsigned i = 0; i < sizeof t / sizeof t[0]; ++i) {
+        set_up();
+        s_x.on = 1u; s_x.pa = 98000.0f;
+        pose(t[i][0], t[i][1], t[i][2]);
+        loop_begin();
+        loop_for(5.0);
+        check_attitude(t[i][0], t[i][1], "flight board");
+        euler(&roll, &pitch, &yaw);
+        CHECK(fabsf(yaw - t[i][2]) < 1.0f, "heading %.2f, want %.0f", (double)yaw, (double)t[i][2]);
+        fsh_est_read(&e);
+        CHECK(e.sensors == (PV2_S_IMU | PV2_S_MAG_FC | PV2_S_BARO) && e.baro_pa == 98000u, "sensors %x, %u Pa", e.sensors, (unsigned)e.baro_pa);
+        CHECK(e.mag_interf_pct < 2.0f, "field not disturbed: %.1f %%", (double)e.mag_interf_pct);
+    }
+    /* nose up: a turn to the left about the right hand, sensor x. Compass still while it turns: gyro only */
+    set_up();
+    s_x.on = 1u; s_x.pa = 98000.0f;
+    pose(0, 0, 0);
+    loop_begin();
+    loop_for(4.0);
+    for (unsigned k = 0; k < 100u; ++k) { g_m.gyro_dps[0] = 30.0f; pose(0, -0.3 * k, 0); loop_for(0.01); }
+    g_m.gyro_dps[0] = 0.0f;
+    euler(&roll, &pitch, &yaw);
+    CHECK(fabsf(pitch + 30.0f) < 1.5f && fabsf(roll) < 1.0f && fabsf(yaw) < 1.5f, "gyro axes: %.2f %.2f %.2f", (double)roll, (double)pitch, (double)yaw);
+    /* no start without the compass, on this board; then it starts by itself */
+    set_up();
+    pose(0, 0, 40);
+    loop_begin();
+    loop_for(5.0);
+    fsh_est_read(&e);
+    CHECK(!e.running && e.sensors == PV2_S_IMU, "it must wait for the compass");
+    s_x.on = 1u; s_x.pa = 98000.0f;
+    loop_for(5.0);
+    check_attitude(0.0f, 0.0f, "compass found later");
+    /* the barometer stops: the altitude must not stay valid */
+    fsh_est_read(&e);
+    CHECK(e.alt_valid, "altitude from the barometer");
+    s_x.on = 0u;
+    loop_for(1.0);
+    fsh_est_read(&e);
+    CHECK(e.running && !e.alt_valid, "no barometer, no altitude");
+    s_imu_map = s_mag_map = s_along; s_no_mag = 1u;
 }
 
 /* moving during the static calibration: no start */
@@ -427,6 +511,7 @@ int main(void)
     test_start_faults();
     test_loop();
     test_turn();
+    test_flight_board_axes();
     test_moving_start();
     test_unplugged();
     test_cable_back();

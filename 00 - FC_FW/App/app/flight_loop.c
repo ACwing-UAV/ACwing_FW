@@ -21,6 +21,7 @@
 #define G0          9.80665f
 #define WAIT_MS     5u                       /* longest wait for an interrupt; also after an empty FIFO */
 #define ACC_SAT_WINDOWS 3u                   /* a saturated sample is in this accelerometer window or one of the next */
+#define MORE_EVENTS 2u                       /* compass and barometer that are not in the FIFO */
 #define PUBLISH_MS  20u                      /* 50 Hz */
 
 volatile uint8_t g_dbg_imu_off;
@@ -35,7 +36,7 @@ static sample_clock_t s_clk;
 static imw_t          s_imw;                 /* IMU stall watch (#106) */
 static cal_set_t      s_calset;              /* calibration in effect, applied at event level */
 static uint8_t        s_fifo[IMU_FIFO_MAX_WORDS * IMU_FIFO_WORD_BYTES];
-static imu_event_t    s_ev[IMU_FIFO_MAX_WORDS];
+static imu_event_t    s_ev[IMU_FIFO_MAX_WORDS + MORE_EVENTS];
 static volatile floop_diag_t s_diag;
 
 /* state of the loop, cleared by floop_init */
@@ -46,7 +47,7 @@ static struct {
     float    acc_win_s;                      /* s per accelerometer window */
     uint8_t  feed;                           /* the watchdog may be fed (imw_feed_wdg) */
     uint8_t  imu_up, imu_ok;                 /* imu_init done; imw_ok() */
-    uint16_t sensors;                        /* PV2_S_* found by the IMU init */
+    uint16_t sensors;                        /* PV2_S_* found by the IMU init, or seen in more_events */
     /* from the accelerometer windows */
     float    vib2;                           /* EMA of (|a| - 1 g)^2, g^2 */
     float    a_up_lp;                        /* vertical acceleration, ~10 Hz low-pass (hover estimate) */
@@ -158,6 +159,30 @@ static void correct_acc(float v[3])
         s.acc_sat = ACC_SAT_WINDOWS;
     }
     for (int i = 0; i < 3; ++i) v[i] = scale_or_1(s_calset.accel.scale[i]) * (v[i] - s_calset.accel.off[i]);
+}
+
+static void to_body(float v[3])
+{
+    const float *const m = s_cfg.imu_map, x = v[0], y = v[1], z = v[2];
+    for (int i = 0; i < 3; ++i) v[i] = m[3*i] * x + m[3*i + 1] * y + m[3*i + 2] * z;
+}
+
+/* gyro and accelerometer from the axes of the sensor to the ones of the body, before anything uses them */
+static void imu_to_body(imu_event_t *ev, size_t n)
+{
+    if (!s_cfg.imu_map) return;
+    for (size_t j = 0; j < n; ++j) if (ev[j].type == IMU_EV_GYRO || ev[j].type == IMU_EV_ACC) to_body(ev[j].v);
+}
+
+static size_t more_events(imu_event_t *ev)
+{
+    if (!s_board.more_events) return 0u;
+    const size_t n = s_board.more_events(ev, MORE_EVENTS);
+    for (size_t j = 0; j < n; ++j) {
+        if (ev[j].type == IMU_EV_BARO) s.sensors |= PV2_S_BARO;
+        if (ev[j].type == IMU_EV_MAG && !s_ec.no_mag) s.sensors |= PV2_S_MAG_FC;
+    }
+    return n;
 }
 
 /* Calibration in effect, applied to the raw events before the estimator: gyro bias, accelerometer offset/scale (the
@@ -471,7 +496,9 @@ static void count_words(const imu_parse_stats_t *ps)
 static size_t decode(uint16_t words, uint32_t edge_cyc)
 {
     imu_parse_stats_t ps = { 0 };
-    const size_t n = imu_fifo_parse(s_cfg.imu, s_fifo, words, s_ev, IMU_FIFO_MAX_WORDS, &ps);
+    size_t n = imu_fifo_parse(s_cfg.imu, s_fifo, words, s_ev, IMU_FIFO_MAX_WORDS, &ps);
+    imu_to_body(s_ev, n);
+    n += more_events(&s_ev[n]);
     correct_events(s_ev, n);
     /* After a restart that failed, samples can come back by themselves (a cable touching again). They do not count: the
      * attitude across the gap is unknown, so the watch must go on until a restart succeeds and the estimator starts again. */

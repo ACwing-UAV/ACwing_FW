@@ -10,10 +10,12 @@
 | GNSS | u-blox M10 at 0x42 on the Qwiic bus (DDC), UBX only, NAV-PVT at 5 Hz, airborne < 4 g | `drivers/ublox/ubx.c` (parser, builders), `m10.c` (DDC, configuration) | ACwing GPS |
 | GPS compass | IIS2MDC at 0x1E on the Qwiic bus, 50 Hz, offset cancellation, LPF | `drivers/iis2mdc/iis2mdc.c` | ACwing GPS |
 
-The barometer and the compass are read by the **LSM6DSV16X sensor hub** and land
+On the STM32WB55 the barometer and the compass are read by the **LSM6DSV16X sensor hub** and land
 in the same FIFO as the gyroscope and the accelerometer. They share the IMU time
 base, and the MCU needs no extra bus transaction for them. Sensor bits in CAPS
 are set only for the parts found at run time.
+
+On the STM32H743 they are on their own bus, read by `drivers/lps22df` and `drivers/iis2mdc`: [STM32H743](h7.md#barometer-and-compass).
 
 ## Expansion bus (Qwiic)
 

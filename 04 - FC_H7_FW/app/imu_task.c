@@ -18,6 +18,7 @@
 #include "no_arm.h"
 #endif
 #include "pins.h"
+#include "sens_app.h"
 #include "proto_v2.h"
 #include "spi_imu.h"
 #include "FreeRTOS.h"
@@ -28,6 +29,7 @@
 #define FLAG_EDGE 1u
 #define FLAG_SPI  2u
 #define RETRY_MS  200u
+#define SENS_WAIT_MS 500u                    /* first attempt with barometer and compass: about 20 ms */
 #define RAD2DEG   57.29578f
 
 _Static_assert(SPI_IMU_MAX == IMU_SPI_MAX, "the longest burst fits the DMA buffers");
@@ -111,6 +113,18 @@ static void first_start(void)
     }
 }
 
+/* On the flight board the estimator waits for the compass: no attitude and no arming without it. The bench board goes on
+ * without one, when there is none at the start */
+static uint8_t without_compass(void)
+{
+    sens_info_t i;
+    for (uint32_t t = 0; t < SENS_WAIT_MS && !sens_tried(); t += 10u) wait_alive(10u);
+    sens_info(SENS_MAG, &i);
+    return (uint8_t)(!BOARD_COMPASS_NEEDED && !i.ok);
+}
+
+static size_t more_events(imu_event_t *ev, size_t cap) { return sens_take(osKernelGetTickCount(), ev, cap); }
+
 static void count_event(const fc_event_t *e)
 {
     if (e->code == PV2_E_IMU_LOST) g_imu.lost++;
@@ -120,17 +134,19 @@ static void count_event(const fc_event_t *e)
 static void imu_task(void *arg)
 {
     (void)arg;
+    static const float imu_map[9] = BOARD_IMU_MAP, mag_map[9] = BOARD_MAG_MAP;
     const imu_app_board_t b = {
         .xfer = spi_imu_xfer, .bus_reset = bus_reset, .delay_ms = wait_alive, .now_ms = osKernelGetTickCount,
         .cycles = cycles, .idle_cycles = idle_cycles, .wait_samples = wait_samples, .wdg_feed = s_alive, .cycles_hz = SystemCoreClock,
-        .on_state = drone_tlm_state, .on_init = drone_tlm_init_frame
+        .on_state = drone_tlm_state, .on_init = drone_tlm_init_frame,
+        .more_events = more_events, .imu_map = imu_map, .mag_map = mag_map
     };
     s_task = osThreadGetId();
     core_init(ba_kill_take, count_event);
     imu_int_init(edge_isr);
     imu_app_init(&b);
     first_start();
-    imu_app_loop_init();
+    imu_app_loop_init(without_compass());
     g_imu.in_loop = 1u;
     floop_start();
     for (;;) {
