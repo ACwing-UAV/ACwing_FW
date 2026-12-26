@@ -56,7 +56,7 @@ Each line is one issue with its steps. Nothing of the current firmware has flown
 - The app on the USB link (Web Serial): telemetry, Settings and Calibration
   without the flight controls (the firmware side is done, ADR 0009 and
   [ACwing Pilot protocol v2](../firmware/protocol-v2.md#usb-a-ground-link)).
-- GNSS (ACwing GPS board): input done in 0.15 (M10 on Qwiic, NAV, checks; ADR 0014); next the horizontal estimator
+- GNSS (ACwing GPS board): input done in 0.15 (M10 on Qwiic, NAV, checks; ADR 0014) and 0.37 (Teseo-LIV4F of the rev C; ADR 0018); next the horizontal estimator
   with home and compass selection, then POS_HOLD outdoors, RTH and distance geofence (`gfMaxDist`, `gfAction`), both hidden in the app until the firmware flies them, then the app map.
 - ELRS receiver: input arbitration, radio failsafe, STICKS calibration.
 - Firmware and app updates (ADR 0015, proposed): MCUboot on the FC with signed images, update over USB and BLE

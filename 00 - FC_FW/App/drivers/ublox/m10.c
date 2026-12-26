@@ -39,7 +39,7 @@ int32_t m10_init(m10_t *g, const sensor_bus_t *bus, uint32_t now)
     return 0;
 }
 
-int32_t m10_poll(m10_t *g, uint32_t now, ubx_pvt_t *pvt)
+int32_t m10_poll(m10_t *g, uint32_t now, gnss_pvt_t *pvt)
 {
     if (g->state == M10_OFF) return M10_E_CONFIG;
     if (g->state == M10_CONFIG && (now - g->cfg_ms) >= M10_CFG_TIMEOUT_MS) {

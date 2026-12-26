@@ -5,6 +5,7 @@
  */
 #include "qwiic.h"
 #include "proto_v2.h"
+#include "teseo_model.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -44,6 +45,7 @@ static int32_t rd(uint8_t p, uint8_t a, uint16_t reg, uint8_t size, uint8_t *d, 
 {
     model_t *const m = at(p, a);
     if (!m) return -1;
+    if (m == &s_m[QW_TESEO]) { CHECK(size == 0u, "no register number"); tm_advance(s_ms); return tm_recv(d, n); }
     CHECK(size == (m == &s_m[QW_TOF] ? 2u : 1u), "size of the register number");
     measure(m);
     memcpy(d, &m->r[reg], n);
@@ -56,6 +58,11 @@ static int32_t wr(uint8_t p, uint8_t a, uint16_t reg, uint8_t size, const uint8_
     model_t *const m = at(p, a);
     if (!m) return -1;
     CHECK(size == (m == &s_m[QW_TOF] ? 2u : 1u), "size of the register number");
+    if (m == &s_m[QW_TESEO]) {
+        uint8_t b[64] = { (uint8_t)reg };
+        memcpy(b + 1, d, n);
+        return tm_send(b, (uint16_t)(n + 1u));
+    }
     if (m == &s_m[QW_MAG] && reg == 0x60u && (d[0] & 0x20u)) { defaults(QW_MAG); return 0; }
     memcpy(&m->r[reg], d, n);
     if (m == &s_m[QW_TOF] && reg == 0x86u) m->r[0x31] = 0;
@@ -90,8 +97,8 @@ static void run(uint32_t ms)
 static void set_up(int tof, int flow, int mag)
 {
     static const qw_hw_t hw = { rd, wr, ping, reset, power, good, delay };
-    static const uint8_t a[QW_DEVS] = { 0x29, 0x3B, 0x42, 0x1E };
-    const int port[QW_DEVS] = { tof, flow, -1, mag };
+    static const uint8_t a[QW_DEVS] = { 0x29, 0x3B, 0x42, 0x3A, 0x1E };
+    const int port[QW_DEVS] = { tof, flow, -1, -1, mag };
     ext_buses_t b = { 0 };
     memset(s_p, 0, sizeof s_p);
     for (unsigned i = 0; i < QW_DEVS; ++i) { s_m[i].addr = a[i]; s_m[i].port = port[i]; defaults(i); }
@@ -194,6 +201,23 @@ static void test_power_good_broken(void)
     CHECK(info().faults[0] == 0u && s_p[0].switched_on == 1u && (ext_sensors() & PV2_S_TOF), "the port stays on");
 }
 
+/* the receiver of the GPS rev C: configured on one port, then its cable goes to the other one */
+static void test_teseo(void)
+{
+    ext_gnss_t g;
+    set_up(0, 0, 1);
+    tm_factory();
+    s_m[QW_TESEO].port = 1;
+    run(8000u);
+    qw_info_t i = info();
+    CHECK((ext_sensors() & PV2_S_GNSS) && i.port[QW_TESEO] == 1u && i.port[QW_GNSS] == QW_NO_PORT && g_tm.saves == 1u, "found and configured: %04x", ext_sensors());
+    CHECK(ext_gnss_read(&g) && gnss_pvt_usable(&g.pvt) && !g.pvt.no_vel_d && s_n[EXT_FLOW] >= 790u, "position; the others go on: %u", (unsigned)s_n[EXT_FLOW]);
+    s_m[QW_TESEO].port = 0;
+    run(6000u);
+    i = info();
+    CHECK((ext_sensors() & PV2_S_GNSS) && i.port[QW_TESEO] == 0u && g_tm.saves == 1u, "on the other port, not written again");
+}
+
 int main(void)
 {
     test_any_port();
@@ -203,6 +227,7 @@ int main(void)
     test_supply_dip();
     test_short();
     test_power_good_broken();
+    test_teseo();
     printf("qwiic: %d checks, %d failed\n", s_checks, s_fail);
     return s_fail != 0;
 }

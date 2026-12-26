@@ -35,7 +35,7 @@ static int32_t bus_write(void *addr, uint8_t reg, const uint8_t *d, uint16_t n) 
 static int32_t configure(unsigned i)
 {
     static uint8_t addr[SENS_N] = { LPS22DF_ADDR_7BIT, IIS2MDC_ADDR_7BIT };
-    const sensor_bus_t bus = { bus_write, bus_read, s_b.delay_ms, &addr[i] };
+    const sensor_bus_t bus = { .write = bus_write, .read = bus_read, .delay_ms = s_b.delay_ms, .handle = &addr[i] };
     return i == SENS_BARO ? lps22df_init(&s_baro, &bus) : iis2mdc_init(&s_mag, &bus);
 }
 

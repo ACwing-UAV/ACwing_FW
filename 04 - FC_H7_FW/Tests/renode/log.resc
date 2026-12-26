@@ -6,6 +6,7 @@
 include $ORIGIN/LSM6DSV16X.cs
 include $ORIGIN/I2CSensors.cs
 include $ORIGIN/QwiicFlow.cs
+include $ORIGIN/Teseo.cs
 mach create
 machine LoadPlatformDescription $ORIGIN/imu.repl
 logLevel 3
