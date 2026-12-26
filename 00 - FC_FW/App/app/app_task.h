@@ -22,7 +22,7 @@
 #include "calib_mgr.h"
 
 #define APP_FW_MAJOR  0u
-#define APP_FW_MINOR  26u
+#define APP_FW_MINOR  27u
 #define APP_FW_PATCH  0u
 
 typedef struct {
@@ -40,6 +40,7 @@ typedef struct {
     void    (*mem_health)(uint16_t *heap_min_free, uint16_t *stack_min_free, char task[4]);
     /** MCUboot build: confirm the running image (bsp/boot_slot.c, ADR 0015); NULL = no bootloader, nothing to do */
     int     (*boot_confirm)(void);
+    uint32_t restart;             /**< how the previous run ended (restart.h), 0 = well: EVENT 52 */
 } app_task_cfg_t;
 
 /** Before the scheduler starts: loads the flash image (parameters, name,
@@ -47,7 +48,7 @@ typedef struct {
  * (fsh_apply_post). Returns the calibration set in effect. */
 const cal_set_t *app_task_boot(const float mag_hi_default[3]);
 
-void app_task_start(const app_task_cfg_t *cfg);   /**< app_init + the RTOS task */
+int  app_task_start(const app_task_cfg_t *cfg);   /**< app_init + the RTOS task; 0 = running, -1 = no memory */
 
 /** protocol logic, also used by the host test */
 void app_init(const app_task_cfg_t *cfg);

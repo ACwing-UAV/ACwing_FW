@@ -29,7 +29,7 @@ void motors_set(const float duty[MOTORS_N])
 #if MOTORS_ENABLE
     for (unsigned i = 0; i < MOTORS_N; ++i) {
         float d = s_armed ? duty[i] : 0.0f;
-        if (d < 0.0f) d = 0.0f;
+        if (!(d > 0.0f)) d = 0.0f;                 /* also when it is not a number */
         if (d > 1.0f) d = 1.0f;
         motor_pwm_set(i, cmp_of(d));
     }
@@ -50,5 +50,12 @@ void motors_test(uint8_t motor, float duty)
     }
 #else
     (void)motor; (void)duty;
+#endif
+}
+
+void motors_cut(void)
+{
+#if MOTORS_ENABLE
+    motor_pwm_cut();
 #endif
 }

@@ -115,6 +115,9 @@ by at most 2.8 %; a 1 m/s climb by 0.3 %.
   set to 0. A command frozen at its last value would fly the drone away. The IWDG (fed by the same task) resets the
   MCU if the whole task stops. Since FW 0.16.9 the IMU watch also disarms (cause `IMU`) and tries to bring the
   sensor back ([architecture](architecture.md), #106).
+- **Numbers that are not one** (NaN, infinite; FW 0.27.0). In the gyro, the attitude or the output of the law: motors at
+  0 at that step. After 20 steps in a row (21 ms) disarm, cause 9 `CONTROL`, because it is in an integrator and does not
+  go away. The inputs are checked too: a limit in the law can turn such a number into a normal one.
 - `MOTORS_ENABLE` = 0 keeps the PWM off on the bench (props off) until the power stage is connected. The outputs are
   bound in `bsp/motor_pwm.c` (TIM2 CH1–CH4, PA0–PA3, 32 kHz).
 

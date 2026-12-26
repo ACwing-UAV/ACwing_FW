@@ -85,6 +85,10 @@
 /* ---- battery (§6): signals from the BattTask ---- */
 #define FC_BATT_STALE_MS     1000u   /**< no BattTask heartbeat: battery unknown   */
 
+/** The AppTask gives the commands of the app to the core (LAND, DISARM, SET_MODE). If it stops, RC and HEARTBEAT still
+ *  arrive: its own silence counts as the silence of the app. Disarmed for this long: the watchdog is not fed any more. */
+#define FC_APP_STUCK_MS      10000u
+
 /* internal opcodes (AppTask -> core), outside the v2 range */
 #define FC_OP_MOTOR_STOP     0xF0u   /**< stop a running motor test               */
 typedef struct {
@@ -218,6 +222,12 @@ void    fc_snapshot(fc_state_t *out);
 void    fc_set_ground_info(uint8_t checks_ready, uint8_t battery_fail, uint8_t calibrating);
 /** resets of the Bluetooth bridge since the start (any task): EVENT BRIDGE_RESET, and the record of the flight */
 void    fc_bridge_resets(uint16_t total);
+/** the AppTask is alive: at every step */
+void    fc_app_alive(uint32_t now);
+/** 1 = the AppTask has stopped, the drone is disarmed and no motor test runs: a reset hurts nobody */
+uint8_t fc_app_stuck(uint32_t now);
+/** the control gave a number that is not one (ImuTask context): armed -> disarm (cause PV2_DISARM_CONTROL) */
+void    fc_control_bad(void);
 uint8_t fc_is_core_op(uint8_t op);                /**< ops executed by the core */
 
 /* ---- bench test hooks (debugger Live Expressions) ----

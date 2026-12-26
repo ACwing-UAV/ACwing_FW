@@ -35,6 +35,8 @@
 #include "flight_loop.h"
 #include "est_config.h"
 #include "motors.h"
+#include "fault.h"
+#include "app_link.h"
 #include "telemetry.h"
 #include "tlm_uart.h"
 #include "tlm_ble.h"
@@ -159,7 +161,12 @@ static void iwdg_start(void)
 
 /* ================================================================== */
 /* bindings of the flight loop (floop_board_t), ImuTask context */
-static void     wdg_feed(void)   { IWDG->KR = 0xAAAAu; }
+/* the AppTask has stopped and the drone is disarmed: the reset is the only way back */
+static void     wdg_feed(void)
+{
+    fault_bench();
+    if (!fc_app_stuck(osKernelGetTickCount())) IWDG->KR = 0xAAAAu;
+}
 static uint32_t cycles(void)     { return DWT->CYCCNT; }
 
 static uint8_t wait_samples(uint32_t timeout_ms, uint32_t *edge_cyc)
@@ -348,6 +355,19 @@ static size_t get_init(uint8_t *dst, size_t cap)
     return n;
 }
 
+static void arm_outputs(uint8_t armed)
+{
+    motors_arm(armed);
+    fault_note_armed(armed);
+}
+
+/* a missing task shows only when something needs it: say it at the start */
+static osThreadId_t must(osThreadId_t t)
+{
+    if (!t) fault_stop(RST_MEMORY);
+    return t;
+}
+
 static void motor_test_hook(uint8_t m, float duty) { motors_test(m, duty); }
 
 /* memory health for SYSTEM (AppTask, 2 Hz). The task handles are listed once; then ONE stack is measured per call
@@ -409,6 +429,7 @@ static uint16_t log_sensors(void)
 
 void app_start(void)
 {
+    fault_boot();
     dwt_init();
     motors_init();                       /* disarmed, MOTORS_ENABLE = 0 in phase 1 */
     qTlm = osMessageQueueNew(16, sizeof(tlm_msg_t), NULL);
@@ -423,8 +444,8 @@ void app_start(void)
     const uint8_t batt = (uint8_t)(APP_BATT_ADC && batt_adc_init() == 0);
     {
         const fc_config_t fc = { .sensors = 0u, .n_motors = MOTORS_N, .motors_built = MOTORS_ENABLE,
-                                 .motors_arm = motors_arm, .motor_test = motor_test_hook,
-                                 .on_event = logf_event, .batt_monitor = batt,
+                                 .motors_arm = arm_outputs, .motor_test = motor_test_hook,
+                                 .on_event = logf_event, .kill_take = appl_kill_take, .batt_monitor = batt,
 #if APP_USB_CDC
                                  .usb_host = usbl_host,
 #endif
@@ -437,8 +458,8 @@ void app_start(void)
                                        .stack_size = 3072 };
     static const osThreadAttr_t aT = { .name = "tlm", .priority = osPriorityBelowNormal,
                                        .stack_size = 1024 };
-    s_imuTask = osThreadNew(ImuTask, NULL, &aI);
-    (void)osThreadNew(TelemetryTask, NULL, &aT);
+    s_imuTask = must(osThreadNew(ImuTask, NULL, &aI));
+    (void)must(osThreadNew(TelemetryTask, NULL, &aT));
     {
         app_task_cfg_t ac;
         memset(&ac, 0, sizeof ac);
@@ -455,7 +476,8 @@ void app_start(void)
 #if defined(APP_MCUBOOT) && APP_MCUBOOT
         ac.boot_confirm = boot_slot_confirm;  /* ADR 0015: confirm a test-booted image */
 #endif
-        app_task_start(&ac);
+        ac.restart = fault_restart_arg();
+        if (app_task_start(&ac) != 0) fault_stop(RST_MEMORY);
     }
     ext_sens_start();
 #if APP_RC_UART
