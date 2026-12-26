@@ -308,7 +308,7 @@ silence exceeds 1 s.
 |---|---|
 | 0–15 | longest silence of the phone, ms (saturates at 65535) |
 | 16–23 | number of silences above 0.25 s |
-| 24–27 | why the last landing began: 0 none, 1 put down with the stick, 2 LAND or RTH ordered, 3 app silent, 4 radio failsafe, 5 battery, 6 optical flow lost, 7 launch or flip not recovered, 8 ToF lost indoors, 9 no sticks from the app |
+| 24–27 | why the last landing began: 0 none, 1 put down with the stick, 2 LAND or RTH ordered, 3 app silent, 4 radio failsafe, 5 battery, 6 optical flow lost, 7 launch or flip not recovered, 8 ToF lost indoors, 9 no sticks from the app, 10 ESC lost |
 | 28–30 | resets of the Bluetooth bridge in this flight (always 0 on the WB55, which has none) |
 
 - The first cause counts: a LAND ordered by the pilot stays "ordered" when the phone falls silent after it.
@@ -402,6 +402,12 @@ EVENT 31 then 22, the pilot can take over; EMERGENCY → LAND locked until
 disarm, only KILL overrides; a silent BattTask → EVENT 33 and no arming. While
 the battery failsafe lands the drone, an app-link loss is only flagged. The
 details are in [Battery and failsafes](battery.md#failsafes).
+
+## ESC failsafe
+
+Firmware 0.33.0, X8 and octo X only: one of the two ESCs stops, the drone lands at once on the other. No hover before it, owner decision:
+half the motors carry the whole weight and heat up. SET_MODE, HOLD, RTH and TAKEOFF are refused; KILL and DISARM work. The
+detection and the mixer are in [Control](control.md#loss-of-one-esc). It does not act on the ground, in a hand launch or in a flip.
 
 ## TAKEOFF, LAND, HOLD
 

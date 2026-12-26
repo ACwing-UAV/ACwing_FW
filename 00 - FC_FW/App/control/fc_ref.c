@@ -3,6 +3,7 @@
  * @brief Flight core: geofence and reference of the control law (ctl_api.h).
  */
 #include "fc_int.h"
+#include "motor_select.h"
 
 /* ================================================================ geofence on the height */
 /* top of the allowed space, in the h frame; *kind = EVENT 23 arg (0 alt, 1 ceiling). Indoors gfCeiling above the floor
@@ -273,6 +274,7 @@ void fci_control_step(uint32_t dt_ms)
     veh.vel_b[0] = fc.v.vel_b[0]; veh.vel_b[1] = fc.v.vel_b[1];
     ctl_io_feed_vehicle(&veh);
     ctl_io_feed_hover(fc.hover);
+    ctl_io_feed_thrust_share(ml_share());
     ctl_io_set_ref(&fc.ref);
     ctl_io_outer((float)dt_ms * 1e-3f);
     ctl_status_t st;

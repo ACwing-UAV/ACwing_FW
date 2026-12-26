@@ -86,7 +86,7 @@ static void cascade_reset(void)
 static float thrust_ceiling(void)
 {
     const mixer_cfg_t m = { 0.0f, par(ID_CURVE, 1.0f), par(ID_MOTOR_MAX, 1.0f), 0 };
-    const float top = mixer_ceiling(&m, ctl_get_cell_voltage());
+    const float top = mixer_ceiling(&m, ctl_get_cell_voltage()) * ctl_get_thrust_share();
     return (top < AC_THR_MAX) ? top : AC_THR_MAX;
 }
 

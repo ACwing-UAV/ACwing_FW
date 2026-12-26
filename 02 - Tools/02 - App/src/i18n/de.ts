@@ -157,7 +157,7 @@ const de: Translation = {
     battMonitorLost: "Akkuüberwachung gestoppt: Ladestand unbekannt, Scharfschalten gesperrt. Drohne neu starten.",
   },
   checks: {
-    noBattery: "Kein Akku (USB‑Versorgung)", battMonitor: "Akkuüberwachung gestoppt", thrustNeeded: "{p} % des Schubs zum Schweben", noFrame: "Rahmen wählen und Akkuzellen prüfen", layoutBad: "Motorausgänge: fehlen, doppelt oder nicht auf dieser Platine", layoutRestart: "Motoranordnung geändert: speichern und Drohne neu starten",
+    noBattery: "Kein Akku (USB‑Versorgung)", battMonitor: "Akkuüberwachung gestoppt", thrustNeeded: "{p} % des Schubs zum Schweben", noFrame: "Rahmen wählen und Akkuzellen prüfen", layoutBad: "Motorausgänge: fehlen, doppelt oder nicht auf dieser Platine", layoutRestart: "Motoranordnung geändert: speichern und Drohne neu starten", layoutEsc: "Ein ESC ist im Flug ausgefallen: ESC und Verkabelung prüfen, dann den Akku trennen",
     1: "Akku", 2: "IMU und Horizont", 3: "Kompass", 4: "GNSS", 5: "Home gesetzt", 6: "ELRS‑Funk", 7: "EKF‑Status",
     8: "Max. Höhe", 9: "Optischer Fluss", 10: "Gas auf Minimum", 11: "Kalibrierung", 12: "USB getrennt", 13: "Schubreserve",
     state: { 0: "OK", 1: "Prüfen", 2: "Nicht bereit", 3: "k. A." },
@@ -218,7 +218,7 @@ const de: Translation = {
     20: "App‑Verbindung verloren: Failsafe", 21: "Funkverbindung verloren: Failsafe", 22: "Akku‑Failsafe", 23: "Geofence erreicht",
     24: "GPS verloren", 25: "Optischer Fluss verloren", 30: "Akku schwach", 31: "Akku kritisch", 32: "Akku leer: Landung",
     40: "Kompassstörung", 41: "Starke Vibration", 42: "Motor oder ESC heiß", 43: "ELRS‑Funk hat die Kontrolle", 44: "Schwebeschub ungewöhnlich", 45: "IMU ausgefallen: Sensor wird neu gestartet", 46: "IMU wieder aktiv", 47: "Aufprall oder Festhalten erkannt: Motoren gestoppt", 48: "Flug: längste Funkstille der App {s} s, {n} über 0,25 s. {why}", 49: "Bluetooth‑Modul der Drohne neu gestartet ({n})",
-    53: "Keine Steuereingaben von der App: Schwebeflug", 54: "Höhensensor ausgefallen: Landung",
+    53: "Keine Steuereingaben von der App: Schwebeflug", 54: "Höhensensor ausgefallen: Landung", 55: "Ein ESC ist ausgefallen: sofortige Landung mit dem anderen",
     50: "Kalibrierung gespeichert", 51: "Kalibrierung fehlgeschlagen", 52: "Der Flugcontroller wurde neu gestartet: {why}", 60: "Einstellungen gespeichert", 70: "Motoren gestoppt",
   },
   reasons: {
@@ -395,7 +395,7 @@ const de: Translation = {
     },
     say: { alt: "Höhe {v} Meter", batt: "Akku {v} Prozent", timer: "{v} Minuten" },
     radioOp: { arm: "Scharfschalten", disarm: "Entschärfen", mode: "Moduswechsel", kill: "Not-Aus" },
-    landReason: { 0: "Keine Landung", 1: "Mit dem Stick abgesetzt", 2: "Landung befohlen", 3: "Landung: App‑Verbindung verloren", 4: "Landung: Funk verloren", 5: "Landung: Akku", 6: "Landung: optischer Fluss verloren", 7: "Landung: Handstart oder Flip nicht abgefangen", 8: "Landung: Höhensensor ausgefallen", 9: "Landung: keine Steuereingaben von der App" },
+    landReason: { 0: "Keine Landung", 1: "Mit dem Stick abgesetzt", 2: "Landung befohlen", 3: "Landung: App‑Verbindung verloren", 4: "Landung: Funk verloren", 5: "Landung: Akku", 6: "Landung: optischer Fluss verloren", 7: "Landung: Handstart oder Flip nicht abgefangen", 8: "Landung: Höhensensor ausgefallen", 9: "Landung: keine Steuereingaben von der App", 10: "Landung: ESC ausgefallen" },
     noSticksLand: "Keine Steuereingaben von der App: Landung",
     bridgeResets: ". Neustarts der Bluetooth‑Bridge: {n}",
     disarmCause: { 1: "Gesichert: kein Start innerhalb von 10 s", 2: "Gesichert: gelandet", 3: "Gesichert: App‑Verbindung verloren", 4: "Gesichert: Funkverbindung verloren", 5: "Gesichert: Motoren gestoppt", 6: "Gesichert: Handstart abgebrochen", 7: "Gesichert: IMU ausgefallen", 8: "Gesichert: Aufprall erkannt", 9: "Deaktiviert: Reglerfehler, Drohne neu starten" }, restartCause: { 1: "Programmfehler", 2: "interne Prüfung fehlgeschlagen", 3: "Stapelüberlauf", 4: "Speicher voll", 5: "eine Task blieb stehen (Watchdog)", 6: "Spannungseinbruch oder Reset im scharfen Zustand" },

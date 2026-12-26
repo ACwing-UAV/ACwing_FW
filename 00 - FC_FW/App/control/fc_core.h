@@ -126,6 +126,9 @@ typedef struct {
     /** 1 once for every KILL latched in the receive interrupt (bridge_fc.h bfc_kill_take): disarmed at this step, without
      *  waiting for the command queue. The same KILL also comes as a command, for its ACK. May be NULL. */
     uint8_t (*kill_take)(void);
+    /** the current of ESC A and ESC B, A (NAN = unknown), and when it was sampled. 1 = written. NULL: not measured, the loss
+     *  of an ESC is not looked for. Never waits. */
+    uint8_t (*esc_amps)(float amps[2], uint32_t *ms);
 } fc_config_t;
 
 /** published state (AppTask builds FLIGHT / MOTORS from it) */

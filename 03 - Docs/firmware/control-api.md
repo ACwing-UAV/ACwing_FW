@@ -44,6 +44,7 @@ They all run in the ImuTask, one after the other: a law needs no lock. They must
 | `ctl_vel_valid()`, `ctl_get_vel_body(v)` | horizontal velocity from the optical flow, body x forward, y left |
 | `ctl_get_hover_thrust()` | normalised collective of the hover (ADR 0010 estimate) |
 | `ctl_get_cell_voltage()` | V per cell under load (0 = unknown) |
+| `ctl_get_thrust_share()` | 1; 0.5 after the loss of one ESC of two: the highest collective is that much lower |
 | `ctl_get_level_trim(t)` | LEVEL calibration roll, pitch (rad) to subtract from the angle targets |
 | `ctl_get_param(id)` | any parameter by id (HANDOVER_FW §8), NaN if unknown |
 

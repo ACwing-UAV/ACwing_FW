@@ -122,11 +122,61 @@ One firmware for every frame:
 - An output without a motor always gets a stop. With 6 motors DShot runs with 8 outputs.
 - The factors are √2 times the position of the motor on a circle of radius 1. One unit of roll, pitch or yaw is then the same share of the
   total thrust on every layout; the gains still have to be tuned on each frame.
-- The default outputs of octo X and X8 leave a controllable aircraft without one ESC (checked in `layout_test`; the flat octo is weak on
-  one axis). **The firmware does not use this yet**: it does not detect the loss, and the mixer keeps commanding eight motors.
+- The default outputs of octo X and X8 leave a controllable aircraft without one ESC: [below](#loss-of-one-esc).
 - A control law that sets the thrust of each motor by itself (`ctl_set_motor_thrust()`) works on the quad X only. On another
   layout the motors stop and the drone disarms.
-- Boards: the WB55 has 4 outputs, so quad X only. The STM32H743 has 8, but its motor outputs are not driven yet.
+- Boards: the WB55 has 4 outputs, so quad X only. The STM32H743 has 8, driven only in a [bench image](dshot.md).
+
+### Loss of one ESC
+
+Firmware 0.33.0, requirement FR6. **Simulation only, never tried on hardware.** On X8 and octo X the drone goes on with the four motors of
+the other ESC and [lands at once](flight-core.md#esc-failsafe).
+
+```mermaid
+flowchart LR
+  A["current of each ESC<br>50 Hz"] --> W["esc_watch.c"]
+  B["IMU: specific force"] --> W
+  C["commanded thrust"] --> W
+  W -- lost --> F["fc_failsafe.c<br>LAND, EVENT 55"]
+  W -- lost --> M["motor_select.c<br>table of the 4 motors left"]
+  M --> X["mixer, outputs"]
+```
+
+**When it is lost** (`App/control/esc_watch.c`). All of these together:
+
+| Condition | Why |
+|---|---|
+| in the last 0.5 s the ESC drew at least 50 % of the current of the other | a sensor that never worked is not a loss |
+| two samples (20 ms apart) under 15 % of the other, which draws at least 2 A | the sign of the loss |
+| for 40 ms the specific force is under 75 % of the commanded thrust (one ESC gives 50 %) | a broken current wire leaves the thrust as it was |
+
+- A wire that breaks in flight therefore does nothing. After 0.5 s that ESC is no longer watched, until its current is back.
+- An unknown current (no zero learned, sensor missing, ADC silent) never decides.
+
+**The mixer.** `ml_without_esc()` computes, for the motors left, the table that gives the same thrust and torques as before for the same
+command:
+
+$$E\,t = n\,c, \qquad E = \begin{bmatrix} 1 & 1 & 1 & 1\\ r_1 & r_2 & r_3 & r_4\\ p_1 & p_2 & p_3 & p_4\\ y_1 & y_2 & y_3 & y_4\end{bmatrix}$$
+
+with $n$ = 8, $c$ = collective, roll, pitch, yaw, and $t$ the thrust of the four motors. So the loop gains and the hover thrust do not
+change. The ceiling of the collective is halved. The other four outputs get a stop until the disarm.
+
+- It is computed from the outputs in use, not from the name of the layout. If the four motors cannot hover with equal thrust and control
+  every axis, the loss is not looked for: quad, hexa, Y6, and an octo or X8 wired in another way.
+- On the flat octo one axis has 2.4 times less leverage: it saturates earlier.
+- **After it the drone does not arm until a restart**: reason `27` MOTOR_LAYOUT, CHECKS item 13 FAIL with value −3.
+
+**In the simulation** (`esc_test`, 6-DOF plant with eight motors, **assumed** numbers): seen after 66–84 ms, about 0.4 m/s of extra fall, no
+change of tilt in a hover, at most 25° when the pilot was asking for 14 to 20°, touchdown at 0.3 m/s. With a thrust-to-weight of 1.9 it stays level and falls at 2.4 m/s after 1.5 s: it takes
+**at least 3**.
+
+**What it does not do**
+
+- ESC A supplies the flight controller. A fault that takes the supply away is the end of the flight.
+- A short circuit is not seen as a loss: the current goes up.
+- One motor alone that stops is not seen: the current is the one of the four together.
+- The sag of the battery and the heat of four motors at double thrust are not in the simulation.
+- No ESC may draw less than 2 A at a hover, or it is not watched. To be measured on the frame.
 
 ## Frame profile
 

@@ -305,7 +305,7 @@ wires of that motor must be swapped; firmware 0.16.4); `23` INDOOR (ACRO, LAUNCH
 apply) and `24` NO_TOF (ARM indoors without a ToF that answers), firmware 0.18.0, `flightArea` in §8; `25` NO_BRIDGE (ARM, LAUNCH, TAKEOFF,
 MOTOR_TEST while the Bluetooth module does not answer), firmware 0.25.0, only on boards with a separate module; `26` NO_FRAME (ARM, LAUNCH: no frame profile chosen, `battCells` 0, or more than
 4.5 V per cell) and `27` MOTOR_LAYOUT (ARM, LAUNCH, MOTOR_TEST, PARAM_SET: motor layout or outputs not possible on this board, or changed and
-not restarted), firmware 0.30.0, `frame` and `motorLayout` in §8. The app translates each reason into the user's language
+not restarted, firmware 0.30.0; or an ESC stopped in the last flight, 0.33.0), `frame` and `motorLayout` in §8. The app translates each reason into the user's language
 ("Not done: throttle is not at minimum").
 
 ### 0x0F CHECKS (2 + 4·n B)
@@ -639,6 +639,7 @@ available) — firmware 0.6.1, simulator alike:
 | battery < battEmerg | land now, no override except KILL | 32 CRITICAL |
 | geofence: alt > gfMaxAlt, ToF height > gfCeiling (indoor), dist > gfMaxDist (GNSS, **not applied yet**, see §13) | climb stopped at the limit; **gfAction** (`0` stop and move back inside, `1` hover, `2` RTH) is **not applied yet** | 23 WARN |
 | ToF without a reading for 2 s, indoors (firmware 0.28.0) | land; gfCeiling from the floor seen last | 54 ERROR |
+| one ESC of two stopped, X8 and octo X (firmware 0.33.0) | land now, no override except KILL and DISARM | 55 CRITICAL |
 | GNSS lost in POS_HOLD/RTH | **fsGpsLost** (`0` use optical flow if fitted, `1` ALT_HOLD, `2` land) | 24 WARN |
 | flow lost (quality < threshold) in POS_HOLD indoor | **fsFlowLost** (`0` ALT_HOLD + warning, `1` land) | 25 WARN |
 
@@ -853,7 +854,7 @@ no item in FAIL.
 | 10 | Throttle low | 0 | FAIL if the active input throttle is not low (§7.1) |
 | 11 | Calibration | **low byte = required** calibrations, **high byte = recommended** (bit = CalType − 1) | FAIL if any required, WARN if any recommended |
 | 12 | USB | 0 | FAIL while a USB host (a computer) is connected: ARM refused with `USB_CONNECTED` (§5.2) — firmware 0.6.0 |
-| 13 | Thrust margin | hover thrust needed at the present cell voltage, % of the maximum ($\hat t_h (4.2/V_{cell})^2$) | N/A without a battery measurement; WARN above 80 % (less than 20 % of the thrust left for control); FAIL only with value 0 (no frame profile), −1 (motor layout or outputs not possible) or −2 (changed: restart), firmware 0.30.0 — firmware 0.7.0 (ADR 0010) |
+| 13 | Thrust margin | hover thrust needed at the present cell voltage, % of the maximum ($\hat t_h (4.2/V_{cell})^2$) | N/A without a battery measurement; WARN above 80 % (less than 20 % of the thrust left for control); FAIL only with value 0 (no frame profile), −1 (motor layout or outputs not possible) or −2 (changed: restart), firmware 0.30.0, or −3 (an ESC stopped in the last flight: restart), 0.33.0 — firmware 0.7.0 (ADR 0010) |
 
 Item 11 drives the badges in Settings › Calibration and the "Calibrate"
 shortcut on the pre-flight screen. Suggested logic: ACCEL required if never
@@ -1015,10 +1016,11 @@ calibrated).
 | 45 | ERROR | IMU_LOST | outages since boot | no gyro sample for 50 ms: the IMU or its I2C bus stopped. The firmware recovers the bus and re-initialises the sensor every 250 ms; armed, the rate-loop watchdog has already cut the motors; disarmed and still lost after 5 s, the MCU resets (IWDG) — firmware 0.16.9, #106 |
 | 46 | INFO | IMU_RECOVERED | outage ms | samples flowing again for 100 ms after a recovery; the estimator restarts (keep the drone still ~2 s) — firmware 0.16.9 |
 | 47 | CRITICAL | CRASH_STOP | rule << 8 \| value | crash or grab detected, motors off and DISARMED (cause 8). Rule 1 tilt (value in deg), 2 blocked (torque in %), 3 spin (yaw rate in rad/s) — firmware 0.19.0; rule 2 also on the floor, pushing without leaving it — 0.31.0 |
-| 48 | INFO | FLIGHT_RECORD | packed | at every disarm, before DISARMED: bits 0–15 longest silence of the phone in ms, 16–23 silences above 0.25 s, 24–27 why the last landing began (0 none, 1 stick, 2 ordered, 3 app silent, 4 radio, 5 battery, 6 flow lost, 7 launch or flip not recovered, 8 ToF lost, 9 no sticks from the app — firmware 0.28.0), 28–30 bridge resets — firmware 0.24.0 |
+| 48 | INFO | FLIGHT_RECORD | packed | at every disarm, before DISARMED: bits 0–15 longest silence of the phone in ms, 16–23 silences above 0.25 s, 24–27 why the last landing began (0 none, 1 stick, 2 ordered, 3 app silent, 4 radio, 5 battery, 6 flow lost, 7 launch or flip not recovered, 8 ToF lost, 9 no sticks from the app — firmware 0.28.0, 10 ESC lost — 0.33.0), 28–30 bridge resets — firmware 0.24.0 |
 | 49 | ERROR | BRIDGE_RESET | resets since the start | the Bluetooth module did not answer for 0.5 s and was reset. The app sees it only if the link comes back; the flight log always has it — firmware 0.25.0 |
 | 53 | ERROR | NO_STICKS | action | the app sends HEARTBEAT but no RC: 4 (HOLD) after 0.5 s, 2 (LAND) after `fsHoverTime` — firmware 0.28.0 |
 | 54 | ERROR | TOF_LOST | – | indoors, no height from the ToF for 2 s: landing — firmware 0.28.0 |
+| 55 | CRITICAL | ESC_LOST | 0 = ESC A, 1 = ESC B | X8 and octo X: one ESC stopped in flight, the drone lands at once on the other — firmware 0.33.0 |
 | 50 | INFO | CALIB_DONE | type | after CAL_SAVE |
 | 51 | ERROR | CALIB_FAILED | type | |
 | 52 | ERROR | FC_RESTARTED | reason << 24 \| address | the previous run ended badly: 1 fault, 2 failed check, 3 stack overflow, 4 no memory, 5 watchdog, 6 reset while armed. Address from the start of the flash, 0 = not known. Sent at every connection until the first ARM — firmware 0.27.0 |

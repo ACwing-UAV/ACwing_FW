@@ -3,6 +3,7 @@
  * @brief The flight core that can arm (see with_motors.h).
  */
 #include "with_motors.h"
+#include "batt_board.h"
 #include "bridge_app.h"
 #include "clock.h"
 #include "dshot_tim.h"
@@ -15,6 +16,16 @@
 static MEM_DMA_D2 dso_mem_t s_frames;
 
 static uint32_t cycles(void) { return DWT->CYCCNT; }
+#if BATT_ENABLE
+static uint8_t esc_amps(float amps[2], uint32_t *ms)
+{
+    esc_current_t c;
+    if (batt_board_esc(&c) != 0) return 0u;
+    amps[0] = c.amps[0]; amps[1] = c.amps[1]; *ms = c.ms;
+    return 1u;
+}
+#endif
+
 static void test_hook(uint8_t m, float duty) { motors_test(ml_output(ml_now(), m), duty); }
 
 void with_motors_init(uint8_t (*kill_take)(void), void (*on_event)(const fc_event_t *e))
@@ -33,6 +44,9 @@ void with_motors_init(uint8_t (*kill_take)(void), void (*on_event)(const fc_even
     c.board_refusal = mout_refusal;
     c.kill_take = kill_take;
     c.batt_monitor = BATT_ENABLE;
+#if BATT_ENABLE
+    c.esc_amps = esc_amps;
+#endif
     c.on_event = on_event;
     fc_init(&c);
 }

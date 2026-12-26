@@ -17,7 +17,7 @@ static ctl_ref_t     s_ref;
 static ctl_vehicle_t s_veh;
 static float         s_q[4] = { 1.0f, 0.0f, 0.0f, 0.0f };
 static float         s_w[3];
-static float         s_hover = 0.5f, s_vcell, s_trim[2];
+static float         s_hover = 0.5f, s_share = 1.0f, s_vcell, s_trim[2];
 static ctl_status_t  s_status;
 static ctl_cmd_t     s_cmd;
 
@@ -58,7 +58,7 @@ void ctl_io_init(void)
     memset(&s_cmd, 0, sizeof s_cmd);
     s_q[0] = 1.0f; s_q[1] = s_q[2] = s_q[3] = 0.0f;
     s_w[0] = s_w[1] = s_w[2] = 0.0f;
-    s_hover = 0.5f; s_vcell = 0.0f; s_trim[0] = s_trim[1] = 0.0f;
+    s_hover = 0.5f; s_share = 1.0f; s_vcell = 0.0f; s_trim[0] = s_trim[1] = 0.0f;
     s_ref.thrust_max = 1.0f; s_ref.vz_ceiling = CTL_NO_LIMIT;
     (void)ctl_register(&g_ctl_law_cascade);
     ctl_user_laws();                                  /* the laws of the user, indices 1, 2, ... */
@@ -68,6 +68,7 @@ void ctl_io_init(void)
 /* ------------------------------------------------------------------ producers */
 void ctl_io_feed_vehicle(const ctl_vehicle_t *v)  { s_veh = *v; }
 void ctl_io_feed_hover(float hover)               { s_hover = hover; }
+void ctl_io_feed_thrust_share(float share)        { s_share = share; }
 void ctl_io_feed_attitude(const float q[4])       { memcpy(s_q, q, sizeof s_q); }
 void ctl_io_feed_rates(const float w[3])          { memcpy(s_w, w, sizeof s_w); }
 void ctl_io_feed_cell_voltage(float v_cell)       { s_vcell = v_cell; }
@@ -108,6 +109,7 @@ float   ctl_get_accel_up(void)           { return s_veh.a_up; }
 uint8_t ctl_vel_valid(void)              { return s_veh.vel_valid; }
 void    ctl_get_vel_body(float v[2])     { v[0] = s_veh.vel_b[0]; v[1] = s_veh.vel_b[1]; }
 float   ctl_get_hover_thrust(void)       { return s_hover; }
+float   ctl_get_thrust_share(void)       { return s_share; }
 float   ctl_get_cell_voltage(void)       { return s_vcell; }
 void    ctl_get_level_trim(float t[2])   { t[0] = s_trim[0]; t[1] = s_trim[1]; }
 
