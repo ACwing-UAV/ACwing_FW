@@ -146,7 +146,8 @@ void batt_step(float pin_v, float cur_pin_v, uint32_t dt_ms, uint8_t armed, cons
 {
     const float dt = (float)dt_ms * 1e-3f;
     const float v = pin_v * s_cfg.scale_v / 10.0f;
-    const float i = s_cfg.has_current ? cur_pin_v / s_cfg.sens_v_per_a * s_cfg.scale_i : 0.0f;
+    const uint8_t has_i = (uint8_t)(s_cfg.has_current && isfinite(cur_pin_v));
+    const float i = has_i ? cur_pin_v / s_cfg.sens_v_per_a * s_cfg.scale_i : 0.0f;
     s.vbat_raw = v;
 
     if (!s_have_f) { s.vbat = v; s.current = i; s_have_f = 1u; }
@@ -175,7 +176,7 @@ void batt_step(float pin_v, float cur_pin_v, uint32_t dt_ms, uint8_t armed, cons
     const float n = (float)s.cells;
     const float cell = s.vbat / n;
     s.cell_v = (s.cell_v > 0.0f) ? lpf(s.cell_v, cell, dt, 0.5f) : cell;
-    if (s_cfg.has_current) r_estimate(v, i, dt_ms);
+    if (has_i) r_estimate(v, i, dt_ms);
     s.cell_rest_v = cell + s.current * s.r_cell;
 
     /* ---- warning level: enter after 2 s below, leave only disarmed ---- */
@@ -193,8 +194,8 @@ void batt_step(float pin_v, float cur_pin_v, uint32_t dt_ms, uint8_t armed, cons
 
     /* ---- state of charge ---- */
     const float soc_v = batt_soc_from_ocv(s.cell_rest_v);
-    const uint8_t counting = (uint8_t)(s_cfg.has_current && L->capacity_mah > 0.0f);
-    const uint8_t resting  = (uint8_t)(!armed && (!s_cfg.has_current || fabsf(s.current) < REST_I));
+    const uint8_t counting = (uint8_t)(has_i && L->capacity_mah > 0.0f);
+    const uint8_t resting  = (uint8_t)(!armed && (!has_i || fabsf(s.current) < REST_I));
     if (!s_have_anchor) { s.soc = soc_v; s_have_anchor = 1u; s_soc_anchor = soc_v; s_used_anchor = s.used_mah; }
     else if (resting) {
         s.soc = lpf(s.soc, soc_v, dt, SOC_REST_TAU);

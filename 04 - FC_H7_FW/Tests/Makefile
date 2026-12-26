@@ -31,7 +31,7 @@ LINK    = test_link.c ../app/bridge_app.c ../app/no_arm.c \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 
-run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test
+run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test batt_test
 	./watch_test
 	./journal_test
 	./link_test
@@ -39,21 +39,26 @@ run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test ds
 	./imu_test_1920
 	./motors_test
 	./dshot_tim_test
+	./batt_test
 watch_test: test_watch.c ../app/watch.c ../app/watch.h
 	$(CC) $(CFLAGS) -I../app test_watch.c ../app/watch.c -o $@
 journal_test: $(JRN) flash_model.h $(wildcard ../app/*.h $(APP)/*/*.h)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -I. -I../app $(patsubst %,-I$(APP)/%,app control telemetry filters drivers drivers/rc) $(JRN) -lm -o $@
 link_test: $(LINK) $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
-	$(CC) $(CFLAGS) -Wno-unused-parameter -Wno-missing-field-initializers -DHOST_TEST -DMOTORS_ENABLE=0 -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR) drivers/w25q) $(LINK) -lm -o $@
+	$(CC) $(CFLAGS) -Wno-unused-parameter -Wno-missing-field-initializers -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR) drivers/w25q) $(LINK) -lm -o $@
 imu_test_%: $(IMU) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
-	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DMOTORS_ENABLE=0 -DIMU_ODR=$* -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(IMU) -lm -o $@
+	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -DIMU_ODR=$* -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(IMU) -lm -o $@
 motors_test: $(MOT) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
-	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DMOTORS_ENABLE=1 -DMOTORS_N=8 -DIMU_ODR=960 -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(MOT) -lm -o $@
+	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=1 -DMOTORS_N=8 -DIMU_ODR=960 -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(MOT) -lm -o $@
 # registers at their real addresses, which are 32 bits: no-pie keeps the buffers there too
 dshot_tim_test: test_dshot_tim.c ../bsp/dshot_tim.c $(wildcard ../bsp/*.h stubs_core/*.h) ../board/fc_b/board_pins.h
 	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_b \
 	  -I../vendor/cmsis_device_h7/Include -I$(APP)/control test_dshot_tim.c ../bsp/dshot_tim.c $(APP)/control/dshot.c -o $@
+batt_test: test_batt.c ../bsp/adc_meas.c ../app/cur_sum.c ../app/batt_board.c $(wildcard ../bsp/*.h ../app/*.h stubs_core/*.h) ../board/fc_b/board_pins.h
+	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -Wno-unused-parameter -DSTM32H743xx -Istubs_core -I$(FC)/Drivers/CMSIS/RTOS2/Include -I../bsp -I../app -I../board/fc_b \
+	  -I../vendor/cmsis_device_h7/Include -I$(FC)/Tests/host/stubs $(addprefix -I$(APP)/,$(IMU_DIR)) test_batt.c ../bsp/adc_meas.c ../app/cur_sum.c ../app/batt_board.c \
+	  $(addprefix $(APP)/,app/batt_task.c app/params.c control/battery.c control/motor_select.c control/motor_layout.c) -lm -o $@
 clean:
 	rm -rf build
-	rm -f watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test
+	rm -f watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test batt_test
 .PHONY: run clean

@@ -9,7 +9,8 @@ typedef struct { volatile uint32_t CYCCNT; } dwt_stub_t;
 extern dwt_stub_t g_dwt;
 #define DWT (&g_dwt)
 #define __DSB() ((void)0)
-/* the waiting loops of bsp/dshot_tim.c move the time of the test */
+/* the waiting loops of bsp/dshot_tim.c and bsp/adc_meas.c move the time of the test */
 void test_poll(void);
 #define DSHOT_TIM_POLL() test_poll()
+#define ADC_POLL() test_poll()
 #endif

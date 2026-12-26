@@ -1,6 +1,6 @@
 /**
  * @file  pilot.h
- * @brief The AppTask of the shared code on this board: the protocol of the app (app_task.h). Without battery monitor, log
+ * @brief The AppTask of the shared code on this board: the protocol of the app (app_task.h). With the battery monitor (batt_board.h) if BATT_ENABLE; without log
  *        and USB, which are still to be written: the checks say so to the phone.
  */
 #ifndef PILOT_H

@@ -18,6 +18,7 @@ void no_arm_init(uint8_t (*kill_take)(void), void (*on_event)(const fc_event_t *
     c.n_motors = 4u;
     c.board_refusal = no_motors;
     c.kill_take = kill_take;
+    c.batt_monitor = BATT_ENABLE;
     c.on_event = on_event;
     fc_init(&c);
     refuse();

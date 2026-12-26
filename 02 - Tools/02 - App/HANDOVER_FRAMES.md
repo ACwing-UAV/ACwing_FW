@@ -2,7 +2,7 @@
 
 Owner decision, 2026-12-25: **no platform constraint**. The same stack (FC + one or two identical 4-in-1 ESCs) must fly quad, hexa and octo frames, flat or coaxial. The boards do not know the frame: it is a setting of the firmware. Hardware side: `ACwing_ESC4in1_A_spec.md` and `ACwing_ESC4in1_A_design_study.md` in ACwing_HW.
 
-Status: **FR1–FR5 done** in firmware 0.30.0, host tests only ([Control](../../03%20-%20Docs/firmware/control.md#motor-layout)). FR6 and FR7 open. Not needed for Mech B1 (quad X). STM32H743 board only.
+Status: **FR1–FR5 done** in firmware 0.30.0, host tests only ([Control](../../03%20-%20Docs/firmware/control.md#motor-layout)). FR7 in 0.32.1, FR6 open. Not needed for Mech B1 (quad X). STM32H743 board only.
 
 | | State |
 |---|---|
@@ -10,8 +10,8 @@ Status: **FR1–FR5 done** in firmware 0.30.0, host tests only ([Control](../../
 | FR2 | `motor_layout.c`; the limit F12 holds on every motor |
 | FR3, FR4 | parameters 112–119 `motorOut1..8`, all 0 = default map. Reason 27 MOTOR_LAYOUT |
 | FR5 | outputs without a motor always at stop, in `ml_route()` |
-| FR6 | to do: needs eRPM and telemetry of the ESCs, which the firmware does not read yet |
-| FR7 | to do: needs the current inputs of the STM32H743 board |
+| FR6 | to do, X8 and octo X only. The owner wants the current of each ESC as the sign of the loss: FR7 gives it, no eRPM needed. A broken current wire looks the same, so the IMU must confirm the loss of thrust |
+| FR7 | done on the STM32H743 in firmware 0.32.1, host tests only: `app/cur_sum.c`, [Battery](../../03%20-%20Docs/firmware/battery.md#stm32h743) |
 | Bench | to do: the STM32H743 firmware has no motor output yet |
 
 The flat octo is numbered round the ring, as FR4 asks, not as Betaflight: M1 is the front right arm nearest to the nose, clockwise.

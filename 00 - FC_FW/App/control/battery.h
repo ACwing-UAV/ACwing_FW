@@ -75,7 +75,8 @@ void batt_init(const batt_cfg_t *cfg);
 void batt_set_scales(float scale_v, float scale_i);
 void batt_get_cfg(batt_cfg_t *out);
 
-/** one sample: pin voltages, time step, armed flag (flight-control context) */
+/** one sample: pin voltages, time step, armed flag (flight-control context). cur_pin_v = NAN: no current now, as without a
+ *  sensor */
 void batt_step(float pin_v, float cur_pin_v, uint32_t dt_ms, uint8_t armed, const batt_limits_t *lim);
 
 /** state as computed by the last step (same context) */

@@ -3,19 +3,23 @@
  */
 #include "pilot.h"
 #include "app_task.h"
+#include "batt_board.h"
 #include "board_pins.h"
 #include "drone_tlm.h"
 #include "fault.h"
 #include "motor_select.h"
+#include "proto_v2.h"
 #include "stm32h7xx.h"
 #include <string.h>
 
 #define OUTPUTS 8u                /* two 4-in-1 ESCs */
 
+static const cal_set_t *s_saved;
+
 void pilot_load(void)
 {
     static const float no_offset[3];                /* no compass fitted yet */
-    (void)app_task_boot(no_offset);
+    s_saved = app_task_boot(no_offset);
     (void)ml_boot(OUTPUTS);
 }
 
@@ -31,5 +35,10 @@ void pilot_start(void (*mem_health)(uint16_t *heap, uint16_t *stack, char task[4
     for (unsigned i = 0; i < 3u; ++i) c.uid[i] = uid[i];
     c.get_init = drone_tlm_get_init;
     c.mem_health = mem_health;
+#if BATT_ENABLE
+    c.batt_monitor = 1u;
+    c.board_sensors = PV2_S_CURRENT;
+    batt_board_start(s_saved);
+#endif
     if (app_task_start(&c) != 0) fault_stop(FAULT_HEAP);
 }
