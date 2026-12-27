@@ -14,6 +14,9 @@ MEMORY
 SECTIONS
 {
   .isr_vector : { . = ALIGN(4); KEEP(*(.isr_vector)) . = ALIGN(4); } >FLASH
+  /* the flight controller reads the version of the image here (flow_load.h) */
+  .fw_id : { KEEP(*(.fw_id)) } >FLASH
+  ASSERT(ADDR(.fw_id) == 0x080000C0 && SIZEOF(.fw_id) == 8, "fw_id must stay at 0xC0")
 
   .text :
   {

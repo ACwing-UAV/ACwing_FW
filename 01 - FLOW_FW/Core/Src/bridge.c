@@ -15,12 +15,14 @@ static uint8_t           s_ptr, s_first, s_wr;
 static uint8_t           s_img[FLOW_REG_SPACE];
 static uint8_t           s_rd;            /* index in s_img during a read */
 static volatile uint8_t  s_ctrl, s_reads;
+static uint8_t           s_key;           /* right bytes of BOOT in this write; KEY_BAD: not this write */
+#define KEY_BAD 0xFFu
 
 void bridge_init(void)
 {
     s_dx = s_dy = 0; s_dt_us = 0;
     s_count = s_squal = 0; s_status = 0; s_shutter = 0;
-    s_ptr = 0; s_first = 0; s_wr = 0; s_rd = 0; s_ctrl = 0; s_reads = 0;
+    s_ptr = 0; s_first = 0; s_wr = 0; s_rd = 0; s_ctrl = 0; s_reads = 0; s_key = 0;
 }
 
 void bridge_set_sensor_ok(uint8_t ok)
@@ -58,6 +60,9 @@ static void snapshot(uint8_t latch)
     memset(s_img, 0, sizeof s_img);
     s_img[FLOW_R_WHO_AM_I] = FLOW_WHO_AM_I_VAL;
     s_img[FLOW_R_VERSION]  = FLOW_FW_VERSION;
+    s_img[FLOW_R_FW]       = FLOW_FW_MAJOR;
+    s_img[FLOW_R_FW + 1u]  = FLOW_FW_MINOR;
+    s_img[FLOW_R_FW + 2u]  = FLOW_FW_PATCH;
     uint8_t ovf = 0;
     const int16_t dx = sat16(s_dx, &ovf), dy = sat16(s_dy, &ovf);
     uint32_t dt = s_dt_us / 100u;
@@ -79,12 +84,21 @@ static void snapshot(uint8_t latch)
     }
 }
 
-void bridge_i2c_addr_write(void) { s_first = 1; s_wr = 0; }
+void bridge_i2c_addr_write(void) { s_first = 1; s_wr = 0; s_key = 0; }
+
+/* the write must start at BOOT and hold the key and nothing else */
+static void key_byte(uint8_t b)
+{
+    static const uint8_t k[] = FLOW_BOOT_KEY;
+    if (s_key < FLOW_BOOT_KEY_LEN && s_ptr == FLOW_R_BOOT + s_key && s_wr == s_key && b == k[s_key]) s_key++;
+    else s_key = KEY_BAD;
+}
 
 void bridge_i2c_rx(uint8_t b)
 {
     if (s_first) { s_ptr = b; s_first = 0; return; }
-    if (s_ptr == FLOW_R_CTRL) s_ctrl |= b;           /* the only writable register */
+    if (s_ptr == FLOW_R_CTRL) s_ctrl |= b & (FLOW_CTRL_RESET | FLOW_CTRL_REINIT);
+    key_byte(b);
     s_ptr++;
     s_wr++;
 }
@@ -102,7 +116,12 @@ uint8_t bridge_i2c_tx(void)
     return v;
 }
 
-void bridge_i2c_stop(void) { s_first = 0; }
+void bridge_i2c_stop(void)
+{
+    s_first = 0;
+    if (s_key == FLOW_BOOT_KEY_LEN) s_ctrl |= FLOW_CTRL_BOOT;
+    s_key = 0;
+}
 
 uint8_t bridge_take_ctrl(void)
 {

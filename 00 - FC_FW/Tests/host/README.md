@@ -20,6 +20,8 @@ probing, a board plugged in late, polling and a lost device found again. It
 uses a VL53L1X register model and the real flow-bridge firmware logic
 (`01 - FLOW_FW/Core/Src/bridge.c`) behind a simulated I²C bus.
 
+`flow_load_test` loads the firmware of the flow board into a model of its chip (ADR 0022), with the power cut at every step.
+
 Every frame the AppTask sends is written to `frames.bin`. To cross-check it
 with the app decoders (`02 - Tools/02 - App/src/protocol`), parse it with the
 app's `StreamParser` and `decodeFrame()` and re-encode each frame with the

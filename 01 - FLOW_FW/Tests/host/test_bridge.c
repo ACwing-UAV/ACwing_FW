@@ -64,7 +64,7 @@ int main(void)
     /* FC driver against the bridge */
     bridge_init();
     flow_t f;
-    const sensor_bus_t bus = { i2c_wr, i2c_rd, NULL, NULL };
+    const sensor_bus_t bus = { .write = i2c_wr, .read = i2c_rd };
     CHECK(flow_init(&f, &bus) == 0 && f.version == FLOW_FW_VERSION, "flow_init (version %02X)", f.version);
     flow_frame_t fr;
     CHECK(flow_read(&f, &fr) == 0 && !(fr.status & FLOW_S_SENSOR_OK), "no data, sensor not ok yet");
@@ -107,6 +107,17 @@ int main(void)
     const uint8_t c = FLOW_CTRL_REINIT;
     (void)i2c_wr(NULL, FLOW_R_CTRL, &c, 1);
     CHECK(bridge_take_ctrl() == FLOW_CTRL_REINIT && bridge_take_ctrl() == 0, "CTRL");
+    const uint8_t all = 0xFF;
+    (void)i2c_wr(NULL, FLOW_R_CTRL, &all, 1);
+    CHECK(bridge_take_ctrl() == (FLOW_CTRL_RESET | FLOW_CTRL_REINIT), "CTRL cannot ask for the bootloader");
+    CHECK(flow_init(&f, &f.bus) == 0 && f.fw[0] == FLOW_FW_MAJOR && f.fw[1] == FLOW_FW_MINOR && f.fw[2] == FLOW_FW_PATCH, "full version");
+    CHECK(flow_enter_rom(&f) == 0 && bridge_take_ctrl() == FLOW_CTRL_BOOT, "BOOT");
+    (void)i2c_wr(NULL, FLOW_R_BOOT, (const uint8_t *)"BOO", 3);
+    (void)i2c_wr(NULL, FLOW_R_BOOT + 3u, (const uint8_t *)"T", 1);
+    (void)i2c_wr(NULL, FLOW_R_BOOT, (const uint8_t *)"BOAT", 4);
+    (void)i2c_wr(NULL, FLOW_R_BOOT, (const uint8_t *)"BOOTS", 5);
+    (void)i2c_wr(NULL, FLOW_R_CTRL, (const uint8_t *)"\0BOOT", 5);
+    CHECK(bridge_take_ctrl() == 0, "only the exact write enters the bootloader");
     const uint8_t junk = 0xAA;
     (void)i2c_wr(NULL, FLOW_R_SQUAL, &junk, 1);
     CHECK(bridge_take_ctrl() == 0, "read-only registers ignore writes");

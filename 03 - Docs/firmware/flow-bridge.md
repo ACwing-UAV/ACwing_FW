@@ -47,14 +47,16 @@ STM32C011F4U6 (UFQFPN-20).
   | addr | name | content |
   |---|---|---|
   | 0x00 | WHO_AM_I | 0xF1 |
-  | 0x01 | VERSION | 0x10 (1.0) |
+  | 0x01 | VERSION | 0x11 (1.1) |
   | 0x02 | STATUS | bit0 sensor ok, bit1 new data, bit2 overflow, bit3 last sample rejected |
   | 0x03 | COUNT | samples accumulated (u8, wraps) |
   | 0x04 / 0x06 | DX / DY | i16 counts since the last frame |
   | 0x08 | SQUAL | last surface quality |
   | 0x09 | SHUTTER | u16, last shutter |
   | 0x0B | DT | u16, time covered by DX/DY, 100 µs units |
+  | 0x0D | FW | major, minor, patch; zeros in 1.0 |
   | 0x10 | CTRL (W) | bit0 reset the bridge, bit1 re-initialise the PMW3901 |
+  | 0x11 | BOOT (W) | "BOOT" in one write: restart in ST's ROM bootloader |
 
   **FRAME** is a read of 11 bytes starting at 0x02, in one transaction. It
   latches the values and clears DX, DY and DT. The fraction of DT below
@@ -76,7 +78,7 @@ STM32C011F4U6 (UFQFPN-20).
   | short flash every 2 s | no surface features (too dark, or too close: the PMW3901 needs ≥ 80 mm) |
   | 5 Hz blink | PMW3901 not found |
 
-Flash use is about 3.5 kB of 16 kB, RAM about 1.1 kB of 6 kB.
+Flash use is about 4 kB of 16 kB, RAM about 1.1 kB of 6 kB.
 
 
 ## Reading a frame
@@ -130,22 +132,50 @@ flash after the first programming.
 2. For debugging, create an *STM32 C/C++ Application* configuration on
    `build/ACwing_Flow_FW.elf` with ST-LINK (SWD) and the device STM32C011F4Ux.
 
+## Update from the flight controller
+
+The firmware of the STM32H743 has this one inside, and loads it when the bridge has another version or none
+([ADR 0022](../decisions/0022-flow-board-update.md)). Motors off, about 5 s, nothing to press.
+
+```mermaid
+sequenceDiagram
+  participant FC as STM32H743 (flow_load.c)
+  participant B as bridge firmware
+  participant R as ROM bootloader, 0x64
+  FC->>B: read FW: another version
+  FC->>B: write "BOOT"
+  B->>R: flag "flash empty", reset
+  FC->>R: which chip? erase
+  loop blocks of 128 bytes
+    FC->>R: write, read back
+  end
+  FC->>R: first 8 bytes, start
+  R->>B: new firmware: clears the flag, resets
+```
+
+The `qwiic` line of the console says `ASKED TO UPDATE`, `UPDATING percent=…`, `updated` or `UPDATE FAILED`. `ASKED TO UPDATE` that stays:
+the bridge did not enter its bootloader.
+
+- **To change the bridge firmware:** raise the version in `Core/Inc/flow_regs.h`, or the flight controller sees no difference.
+- **Firmware 1.0** needs one last `make flash`.
+- **It does not start any more:** `make flash`.
+
 ## Tests
 
-`Tests/host` (run by `make test`) has 22 checks, built with AddressSanitizer
+`Tests/host` (run by `make test`) has 26 checks, built with AddressSanitizer
 and UBSan:
 
 - the bridge map agrees with the FC driver;
 - the FC driver's `flow_init` and `flow_read` work over a simulated I²C bus
   that calls the same functions as the interrupt handler;
 - latch and clear, carried-over time, saturation, rejected samples, CTRL,
-  read-only registers;
+  read-only registers, the BOOT key and what is not the key;
 - the PMW3901 id check, the initialisation sequence (74 writes) and the burst
   decoding, against a simulated sensor.
 
 ## On the first board
 
-1. Program the bridge with `make flash` and check the LED: a 1 Hz blink means
+1. Program the bridge with `make flash`, or let an STM32H743 load it, and check the LED: a 1 Hz blink means
    the sensor was found and the FC is not reading yet.
 2. Connect the board to the FC. CAPS must show `FLOW` and `TOF`, and the
    LED turns steady on.
