@@ -207,7 +207,7 @@ void fci_battery(uint32_t now)
     battery_heartbeat(now);
     if (!fc.armed || !fc.in_air) return;
     if (fc.batt_level >= PV2_BATT_CRITICAL && !(fc.failsafe & PV2_FS_BATTERY)) {
-        const uint8_t act = rth_ready() ? PV2_AUTO_RTH : PV2_AUTO_LAND;
+        const uint8_t act = fs_action(P_BATT_CRIT_ACT);
         fc.failsafe |= PV2_FS_BATTERY;
         if (fc.autom != PV2_AUTO_LAND && fc.autom != PV2_AUTO_RTH) { fc.autom = act; fc.touch_ms = 0u; fr_cause(&fc.rec, FR_BATTERY); }
         fc.fs_short_hold = 0u;

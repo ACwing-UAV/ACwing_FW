@@ -152,9 +152,10 @@ the app simulator). Otherwise POWER.remain is `0xFFFF` (n/a).
 | 21 | battCrit | 3.5 | 3.2–3.8 V/cell | handover |
 | 22 | battEmerg | 3.3 | 3.0–3.6 V/cell | handover; warn > crit > emerg |
 | 23 | **battCapacity** | 0 | 0–20000 mAh | **firmware extension**; 0 = unknown (no coulomb counting, no time left); listed only with CAPS CURRENT |
+| 25 | **battCritAct** | 1 | 1–2 | **firmware extension** (0.49.1); at battCrit in the air: 1 land, 2 return to home; listed only with a GNSS |
 | 24 | **battCells** | 0 | 0–6 | **firmware extension**; 0 = detect, no arming (0.30.0) |
 
-The ids 23, 24 (and 70, logMode) are firmware extensions. The ACwing Pilot
+The ids 23, 24, 25 (and 70, logMode) are firmware extensions. The ACwing Pilot
 app shows them in Settings › Safety › Battery (and › Drone & firmware for
 logMode); the remaining app work is in
 [`HANDOVER_APP.md`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/02%20-%20Tools/02%20-%20App/HANDOVER_APP.md).
@@ -186,7 +187,7 @@ stateDiagram-v2
   CRITICAL --> OK: disarmed and recovered
   EMERGENCY --> OK: disarmed and recovered
   note right of CRITICAL
-    in air: LAND (RTH with GNSS + home), FLIGHT.failsafe bit 2,
+    in air: LAND (RTH with battCritAct 2), FLIGHT.failsafe bit 2,
     EVENT 22 with the action; the pilot can take over
   end note
   note right of EMERGENCY
@@ -196,8 +197,8 @@ stateDiagram-v2
 ```
 
 - **CRITICAL, in air.** Once per flight: the automatic action becomes LAND
-  (RTH with a GNSS position and home, firmware 0.49.0; whether the charge is
-  enough is not known, and EMERGENCY lands on the way), FLIGHT.failsafe bit 2 is set, and EVENT 22 is sent after
+  (RTH with `battCritAct` = 2, a GNSS position and home, firmware 0.49.1; whether
+  the charge is enough is not known, and EMERGENCY lands on the way), FLIGHT.failsafe bit 2 is set, and EVENT 22 is sent after
   EVENT 31 with the action as argument. A LAND or RTH already running is
   kept. The pilot can take over with SET_MODE, as the simulator allows; the
   failsafe does not trigger again.

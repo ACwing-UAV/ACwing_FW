@@ -79,7 +79,7 @@ build clean):
 | Pre-flight checks | battery item with value 0: "No battery (USB power)" (WARN) or "Battery monitor stopped" (FAIL) |
 | BATTERY wizard | the scaleI preview is `scaleI × charged / counted`, as the firmware computes it (see §2) |
 | i18n | every new string in en, it, fr, de, es |
-| Simulator | battery as the firmware: one event per level crossed (30/31/32), level latched while armed, CRITICAL → RTH/LAND once with EVENT 22, EMERGENCY → LAND locked (SET_MODE, HOLD, RTH, TAKEOFF refused with BATTERY_LOW), battery landing not replaced by the app-link failsafe, ARM refused at CRITICAL, scaleI as the firmware |
+| Simulator | battery as the firmware: one event per level crossed (30/31/32), level latched while armed, CRITICAL → LAND (RTH with `battCritAct` = 2) once with EVENT 22, EMERGENCY → LAND locked (SET_MODE, HOLD, RTH, TAKEOFF refused with BATTERY_LOW), battery landing not replaced by the app-link failsafe, ARM refused at CRITICAL, scaleI as the firmware |
 | Tests | `drone.test.ts`: the new params, the EMERGENCY lock, the battery check values |
 | Calibration wizards | "Discard" / cancel clears the wizard on the CAL_ABORT ACK (or on `NOT_CALIBRATING`): back in IDLE the firmware sends no more CALIB frames, so the last one (DONE) would stay on screen |
 | Settings › Calibration | status and button in two fixed-width columns (aligned in the 5 languages); on a phone the status goes under the name |
