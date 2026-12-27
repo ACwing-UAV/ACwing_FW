@@ -1984,6 +1984,15 @@ static void app_run(int ms, fc_vert_t *v, int hb)
     }
 }
 
+/* four ESCs that answer when s_escs is set */
+static uint8_t s_escs;
+static uint8_t fake_esc(uint8_t motor, esc_tlm_t *t)
+{
+    memset(t, 0, sizeof *t);
+    t->erpm = motor == 4u ? 6553500u : 147500u * motor; t->temp_c = (int8_t)(40 + motor);
+    return (uint8_t)(s_escs && motor != 3u);
+}
+
 static void test_app(void)
 {
     host_flash_erase();
@@ -2002,7 +2011,7 @@ static void test_app(void)
     }
     { const fc_config_t c = { 0, 4, 0, NULL, NULL, NULL, 0, NULL, NULL, NULL }; fc_init(&c); }
     app_task_cfg_t ac; memset(&ac, 0, sizeof ac);
-    ac.hw_rev = 'N'; ac.n_motors = 4; ac.uid[0] = 0x12345678; ac.get_init = fake_init; ac.restart = 0x01012345u;
+    ac.hw_rev = 'N'; ac.n_motors = 4; ac.uid[0] = 0x12345678; ac.get_init = fake_init; ac.restart = 0x01012345u; ac.esc_tlm = fake_esc;
     app_init(&ac);
 
     fc_vert_t v = { 1, 0, 0, 0, 0, 0, 1.0f, 0xFF, 0, 0, { 0, 0 }, 0, 1.0f, { 0, 0, 0 }, 0, 0, 0, { 0, 0, 0 } };
@@ -2171,6 +2180,28 @@ static void test_app(void)
         pv2_caps_t c; memcpy(&c, s_f[s_nf - 1].type == PV2_FT_CAPS ? s_f[s_nf - 1].p : s_f[s_nf - 1].p, sizeof c);
         for (int i = f0; i < s_nf; ++i) if (s_f[i].type == PV2_FT_CAPS) memcpy(&c, s_f[i].p, sizeof c);
         CHECK((c.sensors & (PV2_S_TOF | PV2_S_FLOW)) == (PV2_S_TOF | PV2_S_FLOW), "CAPS sensors %04X", c.sensors);
+    }
+    /* the ESCs get their supply: CAPS with ESC_TLM; speed and temperature in MOTORS, not for the motor that does not answer */
+    {
+        pv2_caps_t c; pv2_motor_t m[4];
+        memset(m, 0, sizeof m);
+        for (int i = f0; i < s_nf; ++i) if (s_f[i].type == PV2_FT_MOTORS) memcpy(m, s_f[i].p + 1, sizeof m);
+        CHECK(m[0].rpm == 0xFFFFu && m[0].temp_c == -128, "ESCs without supply: not available (%u)", m[0].rpm);
+        s_escs = 1u; fc0 = count_type(0, PV2_FT_CAPS); app_run(1200, &v, 1);
+        for (int i = f0; i < s_nf; ++i) {
+            if (s_f[i].type == PV2_FT_CAPS) memcpy(&c, s_f[i].p, sizeof c);
+            if (s_f[i].type == PV2_FT_MOTORS) memcpy(m, s_f[i].p + 1, sizeof m);
+        }
+        CHECK(count_type(0, PV2_FT_CAPS) == fc0 + 1 && (c.sensors & PV2_S_ESC_TLM), "CAPS with ESC_TLM (%04X)", c.sensors);
+        CHECK(m[0].rpm == 21071u && m[0].temp_c == 41 && m[1].rpm == 42142u && m[2].rpm == 0xFFFFu && m[2].temp_c == -128 && m[3].rpm == 0xFFFEu,
+              "14 magnets: %u %u %u %u rpm", m[0].rpm, m[1].rpm, m[2].rpm, m[3].rpm);
+        { uint8_t why; CHECK(params_set(120, 12.0f, &why) == PV2_ACK_OK, "motorPoles"); }
+        s_escs = 1u; app_run(1200, &v, 1);
+        for (int i = f0; i < s_nf; ++i) if (s_f[i].type == PV2_FT_MOTORS) memcpy(m, s_f[i].p + 1, sizeof m);
+        CHECK(m[0].rpm == 24583u, "12 magnets: %u", m[0].rpm);
+        s_escs = 0u; fc0 = count_type(0, PV2_FT_CAPS); app_run(1200, &v, 1);
+        for (int i = f0; i < s_nf; ++i) if (s_f[i].type == PV2_FT_MOTORS) memcpy(m, s_f[i].p + 1, sizeof m);
+        CHECK(m[0].rpm == 0xFFFFu && count_type(0, PV2_FT_CAPS) == fc0, "they stop answering: not available, the capability stays");
     }
     g_ext_sensors = 0;
     /* flash failure is reported, not hidden */

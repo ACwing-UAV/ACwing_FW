@@ -23,6 +23,7 @@
 #define FC_CORE_H
 
 #include <stdint.h>
+#include "esc_tlm.h"
 
 /* ---- timing of the app-link supervision (§6) ---- */
 #define FC_GROUND_SETTLE_MS  2000u   /**< after a touchdown, motors at idle: the ground is the present height   */
@@ -129,6 +130,8 @@ typedef struct {
     /** the current of ESC A and ESC B, A (NAN = unknown), and when it was sampled. 1 = written. NULL: not measured, the loss
      *  of an ESC is not looked for. Never waits. */
     uint8_t (*esc_amps)(float amps[2], uint32_t *ms);
+    /** what the ESC of motor 1..n said last (esc_tlm.h). 0 = nothing recent. NULL: no telemetry. Never waits. */
+    uint8_t (*esc_tlm)(uint8_t motor, esc_tlm_t *t);
 } fc_config_t;
 
 /** published state (AppTask builds FLIGHT / MOTORS from it) */

@@ -89,7 +89,8 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
   the hardware repository.
 - The files of `App/` that still include the HAL or the RTOS (list in `Tests/target/build_m7.py`).
 - DShot to the brushless ESCs is written, with the KILL latch read before every frame ([DShot](../firmware/dshot.md)): in a
-  bench image only, tested on the PC. To be seen on an oscilloscope, then with an ESC.
+  bench image only, tested on the PC. To be seen on an oscilloscope, then with an ESC. Speed and temperature come back on the telemetry
+  wire (firmware 0.40.0); a motor that does not turn is told to the pilot.
 - Barometer and compass of the flight board are read, and the axes of its sensors are turned into the body axes
   ([Barometer and compass](../firmware/h7.md#barometer-and-compass)): host tests and emulator only.
 - The two Qwiic ports are written ([Qwiic ports](../firmware/h7.md#qwiic-ports)): ToF, flow and GPS compass on the PC and in the

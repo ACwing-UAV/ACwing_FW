@@ -90,11 +90,61 @@ buffer of `dso_take()`.
   0.4 ms at most. A watchdog reset cannot do it: there the time-out of the ESC decides.
 - The timer stands still while the DMA is armed: a request left over from the frame before cannot shift the bits.
 
+## Telemetry of the ESCs
+
+Firmware 0.40.0, STM32H743. Each 4-in-1 ESC has one wire back to the board, `TLM`, shared by its four ESCs: 115200 baud, ten bytes
+for each question ("KISS" format of AM32 and BLHeli_32). It gives speed, temperature of the ESC, voltage, current and charge.
+
+```mermaid
+sequenceDiagram
+  participant F as Board
+  participant A as ESC of motor 1
+  participant B as ESC of motor 2
+  F->>A: DShot frame, telemetry bit 1
+  A-->>F: 10 bytes on TLM, 0.9 ms
+  Note over F: at least 5 ms from the question
+  F->>B: DShot frame, telemetry bit 1
+  B-->>F: 10 bytes on TLM
+```
+
+| File | Content |
+|---|---|
+| `App/control/esc_tlm.c/.h` | the ten bytes, and whom to ask |
+| `App/control/spin_watch.c/.h`, `fc_motors.c` | a motor that does not turn, a hot ESC |
+| `04 - FC_H7_FW/bsp/esc_uart.c/.h` | UART5 (PB12, ESC A) and USART1 (PB15, ESC B), receive only, DMA, no interrupt |
+
+- **One motor at a time on each wire.** The answer does not say who sends it. After a missing or wrong answer the wire stays silent for
+  one turn, so a late answer is never given to another motor. About 40 values per second for each motor.
+- The question goes with a stop frame too: temperature and voltage are there before ARM. Only the outputs that have a motor are asked.
+- A value older than 0.2 s is "not available". A broken telemetry wire changes nothing in the flight.
+- The app shows speed and temperature (`MOTORS`, `CAPS` bit ESC_TLM from the first answer). The ESC sends the electrical speed;
+  `motorPoles` (120), the number of magnets of the rotor, turns it into rpm:
+
+$$\text{rpm} = \frac{\text{eRPM}}{\text{motorPoles}/2}$$
+
+**Set on the ESC**, with the AM32 tool: telemetry at intervals **off**. With it on, the four ESCs speak by themselves and together on the same wire.
+
+### A motor that does not turn
+
+EVENT 57 MOTOR_STOPPED (CRITICAL, with the number of the motor), once until the next ARM. Armed, thrust asked to the motor for 1 s, and one
+of these:
+
+| Condition | Why |
+|---|---|
+| 5 new answers in a row (about 0.12 s) with a speed of 0, or under 10 % of the fastest of the others | a restart of 60 ms is not a stop; a blocked motor can show some low speed |
+| its ESC answered after the ARM, now it has been silent for 0.5 s, and another one on the same wire answers | the question comes with the throttle: an ESC that is dead, or with its signal wire broken, does not hear it, and its motor stops |
+
+- When all the ESCs of a wire are silent, nothing is said: it is the telemetry wire, or the whole ESC ([Loss of one ESC](control.md#loss-of-one-esc)).
+- **It only tells.** On a quad nothing keeps the drone in the air. On 6 and 8 motors a reaction is possible and is not written: owner's
+  decision.
+- On the ground it comes about a second after ARM: do not take off.
+- EVENT 42 MOTOR_HOT (WARN): the ESC of that motor at 80 °C, told again only after it has been under 70 °C. It is the temperature of the ESC: the motors have no sensor.
+
 ## Not done yet
 
 - The commands of `dso_command()` (direction, beeps) have no button in the app: set the direction with the AM32 tool.
-- Telemetry of the ESCs (separate wire).
-- **Bidirectional DShot** (speed of the motor on the same wire). It turns the line round (high at rest, inverted
+- Motor speeds in the flight log, and a notch filter that follows them.
+- **Bidirectional DShot** (speed of the motor on the same wire, at every frame). It turns the line round (high at rest, inverted
   checksum) and needs an input capture: the decoder depends on how the edges are captured, so it comes with that
   design.
 
@@ -105,6 +155,9 @@ buffer of `dso_take()`.
 | `make dshot_test` in `00 - FC_FW/Tests/host` | published frame values, all the 2048 values read back from the pulse widths, ticks for timer clocks from 16 to 280 MHz, the rules against a model of an ESC |
 | `dshot_tim_test` in `04 - FC_H7_FW/Tests` | the driver on a model of the registers of TIM3, TIM5, DMA1 and DMAMUX1: 2000 frames on eight wires, a request left over, a fault at every µs of a frame, a DMA that stops |
 | `motors_test`, same folder | simulated IMU, flight loop, flight core, control, outputs, eight ESCs: ARM, 40 KILLs at different moments, motor test, IMU lost, loop stopped, 4, 6 and 8 motors |
+
+| `make esc_tlm_test` in `00 - FC_FW/Tests/host` | the ten bytes, every wrong bit refused; four ESCs on one wire that answer after 0 to 14.5 ms, not at all or wrong: no value ever goes to another motor; the rule of the stopped motor |
+| `esc_uart_test` in `04 - FC_H7_FW/Tests` | the driver on a model of the registers of UART5, USART1, DMA1 and DMAMUX1. `motors_test`: the five layouts with ESCs that answer, a blocked motor, a broken wire |
 
 The register model comes from the reference manual as read by the same author: it does not replace the oscilloscope. Checks on the
 board: [#190](https://github.com/ACwing-UAV/ACwing_FW/issues/190).

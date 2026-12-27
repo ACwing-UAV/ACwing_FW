@@ -34,6 +34,7 @@
 #include "rc_gone.h"
 #include "tof_watch.h"
 #include "esc_watch.h"
+#include "spin_watch.h"
 #include "hover_timeout.h"
 #include "crash_detect.h"
 #include "floor_near.h"
@@ -84,6 +85,7 @@ typedef struct {
     rcg_t    rcg;
     tofw_t   tofw;
     ew_t     ew;                            /* one ESC of two stopped (esc_watch.c) */
+    spw_t    spw;                           /* a motor that does not turn, a hot ESC (spin_watch.c) */
     uint32_t esc_ms;                        /* time of the last sample of the currents */
     uint8_t  esc_lost;                      /* landing on the other one: nothing but KILL and DISARM changes it */
     uint8_t  batt_level, batt_present, batt_lock, batt_stale, batt_have_hb;
@@ -176,6 +178,7 @@ void     fci_radio_failsafe(void);
 void     fci_flow_failsafe(uint32_t dt);
 void     fci_battery(uint32_t now);
 void     fci_esc_failsafe(uint8_t est_running, uint32_t dt);
+void     fci_motor_watch(uint32_t dt);         /* fc_motors.c */
 
 /* ---- fc_air.c ---- */
 void     fci_lift_off(void);

@@ -288,6 +288,48 @@ static void test_test_and_commands(void)
     CHECK(E[0].executed == 0, "command dropped by the pause");
 }
 
+/* the request bit: in one frame only, on the motors asked, whatever the frame says */
+static uint8_t bits(void)
+{
+    uint8_t m = 0u, b;
+    for (uint8_t t = 0; t < 2u; ++t) {
+        const uint32_t *w = dso_take(&O, t);
+        for (unsigned ch = 0; w && ch < 4u; ++ch) { s_bad_wire += esc_read(w, ch, O.t.period, &b) < 0; m |= (uint8_t)(b << (4u * t + ch)); }
+    }
+    T++;
+    return m;
+}
+
+static void test_request(void)
+{
+    s_bad_wire = 0;
+    start(8u, 1000u);
+    dso_idle(&O, T);
+    CHECK(bits() == 0u, "nobody asked");
+    CHECK(dso_request(&O, 0x21u) == 1u, "asked");
+    dso_idle(&O, T);
+    CHECK(bits() == 0x21u, "with a stop too: also a motor that does not turn answers");
+    dso_idle(&O, T);
+    CHECK(bits() == 0u, "one frame only");
+    idle(5000u);
+    CHECK(dso_ready(&O), "a stop with the bit is still a stop");
+    CHECK(dso_command(&O, 3u, DSHOT_CMD_SPIN_REVERSED) == 1u && dso_request(&O, 0x01u) == 0u, "not during a command");
+    dso_idle(&O, T);
+    CHECK(bits() == 0x04u, "the command carries its own bit");
+    idle(2000u);
+    (void)dso_request(&O, 0x10u);
+    dso_test(&O, 1u, 0.1f, 0u, T);
+    CHECK(bits() == 0x10u, "during a motor test");
+    idle(2000u);
+    CHECK(dso_arm(&O, 1u) == 1u, "arm");
+    (void)dso_request(&O, 0x80u);
+    dso_throttle(&O, HALF, 0u, T);
+    CHECK(bits() == 0x80u, "in flight");
+    (void)dso_request(&O, 0x08u);
+    dso_throttle(&O, HALF, 1u, T);
+    CHECK(bits() == 0x08u && !s_bad_wire, "with a KILL");
+}
+
 int main(void)
 {
     test_frames();
@@ -299,6 +341,7 @@ int main(void)
     test_kill();
     test_test_and_commands();
     CHECK(s_bad_wire == 0, "%d frames of the rules tests damaged", s_bad_wire);
+    test_request();
     printf("dshot: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

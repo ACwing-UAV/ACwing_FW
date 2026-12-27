@@ -27,7 +27,7 @@ make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 | Folder | Content |
 |---|---|
 | `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), barometer and compass (`sens_app`, its task `sens_task`), Qwiic ports (`qwiic`, `qwiic_board`), battery and ESC currents (`batt_board`, `cur_sum`), flight log on the microSD card (`sd_card`, `log_file`, `log_board`), no arming (`no_arm`), or DShot outputs and arming (`motor_out`, `with_motors`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`), USB (`usb_board`) |
-| `bsp/` | ADC of the battery (`adc_meas`), timers and DMA of the motor outputs (`dshot_tim`), SPI and DMA of the IMU, its interrupt, the three I2C buses (`i2c_bus`), microSD card (`sdmmc`), USB device (`usb_otg`, and in `usb/` two small headers in place of ST's HAL), serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
+| `bsp/` | ADC of the battery (`adc_meas`), timers and DMA of the motor outputs (`dshot_tim`), telemetry wires of the ESCs (`esc_uart`), SPI and DMA of the IMU, its interrupt, the three I2C buses (`i2c_bus`), microSD card (`sdmmc`), USB device (`usb_otg`, and in `usb/` two small headers in place of ST's HAL), serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
 | `board/` | one pin table for each board; for the flight board also the copy of the hardware pin map |
 | `rtos/` | `FreeRTOSConfig.h` |
 | `vendor/` | files of ST, FreeRTOS and FatFs, unchanged |
@@ -280,6 +280,7 @@ motor pins are still in the safe state; if not, it stops and resets. `make check
 | M1, M2, M3, M4 | PC6, PC7, **PB0**, PC9 | D16, D21, **D33**, D44 |
 | M5, M8 | PA0, PA3 | D32, A0 |
 | M6, M7 | none: the Ethernet chip of the NUCLEO drives PA1 | – |
+| telemetry of ESC A, of ESC B (inputs) | PB12, PB15 | D19, D17 |
 
 The labels come from the pin table of ST's Arduino core: check them on UM2407. M3 was on PC8 until 0.35.0: that pin is now the data
 line of the microSD card. PB0 has the green LED of the NUCLEO, which flickers. The signal is 3.3 V, low at rest. Connect the ground of the ESC, and nothing
@@ -288,7 +289,9 @@ else of its supply.
 1. **Oscilloscope, no ESC.** Stop frames start by themselves, also without IMU and bridge: 16 pulses of 1.25 µs, 3.33 µs apart. On
    M1 with a motor test at 10 % some pulses are 2.5 µs.
 2. **ESC and one motor, no propeller, supply limited in current.** The motor test needs the bridge and the app.
-3. **ARM** needs also the IMU, a frame profile and the outdoor rules: indoors also the ToF, on a Qwiic port.
+3. **Telemetry**, wire TLM of the ESC on D19. In the AM32 tool: telemetry at intervals off. The `esc` line must show the motor also when it is
+   stopped, with the voltage of the supply; then compare its speed with a tachometer, or with the tone of the motor.
+4. **ARM** needs also the IMU, a frame profile and the outdoor rules: indoors also the ToF, on a Qwiic port.
 
 | Field of the `motors` line | Good value |
 |---|---|
@@ -296,6 +299,13 @@ else of its supply.
 | `frames` | grows by about 480 per second, 50 without the IMU |
 | `stuck`, `refused` | 0 |
 | `gaps` | 0, or a few after a restart of the IMU |
+
+| Field of the `esc` line | Good value |
+|---|---|
+| `answers` | grows by about 160 per second with four ESCs connected |
+| `missed` | still. It grows when an ESC is missing: the image asks all the motors of the layout |
+| `bad`, `line` | still. `bad` that grows: two ESCs speak together, or noise |
+| `m`, `erpm`, `c`, `v` | for each motor that answers: number, electrical speed, °C, V |
 
 ## Battery on the bench
 
@@ -363,9 +373,9 @@ mode, the chip select, the DMA memory rules or errors: the CPU load and `max_us`
 Of the USB block it does not model the 48 MHz, the wires, the size of the packet memories, a suspended bus and the data that the PC sends
 on endpoint 0 (the baud rate, which the firmware ignores). A task and the USB interrupt on the same register at the same moment was not seen either.
 
-**Not tested anywhere:** the serial port to the bridge (the emulator has no DMA on it), the IMU, barometer and compass drivers and the Qwiic ports with real sensors, the Teseo-LIV4F, a real microSD card, USB with a real PC, the regulators of the ports, an I2C line held low, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
+**Not tested anywhere:** the telemetry of the ESCs with a real ESC, the serial port to the bridge (the emulator has no DMA on it), the IMU, barometer and compass drivers and the Qwiic ports with real sensors, the Teseo-LIV4F, a real microSD card, USB with a real PC, the regulators of the ports, an I2C line held low, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
 reset, the start on the internal clock.
 
 ## Next
 
-1. Drivers: second IMU, ESC telemetry, bootloader.
+1. Drivers: second IMU, bootloader.

@@ -49,15 +49,16 @@ static void emit(dso_t *o, const uint16_t frame[DSO_MOTORS_MAX])
     }
 }
 
-/* value[]: DShot values of the n motors; telem: request bit */
+/* value[]: DShot values of the n motors; telem: request bit, one bit for each motor */
 static void send(dso_t *o, const uint16_t value[DSO_MOTORS_MAX], uint8_t telem, uint32_t now)
 {
     uint16_t frame[DSO_MOTORS_MAX] = { 0 };
     uint8_t all_stop = 1u;
     for (unsigned i = 0; i < o->n; ++i) {
         if (value[i] != DSHOT_STOP) all_stop = 0u;
-        frame[i] = dshot_frame(value[i], (uint8_t)(telem && value[i] != DSHOT_STOP));
+        frame[i] = dshot_frame(value[i], (uint8_t)((telem >> i) & 1u));
     }
+    o->ask = 0u;
     count_zeros(o, all_stop, now);
     emit(o, frame);
 }
@@ -65,7 +66,7 @@ static void send(dso_t *o, const uint16_t value[DSO_MOTORS_MAX], uint8_t telem, 
 static void send_stop(dso_t *o, uint32_t now)
 {
     static const uint16_t z[DSO_MOTORS_MAX] = { 0 };
-    send(o, z, 0u, now);
+    send(o, z, o->ask, now);
 }
 
 /* ------------------------------------------------------------ arming */
@@ -92,7 +93,7 @@ void dso_throttle(dso_t *o, const float *duty, uint8_t kill, uint32_t now)
     if (!o->armed || !duty) { send_stop(o, now); return; }
     uint16_t v[DSO_MOTORS_MAX] = { 0 };
     for (unsigned i = 0; i < o->n; ++i) v[i] = dshot_throttle(duty[i]);
-    send(o, v, 0u, now);
+    send(o, v, o->ask, now);
 }
 
 void dso_test(dso_t *o, uint8_t motor, float duty, uint8_t kill, uint32_t now)
@@ -104,7 +105,7 @@ void dso_test(dso_t *o, uint8_t motor, float duty, uint8_t kill, uint32_t now)
     o->cmd_left = 0u;
     uint16_t v[DSO_MOTORS_MAX] = { 0 };
     v[motor - 1u] = dshot_throttle(duty > DSO_TEST_MAX ? DSO_TEST_MAX : duty);
-    send(o, v, 0u, now);
+    send(o, v, o->ask, now);
 }
 
 void dso_idle(dso_t *o, uint32_t now)
@@ -114,8 +115,9 @@ void dso_idle(dso_t *o, uint32_t now)
     if (o->armed || !o->cmd_left || !o->esc_ready) { o->cmd_left = 0u; send_stop(o, now); return; }
     o->cmd_left--;
     uint16_t v[DSO_MOTORS_MAX] = { 0 };
-    for (unsigned i = 0; i < o->n; ++i) if (o->cmd_motor == 0u || o->cmd_motor == i + 1u) v[i] = o->cmd;
-    send(o, v, 1u, now);                               /* commands carry the telemetry bit */
+    uint8_t bits = 0u;                                 /* commands carry the telemetry bit */
+    for (unsigned i = 0; i < o->n; ++i) if (o->cmd_motor == 0u || o->cmd_motor == i + 1u) { v[i] = o->cmd; bits |= (uint8_t)(1u << i); }
+    send(o, v, bits, now);
 }
 
 uint8_t dso_command(dso_t *o, uint8_t motor, dshot_cmd_t cmd)
@@ -125,6 +127,13 @@ uint8_t dso_command(dso_t *o, uint8_t motor, dshot_cmd_t cmd)
     o->cmd = (uint8_t)cmd;
     o->cmd_motor = motor;
     o->cmd_left = DSO_CMD_REPEAT;
+    return 1u;
+}
+
+uint8_t dso_request(dso_t *o, uint8_t mask)
+{
+    if (!o->mem || o->cmd_left) return 0u;
+    o->ask = mask;
     return 1u;
 }
 

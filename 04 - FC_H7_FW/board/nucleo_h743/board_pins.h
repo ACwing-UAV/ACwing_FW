@@ -41,6 +41,8 @@
     X(M6_MCU,       A, 1,  GPIO,                NO_AF, PULLDOWN) \
     X(M7_MCU,       A, 2,  GPIO,                NO_AF, PULLDOWN) \
     X(M8_MCU,       A, 3,  TIM5_CH4,            2,     PULLDOWN) \
+    X(TLM_A,        B, 12, UART5_RX,            14,    KEEP) \
+    X(TLM_B,        B, 15, USART1_RX,           4,     KEEP) \
     X(VBAT_SNS,     A, 5,  ADC1_INP19,          NO_AF, KEEP) \
     X(CUR_A,        C, 0,  ADC1_INP10,          NO_AF, KEEP) \
     X(CUR_B,        B, 1,  ADC1_INP5,           NO_AF, KEEP) \

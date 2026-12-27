@@ -47,6 +47,7 @@ static bc_t           s_bc;              /* confirmation of a test-booted firmwa
 static cfg_image_t    s_img;              /* what is (or will be) in flash */
 static cal_set_t      s_cal;              /* calibrations in effect (RAM)  */
 static uint16_t       s_sensors;
+static uint8_t        s_esc_tlm;                      /* an ESC has answered since the start */
 static uint8_t        s_frame[FRAME_CAP];
 
 /* core command waiting for its result */
@@ -156,7 +157,8 @@ static const char *ev_text(uint16_t code)
     case PV2_E_BATTERY_MONITOR_LOST: return "Battery monitor stopped";
     case PV2_E_MAG_INTERFERENCE:   return "Magnetic interference";
     case PV2_E_HIGH_VIBRATION:     return "High vibration";
-    case PV2_E_MOTOR_HOT:          return "Motor hot";
+    case PV2_E_MOTOR_HOT:          return "ESC hot";
+    case PV2_E_MOTOR_STOPPED:      return "Motor stopped";
     case PV2_E_RADIO_OVERRIDE:     return "Radio took control";
     case PV2_E_HOVER_THRUST:       return "Hover thrust abnormal";
     case PV2_E_COMPASS:            return "Compass in use changed";
@@ -201,6 +203,14 @@ static void repeats(uint32_t now)
     }
 }
 
+/* the ESCs can get their supply after the board: the bit comes with the first answer, and stays */
+static uint16_t esc_tlm_seen(void)
+{
+    esc_tlm_t t;
+    for (uint8_t m = 1u; s_cfg.esc_tlm && !s_esc_tlm && m <= s_cfg.n_motors; ++m) s_esc_tlm = s_cfg.esc_tlm(m, &t);
+    return s_esc_tlm ? PV2_S_ESC_TLM : 0u;
+}
+
 static uint16_t sensors_now(void)
 {
     fsh_est_t e;
@@ -209,7 +219,7 @@ static uint16_t sensors_now(void)
     rc_state_t rc;
     const uint16_t radio = rc_input_read(&rc) ? PV2_S_ELRS : 0u;     /* any RC receiver seen (CAPS bit 9) */
     const uint16_t log = s_cfg.log_pct && s_cfg.log_pct() != 0xFFu ? PV2_S_FLASH_LOG : 0u;     /* a card can come and go */
-    return (uint16_t)(e.sensors | ext_sensors() | s_cfg.board_sensors | radio | log);
+    return (uint16_t)(e.sensors | ext_sensors() | s_cfg.board_sensors | radio | log | esc_tlm_seen());
 }
 
 static batt_state_t batt_now(void)
@@ -326,6 +336,17 @@ static void send_nav(void)
     tx(s_frame, pv2_frame(PV2_FT_NAV, &n, sizeof n, s_frame, sizeof s_frame));
 }
 
+/* speed and temperature of motor 1..n, not available without a recent answer of its ESC */
+static void motor_tlm(uint8_t motor, pv2_motor_t *m)
+{
+    esc_tlm_t t;
+    m->rpm = 0xFFFFu; m->temp_c = -128;
+    if (!s_cfg.esc_tlm || !s_cfg.esc_tlm(motor, &t)) return;
+    const uint32_t rpm = etl_rpm(t.erpm, (uint32_t)(PARAM(P_MOTOR_POLES) + 0.5f));
+    m->rpm = (uint16_t)(rpm > 0xFFFEu ? 0xFFFEu : rpm);
+    m->temp_c = t.temp_c;
+}
+
 static void send_motors(void)
 {
     fc_state_t f;
@@ -335,7 +356,7 @@ static void send_motors(void)
     const uint8_t n = (s_cfg.n_motors > PV2_MOTORS_MAX) ? PV2_MOTORS_MAX : s_cfg.n_motors;
     /* armed: the mixer output (ctrl_loop.c); disarmed: the motor under test, if any (fc_core) */
     for (uint8_t i = 0; i < n; ++i) {
-        m[i].rpm = 0xFFFFu; m[i].temp_c = -128;
+        motor_tlm((uint8_t)(i + 1u), &m[i]);
         m[i].out_pct = f.armed ? ctrl_motor_pct(i) : f.motor_out_pct[i];
     }
     tx(s_frame, pv2_motors(m, n, s_frame, sizeof s_frame));
@@ -991,6 +1012,7 @@ void app_init(const app_task_cfg_t *cfg)
 {
     s_cfg = *cfg;
     if (s_cfg.n_motors == 0u || s_cfg.n_motors > PV2_MOTORS_MAX) s_cfg.n_motors = 4u;
+    s_esc_tlm = 0u;
     s_sensors = sensors_now();
     fc_set_sensors(s_sensors);
     ackc_reset();

@@ -297,6 +297,7 @@ export enum EventCode {
   TOF_LOST = 54, // firmware 0.28 (ERROR): indoors, no height from the ToF for 2 s: landing
   ESC_LOST = 55, // firmware 0.33 (CRITICAL): one ESC of two stopped (X8, octo X), landing at once on the other; arg 0 = A, 1 = B
   COMPASS = 56, // firmware 0.38: in flight the heading changed compass; arg 1 = the other one (WARN), 2 = none, gyro only (ERROR), 3 = back (INFO)
+  MOTOR_STOPPED = 57, // firmware 0.40 (CRITICAL): armed, this motor does not turn although it is asked to; arg = motor 1..n
   CALIB_DONE = 50,
   CALIB_FAILED = 51,
   FC_RESTARTED = 52, // firmware 0.27 (ERROR): the previous run ended badly; arg = reason << 24 | address (restart.h)
@@ -434,6 +435,8 @@ export const PARAMS: ParamDef[] = [
   // motor layout and ESC output of each motor (firmware 0.30, control/motor_layout.h), read when the drone starts; all outputs 0 = default
   { id: 111, key: "motorLayout", def: 0, min: 0, max: 4, step: 1, options: [0, 1, 3, 2, 4] },
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((m) => ({ id: 111 + m, key: `motorOut${m}`, def: 0, min: 0, max: 8, step: 1, options: [0, 1, 2, 3, 4, 5, 6, 7, 8] })),
+  // magnets of the motors (firmware 0.40, control/esc_tlm.h): turns the electrical speed of the ESC into the rpm shown
+  { id: 120, key: "motorPoles", def: 14, min: 2, max: 40, step: 2, needs: SENSOR.ESC_TLM },
   // longest failsafe hover (firmware 0.22, control/hover_timeout.h): seconds without the link, then the drone lands
   { id: 15, key: "fsHoverTime", def: 5, min: 2, max: 30, step: 1, unit: "s" },
 ];

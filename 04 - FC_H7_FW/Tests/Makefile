@@ -31,7 +31,7 @@ LINK    = test_link.c ../app/bridge_app.c ../app/no_arm.c \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 
-run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test batt_test sens_test qwiic_test log_card_test
+run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test batt_test sens_test qwiic_test log_card_test
 	./watch_test
 	./journal_test
 	./link_test
@@ -39,6 +39,7 @@ run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test ds
 	./imu_test_1920
 	./motors_test
 	./dshot_tim_test
+	./esc_uart_test
 	./batt_test
 	./sens_test
 	./qwiic_test
@@ -57,6 +58,9 @@ motors_test: $(MOT) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.
 dshot_tim_test: test_dshot_tim.c ../bsp/dshot_tim.c $(wildcard ../bsp/*.h stubs_core/*.h) ../board/fc_b/board_pins.h
 	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_b \
 	  -I../vendor/cmsis_device_h7/Include -I$(APP)/control test_dshot_tim.c ../bsp/dshot_tim.c $(APP)/control/dshot.c -o $@
+esc_uart_test: test_esc_uart.c ../bsp/esc_uart.c $(wildcard ../bsp/*.h stubs_core/*.h) ../board/fc_b/board_pins.h $(APP)/control/esc_tlm.h
+	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_b \
+	  -I../vendor/cmsis_device_h7/Include -I$(APP)/control test_esc_uart.c ../bsp/esc_uart.c -o $@
 batt_test: test_batt.c ../bsp/adc_meas.c ../app/cur_sum.c ../app/batt_board.c $(wildcard ../bsp/*.h ../app/*.h stubs_core/*.h) ../board/fc_b/board_pins.h
 	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -Wno-unused-parameter -DSTM32H743xx -Istubs_core -I$(FC)/Drivers/CMSIS/RTOS2/Include -I../bsp -I../app -I../board/fc_b \
 	  -I../vendor/cmsis_device_h7/Include -I$(FC)/Tests/host/stubs $(addprefix -I$(APP)/,$(IMU_DIR)) test_batt.c ../bsp/adc_meas.c ../app/cur_sum.c ../app/batt_board.c \
@@ -76,5 +80,5 @@ log_card_test: test_log_card.c ../app/sd_card.c ../app/log_file.c $(wildcard ../
 	  $(addprefix $(APP)/,log/log_store.c log/log_queue.c log/log_feed.c app/log_task.c app/params.c telemetry/usb_link.c telemetry/telemetry.c telemetry/proto_v2.c) -lm -o $@
 clean:
 	rm -rf build
-	rm -f watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test batt_test sens_test qwiic_test log_card_test
+	rm -f watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test batt_test sens_test qwiic_test log_card_test
 .PHONY: run clean
