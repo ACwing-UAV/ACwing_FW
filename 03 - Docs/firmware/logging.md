@@ -20,7 +20,7 @@ card of the STM32H743 board, and sends it to the PC over the FC's USB port. Reco
 
 ```mermaid
 flowchart LR
-  IMU["ImuTask<br/>LR_ATT, LR_VERT 50 Hz<br/>LR_FLIGHT, LR_EST 10 Hz<br/>LR_EVENT"] -- "queue 4 KB" --> LT
+  IMU["ImuTask<br/>LR_ATT, LR_VERT 50 Hz<br/>LR_MOTOR 20 Hz<br/>LR_FLIGHT, LR_EST 10 Hz<br/>LR_EVENT"] -- "queue 4 KB" --> LT
   BT["BattTask<br/>LR_POWER 10 Hz"] -- "queue 512 B" --> LT
   LT["LogTask · Low<br/>page buffer 256 B"] -- "page program,<br/>sector erase" --> FL[("W25Q128JV 16 MB<br/>(bench: 48 KB RAM)")]
   PC(["PC: acwing-tools log"]) <-- "USB CDC<br/>A5 5A frames" --> LT
@@ -32,8 +32,8 @@ flowchart LR
   at all; when a ring is full the record is counted as lost, and the LogTask
   writes an `LR_DROP` record with the count.
 - **Rings sized for the erase.** A sector erase takes 45 ms typical, 400 ms
-  at most. The ImuTask ring holds about 1.2 s of records (≈ 3.2 kB/s), so an
-  erase does not lose data.
+  at most. The ImuTask ring holds about 1.2 s of records (≈ 3.2 kB/s; 1 s with the
+  motors, ≈ 4.1 kB/s), so an erase does not lose data.
 - **The LogTask is the only owner** of the flash and of the store: no locks.
   It runs at `osPriorityLow`, every 10 ms (1 ms while a download runs). On the
   ACwing FC the flash shares SPI1 with the IMU: the driver keeps every bus
@@ -64,7 +64,7 @@ flowchart LR
   their next time by exactly one period (`logf_due`), so the IMU rate does not
   slow them down. Before firmware 0.16.1, with the real 916 Hz of the bench
   IMU, they came out at about 46 Hz and 9 Hz.
-- The rate is about **3.4 kB/s**: 16 MB hold about 80 minutes. When the flash
+- The rate is about **3.4 kB/s**: 16 MB hold about 80 minutes. With the motors (STM32H743) it is about 4.3 kB/s. When the flash
   is full the oldest sectors are erased and reused.
 
 ## On-flash format (format 1)
@@ -100,11 +100,23 @@ A record never crosses a sector. All values are little-endian.
 | `0x12` | FLIGHT | 10 Hz | armed, mode, automatic action, failsafe bits, flags, sticks, app-link silence |
 | `0x13` | EVENT | on event | level, code, argument (same codes as the EVENT frame) |
 | `0x14` | EST | 10 Hz | gyro bias, attitude uncertainty, vibration, loop rate, jitter, CPU, magnetic interference |
+| `0x15` | MOTOR | 20 Hz, boards with the telemetry of the ESCs (firmware 0.42) | for each motor throttle, electrical speed, temperature of the ESC; magnets of the rotor; motors suspected and lost; missing torque ([below](#motors)) |
 | `0x20` | POWER | 10 Hz | vbat, current, mAh, cell (sagged and at rest), %, level, R per cell, cells, present |
 | `0x7F` | DROP | when records were lost | count, producer |
 
 The exact layouts are the packed structs of `log_format.h`, checked with
 `_Static_assert`; the Python and MATLAB decoders follow them.
+
+### Motors
+
+The MOTOR record shows why the drone gave up a motor, or did not ([Loss of one motor](control.md#loss-of-one-motor)):
+
+- **suspect**: the telemetry says that the motor does not turn, or its ESC is silent. It alone changes nothing.
+- **missing**: torque missing on roll and pitch, divided by the collective. The share of the thrust of motor $k$ that is missing is
+  $n/2\,(m_r R_k + m_p P_k)$, with $R_k$, $P_k$ of the [layout](control.md#motor-layout); above 0.5 for 20 ms the motor is given up.
+- **lost**: the drone flies without it. A motor good in the speeds and in `lost` is a false alarm: keep that log.
+- The speed is the electrical one in steps of 100 rpm: mechanical rpm = 200 × value / magnets. The decoders do it, with `motorPoles` as it was in flight.
+- The telemetry gives about 40 values per second for each motor, so the record takes every second one.
 
 ### Wall clock
 

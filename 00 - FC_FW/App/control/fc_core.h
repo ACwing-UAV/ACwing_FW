@@ -201,6 +201,16 @@ typedef struct {
                                         (centred = level), e.g. near the floor below the flow range */
 } fc_setpoint_t;
 
+/** the motors as the flight core sees them, for the flight log; index 0 = motor 1 */
+typedef struct {
+    uint8_t   n;
+    uint8_t   known;                 /**< bit i: v[i] is recent                     */
+    uint8_t   suspect, lost;         /**< bit i: spin_watch.h; flying without it    */
+    float     missing[2];            /**< motor_fault.h, 0 when it is not judged    */
+    uint8_t   pct[8];                /**< throttle                                  */
+    esc_tlm_t v[8];
+} fc_motors_t;
+
 void    fc_init(const fc_config_t *cfg);
 /** sensors detected at run time (a late expansion board): atomic store */
 void    fc_set_sensors(uint16_t sensors);
@@ -213,6 +223,9 @@ void    fc_setpoint(fc_setpoint_t *out);         /**< last setpoints, same conte
 uint8_t fc_vector_hold(void);
 /** 1 from ARM to DISARM with the indoor rules of the arming: no magnetometer updates (same context) */
 uint8_t fc_mag_hold(void);
+
+/** 0 = a board without telemetry of the ESCs (same context) */
+uint8_t fc_motors(fc_motors_t *m);
 
 /* ---- BattTask ---- */
 int     fc_batt_signal(const fc_batt_sig_t *s);   /**< 0 = queued, -1 = full   */

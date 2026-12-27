@@ -11,15 +11,28 @@
 #include "control_hooks.h"
 #include "fc_int.h"
 #include "motor_select.h"
+#include <string.h>
 
 static void read_motors(spw_in_t *in)
 {
     in->n = g_fc_cfg.n_motors;
     in->on = in->known = 0u;
+    memset(in->v, 0, sizeof in->v);
     for (uint8_t i = 0; i < in->n; ++i) {
         if (ctrl_motor_pct(i)) in->on |= (uint8_t)(1u << i);
         if (g_fc_cfg.esc_tlm((uint8_t)(i + 1u), &in->v[i])) in->known |= (uint8_t)(1u << i);
     }
+}
+
+uint8_t fc_motors(fc_motors_t *m)
+{
+    if (!g_fc_cfg.esc_tlm) return 0u;
+    spw_in_t in;
+    read_motors(&in);
+    m->n = in.n; m->known = in.known; m->suspect = fc.suspect; m->lost = ml_lost_motors();
+    for (int k = 0; k < 2; ++k) m->missing[k] = mft_missing(&fc.mft, k);
+    for (uint8_t i = 0; i < 8u; ++i) { m->pct[i] = ctrl_motor_pct(i); m->v[i] = in.v[i]; }
+    return 1u;
 }
 
 /* the motors that the telemetry suspects and the torque confirms */
@@ -83,11 +96,13 @@ static void in_flight(uint8_t suspect, uint32_t dt)
 void fci_motor_watch(uint8_t est_running, uint32_t dt)
 {
     if (!g_fc_cfg.esc_tlm) return;
+    fc.suspect = 0u;
     if (!fc.armed) { spw_reset(&fc.spw); mft_reset(&fc.mft); return; }
     if (fc.motor_out && !fc.in_air) { fci_disarm(PV2_DISARM_LANDED); return; }          /* down: not up again */
     spw_in_t in;
     read_motors(&in);
     const spw_news_t r = spw_step(&fc.spw, &in, dt);
+    fc.suspect = r.suspect;
     for (uint8_t i = 0; i < in.n; ++i) {
         if (r.stopped & (1u << i)) fci_event(PV2_EV_CRITICAL, PV2_E_MOTOR_STOPPED, i + 1);
         if (r.hot & (1u << i))     fci_event(PV2_EV_WARN, PV2_E_MOTOR_HOT, i + 1);

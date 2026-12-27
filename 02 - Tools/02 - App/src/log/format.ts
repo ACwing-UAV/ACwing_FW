@@ -17,7 +17,7 @@ export const LOG_FORMAT = 1;
 export const SECTOR = 4096;
 export const HDR_SIZE = 20;
 
-export const LR = { INFO: 0x01, TIME: 0x02, ATT: 0x10, VERT: 0x11, FLIGHT: 0x12, EVENT: 0x13, EST: 0x14, POWER: 0x20, DROP: 0x7f } as const;
+export const LR = { INFO: 0x01, TIME: 0x02, ATT: 0x10, VERT: 0x11, FLIGHT: 0x12, EVENT: 0x13, EST: 0x14, MOTOR: 0x15, POWER: 0x20, DROP: 0x7f } as const;
 
 /** CRC-8/SMBUS (poly 0x07, init 0), as `log_crc8()`. */
 export function crc8(d: Uint8Array, start = 0, end = d.length) {
@@ -36,6 +36,9 @@ export function crc8(d: Uint8Array, start = 0, end = d.length) {
 type Kind = "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "c16";
 const SIZE: Record<Kind, number> = { u8: 1, i8: 1, u16: 2, i16: 2, u32: 4, i32: 4, c16: 16 };
 
+/** the same field for each of the eight motors */
+const each = (name: string, k: Kind) => Array.from({ length: 8 }, (_, i) => [`${name}${i}`, k] as [string, Kind]);
+
 /** Raw record fields, in wire order (names as in log_format.h). */
 export const RECORDS: Record<number, { name: string; fields: [string, Kind][] }> = {
   [LR.INFO]: { name: "info", fields: [["fw0", "u8"], ["fw1", "u8"], ["fw2", "u8"], ["hw_rev", "u8"], ["format", "u8"], ["t0_ms", "u32"], ["sensors", "u16"], ["name", "c16"]] },
@@ -45,6 +48,7 @@ export const RECORDS: Record<number, { name: string; fields: [string, Kind][] }>
   [LR.FLIGHT]: { name: "flight", fields: [["t_ms", "u32"], ["armed", "u8"], ["mode", "u8"], ["autom", "u8"], ["failsafe", "u8"], ["flags", "u8"], ["thr", "i8"], ["yaw", "i8"], ["pitch", "i8"], ["roll", "i8"], ["silence_ms", "u16"]] },
   [LR.EVENT]: { name: "event", fields: [["t_ms", "u32"], ["level", "u8"], ["code", "u16"], ["arg", "i32"]] },
   [LR.EST]: { name: "est", fields: [["t_ms", "u32"], ["bx", "i16"], ["by", "i16"], ["bz", "i16"], ["att_unc_cdeg", "u16"], ["vib_mg", "u16"], ["loop_hz", "u16"], ["jitter_us", "u16"], ["cpu_pct", "u8"], ["mag_interf_pct", "u8"]] },
+  [LR.MOTOR]: { name: "motor", fields: [["t_ms", "u32"], ["motors", "u8"], ["poles", "u8"], ["suspect", "u8"], ["lost", "u8"], ["miss0", "i16"], ["miss1", "i16"], ...each("pct", "u8"), ...each("erpm", "u16"), ...each("temp", "i8")] },
   [LR.POWER]: { name: "power", fields: [["t_ms", "u32"], ["vbat_mv", "u16"], ["current_ca", "i16"], ["used_mah", "u16"], ["cell_mv", "u16"], ["cell_rest_mv", "u16"], ["pct", "u8"], ["level", "u8"], ["r_cell_mohm", "u16"], ["cells", "u8"]] },
   [LR.DROP]: { name: "drop", fields: [["t_ms", "u32"], ["lost", "u16"], ["source", "u8"]] },
 };
@@ -127,6 +131,8 @@ export interface DecodedLog {
   flight: { n: number; t: Col; armed: Col; mode: Col; autom: Col; failsafe: Col; flags: Col; silenceMs: Col; sticks: [Col, Col, Col, Col] };
   event: { n: number; t: Col; level: Col; code: Col; arg: Col; name: string[] };
   est: { n: number; t: Col; gyroBias: [Col, Col, Col]; attUncDeg: Col; vibMg: Col; loopHz: Col; jitterUs: Col; cpuPct: Col; magInterfPct: Col };
+  /** firmware >= 0.42, boards with the telemetry of the ESCs; pct, rpm, temp: one column for each of eight motors */
+  motor: { n: number; t: Col; motors: Col; poles: Col; suspect: Col; lost: Col; missing: [Col, Col]; pct: Col[]; rpm: Col[]; temp: Col[] };
   power: { n: number; t: Col; vbat: Col; current: Col; usedMah: Col; cell: Col; cellRest: Col; pct: Col; level: Col; rCell: Col; cells: Col; present: Col };
   drop: { n: number; t: Col; lost: Col; source: Col };
   /** LR_TIME (firmware >= 0.6): wall clock sent by the app at connection */
@@ -163,8 +169,9 @@ export function decodeLog(data: Uint8Array): DecodedLog {
   const col = (r: Raw[], k: string) => r.map((x) => x[k] as number);
   const tOf = (r: Raw[]) => r.map((x) => (x.t_ms as number) * 1e-3);
   const info0 = rows[LR.INFO][0];
-  const tm = rows[LR.TIME], a = rows[LR.ATT], v = rows[LR.VERT], f = rows[LR.FLIGHT], e = rows[LR.EVENT], es = rows[LR.EST], p = rows[LR.POWER], d = rows[LR.DROP];
+  const tm = rows[LR.TIME], a = rows[LR.ATT], v = rows[LR.VERT], f = rows[LR.FLIGHT], e = rows[LR.EVENT], es = rows[LR.EST], mo = rows[LR.MOTOR], p = rows[LR.POWER], d = rows[LR.DROP];
   const na = (r: Raw[], k: string, nil: number, scale = 1) => r.map((x) => ((x[k] as number) === nil ? NaN : (x[k] as number) * scale));
+  const eight = (f: (i: number) => Col) => Array.from({ length: 8 }, (_, i) => f(i));
   return {
     sectors, bad, unknown,
     info: info0 ? {
@@ -192,6 +199,13 @@ export function decodeLog(data: Uint8Array): DecodedLog {
       n: es.length, t: tOf(es), gyroBias: [es.map((x) => (x.bx as number) * 1e-4), es.map((x) => (x.by as number) * 1e-4), es.map((x) => (x.bz as number) * 1e-4)],
       attUncDeg: es.map((x) => (x.att_unc_cdeg as number) / 100.0), vibMg: col(es, "vib_mg"), loopHz: col(es, "loop_hz"), jitterUs: col(es, "jitter_us"),
       cpuPct: col(es, "cpu_pct"), magInterfPct: col(es, "mag_interf_pct"),
+    },
+    motor: {
+      n: mo.length, t: tOf(mo), motors: col(mo, "motors"), poles: col(mo, "poles"), suspect: col(mo, "suspect"), lost: col(mo, "lost"),
+      missing: [mo.map((x) => (x.miss0 as number) * 1e-3), mo.map((x) => (x.miss1 as number) * 1e-3)],
+      pct: eight((i) => col(mo, `pct${i}`)),
+      rpm: eight((i) => mo.map((x) => (x[`erpm${i}`] === 0xffff ? NaN : ((x[`erpm${i}`] as number) * 200) / Math.max(x.poles as number, 2)))),
+      temp: eight((i) => na(mo, `temp${i}`, -128)),
     },
     power: {
       n: p.length, t: tOf(p), vbat: p.map((x) => (x.vbat_mv as number) * 1e-3), current: p.map((x) => (x.current_ca as number) * 1e-2), usedMah: col(p, "used_mah"),
@@ -273,6 +287,8 @@ function csvColumns(L: DecodedLog): Record<string, [string, number[]][]> {
     event: [["t_s", L.event.t], ["level", L.event.level], ["code", L.event.code], ["arg", L.event.arg]],
     est: [["t_s", L.est.t], ...vec("gyro_bias", L.est.gyroBias), ["att_unc_deg", L.est.attUncDeg], ["vib_mg", L.est.vibMg], ["loop_hz", L.est.loopHz],
       ["jitter_us", L.est.jitterUs], ["cpu_pct", L.est.cpuPct], ["mag_interf_pct", L.est.magInterfPct]],
+    motor: [["t_s", L.motor.t], ["motors", L.motor.motors], ["poles", L.motor.poles], ["suspect", L.motor.suspect], ["lost", L.motor.lost],
+      ...vec("missing", L.motor.missing), ...vec("pct", L.motor.pct), ...vec("rpm", L.motor.rpm), ...vec("temp", L.motor.temp)],
     power: [["t_s", L.power.t], ["vbat", L.power.vbat], ["current", L.power.current], ["used_mah", L.power.usedMah], ["cell", L.power.cell],
       ["cell_rest", L.power.cellRest], ["pct", L.power.pct], ["level", L.power.level], ["r_cell", L.power.rCell], ["cells", L.power.cells], ["present", L.power.present]],
     drop: [["t_s", L.drop.t], ["lost", L.drop.lost], ["source", L.drop.source]],

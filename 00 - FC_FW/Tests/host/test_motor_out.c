@@ -250,6 +250,19 @@ static void test_false(void)
     CHECK(!S.out && state().in_air && !S.disarmed && tilt() < 10.0f, "X8 on a board without telemetry: the seven push harder");
 }
 
+/* what goes in the flight log */
+static void test_record(void)
+{
+    fc_motors_t m;
+    start(ML_X8, 4.0f, 300); run(1000);
+    CHECK(fc_motors(&m) && m.n == 8u && m.known == 0xFFu && !m.suspect && !m.lost && fabsf(m.missing[0]) < 0.05f && m.pct[5] > 20u && m.v[5].erpm > 1000u, "whole: suspect %02X, missing %.3f", m.suspect, (double)m.missing[0]);
+    S.stop[5] = 1u; uint32_t k = 0; uint8_t seen = 0; float miss = 0;
+    while (!S.out && k++ < 400u) { step(); (void)fc_motors(&m); if (m.suspect == 0x20u) { seen = 1u; const float a = hypotf(m.missing[0], m.missing[1]); if (a > miss) miss = a; } }
+    run(50); (void)fc_motors(&m);
+    CHECK(seen && miss > 0.08f && m.lost == 0x20u && !m.pct[5], "stopped: seen %u, missing %.3f, lost %02X", seen, (double)miss, m.lost);
+    init_tlm(ML_X8, NULL, 4.0f, 0u); CHECK(!fc_motors(&m), "no telemetry, no record");
+}
+
 /* a quad, and the ground */
 static void test_others(void)
 {
@@ -283,6 +296,7 @@ int main(int argc, char **argv)
     test_lands();
     test_false();
     test_others();
+    test_record();
     test_turning();
     printf("motor out: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail != 0;

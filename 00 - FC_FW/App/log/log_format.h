@@ -55,6 +55,7 @@ enum {
     LR_FLIGHT = 0x12,     /**< flight core state, 10 Hz                         */
     LR_EVENT  = 0x13,     /**< every EVENT of the flight core                   */
     LR_EST    = 0x14,     /**< estimator health, 10 Hz                          */
+    LR_MOTOR  = 0x15,     /**< motors and telemetry of the ESCs, 20 Hz (boards with it) */
     LR_POWER  = 0x20,     /**< battery, 10 Hz (BattTask)                        */
     LR_DROP   = 0x7F      /**< records lost because a queue was full            */
 };
@@ -121,6 +122,22 @@ typedef struct {          /**< LR_EST */
     uint8_t  mag_interf_pct;
 } log_est_t;              /**< 20 */
 
+#define LOG_MOTORS   8u
+#define LOG_NO_ERPM  0xFFFFu
+#define LOG_NO_TEMP  (-128)
+
+typedef struct {          /**< LR_MOTOR: index 0 = motor 1; after the last motor: 0, n/a */
+    uint32_t t_ms;
+    uint8_t  n;           /**< motors of the layout                             */
+    uint8_t  poles;       /**< magnets of the rotor: rpm = 200 erpm / poles     */
+    uint8_t  suspect;     /**< bit i: the telemetry says that motor i + 1 does not turn (spin_watch.h) */
+    uint8_t  lost;        /**< bit i: flying without motor i + 1                */
+    int16_t  missing[2];  /**< x1000, roll and pitch torque missing / collective (motor_fault.h) */
+    uint8_t  pct[LOG_MOTORS];     /**< throttle, %                              */
+    uint16_t erpm[LOG_MOTORS];    /**< electrical, 100 rpm; LOG_NO_ERPM n/a     */
+    int8_t   temp[LOG_MOTORS];    /**< of the ESC, degC; LOG_NO_TEMP n/a        */
+} log_motor_t;            /**< 44 */
+
 typedef struct {          /**< LR_POWER */
     uint32_t t_ms;
     uint16_t vbat_mv;
@@ -149,6 +166,7 @@ _Static_assert(sizeof(log_vert_t)   == 25, "LR_VERT");
 _Static_assert(sizeof(log_flight_t) == 15, "LR_FLIGHT");
 _Static_assert(sizeof(log_event_t)  == 11, "LR_EVENT");
 _Static_assert(sizeof(log_est_t)    == 20, "LR_EST");
+_Static_assert(sizeof(log_motor_t)  == 44, "LR_MOTOR");
 _Static_assert(sizeof(log_power_t)  == 19, "LR_POWER");
 _Static_assert(sizeof(log_drop_t)   == 7,  "LR_DROP");
 

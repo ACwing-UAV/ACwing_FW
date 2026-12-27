@@ -477,6 +477,7 @@ const es: Translation = {
     cellRest: "Celda (en reposo)",
     chartAttitude: "Actitud",
     heading: "Rumbo",
+    chartMotors: "Velocidad de los motores",
     chartHealth: "Vibración y lazo de control",
     timeline: "Eventos",
     decodeStats: "{s} sectores · {b} dañados · {u} registros desconocidos",
