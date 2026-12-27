@@ -23,6 +23,7 @@
 /** 3x3 by rows, axes of the sensor -> body (x forward = ESC edge, y left, z up). Parts at 0 degrees on the top side:
  *  IMU1 (U5) has x to the right, y forward, z up; the compass (U8) x to the right, y backward, z down */
 #define BOARD_IMU_MAP       { 0.0f, 1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, 1.0f }
+#define BOARD_IMU2_MAP      BOARD_IMU_MAP  /**< U6, 5 mm in front of U5, soldered the same way */
 #define BOARD_MAG_MAP       { 0.0f, -1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, -1.0f }
 #define BOARD_COMPASS_NEEDED 1             /**< no attitude, so no arming, without it */
 

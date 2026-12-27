@@ -82,7 +82,7 @@ static uint8_t s_no_mag = 1u;
 static void set_up(void)
 {
     const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_any, now_ms, cycles, idle_cycles, wait_samples, feed, 400000000u, drone_tlm_state, drone_tlm_init_frame,
-                                more_events, s_imu_map, s_mag_map };
+                                more_events, s_imu_map, s_mag_map, NULL, NULL, NULL, NULL };
     memset(&s_x, 0, sizeof s_x);
     static const float none[3];
     cal_set_t c;
@@ -128,9 +128,10 @@ static void test_framing(void)
 {
     set_up();
     uint8_t d[4] = { 0 };
+    const imu_spi_t spi = { imu_model_xfer };
     CHECK(imu_app_start() == IMU_LINK_OK, "start");
-    CHECK(imu_spi_read(0x0Fu, d, 1u) == 0 && d[0] == 0x70u, "WHO_AM_I %x", d[0]);
-    CHECK(imu_spi_read(0x0Fu, d, 0u) != 0 && imu_spi_read(0x78u, d, IMU_SPI_MAX + 1u) != 0, "length limits");
+    CHECK(imu_spi_read(&spi, 0x0Fu, d, 1u) == 0 && d[0] == 0x70u, "WHO_AM_I %x", d[0]);
+    CHECK(imu_spi_read(&spi, 0x0Fu, d, 0u) != 0 && imu_spi_read(&spi, 0x78u, d, IMU_SPI_MAX + 1u) != 0, "length limits");
     CHECK(g_m.bad_bytes == 0u, "%u commands with the wrong direction", (unsigned)g_m.bad_bytes);
     CHECK(imu_model_reg(LSM6DSV16X_IF_CFG) & 1u, "I2C of the sensor off");
     CHECK(imu_app_id() == 0x70u && s_resets == 1u, "id %x", imu_app_id());

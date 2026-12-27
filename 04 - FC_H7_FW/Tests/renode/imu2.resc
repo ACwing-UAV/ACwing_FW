@@ -1,0 +1,25 @@
+# Two IMUs: the second one good for 8 s, wrong scale for 3 s, right again, unplugged, plugged in again after 3 s, then turning.
+# Run it like imu.resc. The takeover needs the motors armed: it is in test_motors.c.
+include $ORIGIN/LSM6DSV16X.cs
+include $ORIGIN/I2CSensors.cs
+include $ORIGIN/QwiicFlow.cs
+include $ORIGIN/Teseo.cs
+mach create
+machine LoadPlatformDescription $ORIGIN/imu.repl
+logLevel 3
+machine LoadPlatformDescription $ORIGIN/sensor.repl
+machine LoadPlatformDescription $ORIGIN/imu2.repl
+usart3 CreateFileBackend $out true
+sysbus LoadELF $elf
+emulation RunFor "8"
+spi4.imu2 MgPerLsb 1.952
+emulation RunFor "3"
+spi4.imu2 MgPerLsb 0.976
+emulation RunFor "3"
+spi4.imu2 Fault 1
+emulation RunFor "3"
+spi4.imu2 Fault 0
+emulation RunFor "8"
+spi4.imu2 GyroZ 100
+emulation RunFor "3"
+quit

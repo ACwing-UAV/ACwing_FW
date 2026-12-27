@@ -42,12 +42,20 @@ typedef struct {
     void     (*on_init)(const est_t *e);
     size_t   (*more_events)(imu_event_t *ev, size_t cap);   /**< compass and barometer, see floop_board_t      */
     const float *imu_map, *mag_map;            /**< 3x3 by rows, axes of each sensor -> body FLU (board_pins.h) */
+    /* second IMU, an LSM6DSV32X on its own bus: a spare (App/app/imu_spare.h). xfer2 NULL: none */
+    imu_spi_xfer_fn xfer2;
+    void     (*bus_reset2)(void);
+    uint8_t  (*wait_samples2)(uint32_t timeout_ms, uint32_t *edge_cyc);
+    const float *imu2_map;
 } imu_app_board_t;
 
 void imu_app_init(const imu_app_board_t *b);
 /** One attempt to start the sensor. The flight loop may start only after IMU_LINK_OK: samples have been seen, so a
  *  missing or dead sensor never reaches the watchdog of the flight loop. */
 imu_link_t imu_app_start(void);
+/** One attempt to start the second IMU, before imu_app_loop_init(). Without it the loop flies on one, tells it, and tries
+ *  again on the ground. */
+imu_link_t imu_app_start_spare(void);
 /** Sensor started: flight loop ready, floop_step() may be called. no_mag: est_config_t.no_mag, a bench without a compass */
 void imu_app_loop_init(uint8_t no_mag);
 

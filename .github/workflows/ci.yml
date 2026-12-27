@@ -1,14 +1,14 @@
 # Continuous integration: the test suites that keep firmware, app and PC tools
 # in agreement on the protocol and on the flight behaviour.
 #   firmware  host tests of 00 - FC_FW (flight core, AppTask, links, battery, log, IEKF, control loops, hover
-#             estimate, RC input, position hold, GNSS input, BLE-bridge link, DShot, telemetry of the ESCs, flight loop, crash detection, landing lock, loss of one ESC, loss of one motor), ASan/UBSan; the 1-D design estimates of ADR 0011/0012;
+#             estimate, RC input, position hold, GNSS input, BLE-bridge link, DShot, telemetry of the ESCs, flight loop, second IMU, crash detection, landing lock, loss of one ESC, loss of one motor), ASan/UBSan; the 1-D design estimates of ADR 0011/0012;
 #             the portable drivers include no HAL and no RTOS (ADR 0005)
 #   firmware-target  cross-build of the STM32WB55 firmware with arm-none-eabi-gcc from the CubeIDE project
 #             (.cproject include paths, defines and sources), Debug and Release on the bench board (90 % of RAM or
 #             FLASH), and the rev A flight board (80 % of RAM); the portable App/ sources compiled for the
 #             Cortex-M7 of the next board (ADR 0016)
 #   firmware-h7  04 - FC_H7_FW (STM32H743): pin table against the hardware pin map, flash map, host tests (watchdog
-#             rule, configuration journal with power cuts, flight loop on a simulated IMU, no arming, DShot driver and telemetry wires of the ESCs on a model of their registers, ARM
+#             rule, configuration journal with power cuts, flight loop on two simulated IMUs, no arming, DShot driver and telemetry wires of the ESCs on a model of their registers, ARM
 #             and KILL to simulated ESCs, battery on a model of the ADC, barometer and compass on
 #             a simulated bus, axes of the flight board, devices on the Qwiic ports, flight log on a simulated microSD card, telemetry and arming with a PC on the USB, link to the BLE bridge from the phone to the flight core), NUCLEO and flight
 #             board built with the shared App/, with and without motor outputs, FLASH and RAM report

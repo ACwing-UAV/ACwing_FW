@@ -94,7 +94,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test
+run: host_test ext_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test
 	./host_test
 	./ext_test
 	./gnss_test
@@ -143,7 +143,7 @@ FLOOP_WRAP = imu_init imu_fifo_level lsm6dsv16x_xl_data_rate_set lsm6dsv16x_gy_d
 FLOOP_CC   = $(CC) $(CFLAGS) -DMOTORS_ENABLE=1 $(FLOOP_INC)
 FLOOP_LD   = $(addprefix -Wl$(comma)--wrap=,$(FLOOP_WRAP)) -lm
 comma      = ,
-FLOOP_NEW  = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c compass_sel.c)
+FLOOP_NEW  = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c compass_sel.c imu_spare.c)
 flight_loop_test: $(FLOOP_SRC) $(APP)/app/app_main.c $(wildcard $(APP)/*/*.h stubs_board/*.h)
 	$(FLOOP_CC) -UHOST_TEST -c $(APP)/app/app_main.c -o flight_loop_main.o
 	$(FLOOP_CC) $(FLOOP_SRC) flight_loop_main.o $(FLOOP_LD) -o $@
@@ -200,7 +200,11 @@ POS_SRC = $(APP)/control/pos_ctrl.c test_pos.c
 # optical flow from the raw counts to the position hold
 FLOW_SRC = $(APP)/app/flow_tof.c $(APP)/app/params.c $(APP)/filters/altitude_kf/alt_est.c $(APP)/control/pos_ctrl.c test_flow.c
 # the two compasses: flight loop, estimator and calibration on a simulated drone, the flight core is a stub
-COMPASS_SRC = $(filter-out test_iekf.c,$(IEKF_SRC)) $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c compass_sel.c imu_watch.c fc_shared.c params.c) \
+IMU_SPARE_SRC = $(APP)/app/imu_spare.c test_imu_spare.c
+imu_spare_test: $(IMU_SPARE_SRC) $(APP)/app/imu_spare.h
+	$(CC) $(CFLAGS) $(INC) $(IMU_SPARE_SRC) -lm -o $@
+
+COMPASS_SRC = $(filter-out test_iekf.c,$(IEKF_SRC)) $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c compass_sel.c imu_spare.c imu_watch.c fc_shared.c params.c) \
               $(addprefix $(APP)/control/,calib_mgr.c cal_compass.c cal_motors.c cal_sticks.c) $(APP)/filters/altitude_kf/alt_est.c \
               $(APP)/log/log_queue.c $(APP)/log/log_feed.c $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c test_compass.c
 compass_test: $(COMPASS_SRC) $(wildcard $(APP)/*/*.h $(APP)/*/*/*.h)

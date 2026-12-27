@@ -38,6 +38,8 @@ typedef struct {
 void sclk_init(sample_clock_t *c, float odr_hz, uint32_t cycles_hz, uint32_t edge_samples);
 /** the samples stopped (IMU configured again): the measurement starts again from the given ODR */
 void sclk_restart(sample_clock_t *c);
+/** the FIFO held old samples, now read: the next edge is the first one that counts. edge_cyc: the last one, too old */
+void sclk_skip(sample_clock_t *c, uint32_t edge_cyc);
 /** after every FIFO read: time of the last interrupt edge, gyro samples of the read. The period to integrate them with
  *  is c->period */
 void sclk_read(sample_clock_t *c, uint32_t edge_cyc, uint32_t gyro);

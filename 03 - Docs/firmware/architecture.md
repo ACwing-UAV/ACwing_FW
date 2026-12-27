@@ -189,6 +189,8 @@ clears reaches `fc_service()` at the next service.
   - samples that come back by themselves, before a re-init has succeeded, do not count: the attitude across the gap is
     unknown, so the re-init and the estimator restart always happen;
   - disarmed and still lost after 5 s → the IWDG is no longer fed and resets the MCU.
+
+  On the STM32H743 a second IMU takes over first, after 10 ms and only while armed ([Two IMUs](sensors.md#two-imus)).
 - **One read that never ends** (`bsp/imu_i2c.c`, firmware 0.32.0) restarts the I²C at once, and the next read is good.
   Before, the HAL stayed busy and every read failed until the watch above: 50 ms, so a single error disarmed the drone.
 - **Flash or armed** (firmware 0.32.0). An erase stops the CPU for some 22 ms. `fc_flash_begin()` gives the internal flash

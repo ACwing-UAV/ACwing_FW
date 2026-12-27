@@ -26,6 +26,7 @@
 /** 3x3 by rows, axes of the sensor -> body. The body is the IMU of the breakout board. Compass: the one of an X-NUCLEO-IKS4A1
  *  mounted with its x and z arrows along those of the IMU (measured on that board, MAG_AXIS_MAP of app_config.h) */
 #define BOARD_IMU_MAP       { 1.0f, 0.0f, 0.0f,   0.0f, 1.0f, 0.0f,   0.0f, 0.0f, 1.0f }
+#define BOARD_IMU2_MAP      BOARD_IMU_MAP  /**< second breakout board, mounted like the first */
 #define BOARD_MAG_MAP       { 1.0f, 0.0f, 0.0f,   0.0f, -1.0f, 0.0f,   0.0f, 0.0f, -1.0f }
 #define BOARD_COMPASS_NEEDED 0             /**< the bench goes on without one */
 
@@ -68,6 +69,11 @@
     X(IMU1_MISO,    B, 4,  SPI1_MISO,           5,     KEEP) \
     X(IMU1_CS,      B, 5,  GPIO,                NO_AF, HIGH) \
     X(IMU1_INT1,    E, 0,  GPIO,                NO_AF, KEEP) \
+    X(IMU2_SCK,     E, 2,  SPI4_SCK,            5,     KEEP) \
+    X(IMU2_CS,      E, 3,  GPIO,                NO_AF, HIGH) \
+    X(IMU2_MISO,    E, 5,  SPI4_MISO,           5,     KEEP) \
+    X(IMU2_MOSI,    E, 6,  SPI4_MOSI,           5,     KEEP) \
+    X(IMU2_INT1,    C, 13, GPIO,                NO_AF, KEEP) \
     X(LED_STAT,     E, 1,  GPIO,                NO_AF, LOW)
 
 #endif /* BOARD_PINS_H */

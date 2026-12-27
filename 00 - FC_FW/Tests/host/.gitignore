@@ -40,3 +40,4 @@ esc_tlm_test
 app_time_test
 flow_test
 failsafe_test
+imu_spare_test

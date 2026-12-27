@@ -155,6 +155,7 @@ const en = {
     battMonitorLost: "Battery monitor stopped: the battery level is unknown and arming is blocked. Restart the drone.",
   },
   checks: {
+    imuUsed: "the main IMU stopped in flight; restart the drone", imuDiffer: "the two IMUs disagree", imuNoSpare: "the second IMU gives no data, no spare",
     compassDiffer: "the two compasses disagree", compassLost: "no data", noBattery: "No battery (USB power)", battMonitor: "Battery monitor stopped", thrustNeeded: "{p}% of the thrust to hover", noFrame: "Choose the frame and check the battery cells", layoutBad: "Motor outputs: missing, used twice or not on this board", layoutRestart: "Motor layout changed: save and restart the drone", layoutEsc: "An ESC stopped in flight: check the ESC and its wiring, then disconnect the battery", layoutMotor: "A motor stopped in flight: check the motor, the ESC and the wiring, then disconnect the battery",
     1: "Battery", 2: "IMU & level", 3: "Compass", 4: "GNSS", 5: "Home set", 6: "ELRS radio", 7: "EKF status",
     8: "Max altitude", 9: "Optical flow", 10: "Throttle low", 11: "Calibration", 12: "USB unplugged", 13: "Thrust margin",
@@ -216,7 +217,7 @@ const en = {
     20: "App link lost: failsafe", 21: "Radio link lost: failsafe", 22: "Battery failsafe", 23: "Geofence reached",
     24: "GPS lost", 25: "Optical flow lost", 30: "Battery low", 31: "Battery critical", 32: "Battery empty: landing",
     40: "Compass interference", 41: "High vibration", 42: "Motor or ESC hot", 43: "ELRS radio has control", 44: "Hover thrust abnormal", 45: "IMU lost: restarting the sensor", 46: "IMU back", 47: "Crash or grab detected: motors stopped", 48: "Flight: longest silence of the app {s} s, {n} above 0.25 s. {why}", 49: "Bluetooth module of the drone restarted ({n})",
-    53: "No sticks from the app: hovering", 54: "Height sensor lost: landing", 55: "One ESC stopped: landing now on the other one", 56: "Compass in use changed", 57: "A motor has stopped", "57n": "Motor {n} is not turning", 58: "Flying without a motor", "42n": "ESC of motor {n} hot",
+    53: "No sticks from the app: hovering", 54: "Height sensor lost: landing", 55: "One ESC stopped: landing now on the other one", 56: "Compass in use changed", 57: "A motor has stopped", "57n": "Motor {n} is not turning", 59: "Second IMU", 58: "Flying without a motor", "42n": "ESC of motor {n} hot",
     50: "Calibration saved", 51: "Calibration failed", 52: "The flight controller restarted: {why}", 60: "Settings saved", 70: "Motors stopped",
   },
   reasons: {
@@ -394,6 +395,7 @@ const en = {
     },
     say: { alt: "Altitude {v} meters", batt: "Battery {v} percent", timer: "{v} minutes" },
     radioOp: { arm: "arm", disarm: "disarm", mode: "mode change", kill: "kill" },
+    imuSpare: { 1: "The main IMU stopped: flying on the second one. Land as soon as you can", 2: "Second IMU stopped: no spare", 3: "The two IMUs disagree: land as soon as you can", 4: "Second IMU good again" },
     motorOut: { on: "Motor {n} lost: flying on the others. Land as soon as you can", noHeading: "Motor {n} lost: the drone may turn by itself, but forward stays the direction it had. Land as soon as you can", land: "Motor {n} lost: landing now", turning: "The drone turns too fast: landing" },
     landReason: { 0: "No landing", 1: "Put down with the stick", 2: "Landing ordered", 3: "Landing: app link lost", 4: "Landing: radio lost", 5: "Landing: battery", 6: "Landing: optical flow lost", 7: "Landing: launch or flip not recovered", 8: "Landing: height sensor lost", 9: "Landing: no sticks from the app", 10: "Landing: ESC lost", 11: "Landing: motor lost" },
     noSticksLand: "No sticks from the app: landing",

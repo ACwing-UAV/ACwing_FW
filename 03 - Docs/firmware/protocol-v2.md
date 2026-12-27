@@ -239,6 +239,8 @@ described in
 | EVENT | 57 MOTOR_STOPPED (CRITICAL) | armed, this motor does not turn although it is asked to, or its ESC alone no longer answers; arg = motor. On the ground the drone disarms (0.41.0) ([rule](dshot.md#a-motor-that-does-not-turn)) |
 | EVENT | 58 MOTOR_OUT (CRITICAL) | 6 or 8 motors: flying on without this motor; arg = motor, + 256 heading not controlled, + 512 landing at once; motor 0 = turns too fast, landing ([rule](control.md#loss-of-one-motor)) |
 | EVENT | 2 DISARMED, cause 10 | a motor does not turn, on the ground (0.41.0) |
+| EVENT | 59 IMU_SPARE (CRITICAL, WARN, ERROR, INFO) | second IMU; arg 1 = flying on it, 2 = it does not measure, 3 = the two disagree, 4 = good again (0.43.0) ([rule](sensors.md#two-imus)) |
+| CHECKS | item 2, value | 0 = good or one IMU, 1 = the second does not measure (WARN), 2 = the two disagree (FAIL), 4 = the first stopped in flight, restart needed (FAIL) |
 | CHECKS | item 3, bits 8 and 9 of the value | 0x100 = the two compasses do not agree, 0x200 = the one in use does not measure |
 | EVENT | 33 BATTERY_MONITOR_LOST (ERROR) | the BattTask stopped: battery unknown, ARM refused |
 | PARAM | 23 battCapacity (mAh, 0 = unknown) | coulomb counting and POWER.remain |
