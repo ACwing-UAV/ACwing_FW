@@ -456,4 +456,5 @@ reset, the start on the internal clock.
 
 ## Next
 
-1. The list of the releases, and the notice in the app.
+What is left to write is in [ACwing_FW#196](https://github.com/ACwing-UAV/ACwing_FW/issues/196): Qwiic ports off at low battery, restart reasons
+to the app, radio receiver.

@@ -429,7 +429,7 @@ const en = {
     older: "This file is older than the installed firmware.",
     choose: "Choose file",
     chooseOther: "Choose another",
-    demo: "Example file",
+    rel: { title: "Published versions", new: "Firmware {v} is available.", latest: "The drone has the latest version.", none: "No published version for this drone.", never: "The list has not been read yet: it needs the network.", offline: "The list or the file cannot be read. Check the network and try again.", here: "on this device", changes: "What changes", use: "Use", older: "Older versions", check: "Check now", checked: "Checked: {d}", open: "Update" },
     send: "Send to the drone",
     armed: "Disarm the drone first.",
     tooOld: "The installed firmware cannot receive updates. The first time it takes the debugger.",

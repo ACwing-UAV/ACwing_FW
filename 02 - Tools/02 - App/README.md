@@ -36,7 +36,7 @@ UI languages: English (default), Italiano, Français, Deutsch, Español
 | `#/calib/<1…8>` | Calibration wizards: accelerometer, level trim, gyroscope, compass, optical flow + ToF, battery, motors, ELRS sticks |
 | `#/help` | Flight controls reference |
 | `#/logs`, `#/logs/view/<key>` | Flight logs: last flight over Bluetooth, all logs over USB, logs on this device, viewer (charts, events), export `.bin` / CSV |
-| `#/firmware` | Firmware update over Bluetooth or USB: choose the signed file, send it, follow the restart and the confirmation |
+| `#/firmware` | Firmware update over Bluetooth or USB: take a published version or choose a signed file, send it, follow the restart and the confirmation |
 
 Every screen has a phone layout and a tablet/PC layout. Inputs: touch sticks,
 keyboard (W/S, A/D, arrows, T takeoff, L land, Space pause), gamepad
@@ -328,6 +328,7 @@ src/
               client.ts (LOG_LIST/READ/ERASE), ports.ts (BLE, USB), store.ts (IndexedDB),
               session.ts (Flight logs screen state), share.ts (export); testdata/ (firmware test vector)
   fwupdate/   image.ts (the signed file), client.ts (sends it, port of `acwing-tools fw flash`), links.ts (BLE, USB),
+              releases.ts (published versions, copy kept on the device),
               session.ts (transfer, restart, confirmation; goes on without the screen)
   sim/        simDrone.ts (reference drone, flight log included), simFirmware.ts (its firmware update), simTransport.ts (BLE), simUsbTransport.ts (USB)
   preflight/  indoor pre-flight page, arm lock, screen on, phone battery, watch in flight
@@ -354,8 +355,10 @@ preferences (language, units, theme, stick feel, voice) live on the device.
   Chrome) through Web Serial. Not on iPhone/iPad (no USB serial) nor inside
   the native Android app yet (needs a USB-serial Capacitor plugin).
 - Firmware update (firmware 0.46.0, flight board with the STM32H743): over Bluetooth
-  on every platform, over USB in Chrome/Edge. The file is chosen by hand; the
-  list of the releases does not exist yet. Tried with the simulator only.
+  on every platform, over USB in Chrome/Edge. The published versions come from
+  the documentation site, read at the start and at a connection, at most once an hour; the file taken stays on the device,
+  for the field without a network. Nothing is sent, but GitHub sees the address of the device. A new version is told on
+  Connect and in Settings, never in flight. No release exists yet: tried with the simulator and invented ones.
 - Not yet: USB and Wi‑Fi as flight links.
 
 In development builds (`npm run dev`) the simulated drone is reachable from the

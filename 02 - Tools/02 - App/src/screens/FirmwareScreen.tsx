@@ -1,5 +1,5 @@
 /**
- * Firmware update (#/firmware, ADR 0024): choose the signed file, send it over Bluetooth or USB, follow it until the new
+ * Firmware update (#/firmware, ADR 0024): take a release or choose a signed file, send it over Bluetooth or USB, follow it until the new
  * firmware has confirmed itself. The work is in fwupdate/session.ts and goes on when this screen is closed.
  */
 import { useRef, useState, useSyncExternalStore } from "react";
@@ -11,7 +11,7 @@ import { usbAvailable } from "../link/serialTransport";
 import type { LinkError } from "../link/transport";
 import { fwSession, running, type FwState } from "../fwupdate/session";
 import type { FwError } from "../fwupdate/client";
-import { SIM_BOARD, demoImage } from "../sim/simFirmware";
+import { newRelease, releases, releasesFor, type Release } from "../fwupdate/releases";
 import { useDrone, useViewport } from "../ui/hooks";
 import { Icon, Mark } from "../ui/icons";
 import { Confirm, Dot, toast } from "../ui/kit";
@@ -52,6 +52,55 @@ function Progress({ run }: { run: FwState }) {
       {waiting && <div className="banner warn">{t("fw.waiting")}</div>}
       {!canStop && <div className="banner warn">{t("fw.keepPower")}</div>}
       {canStop && <div className="btn-row"><button className="btn" onClick={fwSession.cancel}>{t("common.cancel")}</button></div>}
+    </section>
+  );
+}
+
+/** The published releases: the newest one, the others folded */
+function Releases({ chosen }: { chosen: boolean }) {
+  const { t } = useT();
+  const s = useDrone();
+  const r = useSyncExternalStore(releases.subscribe, releases.get);
+  const list = releasesFor(s, r);
+  const fresh = newRelease(s, r);
+  const take = async (rel: Release) => {
+    const bytes = await releases.download(rel);
+    if (bytes) fwSession.load(rel.file, bytes);
+  };
+  const row = (rel: Release, primary: boolean) => (
+    <div key={rel.version} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <span style={{ flex: "1 1 140px", display: "flex", flexDirection: "column", gap: 2 }}>
+        <b>{rel.version}</b>
+        <span className="small muted">
+          {rel.date}{r.kept === rel.file ? ` · ${t("fw.rel.here")}` : ""}
+          {rel.page && <> · <a href={rel.page} target="_blank" rel="noreferrer">{t("fw.rel.changes")}</a></>}
+        </span>
+      </span>
+      <button className={`btn${primary ? " primary" : ""}`} disabled={r.busy !== null} aria-label={`${t(r.kept === rel.file ? "fw.rel.use" : "about.download")} ${rel.version}`} onClick={() => void take(rel)}>
+        <Icon name="download" size={18} />{t(r.kept === rel.file ? "fw.rel.use" : "about.download")}
+      </button>
+    </div>
+  );
+  return (
+    <section className="card">
+      <h2>{t("fw.rel.title")}</h2>
+      {fresh ? <span>{t("fw.rel.new", { v: fresh.version })}</span>
+        : list.length && s.caps ? <span className="small muted">{t("fw.rel.latest")}</span>
+        : !list.length && <span className="small muted">{t(r.at ? "fw.rel.none" : "fw.rel.never")}</span>}
+      {r.error && <div className="banner warn" role="alert">{t(r.error === "offline" ? "fw.rel.offline" : "fw.err.damaged")}</div>}
+      {list[0] && row(list[0], !!fresh && !chosen)}
+      {list.length > 1 && (
+        <details>
+          <summary className="small">{t("fw.rel.older")}</summary>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 12 }}>{list.slice(1).map((x) => row(x, false))}</div>
+        </details>
+      )}
+      {s.transport !== "sim" && (
+        <div className="btn-row" style={{ alignItems: "center" }}>
+          <button className="btn small" disabled={r.busy !== null} onClick={() => void releases.check(true)}>{t("fw.rel.check")}</button>
+          {r.at > 0 && <span className="small muted">{t("fw.rel.checked", { d: new Date(r.at).toLocaleString() })}</span>}
+        </div>
+      )}
     </section>
   );
 }
@@ -110,6 +159,7 @@ export function FirmwareScreen() {
         {busy ? <Progress run={f.run} /> : result}
         {!busy && f.run.step !== "done" && (
           <>
+            <Releases chosen={!!image} />
             <section className="card">
               <h2>{t("fw.file")}</h2>
               <span className="small muted">{t("fw.fileHint")}</span>
@@ -125,8 +175,7 @@ export function FirmwareScreen() {
               {older && <div className="banner warn">{t("fw.older")}</div>}
               <input ref={input} type="file" accept=".bin,application/octet-stream" hidden aria-label={t("fw.choose")} onChange={(e) => void choose(e.target.files?.[0])} />
               <div className="btn-row">
-                <button className={`btn${image ? "" : " primary"}`} onClick={() => input.current?.click()}><Icon name="download" size={18} />{t(image ? "fw.chooseOther" : "fw.choose")}</button>
-                {sim && !image && <button className="btn" onClick={() => fwSession.load("demo.signed.bin", demoImage([0, 99, 0], 240_000, SIM_BOARD))}><Icon name="sim" size={18} />{t("fw.demo")}</button>}
+                <button className="btn" onClick={() => input.current?.click()}><Icon name="download" size={18} />{t(image ? "fw.chooseOther" : "fw.choose")}</button>
               </div>
             </section>
             {image && (

@@ -6,6 +6,7 @@ import { drone } from "../../link/drone";
 import { appSettings } from "../../settings/appSettings";
 import { CalType, CheckId, SENSOR, Model, RTH_FLOWN } from "../../protocol/ids";
 import { useDrone, useSettings, useViewport } from "../../ui/hooks";
+import { NewFirmware } from "../../ui/NewFirmware";
 import { Icon, Mark } from "../../ui/icons";
 import { Confirm, Dot, GpsBadge, Row, Seg, SliderRow, Switch, useCommand } from "../../ui/kit";
 import { gamepad } from "../../input/controls";
@@ -474,6 +475,7 @@ export function About() {
             <div><dt>{t("about.installed")}</dt><dd>{c ? c.fw.join(".") : "–"}</dd></div>
             <div><dt>Protocol</dt><dd>{c ? `v${c.proto}` : "–"}</dd></div>
           </dl>
+          <NewFirmware />
           <span className="small muted">{t("about.updateHint")}</span>
           <div className="btn-row"><a className="btn" href="#/firmware"><Icon name="chip" size={18} />{t("about.update")}</a></div>
         </section>

@@ -38,6 +38,17 @@ a run of the environment `release` can sign. What limits it:
 - `sign_release.py` refuses files that contain the development key or miss a release key, and verifies its own signature.
 - The bench goes on with the development key. A drone with a release bootloader refuses its images, and the other way round.
 
+### 4. The list of the releases
+
+- When a release is published, changed or withdrawn, `release-list.yml` builds the documentation site again. `release_list.py` puts in
+  `releases/` a `manifest.json` and the last 10 versions of each board, because a web page cannot read the files of a GitHub release.
+- The app shows the newest version for the revision of the drone (`hwRev` of CAPS) and keeps the file on the device. It installs nothing by
+  itself.
+- **The list is not trusted.** Whoever changes the site can offer an old version, or hide a new one, but not make the drone accept a file
+  that is not signed.
+- Not done, from ADR 0015 §4–5: `minApp` and the version of the app itself. They are needed with the first firmware that an older app cannot
+  drive, and when the app is in the stores.
+
 ## Consequences
 
 - **The two public halves must be in the repository before the first drone leaves the bench.** Changing them later takes the debugger.
