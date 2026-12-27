@@ -34,6 +34,7 @@ compass_test
 land_test
 layout_test
 esc_test
+motor_out_test
 esc_tlm_test
 app_time_test
 flow_test

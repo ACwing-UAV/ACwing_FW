@@ -249,6 +249,7 @@ export enum DisarmCause {
   IMU = 7, // firmware 0.16.9: no gyro for 50 ms while armed (#106)
   CRASH = 8, // firmware 0.19: crash or grab detected
   CONTROL = 9, // firmware 0.27: the control gave a number that is not one
+  MOTOR = 10, // firmware 0.41: a motor does not turn, on the ground
 }
 
 /** EVENT codes. The app translates known codes; unknown ones show the text sent by the drone. */
@@ -298,6 +299,7 @@ export enum EventCode {
   ESC_LOST = 55, // firmware 0.33 (CRITICAL): one ESC of two stopped (X8, octo X), landing at once on the other; arg 0 = A, 1 = B
   COMPASS = 56, // firmware 0.38: in flight the heading changed compass; arg 1 = the other one (WARN), 2 = none, gyro only (ERROR), 3 = back (INFO)
   MOTOR_STOPPED = 57, // firmware 0.40 (CRITICAL): armed, this motor does not turn although it is asked to; arg = motor 1..n
+  MOTOR_OUT = 58, // firmware 0.41 (CRITICAL): flying on without this motor; arg = motor 1..n, + 256 heading not controlled, + 512 landing at once; motor 0: turns too fast, landing
   CALIB_DONE = 50,
   CALIB_FAILED = 51,
   FC_RESTARTED = 52, // firmware 0.27 (ERROR): the previous run ended badly; arg = reason << 24 | address (restart.h)

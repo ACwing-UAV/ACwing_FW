@@ -2,7 +2,7 @@
 #   make        build and run
 APP  = ../../App
 # the flight core (fc_int.h)
-FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_failsafe.c fc_air.c fc_ref.c fc_manoeuvre.c fc_motors.c spin_watch.c esc_tlm.c)
+FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_failsafe.c fc_air.c fc_ref.c fc_manoeuvre.c fc_motors.c spin_watch.c motor_fault.c esc_tlm.c)
 SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/ack_cache.c \
        $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/app/restart.c $(APP)/telemetry/tlm_ble.c \
        $(APP)/app/params.c $(APP)/app/cfg_store.c $(APP)/app/fc_shared.c $(APP)/app/app_task.c \
@@ -10,7 +10,7 @@ SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry
        $(APP)/control/battery.c $(APP)/app/batt_task.c $(APP)/log/log_queue.c $(APP)/log/log_feed.c \
        $(APP)/log/log_store.c $(APP)/app/log_task.c $(APP)/telemetry/usb_link.c \
        $(APP)/filters/altitude_kf/alt_est.c $(APP)/control/alt_ctrl.c \
-       $(APP)/control/att_ctrl.c $(APP)/control/mixer.c $(APP)/control/motor_layout.c $(APP)/control/motor_select.c $(APP)/control/motors.c $(APP)/app/ctrl_loop.c \
+       $(APP)/control/att_ctrl.c $(APP)/control/mixer.c $(APP)/control/mixer_left.c $(APP)/control/motor_layout.c $(APP)/control/motor_select.c $(APP)/control/motors.c $(APP)/app/ctrl_loop.c \
        $(APP)/filters/hover_est/hover_est.c $(APP)/control/hover_track.c $(APP)/app/imu_watch.c \
        $(APP)/control/rc_input.c $(APP)/drivers/rc/rc_crsf.c $(APP)/drivers/rc/rc_sbus.c $(APP)/drivers/rc/rc_ibus.c \
        $(APP)/drivers/rc/rc_dsm.c $(APP)/control/input_arb.c $(APP)/control/radio_fs.c $(APP)/control/rc_gone.c $(APP)/control/tof_watch.c $(APP)/control/esc_watch.c $(APP)/control/cal_sticks.c $(APP)/control/rc_switches.c $(APP)/control/pos_ctrl.c $(APP)/control/launch.c $(APP)/control/flip.c $(APP)/control/indoor_rules.c $(APP)/control/crash_detect.c $(APP)/control/floor_near.c $(APP)/control/land_lock.c $(APP)/control/flight_rec.c $(APP)/control/hover_timeout.c $(APP)/control/frame.c $(APP)/control/ctl_io.c $(APP)/control/ctl_law_cascade.c \
@@ -39,14 +39,14 @@ LOG_SRC = $(filter-out test_main.c,$(SRC)) \
           $(APP)/log/log_flash_ram.c $(APP)/drivers/w25q/w25q.c test_log.c
 LINK_SRC = $(filter-out test_main.c,$(SRC)) $(APP)/log/log_flash_ram.c test_link.c
 
-CTRL_SRC = $(APP)/control/att_ctrl.c $(APP)/control/mixer.c $(APP)/control/motor_layout.c test_ctrl.c
+CTRL_SRC = $(APP)/control/att_ctrl.c $(APP)/control/mixer.c $(APP)/control/mixer_left.c $(APP)/control/motor_layout.c test_ctrl.c
 RC_SRC = $(APP)/drivers/rc/rc_crsf.c $(APP)/drivers/rc/rc_sbus.c $(APP)/drivers/rc/rc_ibus.c $(APP)/drivers/rc/rc_dsm.c \
          $(APP)/control/rc_input.c $(APP)/control/input_arb.c $(APP)/control/radio_fs.c $(APP)/control/cal_sticks.c $(APP)/control/rc_switches.c test_rc.c
 HOVER_SRC = $(APP)/filters/hover_est/hover_est.c $(APP)/control/hover_track.c $(APP)/control/alt_ctrl.c test_hover.c
 
 # fc_core with the cascade law, the mixer and the altitude filter on the vertical plants of plant6.h
 VERT_SRC = $(APP)/control/control_hooks.c $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/app/params.c \
-           $(FC) $(addprefix $(APP)/control/,alt_ctrl.c att_ctrl.c mixer.c motor_layout.c motor_select.c hover_track.c rc_input.c input_arb.c radio_fs.c \
+           $(FC) $(addprefix $(APP)/control/,alt_ctrl.c att_ctrl.c mixer.c mixer_left.c motor_layout.c motor_select.c hover_track.c rc_input.c input_arb.c radio_fs.c \
              cal_sticks.c rc_switches.c pos_ctrl.c launch.c flip.c indoor_rules.c crash_detect.c floor_near.c land_lock.c flight_rec.c hover_timeout.c rc_gone.c tof_watch.c esc_watch.c frame.c ctl_io.c ctl_law_cascade.c) \
            $(APP)/filters/hover_est/hover_est.c $(APP)/filters/altitude_kf/alt_est.c \
            $(addprefix $(APP)/drivers/rc/,rc_crsf.c rc_sbus.c rc_ibus.c rc_dsm.c) test_vert.c
@@ -65,6 +65,9 @@ LAYOUT_SRC = $(filter-out test_vert.c,$(VERT_SRC)) $(APP)/app/ctrl_loop.c $(APP)
 
 # one ESC of two lost in flight: the whole control on a 6-DOF plant with eight motors
 ESC_SRC = $(filter-out test_vert.c $(APP)/filters/altitude_kf/alt_est.c,$(VERT_SRC)) $(APP)/app/ctrl_loop.c test_esc.c
+
+# one motor lost in flight, every layout
+OUT_SRC = $(filter-out test_esc.c,$(ESC_SRC)) test_motor_out.c
 
 BOOT = ../../Boot
 MCB  = $(BOOT)/third_party/mcuboot
@@ -91,7 +94,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test esc_tlm_test
+run: host_test ext_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test
 	./host_test
 	./ext_test
 	./gnss_test
@@ -117,6 +120,7 @@ run: host_test ext_test gnss_test teseo_test boot_test power_test log_test link_
 	./land_test
 	./layout_test
 	./esc_test
+	./motor_out_test
 	./esc_tlm_test
 	./failsafe_test
 	./rc_test
@@ -175,18 +179,21 @@ vert_test: $(VERT_SRC) vert_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filter
 	$(CC) $(CFLAGS) $(INC) $(VERT_SRC) -lm -o $@
 layout_test: $(LAYOUT_SRC) vert_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) -DMOTORS_N=8u $(INC) $(LAYOUT_SRC) -lm -o $@
-esc_test: $(ESC_SRC) plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
+esc_test: $(ESC_SRC) multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) -DMOTORS_N=8u $(INC) $(ESC_SRC) -lm -o $@
+
+motor_out_test: $(OUT_SRC) multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
+	$(CC) $(CFLAGS) -DMOTORS_N=8u $(INC) $(OUT_SRC) -lm -o $@
 crash_test: $(CRASH_SRC) plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(CRASH_SRC) -lm -o $@
 rc_test: $(RC_SRC) $(wildcard $(APP)/drivers/rc/*.h $(APP)/control/rc_input.h)
 	$(CC) $(CFLAGS) -I$(APP)/drivers/rc -I$(APP)/control -I$(APP)/telemetry $(RC_SRC) -lm -o $@
 hover_test: $(HOVER_SRC) $(wildcard $(APP)/control/*.h $(APP)/filters/hover_est/*.h)
 	$(CC) $(CFLAGS) -I$(APP)/control -I$(APP)/filters/hover_est $(HOVER_SRC) -lm -o $@
-FLIP_SRC = $(APP)/control/flip.c $(APP)/control/att_ctrl.c $(APP)/control/mixer.c $(APP)/control/motor_layout.c test_flip.c
+FLIP_SRC = $(APP)/control/flip.c $(APP)/control/att_ctrl.c $(APP)/control/mixer.c $(APP)/control/mixer_left.c $(APP)/control/motor_layout.c test_flip.c
 flip_test: $(FLIP_SRC) $(APP)/control/flip.h plant6.h
 	$(CC) $(CFLAGS) -I$(APP)/control -I$(APP)/telemetry $(FLIP_SRC) -lm -o $@
-LAUNCH_SRC = $(APP)/control/launch.c $(APP)/control/att_ctrl.c $(APP)/control/mixer.c $(APP)/control/motor_layout.c test_launch.c
+LAUNCH_SRC = $(APP)/control/launch.c $(APP)/control/att_ctrl.c $(APP)/control/mixer.c $(APP)/control/mixer_left.c $(APP)/control/motor_layout.c test_launch.c
 launch_test: $(LAUNCH_SRC) $(APP)/control/launch.h plant6.h
 	$(CC) $(CFLAGS) -I$(APP)/control -I$(APP)/filters/hover_est $(LAUNCH_SRC) -lm -o $@
 POS_SRC = $(APP)/control/pos_ctrl.c test_pos.c
@@ -236,5 +243,5 @@ gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/teseo/
 teseo_test: $(TES_SRC) teseo_model.h $(wildcard $(APP)/drivers/teseo/*.h $(APP)/drivers/common/*.h $(APP)/app/*.h)
 	$(CC) $(CFLAGS) $(INC) $(TES_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test layout_test ext_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test compass_test land_test failsafe_test flow_test dshot_test esc_test esc_tlm_test frames.bin power_frames.bin log_sample.bin
+	rm -rf boot_img; rm -f host_test layout_test ext_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test compass_test land_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test flight_loop_ref

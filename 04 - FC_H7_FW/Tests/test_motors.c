@@ -418,8 +418,8 @@ static void test_telemetry(void)
     const uint8_t o = ml_output(ml_now(), 2u);
     E[o - 1u].blocked = 1u;
     run(0.4);
-    CHECK(s_ev[PV2_E_MOTOR_STOPPED].n == 1u && s_ev[PV2_E_MOTOR_STOPPED].arg == 2 && s_ev[PV2_E_MOTOR_STOPPED].level == PV2_EV_CRITICAL && core_armed(),
-          "motor 2 stops: event %u, motor %d; no reaction", s_ev[PV2_E_MOTOR_STOPPED].n, (int)s_ev[PV2_E_MOTOR_STOPPED].arg);
+    CHECK(s_ev[PV2_E_MOTOR_STOPPED].n == 1u && s_ev[PV2_E_MOTOR_STOPPED].arg == 2 && s_ev[PV2_E_MOTOR_STOPPED].level == PV2_EV_CRITICAL && !core_armed() && s_ev[PV2_E_DISARMED].arg == PV2_DISARM_MOTOR && !turning(),
+          "motor 2 stops on the ground: event %u, motor %d, disarmed", s_ev[PV2_E_MOTOR_STOPPED].n, (int)s_ev[PV2_E_MOTOR_STOPPED].arg);
     /* the signal wire of motor 3 breaks: its ESC does not hear the question either */
     set_up(1u, 0.0f);
     run(5.5); (void)arm(); run(1.5);
@@ -427,7 +427,7 @@ static void test_telemetry(void)
     run(0.4);
     CHECK(!s_ev[PV2_E_MOTOR_STOPPED].n, "not at once");
     run(0.3);
-    CHECK(s_ev[PV2_E_MOTOR_STOPPED].n == 1u && s_ev[PV2_E_MOTOR_STOPPED].arg == 3 && core_armed(), "motor 3 silent: event %u, motor %d",
+    CHECK(s_ev[PV2_E_MOTOR_STOPPED].n == 1u && s_ev[PV2_E_MOTOR_STOPPED].arg == 3 && !core_armed(), "motor 3 silent: event %u, motor %d",
           s_ev[PV2_E_MOTOR_STOPPED].n, (int)s_ev[PV2_E_MOTOR_STOPPED].arg);
     /* X8: the telemetry wire of ESC B breaks, the one of ESC A works */
     set_up(1u, 4.0f);

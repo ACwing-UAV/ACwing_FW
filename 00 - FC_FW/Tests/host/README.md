@@ -45,6 +45,9 @@ must not stop the motors, crashes and grabs must. `./crash_test -v` prints the m
 `esc_test` stops one ESC of two in flight on a 6-DOF plant with eight motors (X8, octo X): the drone must land on the other one,
 and a broken current wire must change nothing. `./esc_test -v` prints the runs.
 
+`motor_out_test` stops one motor in flight on hexa X, octo X, Y6 and X8, with the telemetry of the ESCs: the drone must fly on with the others,
+and a telemetry wire that fails must take no motor away. `./motor_out_test -v` prints the runs. Both use the plant of `multi_sim.h`.
+
 `power_test` covers the battery chain: estimator (`control/battery.c`),
 BattTask signals and heartbeat, battery failsafes in the flight core, the
 BATTERY calibration, CHECKS item 1, the POWER frame and the migration of the

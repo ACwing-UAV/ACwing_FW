@@ -78,7 +78,7 @@ uint8_t cd_step(cd_t *c, const cd_in_t *in, uint32_t dt)
     const uint8_t blocked = (uint8_t)(in->flying && ((torque_room(in) && c->err_deg > CD_ERR_DEG && push > CD_TORQUE &&
                                                       rate < CD_STILL_RATE) || stuck_on_floor(c, in)));
     const uint8_t b = held(&c->blocked_ms, blocked, dt, limit);
-    const uint8_t s = held(&c->spin_ms, (uint8_t)(c->yaw_rate > CD_SPIN_RATE), dt, limit);
+    const uint8_t s = held(&c->spin_ms, (uint8_t)(c->yaw_rate > CD_SPIN_RATE && !in->turns), dt, limit);
     const uint8_t t = held(&c->tilt_ms, (uint8_t)(c->tilt_deg > CD_TILT_DEG), dt,
                            quick ? CD_TILT_MS : CD_OUTDOOR_MS);
     return t ? CD_TILT : (b ? CD_BLOCKED : (s ? CD_SPIN : CD_NONE));

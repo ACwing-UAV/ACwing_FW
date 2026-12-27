@@ -88,13 +88,16 @@ static void hold_from_here(void)
 /* attitude from the sticks (neutral when the RC is stale) */
 static void ref_sticks(void)
 {
-    const float tilt = indr_limit(fc.area_indoor, PARAM(P_MAX_TILT), INDR_MAX_TILT_DEG) * beginner_k() * DEG2RAD;
+    float tilt = indr_limit(fc.area_indoor, PARAM(P_MAX_TILT), INDR_MAX_TILT_DEG) * beginner_k() * DEG2RAD;
+    if (fc.motor_out) tilt = fminf(tilt, FC_OUT_TILT_DEG * DEG2RAD);
     const float yawr = indr_limit(fc.area_indoor, PARAM(P_MAX_YAW_RATE), INDR_MAX_YAW_DPS) * beginner_k() * DEG2RAD;
-    fc.ref_sp.roll  = fc.stick[3] * tilt;
-    fc.ref_sp.pitch = fc.stick[2] * tilt;
+    float fwd = fc.stick[2], right = fc.stick[3];
+    fci_sticks_frame(&fwd, &right);
+    fc.ref_sp.roll  = right * tilt;
+    fc.ref_sp.pitch = fwd * tilt;
     fc.ref_sp.roll_rate  = fc.stick[3] * 4.0f * yawr;      /* ACRO: 4x the yaw rate scale */
     fc.ref_sp.pitch_rate = fc.stick[2] * 4.0f * yawr;
-    fc.ref_sp.yaw_rate   = -fc.stick[1] * yawr;            /* stick right = clockwise = -z (FLU) */
+    fc.ref_sp.yaw_rate   = ml_yaw() ? -fc.stick[1] * yawr : 0.0f;            /* stick right = clockwise = -z (FLU) */
     fc.ref.att = (uint8_t)((fc.mode == PV2_MODE_ACRO && fc.autom == PV2_AUTO_NONE) ? CTL_ATT_RATE : CTL_ATT_ANGLE);
     fc.ref.tilt_max = tilt;
 }
@@ -257,8 +260,10 @@ void fci_horizontal_ref(void)
     const uint8_t pilot = (uint8_t)(fc.autom == PV2_AUTO_NONE && !fc.rc_stale);
     r->horiz = CTL_H_VELOCITY;
     r->v_max = vmax;
-    r->vel_sp[0] = pilot ? fc.stick[2] * vmax : 0.0f;          /* pitch stick + forward  */
-    r->vel_sp[1] = pilot ? -fc.stick[3] * vmax : 0.0f;         /* roll stick + right = -y */
+    float fwd = fc.stick[2], right = fc.stick[3];
+    fci_sticks_frame(&fwd, &right);
+    r->vel_sp[0] = pilot ? fwd * vmax : 0.0f;                  /* pitch stick + forward  */
+    r->vel_sp[1] = pilot ? -right * vmax : 0.0f;         /* roll stick + right = -y */
 }
 
 /* ================================================================ control law */

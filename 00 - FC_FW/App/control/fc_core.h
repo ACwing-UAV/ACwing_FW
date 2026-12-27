@@ -28,6 +28,10 @@
 /* ---- timing of the app-link supervision (§6) ---- */
 #define FC_GROUND_SETTLE_MS  2000u   /**< after a touchdown, motors at idle: the ground is the present height   */
 #define FC_RC_STALE_MS       250u    /**< stop using the last RC values          */
+#define FC_OUT_TILT_DEG      20.0f   /**< most tilt without a motor (fc_motors.c)  */
+#define FC_OUT_SPIN          5.0f    /**< rad/s, FC_OUT_SPIN_MS: it turns too fast to be flown -> landing */
+#define FC_OUT_SPIN_MS       500u
+#define FC_OUT_MARGIN        0.8f    /**< without a motor: hover above this part of the thrust left -> landing */
 #define FC_FS_SHORT_MS       1000u   /**< fsAppShort                             */
 #define FC_FS_LONG_MS        3000u   /**< EVENT 20 indoors, where the landing already runs; outdoors fsHoverTime */
 #define FC_LINK_BACK_MS      500u    /**< link considered back                   */
