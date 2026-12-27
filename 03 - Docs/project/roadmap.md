@@ -110,7 +110,7 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
 - The firmware arrives over USB or Bluetooth ([ADR 0024](../decisions/0024-firmware-transfer.md), firmware 0.46.0), sent by
   `acwing-tools fw flash`: host tests and emulator only. The app sends it too (`#/firmware`).
 - Release keys and signed releases ([ADR 0025](../decisions/0025-release-keys.md), [guide](../guides/release.md)): the tools are ready, the keys are still to be made.
-  Next: the list of the releases on GitHub Pages and the notice in the app (ADR 0015 §4–5).
+- The app shows the published versions and tells when there is a newer one: tried with invented releases only.
 
 ## Phase 3: control
 

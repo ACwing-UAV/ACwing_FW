@@ -1,0 +1,19 @@
+# A release published, changed or withdrawn: build the site again, with the list that the app reads (release/release_list.py).
+# The site may be deployed from main only, and this event runs on the tag: so it starts docs.yml on main.
+name: release list
+
+on:
+  release:
+    types: [released, prereleased, unpublished, deleted, edited]
+
+permissions:
+  actions: write
+
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --ref main --repo "$GITHUB_REPOSITORY"

@@ -62,6 +62,7 @@ account that can write in the repository.
 
 3. In **Actions › release**, look at the job `build`, then approve the job `sign`. **Approve only a tag that you pushed yourself.**
 4. In **Releases** there is a draft with the signed firmware, the bootloader and `SHA256SUMS`. Try it on a drone, then publish it.
+5. A few minutes later the app offers it. To withdraw a version, edit the release and tick "Set as a pre-release": the drones that have it keep it.
 
 A new drone needs both files, with the debugger:
 

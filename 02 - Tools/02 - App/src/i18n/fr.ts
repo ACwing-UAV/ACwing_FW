@@ -431,7 +431,7 @@ const fr: Translation = {
     older: "Ce fichier est plus ancien que le firmware installé.",
     choose: "Choisir un fichier",
     chooseOther: "En choisir un autre",
-    demo: "Fichier d’exemple",
+    rel: { title: "Versions publiées", new: "Le firmware {v} est disponible.", latest: "Le drone a la dernière version.", none: "Aucune version publiée pour ce drone.", never: "La liste n’a pas encore été lue : il faut le réseau.", offline: "Impossible de lire la liste ou le fichier. Vérifiez le réseau et réessayez.", here: "sur cet appareil", changes: "Ce qui change", use: "Utiliser", older: "Versions précédentes", check: "Vérifier", checked: "Vérifié : {d}", open: "Mettre à jour" },
     send: "Envoyer au drone",
     armed: "Désarmez d’abord le drone.",
     tooOld: "Le firmware installé ne peut pas recevoir de mises à jour. La première fois, il faut le débogueur.",

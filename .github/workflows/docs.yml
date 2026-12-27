@@ -11,6 +11,7 @@ on:
       - "01 - FLOW_FW/Core/**"
       - "mkdocs.yml"
       - "Doxyfile.*"
+      - "04 - FC_H7_FW/release/release_list.py"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - "01 - FLOW_FW/Core/**"
       - "mkdocs.yml"
       - "Doxyfile.*"
+      - "04 - FC_H7_FW/release/release_list.py"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
 
@@ -60,6 +62,10 @@ jobs:
         run: pip install -r "03 - Docs/requirements.txt"
       - name: Build the site (strict)
         run: mkdocs build --strict
+      - name: Releases for the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 "04 - FC_H7_FW/release/release_list.py" site/releases
       # One artifact name per run attempt: "Re-run jobs" keeps the artifacts of
       # the earlier attempts, and deploy-pages refuses two artifacts with the
       # same name ("Multiple artifacts named github-pages").

@@ -431,7 +431,7 @@ const de: Translation = {
     older: "Diese Datei ist älter als die installierte Firmware.",
     choose: "Datei wählen",
     chooseOther: "Andere wählen",
-    demo: "Beispieldatei",
+    rel: { title: "Veröffentlichte Versionen", new: "Firmware {v} ist verfügbar.", latest: "Die Drohne hat die neueste Version.", none: "Keine veröffentlichte Version für diese Drohne.", never: "Die Liste wurde noch nicht gelesen: Dafür ist das Netz nötig.", offline: "Liste oder Datei nicht lesbar. Netz prüfen und erneut versuchen.", here: "auf diesem Gerät", changes: "Was sich ändert", use: "Verwenden", older: "Ältere Versionen", check: "Jetzt prüfen", checked: "Geprüft: {d}", open: "Aktualisieren" },
     send: "An die Drohne senden",
     armed: "Entschärfe zuerst die Drohne.",
     tooOld: "Die installierte Firmware kann keine Updates empfangen. Beim ersten Mal ist der Debugger nötig.",

@@ -9,6 +9,7 @@ import { CheckId, CheckState, ArmState, Model, SENSOR } from "../protocol/ids";
 import type { CheckItem } from "../protocol/messages";
 import { go, useDrone, useViewport } from "../ui/hooks";
 import { Icon, Logo, Mark } from "../ui/icons";
+import { NewFirmware } from "../ui/NewFirmware";
 import { Dot, Seg, SlideToConfirm, toast, useCommand } from "../ui/kit";
 
 export function checkValue(c: CheckItem, t: (k: string, v?: Record<string, string | number>) => string, cells: number) {
@@ -126,6 +127,7 @@ export function ConnectScreen() {
           {tab === "usb" && <a className="btn small" href="#/logs">{t("logs.title")}</a>}
         </div>
       )}
+      {connected && <NewFirmware />}
       {!connected && (
         <div className="card">
           <span className="section-label" style={{ margin: 0 }}>{t("connect.simulator")}</span>

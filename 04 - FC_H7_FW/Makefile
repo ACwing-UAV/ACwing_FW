@@ -187,6 +187,7 @@ check: pins host
 	$(MAKE) BOARD=fc_b MCUBOOT=1
 	python3 Tests/check_boot_images.py
 	python3 Tests/check_release.py
+	python3 Tests/check_release_list.py
 
 # unsigned: the key is not here. release/sign_release.py signs it and refuses a build with the wrong keys
 release:

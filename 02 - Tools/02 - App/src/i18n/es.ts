@@ -431,7 +431,7 @@ const es: Translation = {
     older: "Este archivo es más antiguo que el firmware instalado.",
     choose: "Elegir archivo",
     chooseOther: "Elegir otro",
-    demo: "Archivo de ejemplo",
+    rel: { title: "Versiones publicadas", new: "Está disponible el firmware {v}.", latest: "El dron tiene la última versión.", none: "Ninguna versión publicada para este dron.", never: "La lista aún no se ha leído: hace falta la red.", offline: "No se puede leer la lista o el archivo. Comprueba la red e inténtalo de nuevo.", here: "en este dispositivo", changes: "Qué cambia", use: "Usar", older: "Versiones anteriores", check: "Comprobar ahora", checked: "Comprobado: {d}", open: "Actualizar" },
     send: "Enviar al dron",
     armed: "Desarma primero el dron.",
     tooOld: "El firmware instalado no puede recibir actualizaciones. La primera vez hace falta el depurador.",

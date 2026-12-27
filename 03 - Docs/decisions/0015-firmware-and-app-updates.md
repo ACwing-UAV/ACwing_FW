@@ -117,6 +117,8 @@ Flow firmware changes:
 
 ### 4. Releases: manifest and binaries on GitHub Pages
 
+**As built: [ADR 0025](0025-release-keys.md) §4.** The text below is the first plan.
+
 On a tag `vX.Y.Z` a release workflow:
 
 1. builds and signs the FC firmware (bench, and every FC revision: one image per `hwRev`, Release), the flow firmware
