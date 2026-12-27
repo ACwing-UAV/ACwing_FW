@@ -95,6 +95,7 @@ void qw_init(const qw_hw_t *hw, ext_buses_t *b)
         [QW_GNSS] = { M10_ADDR_7BIT,         QW_NO_PORT, PV2_S_GNSS },
         [QW_TESEO] = { TESEO_ADDR_7BIT,      QW_NO_PORT, PV2_S_GNSS },
         [QW_MAG]  = { IIS2MDC_ADDR_7BIT,     QW_NO_PORT, PV2_S_MAG_GPS },
+        [QW_FLOW_ROM] = { FLOW_ROM_ADDR_7BIT, QW_NO_PORT, EXT_S_FLOW_ROM },
     };
     s_hw = *hw;
     memcpy(s_dev, k, sizeof s_dev);
@@ -108,6 +109,9 @@ void qw_init(const qw_hw_t *hw, ext_buses_t *b)
     b->teseo.handle = &s_dev[QW_TESEO];
     b->teseo.recv = recv;
     b->mag.handle = &s_dev[QW_MAG];
+    b->flow_rom = b->flow;
+    b->flow_rom.handle = &s_dev[QW_FLOW_ROM];
+    b->flow_rom.recv = recv;
     b->find = find;
 }
 

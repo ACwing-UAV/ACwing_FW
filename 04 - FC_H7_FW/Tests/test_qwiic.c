@@ -16,7 +16,8 @@ static int s_checks, s_fail;
 typedef struct { uint8_t addr; int port; uint8_t r[0x200]; uint32_t next_ms, resets; } model_t;      /* port -1: not connected */
 static model_t s_m[QW_DEVS];
 static struct { uint8_t on, shorted, pg_broken, hung; uint32_t switched_on, resets, calls_off; } s_p[QW_PORTS];
-static uint32_t s_ms, s_slept;
+static uint32_t s_ms, s_slept, s_rom_frames;
+static uint8_t  s_rom_port;
 
 static void defaults(unsigned i)
 {
@@ -45,6 +46,7 @@ static int32_t rd(uint8_t p, uint8_t a, uint16_t reg, uint8_t size, uint8_t *d, 
 {
     model_t *const m = at(p, a);
     if (!m) return -1;
+    if (m == &s_m[QW_FLOW_ROM]) { CHECK(size == 0u && n == 1u, "one answer"); d[0] = 0x1Fu; return 0; }
     if (m == &s_m[QW_TESEO]) { CHECK(size == 0u, "no register number"); tm_advance(s_ms); return tm_recv(d, n); }
     CHECK(size == (m == &s_m[QW_TOF] ? 2u : 1u), "size of the register number");
     measure(m);
@@ -58,6 +60,7 @@ static int32_t wr(uint8_t p, uint8_t a, uint16_t reg, uint8_t size, const uint8_
     model_t *const m = at(p, a);
     if (!m) return -1;
     CHECK(size == (m == &s_m[QW_TOF] ? 2u : 1u), "size of the register number");
+    if (m == &s_m[QW_FLOW_ROM]) { s_rom_frames++; s_rom_port = p; return 0; }
     if (m == &s_m[QW_TESEO]) {
         uint8_t b[64] = { (uint8_t)reg };
         memcpy(b + 1, d, n);
@@ -97,8 +100,8 @@ static void run(uint32_t ms)
 static void set_up(int tof, int flow, int mag)
 {
     static const qw_hw_t hw = { rd, wr, ping, reset, power, good, delay };
-    static const uint8_t a[QW_DEVS] = { 0x29, 0x3B, 0x42, 0x3A, 0x1E };
-    const int port[QW_DEVS] = { tof, flow, -1, -1, mag };
+    static const uint8_t a[QW_DEVS] = { 0x29, 0x3B, 0x42, 0x3A, 0x1E, 0x64 };
+    const int port[QW_DEVS] = { tof, flow, -1, -1, mag, -1 };
     ext_buses_t b = { 0 };
     memset(s_p, 0, sizeof s_p);
     for (unsigned i = 0; i < QW_DEVS; ++i) { s_m[i].addr = a[i]; s_m[i].port = port[i]; defaults(i); }
@@ -218,6 +221,27 @@ static void test_teseo(void)
     CHECK((ext_sensors() & PV2_S_GNSS) && i.port[QW_TESEO] == 0u && g_tm.saves == 1u, "on the other port, not written again");
 }
 
+/* a flow board in its bootloader, on port B: called there, and the other devices are read all the time */
+static uint8_t still(void) { return 1u; }
+static void test_flow_rom(void)
+{
+    static uint8_t img[1024];
+    static const flow_image_t fi = { img, sizeof img };
+    static const qw_hw_t hw = { rd, wr, ping, reset, power, good, delay };
+    ext_buses_t b = { 0 };
+    memcpy(img + FLOW_IMAGE_ID, "ACWF\1\1", 6);
+    set_up(0, -1, 0);
+    s_m[QW_FLOW_ROM].port = 1;
+    qw_init(&hw, &b);
+    b.flow_img = &fi;
+    b.still = still;
+    ext_init(&b);
+    s_rom_frames = 0u;
+    run(1000u);
+    CHECK(info().port[QW_FLOW_ROM] == 1u && s_rom_frames > 2u && s_rom_port == 1u, "%u frames", (unsigned)s_rom_frames);
+    CHECK(s_n[EXT_TOF] >= 22u && s_n[EXT_MAG] >= 40u, "%u %u", (unsigned)s_n[EXT_TOF], (unsigned)s_n[EXT_MAG]);
+}
+
 int main(void)
 {
     test_any_port();
@@ -228,6 +252,7 @@ int main(void)
     test_short();
     test_power_good_broken();
     test_teseo();
+    test_flow_rom();
     printf("qwiic: %d checks, %d failed\n", s_checks, s_fail);
     return s_fail != 0;
 }

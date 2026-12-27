@@ -24,7 +24,7 @@ two microcontrollers ([ADR 0016](0016-h7-and-ble-bridge.md)), and the flow and G
 |---|---|
 | STM32H743 | **MCUboot**, the same sources and key format as the STM32WB55, with the flash of this chip (below) |
 | STM32WB5MMG | no bootloader of ours. The H743 loads it through the ROM bootloader, from the image inside its own firmware: [ADR 0023](0023-ble-bridge-update.md) |
-| STM32C011 | no room for one. The same, as in ADR 0015 §3. The firmware of the flow board needs a command to enter the ROM bootloader. To be written |
+| STM32C011 | no room for one. The same, over the Qwiic cable: [ADR 0022](0022-flow-board-update.md) |
 | Teseo-LIV4F | nothing to write. The flight controller could read and show its version |
 
 If a load through a ROM bootloader is cut half way, that chip does not start, but its ROM bootloader still answers: the H743 tries
@@ -70,8 +70,8 @@ written again before an erase. MCUboot knows only "written" and "blank". `boot/p
 
 ## Consequences
 
-- **This does not yet bring an update from the app.** The images reach the slots with the debugger. The transfer (ADR 0015 §2), the two
-  loaders for the bridge and the flow board, and the app are the next steps, in this order.
+- **This does not yet bring an update from the app.** The images reach the slots with the debugger. The transfer (ADR 0015 §2) and
+  the app are the next steps, in this order. The bridge and the flow board follow by themselves (ADR 0022 and 0023).
 - A start takes longer: hash and signature of about 180 KB at 64 MHz. Estimated below one second, to be measured.
 - An exchange moves whole sectors of 128 KB. With the image of today, estimated 10 to 30 s: the app will have to say so.
 - One case ends with the old image though nothing is wrong with the new one: power lost at the very last write before the trial run. It

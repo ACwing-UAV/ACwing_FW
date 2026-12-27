@@ -28,6 +28,7 @@ record replaces the old one, and the old one is marked *Superseded*.
 | [0019](0019-two-compasses.md) | Two compasses: one gives the heading, the other one checks it | Accepted |
 | [0020](0020-second-imu.md) | Second IMU: a spare that takes over, never an average | Accepted |
 | [0021](0021-h7-bootloader.md) | Bootloaders: MCUboot on the STM32H743, ST's ROM bootloaders for the bridge and the flow board | Proposed |
+| [0022](0022-flow-board-update.md) | The flight controller carries the firmware of the flow board and loads it | Proposed |
 | [0023](0023-ble-bridge-update.md) | The flight controller carries the firmware of the BLE bridge and loads it | Proposed |
 
 **New record.** Copy the template below to `NNNN-short-title.md`, add it to

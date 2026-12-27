@@ -22,7 +22,10 @@
  *   0x08  SQUAL     R       u8, surface quality of the last sample (0..~170)
  *   0x09  SHUTTER   R       u16, shutter of the last sample
  *   0x0B  DT        R       u16, time covered by DX/DY, units of 100 us
+ *   0x0D  FW        R       firmware version: major, minor, patch (three zeros: 1.0, which has no BOOT)
  *   0x10  CTRL      W       bit0 soft reset of the bridge, bit1 re-init PMW3901
+ *   0x11  BOOT      W       the four bytes "BOOT" in one write, nothing else: restart in the ROM bootloader of
+ *                           ST, I2C address 0x64 (ADR 0022)
  *
  *   FRAME = 0x02..0x0C (11 bytes) read in ONE transaction: the bridge latches
  *   the frame on the read of 0x02 and clears DX, DY, DT and STATUS.bit1.
@@ -42,7 +45,11 @@
 #define FLOW_REG_VERSION       0x01u
 #define FLOW_REG_FRAME         0x02u
 #define FLOW_FRAME_LEN         11u
+#define FLOW_REG_FW            0x0Du
 #define FLOW_REG_CTRL          0x10u
+#define FLOW_REG_BOOT          0x11u
+#define FLOW_BOOT_KEY          "BOOT"
+#define FLOW_BOOT_KEY_LEN      4u
 
 #define FLOW_ST_SENSOR_OK      0x01u
 #define FLOW_ST_NEW            0x02u
@@ -52,6 +59,7 @@
 typedef struct {
     sensor_bus_t bus;
     uint8_t      version;
+    uint8_t      fw[3];      /**< major, minor, patch; zeros: a bridge that cannot enter its bootloader */
     uint8_t      ok;
 } flow_t;
 
@@ -64,6 +72,8 @@ typedef struct {
 
 int32_t flow_init(flow_t *f, const sensor_bus_t *bus);           /**< 0 = bridge found */
 int32_t flow_read(flow_t *f, flow_frame_t *fr);                 /**< 1 = new data, 0 = none, <0 error */
+/** the bridge restarts in ST's ROM bootloader (0x64); 0 = the write was acknowledged */
+int32_t flow_enter_rom(flow_t *f);
 /** pure decoder (host tests) */
 void    flow_decode(const uint8_t raw[FLOW_FRAME_LEN], flow_frame_t *fr);
 

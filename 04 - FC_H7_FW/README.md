@@ -197,6 +197,7 @@ port, and both boards can share one. A VL53L1X breakout alone is enough for the 
 | `mag_diff` | degrees from the FC compass to the GPS compass, positive to the left. `DIFFER`: more than 15°, or 25 % in strength |
 | `tof_mm` | height in mm, 65535 = no valid range |
 | `flow_q` | quality of the floor, %; 0 below 80 mm |
+| `UPDATING percent`, `updated` | the flow board gets the firmware that is inside this one, about 5 s ([ADR 0022](../03%20-%20Docs/decisions/0022-flow-board-update.md)). `UPDATE FAILED`, or `ASKED TO UPDATE` that stays: load it with `make flash` in `01 - FLOW_FW` |
 | `gnss teseo` | the Teseo-LIV4F of the GPS board was found; `gnss` alone is a u-blox M10 |
 | `fix`, `sats` | 3 = 3D; satellites in use |
 | `NOT CONFIGURED` | some seconds at the first start of a new Teseo. If it stays: 1 Hz only, no vertical velocity ([ADR 0018](../03%20-%20Docs/decisions/0018-teseo-gnss-receiver.md)) |

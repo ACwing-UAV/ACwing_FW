@@ -22,6 +22,7 @@ make test            # host tests (register map vs the FC driver, I²C protocol,
 | `Core/Inc/flow_regs.h` | I²C register map, shared with the FC driver `flow_bridge.h` |
 | `Core/Src/main.c` | clocks, pins, SPI1, I2C1 target interrupt, main loop, IWDG, LED |
 | `Core/Src/bridge.c` | register file and I²C target protocol (portable, host-tested) |
+| `Core/Src/rom_boot.c` | into ST's ROM bootloader and back: the STM32H743 loads this firmware (ADR 0022) |
 | `Core/Src/pmw3901.c` | PMW3901 driver (portable, host-tested) |
 | `Core/Startup`, `Drivers/CMSIS` | ST and Arm CMSIS files (Apache-2.0) |
 | `Tests/host` | host tests |

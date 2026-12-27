@@ -29,6 +29,7 @@
 #include "bridge.h"
 #include "pmw3901.h"
 #include "flow_regs.h"
+#include "rom_boot.h"
 
 #define SYSCLK_HZ      48000000u
 #define LOOP_MS        10u
@@ -171,6 +172,7 @@ static const pmw_bus_t k_bus = { spi_xfer, pin_cs, pin_reset, delay_us };
 /* ------------------------------------------------------------------ main */
 int main(void)
 {
+    rom_boot_leave();
     clock_init();
     board_init();
     bridge_init();
@@ -186,6 +188,7 @@ int main(void)
         iwdg_feed();
 
         const uint8_t c = bridge_take_ctrl();
+        if (c & FLOW_CTRL_BOOT)  rom_boot_enter();
         if (c & FLOW_CTRL_RESET) NVIC_SystemReset();
         if ((c & FLOW_CTRL_REINIT) || (!ok && (s_ms - t_try) >= REINIT_MS)) {
             t_try = s_ms;

@@ -105,6 +105,7 @@ nav:
       - decisions/0019-two-compasses.md
       - decisions/0020-second-imu.md
       - decisions/0021-h7-bootloader.md
+      - decisions/0022-flow-board-update.md
       - decisions/0023-ble-bridge-update.md
   - Project:
       - Lessons learned: project/lessons-learned.md

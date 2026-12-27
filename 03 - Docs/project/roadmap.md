@@ -92,6 +92,7 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
   bench image only, tested on the PC. To be seen on an oscilloscope, then with an ESC. Speed and temperature come back on the telemetry
   wire (firmware 0.40.0); a motor that does not turn is told to the pilot.
 - Loss of one motor in flight with 6 or 8 motors: the drone flies on with the others (firmware 0.41.0, simulation only).
+- The STM32H743 loads the firmware of the flow board over the Qwiic cable (firmware 0.44.0, [ADR 0022](../decisions/0022-flow-board-update.md)): host tests only.
 - The second IMU takes over in flight when the first one stops (firmware 0.43.0, [ADR 0020](../decisions/0020-second-imu.md)): host tests and emulator only.
 - Barometer and compass of the flight board are read, and the axes of its sensors are turned into the body axes
   ([Barometer and compass](../firmware/h7.md#barometer-and-compass)): host tests and emulator only.
@@ -106,7 +107,7 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
 - The H7 records its faults (`bsp/fault.c`) and says them on the console only: EVENT 52 is still to be connected.
 - The H7 loads the firmware of the BLE bridge ([ADR 0023](../decisions/0023-ble-bridge-update.md)): tests on the PC only.
 - The bootloader of the H7 is written ([ADR 0021](../decisions/0021-h7-bootloader.md)): host tests and emulator only. Next, in this order:
-  the transfer over USB and Bluetooth (ADR 0015 §2), the H7 as loader of the bridge and of the flow board, the update screen of the app.
+  the transfer over USB and Bluetooth (ADR 0015 §2), the update screen of the app.
 
 ## Phase 3: control
 

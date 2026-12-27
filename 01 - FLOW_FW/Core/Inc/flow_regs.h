@@ -18,7 +18,10 @@
  *   0x08  SQUAL     R       u8, surface quality of the last sample
  *   0x09  SHUTTER   R       u16, shutter of the last sample
  *   0x0B  DT        R       u16, time covered by DX/DY, units of 100 us
+ *   0x0D  FW        R       firmware version: major, minor, patch (three zeros: 1.0, which has no BOOT)
  *   0x10  CTRL      W       bit0 soft reset of the bridge, bit1 re-init PMW3901
+ *   0x11  BOOT      W       the four bytes "BOOT" in one write, nothing else: restart in the ROM bootloader of
+ *                           ST, I2C address 0x64 (ADR 0022)
  *
  * FRAME = 0x02..0x0C (11 bytes) read in ONE transaction: the frame is latched
  * when a read starts at 0x02, and DX, DY, DT and STATUS.bit1 are cleared.
@@ -29,7 +32,10 @@
 
 #define FLOW_I2C_ADDR       0x3Bu
 #define FLOW_WHO_AM_I_VAL   0xF1u
-#define FLOW_FW_VERSION     0x10u     /**< 1.0 */
+#define FLOW_FW_MAJOR       1u
+#define FLOW_FW_MINOR       1u
+#define FLOW_FW_PATCH       0u
+#define FLOW_FW_VERSION     ((FLOW_FW_MAJOR << 4) | FLOW_FW_MINOR)
 #define FLOW_R_WHO_AM_I     0x00u
 #define FLOW_R_VERSION      0x01u
 #define FLOW_R_STATUS       0x02u
@@ -39,7 +45,11 @@
 #define FLOW_R_SQUAL        0x08u
 #define FLOW_R_SHUTTER      0x09u
 #define FLOW_R_DT           0x0Bu
+#define FLOW_R_FW           0x0Du
 #define FLOW_R_CTRL         0x10u
+#define FLOW_R_BOOT         0x11u
+#define FLOW_BOOT_KEY       "BOOT"
+#define FLOW_BOOT_KEY_LEN   4u
 #define FLOW_R_FRAME        FLOW_R_STATUS
 #define FLOW_FRAME_BYTES    11u
 #define FLOW_REG_SPACE      0x20u
@@ -51,5 +61,6 @@
 
 #define FLOW_CTRL_RESET     0x01u
 #define FLOW_CTRL_REINIT    0x02u
+#define FLOW_CTRL_BOOT      0x80u     /**< only inside the bridge: bridge_take_ctrl() after a complete BOOT write */
 
 #endif /* FLOW_REGS_H */

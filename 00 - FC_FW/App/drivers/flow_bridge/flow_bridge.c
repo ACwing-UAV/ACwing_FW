@@ -13,8 +13,14 @@ int32_t flow_init(flow_t *f, const sensor_bus_t *bus)
     if (f->bus.read(f->bus.handle, FLOW_REG_WHO_AM_I, id, 2)) return -1;
     if (id[0] != FLOW_BRIDGE_WHO_AM_I) return -2;
     f->version = id[1];
+    if (f->bus.read(f->bus.handle, FLOW_REG_FW, f->fw, sizeof f->fw)) return -1;
     f->ok = 1;
     return 0;
+}
+
+int32_t flow_enter_rom(flow_t *f)
+{
+    return f->bus.write(f->bus.handle, FLOW_REG_BOOT, (const uint8_t *)FLOW_BOOT_KEY, FLOW_BOOT_KEY_LEN);
 }
 
 void flow_decode(const uint8_t r[FLOW_FRAME_LEN], flow_frame_t *fr)

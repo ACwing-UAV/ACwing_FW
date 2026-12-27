@@ -4,7 +4,7 @@
  *
  * No hardware and no RTOS: host-tested (Tests/test_qwiic.c). Any device on any port: the ToF and the flow of the ACwing Flow,
  * the compass of the GPS board, its receiver (Teseo-LIV4F or u-blox M10). Every second, while one of them is missing, each port is set up again and the
- * five addresses are called; of the two receivers one is enough.
+ * six addresses are called (0x64: the flow bridge in its bootloader); of the two receivers one is enough.
  *
  * Supply: on at the start. "Power good" low and no answer on that port = short circuit or no supply: off, and on again after
  * 5 s. With an answer the port stays on, whatever that signal says: it can be the broken part.
@@ -30,7 +30,7 @@ typedef struct {
     void    (*delay_ms)(uint32_t ms);
 } qw_hw_t;
 
-enum { QW_TOF = 0, QW_FLOW, QW_GNSS, QW_TESEO, QW_MAG, QW_DEVS };
+enum { QW_TOF = 0, QW_FLOW, QW_GNSS, QW_TESEO, QW_MAG, QW_FLOW_ROM, QW_DEVS };
 
 /** for the console and the debugger */
 typedef struct {
