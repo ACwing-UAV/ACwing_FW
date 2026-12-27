@@ -23,6 +23,7 @@
   --link: #9db8ff;
   --ok: #7fe0a8;
   --warn: #ff7a3d;
+  --chart-2: #5aa9ff;   /* second line of a chart: --warn is the accent at night */
   --warn-bg: #2b1810;
   --crit: #ff5c5c;
   --crit-bg: #2b1218;
@@ -67,6 +68,7 @@
   --link: #a33a04;
   --ok: #13703f;
   --warn: #b23a09;
+  --chart-2: #1f6fd6;
   --warn-bg: #fff1e8;
   --crit: #c42127;
   --crit-bg: #fde8e8;

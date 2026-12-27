@@ -83,6 +83,25 @@ void logf_est(uint32_t t, const float b[3], float unc, float vib, float hz, floa
     (void)log_q_put(LOG_SRC_IMU, LR_EST, &r, sizeof r);
 }
 
+void logf_motors(uint32_t t, const fc_motors_t *m, uint8_t poles)
+{
+    if (!log_q_active()) return;
+    log_motor_t r;
+    memset(&r, 0, sizeof r);
+    r.t_ms = t;
+    r.n = m->n < LOG_MOTORS ? m->n : (uint8_t)LOG_MOTORS;
+    r.poles = poles; r.suspect = m->suspect; r.lost = m->lost;
+    for (int k = 0; k < 2; ++k) r.missing[k] = i16(m->missing[k] * 1000.0f);
+    for (uint8_t i = 0; i < LOG_MOTORS; ++i) {
+        const uint8_t known = (uint8_t)(i < r.n && (m->known & (1u << i)));
+        const uint32_t e = known ? m->v[i].erpm / 100u : LOG_NO_ERPM;
+        r.pct[i]  = i < r.n ? m->pct[i] : 0u;
+        r.erpm[i] = (uint16_t)(known && e >= LOG_NO_ERPM ? LOG_NO_ERPM - 1u : e);
+        r.temp[i] = known ? m->v[i].temp_c : (int8_t)LOG_NO_TEMP;
+    }
+    (void)log_q_put(LOG_SRC_IMU, LR_MOTOR, &r, sizeof r);
+}
+
 void logf_event(const fc_event_t *e)
 {
     if (!log_q_active()) return;

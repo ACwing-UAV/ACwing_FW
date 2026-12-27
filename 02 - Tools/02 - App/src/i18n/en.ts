@@ -475,6 +475,7 @@ const en = {
     cellRest: "Cell (at rest)",
     chartAttitude: "Attitude",
     heading: "Heading",
+    chartMotors: "Motor speed",
     chartHealth: "Vibration and control loop",
     timeline: "Events",
     decodeStats: "{s} sectors · {b} damaged · {u} unknown records",

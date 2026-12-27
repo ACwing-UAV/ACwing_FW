@@ -20,6 +20,10 @@ n = n + check(F.flight.n == 70 && F.power.n == 70 && abs(F.power.vbat(1) - 3.9) 
               '70 FLIGHT and 70 POWER, 3.9 V, 1S, present');
 n = n + check(isequal(F.event.name, {'ARMED', 'DISARMED'}), 'events ARMED, DISARMED');
 n = n + check(F.time.n == 1 && ~isempty(F.wallclock), 'LR_TIME and wall clock');
+M = acwingLogDecode(fullfile(fileparts(sample), 'motorlog_sample.bin'));
+n = n + check(M.bad == 0 && M.unknown == 0 && M.motor.n == 400 && abs(M.motor.rpm(1, 1) - 1e5 / 7) < 1e-6, 'MOTOR: 400 records, rpm from the magnets');
+n = n + check(M.motor.rpm(3, 201) == 0 && isnan(M.motor.rpm(3, 211)) && isnan(M.motor.temp(8, 1)) && M.motor.temp(1, 1) == -5, 'MOTOR: stopped, not known, below zero');
+n = n + check(M.motor.lost(210) == 0 && M.motor.lost(211) == 4 && M.motor.suspect(201) == 4 && abs(M.motor.missing(2, end) - 0.123) < 1e-9, 'MOTOR: suspected, then lost');
 bad = bin; bad(4096 + 30) = bitxor(bad(4096 + 30), 255);              % a byte of a record in sector 2
 G = acwingLogDecode(bad);
 n = n + check(G.sectors == 6 && G.bad == 1 && G.att.n < 350, 'damaged record: rest of that sector skipped only');

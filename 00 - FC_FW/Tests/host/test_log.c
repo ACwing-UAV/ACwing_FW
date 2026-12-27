@@ -680,6 +680,59 @@ static void test_rate(void)
     CHECK(n50 == 14, "wrap of the clock: %u records over 272 ms", (unsigned)n50);
 }
 
+/* LR_MOTOR: a hexa of 20 s at 20 Hz, motor 3 stops at 10 s. The same file is the test vector of the three decoders. */
+#define VECTOR "../../../02 - Tools/01 - Python/tests/data/motorlog_sample.bin"
+static fc_motors_t motors_at(uint32_t k)
+{
+    fc_motors_t m;
+    memset(&m, 0, sizeof m);
+    m.n = 6u; m.known = 0x3Fu;
+    for (uint8_t i = 0; i < 8u; ++i) { m.pct[i] = (uint8_t)(40u + i); m.v[i].erpm = 100000u + 1000u * i + 100u * k; m.v[i].temp_c = (int8_t)(i ? 30 + i : -5); }
+    if (k < 200u) return m;
+    m.suspect = 0x04u; m.v[2].erpm = 0u;
+    m.missing[0] = -0.25f; m.missing[1] = 0.1234f;
+    if (k >= 210u) { m.lost = 0x04u; m.known = 0x3Bu; m.pct[2] = 0u; }
+    return m;
+}
+static void test_motors(void)
+{
+    static uint8_t img[6u * 4096u];
+    uint8_t ty = 0u;
+    log_motor_t x;
+    CHECK(log_erase_all() == 0 && log_open(5000u) == 0, "log for the motors");
+    const log_info_t info = { { 0, 42, 0 }, 'B', LOG_FORMAT, 5000u, PV2_S_IMU | PV2_S_ESC_TLM, "Motors" };
+    (void)log_append(LR_INFO, &info, sizeof info);
+    const fc_motors_t none = motors_at(0u);
+    log_q_set_active(0u); logf_motors(1u, &none, 14u);
+    log_q_set_active(1u);
+    CHECK(log_q_get(LOG_SRC_IMU, &ty, &x, sizeof x) == 0, "no log, no record");
+    for (uint32_t k = 0; k < 400u; ++k) {
+        const fc_motors_t m = motors_at(k);
+        logf_motors(5000u + 50u * k, &m, 14u);
+        const uint32_t len = log_q_get(LOG_SRC_IMU, &ty, &x, sizeof x);
+        CHECK(len == sizeof x + 1u && ty == LR_MOTOR, "record %u: %u bytes with the type", (unsigned)k, (unsigned)len);
+        (void)log_append(ty, &x, sizeof x);
+        CHECK(x.erpm[6] == LOG_NO_ERPM && x.temp[6] == LOG_NO_TEMP && x.pct[7] == 0u && x.temp[0] == -5 && x.erpm[1] == 1010u + k, "record %u: motor 7 is not there", (unsigned)k);
+        CHECK(x.erpm[2] == (k < 200u ? 1020u + k : (k < 210u ? 0u : LOG_NO_ERPM)) && x.lost == (k < 210u ? 0u : 4u), "record %u: motor 3", (unsigned)k);
+        CHECK(x.missing[0] == (k < 200u ? 0 : -250) && x.missing[1] == (k < 200u ? 0 : 123), "record %u: missing torque", (unsigned)k);
+    }
+    fc_motors_t fast = motors_at(0u); fast.v[0].erpm = 9000000u; logf_motors(1u, &fast, 14u);
+    (void)log_q_get(LOG_SRC_IMU, &ty, &x, sizeof x);
+    CHECK(x.erpm[0] == LOG_NO_ERPM - 1u, "too fast for the record: not \"n/a\"");
+    log_q_set_active(0u);
+    const uint16_t id = log_entry((uint8_t)(log_count() - 1u))->id;
+    CHECK(log_close() == 0 && log_size(id) == 5u * 4096u, "%u bytes", (unsigned)log_size(id));
+    const uint32_t n = log_size(id);
+    (void)log_read(id, 0u, img, n);
+    FILE *f = fopen("motor_sample.bin", "wb"); if (f) { fwrite(img, 1, n, f); fclose(f); }
+    static uint8_t ref[sizeof img + 1u];
+    f = fopen(VECTOR, "rb"); const size_t nr = f ? fread(ref, 1, sizeof ref, f) : 0u; if (f) fclose(f);
+    /* the serial of a sector depends on the logs before: from the first record on */
+    uint8_t same = (uint8_t)(nr == n);
+    for (uint32_t s = 0; same && s < n; s += 4096u) same = (uint8_t)!memcmp(&img[s + LOG_HDR_SIZE], &ref[s + LOG_HDR_SIZE], 4096u - LOG_HDR_SIZE);
+    CHECK(same, "motorlog_sample.bin of the decoders is not what the firmware writes: copy motor_sample.bin there");
+}
+
 int main(void)
 {
     test_rate();
@@ -687,6 +740,7 @@ int main(void)
     test_queue();
     test_task();
     test_ble();
+    test_motors();
     printf("log: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

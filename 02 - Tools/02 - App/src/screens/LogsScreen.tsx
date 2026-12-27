@@ -282,6 +282,8 @@ function LogsList({ autoLast }: { autoLast: boolean }) {
 /* ------------------------------------------------------------------ */
 
 const R2D = 180 / Math.PI;
+/** motors 1–4, then 5–8 dashed */
+const MOTOR_COLORS = ["var(--accent)", "var(--chart-2)", "var(--ok)", "var(--text-2)"];
 
 function LogViewer({ logKey }: { logKey: string }) {
   const { t, lang } = useT();
@@ -372,13 +374,16 @@ function LogViewer({ logKey }: { logKey: string }) {
           <TimeChart compact={vp.phone} title={t("logs.chartAttitude")} unit="°" rightUnit="°" t0={0} t1={T} marks={marks} fixed={{ right: [0, 360] }}
             series={[
               { t: rel(L.att.t), v: roll, color: "var(--accent)", label: t("calib.level.roll") },
-              { t: rel(L.att.t), v: pitch, color: "var(--warn)", label: t("calib.level.pitch") },
+              { t: rel(L.att.t), v: pitch, color: "var(--chart-2)", label: t("calib.level.pitch") },
               { t: rel(L.att.t), v: yaw, color: "var(--text-2)", label: t("logs.heading"), dashed: true, right: true },
             ]} />
+          {L.motor.n > 0 && <TimeChart compact={vp.phone} title={t("logs.chartMotors")} unit="krpm" t0={0} t1={T} marks={marks}
+            series={Array.from({ length: Math.min(8, L.motor.motors[0]) }, (_, i) => (
+              { t: rel(L.motor.t), v: L.motor.rpm[i].map((x) => x / 1000), color: MOTOR_COLORS[i % 4], label: `M${i + 1}`, dashed: i > 3 }))} />}
           <TimeChart compact={vp.phone} title={t("logs.chartHealth")} unit="mg" rightUnit="Hz" t0={0} t1={T} marks={marks}
             series={[
               { t: rel(L.est.t), v: L.est.vibMg, color: "var(--warn)", label: t("telemetry.vibration") },
-              { t: rel(L.est.t), v: L.est.loopHz, color: "var(--accent)", label: t("telemetry.loop"), right: true },
+              { t: rel(L.est.t), v: L.est.loopHz, color: "var(--chart-2)", label: t("telemetry.loop"), right: true },
             ]} />
         </div>
         <section className="card">

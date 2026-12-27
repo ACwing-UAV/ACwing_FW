@@ -477,6 +477,7 @@ const de: Translation = {
     cellRest: "Zelle (in Ruhe)",
     chartAttitude: "Lage",
     heading: "Kurs",
+    chartMotors: "Motordrehzahl",
     chartHealth: "Vibration und Regelschleife",
     timeline: "Ereignisse",
     decodeStats: "{s} Sektoren · {b} beschädigt · {u} unbekannte Datensätze",

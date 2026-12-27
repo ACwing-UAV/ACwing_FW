@@ -58,13 +58,16 @@ RECORDS = {
     0x13: ("event",  "<IBHi",      ("t_ms", "level", "code", "arg")),
     0x14: ("est",    "<I3hHHHHBB", ("t_ms", "bx", "by", "bz", "att_unc_cdeg", "vib_mg", "loop_hz",
                                      "jitter_us", "cpu_pct", "mag_interf_pct")),
+    0x15: ("motor",  "<I4B2h8B8H8b", ("t_ms", "motors", "poles", "suspect", "lost", "miss0", "miss1",
+                                        *(f"pct{i}" for i in range(8)), *(f"erpm{i}" for i in range(8)),
+                                        *(f"temp{i}" for i in range(8)))),
     0x20: ("power",  "<IHhHHHBBHB", ("t_ms", "vbat_mv", "current_ca", "used_mah", "cell_mv", "cell_rest_mv",
                                      "pct", "level", "r_cell_mohm", "cells")),
     0x7F: ("drop",   "<IHB",       ("t_ms", "lost", "source")),
 }
 for _t, (_n, _f, _k) in RECORDS.items():
     assert struct.calcsize(_f) == {0x01: 27, 0x02: 12, 0x10: 24, 0x11: 25, 0x12: 15, 0x13: 11,
-                                   0x14: 20, 0x20: 19, 0x7F: 7}[_t], _n
+                                   0x14: 20, 0x15: 44, 0x20: 19, 0x7F: 7}[_t], _n
 
 EVENT_NAMES = {
     1: "ARMED", 2: "DISARMED", 3: "TAKEOFF_STARTED", 4: "LANDED", 5: "MODE_CHANGED", 6: "RTH_STARTED",
@@ -91,7 +94,7 @@ def decode_log(data: bytes) -> Struct:
     """Decodes one downloaded log (sectors concatenated).
 
     Returns a struct with one field per record type (``att``, ``vert``,
-    ``flight``, ``event``, ``est``, ``power``, ``drop``, ``time``), each a
+    ``flight``, ``event``, ``est``, ``motor``, ``power``, ``drop``, ``time``), each a
     struct of numpy arrays in SI units, plus ``info`` (first LR_INFO),
     ``wallclock`` (None, or ``offset_s`` to add to a record time ``t`` to get
     UTC seconds since 1970, and the phone's ``tz_min``, from the last LR_TIME),
@@ -194,6 +197,15 @@ def _scale(name: str, c: Dict[str, np.ndarray], n: int) -> Struct:
         S.att_unc_deg = c["att_unc_cdeg"] / 100.0
         for k in ("vib_mg", "loop_hz", "jitter_us", "cpu_pct", "mag_interf_pct"):
             S[k] = c[k]
+    elif name == "motor":
+        for k in ("motors", "poles", "suspect", "lost"):
+            S[k] = c[k]
+        S.missing = np.vstack([c["miss0"], c["miss1"]]) * 1e-3           # of the collective
+        S.pct = np.vstack([c[f"pct{i}"] for i in range(8)])
+        e = np.vstack([c[f"erpm{i}"] for i in range(8)])
+        S.rpm = np.where(e == 0xFFFF, np.nan, e * 200.0 / np.maximum(c["poles"], 2.0))
+        temp = np.vstack([c[f"temp{i}"] for i in range(8)])
+        S.temp = np.where(temp == -128, np.nan, temp)                    # degC, of the ESC
     elif name == "power":
         S.vbat = c["vbat_mv"] * 1e-3; S.current = c["current_ca"] * 1e-2
         S.used_mah = c["used_mah"]; S.cell = c["cell_mv"] * 1e-3; S.cell_rest = c["cell_rest_mv"] * 1e-3
@@ -211,7 +223,7 @@ def save_csv(L: Struct, out_dir: str, stem: str) -> List[str]:
     """One CSV per record type (time in s, SI units). Returns the files written."""
     os.makedirs(out_dir, exist_ok=True)
     files = []
-    for name in ("att", "vert", "flight", "event", "est", "power", "drop"):   # LR_TIME: in .mat and the summary
+    for name in ("att", "vert", "flight", "event", "est", "motor", "power", "drop"):   # LR_TIME: in .mat and the summary
         S = L[name]
         if not S.n:
             continue
@@ -436,6 +448,9 @@ def summary(L: Struct) -> List[str]:
         p = L.power
         lines.append(f"battery: {p.vbat[0]:.2f} -> {p.vbat[-1]:.2f} V, min cell {np.min(p.cell):.2f} V, "
                      f"used {p.used_mah[-1] - p.used_mah[0]:.0f} mAh, max {np.max(p.current):.1f} A")
+    if L.motor.n and np.any(np.isfinite(L.motor.rpm)):
+        lines.append(f"motors: {int(L.motor.motors[-1])}, max {np.nanmax(L.motor.rpm):.0f} rpm, "
+                     f"ESC max {np.nanmax(L.motor.temp):.0f} degC")
     if L.drop.n:
         lines.append(f"WARNING: {int(np.sum(L.drop.lost))} records dropped (queue full)")
     for i in range(L.event.n):
