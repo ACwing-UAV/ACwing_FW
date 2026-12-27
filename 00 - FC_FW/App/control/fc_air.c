@@ -20,7 +20,7 @@ static void touch_down(uint32_t now)
      * (then a manual take-off is possible again): after an automatic landing the
      * stick may stand at the centre, which would be about hover thrust (§7.3) */
     fc.land_idle = 1u;
-    if (fc.autom == PV2_AUTO_LAND || fc.autom == PV2_AUTO_RTH) fci_event(PV2_EV_INFO, PV2_E_LANDED, 0);
+    if (fc.autom == PV2_AUTO_LAND) fci_event(PV2_EV_INFO, PV2_E_LANDED, 0);
     else fr_put_down(&fc.rec);
     fc.autom = PV2_AUTO_NONE;
     fc.landed_ms = now;
@@ -100,7 +100,7 @@ static void takeoff_progress(uint32_t now, float dh)
 
 static uint8_t descent_commanded(void)
 {
-    if (fc.autom == PV2_AUTO_LAND || fc.autom == PV2_AUTO_RTH) return 1u;
+    if (fc.autom == PV2_AUTO_LAND) return 1u;
     if (fc.autom != PV2_AUTO_NONE) return 0u;
     return (uint8_t)(fc.stick[0] < (hold_mode() ? -0.3f : -0.9f));
 }

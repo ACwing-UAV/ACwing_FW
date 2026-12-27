@@ -189,6 +189,7 @@ enum {
     PV2_E_IMU_SPARE = 59,            /**< firmware 0.43: the second IMU; arg PV2_IMU2_*, level CRITICAL, ERROR, WARN, INFO */
     PV2_E_COMPASS = 56,              /**< firmware 0.38: the compass in use stopped in flight; arg PV2_COMPASS_*, level WARN, ERROR, INFO */
     PV2_E_CALIB_DONE = 50, PV2_E_CALIB_FAILED = 51,
+    PV2_E_RTH_STOPPED = 61,          /**< firmware 0.49 (ERROR): the return cannot go on, landing on the spot; arg: rth.h 1 no position, 2 not getting closer, 3 no height, 4 away from home */
     PV2_E_PARAMS_SAVED = 60, PV2_E_MOTOR_KILLED = 70
 };
 

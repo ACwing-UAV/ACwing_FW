@@ -43,6 +43,6 @@ void fci_gps_failsafe(void)
     if (now || !flying) { fc.failsafe &= (uint8_t)~PV2_FS_GPS; return; }
     if (!had || fc.area_indoor) return;
     fc.failsafe |= PV2_FS_GPS;
-    fci_event(PV2_EV_WARN, PV2_E_GPS_LOST, fc.v.heading_bad ? PV2_GPS_LOST_HEADING : PV2_GPS_LOST_FIX);
+    if (!fc.pos_bad) fci_event(PV2_EV_WARN, PV2_E_GPS_LOST, fc.v.heading_bad ? PV2_GPS_LOST_HEADING : PV2_GPS_LOST_FIX);
     if (fc.mode == PV2_MODE_POS_HOLD && fc.autom == PV2_AUTO_NONE) without_position();
 }

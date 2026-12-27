@@ -78,7 +78,7 @@
    python3 "00 - FC_FW/Tests/target/build_fw.py" --mcuboot
    ```
 
-   The telemetry, the log, the calibrations, USB and the receivers of the GNSS are compiled for size (`COLD` in `build_fw.py`), the rest
+   The telemetry, the log, the calibrations, the commands, the arming, the return to home, USB and the receivers of the GNSS are compiled for size (`COLD` in `build_fw.py`), the rest
    as in the IDE: a slot holds half of the flash. The CI stops at 90 % of it.
 
    The first command builds `Boot/build/acwing_boot.bin`. The second builds

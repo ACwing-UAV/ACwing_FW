@@ -96,6 +96,11 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
     const v = translate(lang, "alerts.gpsHeading");
     if (v !== "alerts.gpsHeading") return v;
   }
+  if (e.code === EventCode.GEOFENCE_BREACH && e.arg === 2) return translate(lang, "alerts.maxDist");
+  if (e.code === EventCode.RTH_STOPPED && e.arg) {
+    const c = `alerts.rthStopped.${e.arg}`, v = translate(lang, c);
+    if (v !== c) return v;
+  }
   if (e.code === EventCode.NO_STICKS && e.arg === AutoAction.LAND) return translate(lang, "alerts.noSticksLand");
   if (e.code === EventCode.FLIP_DONE && e.arg !== undefined) {
     const v = translate(lang, k, { cm: e.arg });

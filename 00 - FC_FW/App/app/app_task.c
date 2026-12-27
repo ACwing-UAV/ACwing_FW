@@ -172,6 +172,7 @@ static const char *ev_text(uint16_t code)
     case PV2_E_BRIDGE_RESET:       return "Bluetooth module restarted";
     case PV2_E_CALIB_DONE:         return "Calibration saved";
     case PV2_E_CALIB_FAILED:       return "Calibration failed";
+    case PV2_E_RTH_STOPPED:        return "Return not possible: landing here";
     case PV2_E_PARAMS_SAVED:       return "Settings saved";
     case PV2_E_MOTOR_KILLED:       return "Motors killed";
     default:                       return "";
@@ -297,7 +298,7 @@ static void send_flight(void)
     m.heading_cdeg = (uint16_t)(yaw_heading_deg(e.q, e.decl) * 100.0f + 0.5f) % 36000u;
     m.home_dist_m = f.home_dist_m;
     m.home_bearing_cdeg = f.home_bearing_cdeg;
-    m.rth_eta_s = 0xFFFFu;
+    m.rth_eta_s = f.rth_eta_s;
     tx(s_frame, pv2_frame(PV2_FT_FLIGHT, &m, sizeof m, s_frame, sizeof s_frame));
 }
 

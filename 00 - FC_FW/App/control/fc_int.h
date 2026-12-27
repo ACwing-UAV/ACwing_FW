@@ -8,6 +8,7 @@
  *   fc_sticks.c     who flies and with which sticks, HOLD cancelled by them
  *   fc_failsafe.c   app link, sticks, radio, battery, ToF, flow, ESC
  *   fc_gnss.c       home, position of the GNSS lost
+ *   fc_home.c       return to home, largest distance from it
  *   fc_air.c        lift-off, touchdown, aborted take-off, when the hover thrust can be learned
  *   fc_ref.c        geofence and reference of the control law
  *   fc_manoeuvre.c  hand launch, flip, crash detection
@@ -38,6 +39,8 @@
 #include "spin_watch.h"
 #include "motor_fault.h"
 #include "hover_timeout.h"
+#include "rth.h"
+#include "dist_fence.h"
 #include "crash_detect.h"
 #include "floor_near.h"
 #include <string.h>
@@ -77,6 +80,7 @@ typedef struct {
     uint8_t     rc_stale;
     uint8_t     hold_prev;                  /* HOLD active at the previous step (stick-cancel reference) */
     float       hold_thr;                   /* throttle stick when HOLD began */
+    uint8_t     sticks_wait;                /* they cancel nothing until they have been at the centre */
 
     /* failsafes (fc_failsafe.c) */
     uint32_t silence;                       /* of the app link, or of the AppTask */
@@ -86,6 +90,10 @@ typedef struct {
     uint8_t  gps_used;                      /* flying with the position of the GNSS at the previous step */
     uint8_t  home_set;
     float    home[2];                       /* m from the origin of fc.v.pos */
+    uint8_t  rth_on;                        /* the return runs */
+    uint8_t  pos_bad;                       /* the drone went the wrong way with it: not used until the disarm */
+    rth_t    rth;
+    df_t     fence;
     ll_t     ll;                            /* indoors: a landing that is not given back (land_lock.c) */
     rcg_t    rcg;
     tofw_t   tofw;
@@ -194,6 +202,13 @@ void     fci_home_service(void);
 uint8_t  fci_home_vector(float d[2]);    /**< m to home, true north and west; 0 = unknown */
 void     fci_gps_failsafe(void);
 
+/* ---- fc_home.c ---- */
+void     fci_rth_service(uint32_t dt_ms);
+uint16_t fci_rth_eta(void);              /**< s, 0xFFFF = no return now */
+void     fci_rth_velocity(float vel[2]); /**< m/s, heading frame */
+void     fci_fence_service(void);
+void     fci_fence_cut(float vel[2]);    /**< the velocity that the pilot asks for, heading frame */
+
 /* ---- fc_motors.c ---- */
 void     fci_motor_watch(uint8_t est_running, uint32_t dt);
 void     fci_sticks_frame(float *fwd, float *right);     /**< sticks -> body, when the drone turns by itself */
@@ -222,14 +237,14 @@ void     fci_crash_service(uint8_t est_running, uint32_t dt_ms);
 /* ---- what the flight core knows ---- */
 static inline uint8_t has(uint16_t bits) { return (uint8_t)((fc.sensors & bits) != 0u); }
 /* GNSS usable for navigation: not the GPS board found (PV2_S_GNSS, CAPS), but a position now (gnss_pos.h). Never indoors */
-static inline uint8_t gnss(void)         { return (uint8_t)(fc.have_v && fc.v.gnss_ok && !fci_area_indoor()); }
+static inline uint8_t gnss(void)         { return (uint8_t)(fc.have_v && fc.v.gnss_ok && !fc.pos_bad && !fci_area_indoor()); }
 /* a horizontal position source for POS_HOLD: the GNSS solution outdoors, the optical flow indoors */
 static inline uint8_t pos_source(void)   { return (uint8_t)(gnss() || has(PV2_S_FLOW)); }
 static inline uint8_t home_set(void)     { return fc.home_set; }
-/* a return can be flown now. 0: the flight back does not exist yet, and an RTH would land where the drone is */
-static inline uint8_t rth_ready(void)    { return 0u; }
 static inline uint8_t alt_sensor(void)   { return has(PV2_S_BARO | PV2_S_TOF); }
 static inline uint8_t alt_ok(void)       { return (uint8_t)(alt_sensor() && fc.have_v && fc.v.valid); }
+/* a return can be flown now */
+static inline uint8_t rth_ready(void)    { return (uint8_t)(gnss() && home_set() && alt_ok()); }
 /* off the floor: a take-off that has not left it yet is not */
 static inline uint8_t fci_off_ground(void) { return (uint8_t)(fc.in_air && !(fc.autom == PV2_AUTO_TAKEOFF && !fc.to_lifted)); }
 static inline uint8_t hold_mode(void)    { return fc.mode == PV2_MODE_ALT_HOLD || fc.mode == PV2_MODE_POS_HOLD; }

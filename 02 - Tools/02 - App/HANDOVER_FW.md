@@ -637,12 +637,13 @@ available) — firmware 0.6.1, simulator alike:
 | trigger | action | event |
 |---|---|---|
 | ELRS lost (receiver fitted and was linked) | **fsRadio** (`0` hover, then land after fsHoverTime, `1` land, `2` RTH) | 21 ERROR |
-| battery < battCrit per cell (sagged, filtered ≥ 2 s) | RTH if GNSS+home and enough margin, else land | 31 ERROR, then 22 |
+| battery < battCrit per cell (sagged, filtered ≥ 2 s) | RTH if GNSS+home (firmware 0.49.0; the margin is not computed), else land | 31 ERROR, then 22 |
 | battery < battEmerg | land now, no override except KILL | 32 CRITICAL |
-| geofence: alt > gfMaxAlt, ToF height > gfCeiling (indoor), dist > gfMaxDist (GNSS, **not applied yet**, see §13) | climb stopped at the limit; **gfAction** (`0` stop and move back inside, `1` hover, `2` RTH) is **not applied yet** | 23 WARN |
+| geofence: alt > gfMaxAlt, ToF height > gfCeiling (indoor), dist > gfMaxDist (GNSS position and home, firmware 0.49.0) | climb, or flight away from home, stopped at the limit. Distance only: ACRO, ANGLE and ALT_HOLD go to POS_HOLD (EVENT 5), then **gfAction** (`0` stop and move back inside, `1` hover, `2` RTH) | 23 WARN |
 | ToF without a reading for 2 s, indoors (firmware 0.28.0) | land; gfCeiling from the floor seen last | 54 ERROR |
 | one ESC of two stopped, X8 and octo X (firmware 0.33.0) | land now, no override except KILL and DISARM | 55 CRITICAL |
-| GNSS lost in POS_HOLD/RTH | **fsGpsLost** (`0` use optical flow if fitted, `1` ALT_HOLD, `2` land) | 24 WARN |
+| GNSS lost in POS_HOLD | **fsGpsLost** (`0` use optical flow if fitted, `1` ALT_HOLD, `2` land) | 24 WARN |
+| GNSS lost in RTH | hover for `fsHoverTime`, then land; `fsGpsLost` = 2: land at once (§7.4) | 24 WARN, then 61 |
 | flow lost (quality < threshold) in POS_HOLD indoor | **fsFlowLost** (`0` ALT_HOLD + warning, `1` land) | 25 WARN |
 
 ## 7. Arming and automatic flight
@@ -686,12 +687,12 @@ auto-disarm (firmware 0.6.1).
 
 ### 7.4 RTH (GNSS models only)
 
-**Not flown by any firmware yet**: the command gets `NO_GPS`, from firmware 0.48.0 `NO_HOME` without a home and `UNSUPPORTED` with one, and every
-failsafe set to RTH lands where the drone is. The app offers no return until then: `RTH_FLOWN` in
-`src/protocol/ids.ts` is false, a failsafe set to RTH is shown as "Land". Set it to true together with the firmware.
+From firmware 0.49.0 (ADR 0027). Before it the command is refused, and every failsafe set to RTH lands where the drone is: the app reads
+the version in CAPS (`src/link/goesHome.ts`), offers no return and shows such a failsafe as "Land".
 
-Climb to `rthAlt` (or stay higher), fly home, land as 7.3. Cancelled by
-pitch/roll stick > 30 % if `rthStickCancel`=1. `homeDist`, `homeBearing`,
+Climb to `rthAlt` above the take-off (or stay higher; never above `gfMaxAlt`), fly home at 5 m/s at most, descend at 1.5 m/s to 10 m, land
+as 7.3 (`auto` = LAND). Closer than 5 m it lands at once. EVENT 6 at the start, whoever started it. Cancelled by
+pitch/roll stick > 30 % if `rthStickCancel`=1, once the stick has been at the centre. A lost link does not stop it. When it cannot go on, EVENT 61 and LAND on the spot. `homeDist`, `homeBearing`,
 `rthEta` in FLIGHT. On models without GNSS the command is rejected (`NO_GPS`)
 and every failsafe action "RTH" becomes "land".
 
@@ -789,11 +790,11 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 24 | battCells | 0 | 0 | 6 | cells | 0 = detected when the pack is connected — firmware 0.5.0; from 0.30.0 the drone does not arm with 0 |
 | 30 | gfMaxAlt | 30 | 5 | 120 | m | all models (baro) |
 | 31 | gfCeiling | 2.0 (2.5 before firmware 0.24.1; a saved value stays) | 1 | 4 | m | ToF models, indoors only (`flightArea`, firmware 0.20.0). Without a ToF reading it counts from the floor seen last (firmware 0.28.0; before, only gfMaxAlt was left) |
-| 32 | gfMaxDist | 150 | 20 | 500 | m | GNSS models. **Not applied by the firmware**, hidden in the app until it is |
-| 33 | gfAction | 0 | 0 | 2 | enum | 0 stop and move back, 1 hover, 2 RTH. **Not applied by the firmware**, hidden in the app until it is |
+| 32 | gfMaxDist | 150 | 20 | 500 | m | GNSS models. Applied from firmware 0.49.0 |
+| 33 | gfAction | 0 | 0 | 2 | enum | 0 stop and move back, 1 hover, 2 RTH, at `gfMaxDist`. Applied from firmware 0.49.0 |
 | 34 | flightArea | 0 | 0 | 2 | enum | 0 auto (indoor when no GNSS board is found), 1 indoor, 2 outdoor. Indoor: ACRO, LAUNCH and FLIP refused, ARM only with a ToF that answers, whatever `armRequireChecks` says. Kept from ARM to DISARM — firmware 0.18.0. Magnetometer not used while armed — firmware 0.21.0 |
-| 40 | rthAlt | 30 | 5 | 60 | m | GNSS models. Not used yet, hidden in the app (§7.4) |
-| 41 | rthStickCancel | 1 | 0 | 1 | bool | GNSS models. Not used yet, hidden in the app (§7.4) |
+| 40 | rthAlt | 30 | 5 | 60 | m | GNSS models, above the take-off (§7.4) |
+| 41 | rthStickCancel | 1 | 0 | 1 | bool | GNSS models (§7.4) |
 | 50 | armRequireChecks | 1 | 0 | 1 | bool | |
 | 60 | compassPrimary | 1 | 0 | 1 | enum | 0 FC compass, 1 GPS compass (MAG_GPS models). Used from firmware 0.38.0: on the ground; a compass that is calibrated comes before one that is not |
 | 70 | logMode | 1 | 0 | 2 | enum | flight log: 0 off, 1 each flight (arm → 1 s after disarm), 2 always (FLASH_LOG models) — firmware 0.5.0 |
@@ -853,7 +854,7 @@ no item in FAIL.
 | 5 | Home | horizontal accuracy dm (value/10 = m) | N/A without GNSS; OK when set or, disarmed, when arming now would set it; else WARN |
 | 6 | ELRS radio | LQ % | N/A without receiver/not bound; WARN LQ < 70. From firmware 0.7.0 any RC receiver: LQ from CRSF link statistics, from the SBUS lost frames, 100 for i-BUS/DSM while frames arrive, 0 when the link is lost |
 | 7 | EKF | 0 | FAIL if not converged; WARN if attUnc > 3° |
-| 8 | Geofence · failsafe | geofence radius m (gfMaxDist), or gfMaxAlt without GNSS. The app shows gfMaxAlt on every model: the radius is not applied (§13) | WARN if a failsafe action cannot be executed |
+| 8 | Geofence · failsafe | geofence radius m (gfMaxDist), or gfMaxAlt without GNSS. The app shows gfMaxAlt, and gfMaxDist beside it from firmware 0.49.0 | WARN if a failsafe action cannot be executed |
 | 9 | Optical flow | quality % | N/A without FLOW; WARN < 50 |
 | 10 | Throttle low | 0 | FAIL if the active input throttle is not low (§7.1) |
 | 11 | Calibration | **low byte = required** calibrations, **high byte = recommended** (bit = CalType − 1) | FAIL if any required, WARN if any recommended |
@@ -1035,6 +1036,7 @@ calibrated).
 | 51 | ERROR | CALIB_FAILED | type | |
 | 52 | ERROR | FC_RESTARTED | reason << 24 \| address | the previous run ended badly: 1 fault, 2 failed check, 3 stack overflow, 4 no memory, 5 watchdog, 6 reset while armed. Address from the start of the flash, 0 = not known. Sent at every connection until the first ARM — firmware 0.27.0 |
 | 60 | INFO | PARAMS_SAVED | – | |
+| 61 | ERROR | RTH_STOPPED | 1 no position, 2 not getting closer, 3 no height, 4 away from home | the return cannot go on: LAND on the spot. With 4 the position is not used until the disarm and the drone drifts with the wind — firmware 0.49.0 |
 | 70 | CRITICAL | MOTOR_KILLED | – | KILL |
 
 The app turns events into a toast, a spoken message in the user's language
@@ -1076,9 +1078,8 @@ The app does not know model names; it reads CAPS:
 | `cells` | battery thresholds shown per cell; 1S indoor models fine |
 
 **Firmware 0.15 (ADR 0014):** CAPS `GNSS` / `MAG_GPS` mean the GPS board answered. **Firmware 0.48 (ADR 0026):** the drone holds its position on
-the GNSS and records home; it has no return to home yet, and the `gfMaxDist` fence is not enforced. The app still shows the GNSS data and the outdoor items, but not the fence: `gfMaxDist`
-and `gfAction` have no control in Settings, and the cockpit and CHECKS item 8 show `gfMaxAlt`. Show them again together with the
-firmware that applies them.
+the GNSS and records home. **Firmware 0.49 (ADR 0027):** return to home and the `gfMaxDist` fence. With an older one the app hides
+`gfMaxDist`, `gfAction`, `rthAlt`, `rthStickCancel` and every return.
 
 Reference configurations in the simulator: outdoor = 4S, IMU, BARO, MAG_FC,
 MAG_GPS, GNSS, FLOW, TOF, ESC_TLM, CURRENT, ELRS, LEDS, FLASH_LOG; indoor = 1S,

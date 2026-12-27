@@ -10,7 +10,7 @@ import { appSettings } from "../settings/appSettings";
 import { SimTransport } from "../sim/simTransport";
 import type { SimDrone, SimModel } from "../sim/simDrone";
 
-type Peek = { t: number; rcT: number; armed: boolean; inAir: boolean; auto: number; mode: number; landKept: boolean; gpsNav: boolean; rc: { throttle: number; pitch: number; roll: number } };
+type Peek = { t: number; rcT: number; armed: boolean; inAir: boolean; auto: number; mode: number; landKept: boolean; fw: [number, number, number]; posN: number; rc: { throttle: number; pitch: number; roll: number } };
 let root: Root, host: HTMLElement, link: SimTransport;
 const sim = () => link.drone as unknown as Peek;
 const run = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -112,9 +112,10 @@ describe("link closed, firmware 0.19, indoor drone: the plan is that of the para
 });
 
 describe("link closed, outdoors, firmware 0.22", () => {
-  it.each([[false, AutoAction.LAND], [true, AutoAction.RTH]])("fsHoverTime ends the hover; the firmware flies home by GPS: %s", async (gpsNav, end) => {
+  it.each([[48, AutoAction.LAND], [49, AutoAction.RTH]])("fsHoverTime ends the hover, 40 m from home, firmware 0.%d", async (minor, end) => {
     await fly("outdoor");
-    sim().gpsNav = gpsNav;
+    sim().fw = [0, minor, 0];
+    sim().posN = 40;
     await send(drone.setParam("fsHoverTime", 4), 200);
     expect(drone.hoverTimeS).toBe(4);
     await outage(60_000, 3500);

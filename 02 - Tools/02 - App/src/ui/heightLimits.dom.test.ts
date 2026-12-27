@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-/** The firmware has no fence on the distance (HANDOVER_FW §13): no screen may promise one, on an outdoor drone either. */
+/** Firmware up to 0.48 has no fence on the distance: no screen may promise one, on an outdoor drone either. */
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -24,6 +24,7 @@ beforeEach(async () => {
   root = createRoot(host);
   await act(async () => root.render(createElement(App)));
   link = new SimTransport("outdoor");
+  link.drone.fw = [0, 48, 0];
   await act(async () => { await drone.connect(link); });
   await run(800);
   await send(drone.setParam("gfMaxAlt", 42), 200);
@@ -39,7 +40,7 @@ afterEach(async () => {
 it("Settings: the height limits, no distance and no action", async () => {
   await open("#/settings/safety");
   expect(host.textContent).toContain("Max altitude");
-  expect(host.textContent).not.toMatch(/geofence|Max distance|On breach/i);
+  expect(host.textContent).not.toMatch(/geofence|Max distance|At the max distance/i);
 });
 it("cockpit and pre-flight check: the height limit in force, not the radius", async () => {
   await open("#/cockpit");

@@ -70,6 +70,7 @@ typedef struct {
 static sim_t S;
 static float s_out[8];
 static uint8_t s_motors;
+static uint8_t s_batt;                          /* the test gives the battery level */
 void motors_set(const float d[MOTORS_N]) { memcpy(s_out, d, sizeof s_out); }
 void batt_read(batt_state_t *b) { memset(b, 0, sizeof *b); b->present = 1u; b->cells = 4u; b->cell_v = VCELL; }
 static void arm_hook(uint8_t on) { s_motors = on; if (!on) memset(s_out, 0, sizeof s_out); }
@@ -109,7 +110,7 @@ static void init_tlm(uint8_t layout, const uint8_t *map, float tw, uint8_t with_
     for (uint8_t i = 0; i < 8u; ++i) set((uint8_t)(112u + i), map ? map[i] : 0.0f);
     (void)ml_boot(8u);
     fc_config_t c; memset(&c, 0, sizeof c);
-    c.sensors = PV2_S_IMU | PV2_S_BARO | PV2_S_TOF | PV2_S_FLOW; c.n_motors = S.r->n; c.motors_built = 1u; c.motors_arm = arm_hook; c.esc_amps = esc_amps; c.esc_tlm = with_tlm ? esc_tlm : NULL;
+    c.sensors = PV2_S_IMU | PV2_S_BARO | PV2_S_TOF | PV2_S_FLOW; c.batt_monitor = s_batt; c.n_motors = S.r->n; c.motors_built = 1u; c.motors_arm = arm_hook; c.esc_amps = esc_amps; c.esc_tlm = with_tlm ? esc_tlm : NULL;
     fc_init(&c);
     ctrl_init();
     fc_set_ground_info(1, 0, 0);
@@ -224,7 +225,7 @@ static void step(void)
 static void run(uint32_t ms) { while (ms--) step(); }
 static void arm(void) { const uint8_t m[2] = { PV2_ARM_MAGIC0, PV2_ARM_MAGIC1 }; run(300); cmd(PV2_OP_ARM, m, 2); run(100); }
 static void mode(uint8_t m) { cmd(PV2_OP_SET_MODE, &m, 1); }
-static void fly(uint16_t cm) { arm(); cmd(PV2_OP_TAKEOFF, &cm, 2); run(3000u + 25u * cm); CHECK(state().in_air && S.pl.p[2] > 0.008f * cm, "flying, h %.2f", (double)S.pl.p[2]); S.tilt_max = 0; S.h_min = S.pl.p[2]; }
+static inline void fly(uint16_t cm) { arm(); cmd(PV2_OP_TAKEOFF, &cm, 2); run(3000u + 25u * cm); CHECK(state().in_air && S.pl.p[2] > 0.008f * cm, "flying, h %.2f", (double)S.pl.p[2]); S.tilt_max = 0; S.h_min = S.pl.p[2]; }
 static void sticks(int thr, int yaw, int pitch, int roll) { S.sticks = 1u; S.rc[0] = (int16_t)thr; S.rc[1] = (int16_t)yaw; S.rc[2] = (int16_t)pitch; S.rc[3] = (int16_t)roll; }
 
 #endif /* MULTI_SIM_H */

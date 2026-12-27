@@ -111,6 +111,7 @@ nav:
       - decisions/0024-firmware-transfer.md
       - decisions/0025-release-keys.md
       - decisions/0026-position-from-the-gnss.md
+      - decisions/0027-return-to-home.md
   - Project:
       - Lessons learned: project/lessons-learned.md
       - Roadmap: project/roadmap.md

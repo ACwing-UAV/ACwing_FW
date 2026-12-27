@@ -4,14 +4,14 @@ import { useState } from "react";
 import { LANGS, translate, useT, type Lang } from "../../i18n";
 import { drone } from "../../link/drone";
 import { appSettings } from "../../settings/appSettings";
-import { CalType, CheckId, SENSOR, Model, RTH_FLOWN } from "../../protocol/ids";
+import { CalType, CheckId, SENSOR, Model } from "../../protocol/ids";
 import { useDrone, useSettings, useViewport } from "../../ui/hooks";
 import { NewFirmware } from "../../ui/NewFirmware";
 import { Icon, Mark } from "../../ui/icons";
 import { Confirm, Dot, GpsBadge, Row, Seg, SliderRow, Switch, useCommand } from "../../ui/kit";
 import { gamepad } from "../../input/controls";
 import { MotorOutputs } from "../../ui/MotorOutputs";
-import { ParamNumber, ParamSelect, ParamSlider, ParamSwitch, useVisible } from "./params";
+import { ParamNumber, ParamSelect, ParamSlider, ParamSwitch } from "./params";
 
 /** Settings › Calibration list: widths of the status and button columns (fit the longest of the 5 languages) */
 const CAL_STATUS_W = 104;
@@ -170,8 +170,6 @@ export function Safety() {
   const { t } = useT();
   const st = useSettings();
   const s = useDrone();
-  const visible = useVisible();
-  const gps = drone.hasGps || !s.caps;
   const cells = s.power?.cells ?? s.caps?.cells ?? 0;
   const appHint = landsAloneIndoors(s.caps?.fw) ? t("safety.outdoorsOnly") : undefined;
   return (
@@ -191,7 +189,7 @@ export function Safety() {
           <section className="card tight">
             <div className="row first" style={{ minHeight: 48, justifyContent: "space-between" }}><h2>{t("safety.battery")}</h2>{cells > 0 && <span className="small muted">{t("safety.cellsDetected", { n: cells })}</span>}</div>
             <ParamNumber k="battWarn" hint={t("safety.alert")} suffix={t("safety.perCell")} />
-            <ParamNumber k="battCrit" hint={RTH_FLOWN && gps ? t("safety.rthOrLand") : t("actions.land")} suffix={t("safety.perCell")} />
+            <ParamNumber k="battCrit" hint={drone.goesHome ? t("safety.rthOrLand") : t("actions.land")} suffix={t("safety.perCell")} />
             <ParamNumber k="battEmerg" hint={t("safety.landNow")} suffix={t("safety.perCell")} />
             <ParamNumber k="battCapacity" hint={t("safety.capacityHint")} suffix="mAh" />
             <ParamSelect k="battCells" hint={t("safety.cellsHint")} />
@@ -199,14 +197,16 @@ export function Safety() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <section className="card tight">
-            <div className="row first" style={{ minHeight: 48 }}><h2>{t("safety.geofence")}</h2></div>
+            <div className="row first" style={{ minHeight: 48 }}><h2>{t(drone.goesHome ? "safety.geofenceGps" : "safety.geofence")}</h2></div>
             <ParamSlider k="gfMaxAlt" hint={t("safety.altAll")} />
             <ParamSlider k="gfCeiling" hint={t("safety.tofHint")} />
+            {drone.goesHome && <ParamSlider k="gfMaxDist" hint={t("safety.distHint")} />}
+            {drone.goesHome && <ParamSelect k="gfAction" />}
           </section>
-          {RTH_FLOWN && visible("rthAlt") && (
+          {drone.goesHome && (
             <section className="card tight">
               <div className="row first" style={{ minHeight: 48, gap: 10 }}><h2>{t("safety.rth")}</h2><GpsBadge /></div>
-              <ParamSlider k="rthAlt" />
+              <ParamSlider k="rthAlt" hint={t("safety.rthAltHint")} />
               <ParamSwitch k="rthStickCancel" />
             </section>
           )}

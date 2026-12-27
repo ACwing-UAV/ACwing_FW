@@ -2,7 +2,7 @@
 #   make        build and run
 APP  = ../../App
 # the flight core (fc_int.h)
-FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_failsafe.c fc_gnss.c fc_air.c fc_ref.c fc_manoeuvre.c fc_motors.c spin_watch.c motor_fault.c esc_tlm.c)
+FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_failsafe.c fc_gnss.c fc_home.c rth.c dist_fence.c fc_air.c fc_ref.c fc_manoeuvre.c fc_motors.c spin_watch.c motor_fault.c esc_tlm.c)
 SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/ack_cache.c \
        $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/app/restart.c $(APP)/telemetry/tlm_ble.c \
        $(APP)/app/params.c $(APP)/app/cfg_store.c $(APP)/app/fc_shared.c $(APP)/app/app_task.c \
@@ -74,6 +74,8 @@ OUT_SRC = $(filter-out test_esc.c,$(ESC_SRC)) test_motor_out.c
 
 # position on the GNSS: the same, with a receiver, wind and a compass that can be wrong
 GPOS_SRC = $(filter-out test_esc.c,$(ESC_SRC)) $(GPOS) $(APP)/log/log_queue.c test_gnss_pos.c
+# the same simulation: return to home, largest distance
+RET_SRC = $(filter-out test_gnss_pos.c,$(GPOS_SRC)) test_return.c
 
 BOOT = ../../Boot
 MCB  = $(BOOT)/third_party/mcuboot
@@ -100,7 +102,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test flow_load_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test gnss_pos_test
+run: host_test return_test ext_test flow_load_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test gnss_pos_test
 	./host_test
 	./ext_test
 	./flow_load_test
@@ -132,6 +134,7 @@ run: host_test ext_test flow_load_test gnss_test teseo_test boot_test power_test
 	./imu_spare_test
 	./failsafe_test
 	./gnss_pos_test
+	./return_test
 	./rc_test
 	./bridge_test
 	./app_time_test
@@ -193,8 +196,10 @@ esc_test: $(ESC_SRC) multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters
 
 motor_out_test: $(OUT_SRC) multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) -DMOTORS_N=8u $(INC) $(OUT_SRC) -lm -o $@
-gnss_pos_test: $(GPOS_SRC) multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
+gnss_pos_test: $(GPOS_SRC) gnss_sim.h multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) -O2 -DMOTORS_N=8u $(INC) $(GPOS_SRC) -lm -o $@
+return_test: $(RET_SRC) gnss_sim.h multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
+	$(CC) $(CFLAGS) -O2 -DMOTORS_N=8u $(INC) $(RET_SRC) -lm -o $@
 crash_test: $(CRASH_SRC) plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(CRASH_SRC) -lm -o $@
 rc_test: $(RC_SRC) $(wildcard $(APP)/drivers/rc/*.h $(APP)/control/rc_input.h)
@@ -261,5 +266,5 @@ gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/teseo/
 teseo_test: $(TES_SRC) teseo_model.h $(wildcard $(APP)/drivers/teseo/*.h $(APP)/drivers/common/*.h $(APP)/app/*.h)
 	$(CC) $(CFLAGS) $(INC) $(TES_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test gnss_pos_test layout_test ext_test flow_load_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test compass_test land_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test frames.bin power_frames.bin log_sample.bin
+	rm -rf boot_img; rm -f host_test return_test gnss_pos_test layout_test ext_test flow_load_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test compass_test land_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test flight_loop_ref

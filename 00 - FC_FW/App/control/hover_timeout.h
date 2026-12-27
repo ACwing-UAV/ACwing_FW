@@ -5,7 +5,7 @@
  *
  *   ht_over  the time without the link is over: the hover ends
  *   ht_then  what follows: RTH if it was asked for and is possible, else LAND, never another hover
- *   ht_keep  a landing that runs is not replaced, neither by a hover nor by RTH
+ *   ht_keep  a landing or a return that runs is not replaced: a silence does not turn it into a hover on the spot
  *
  * A HOLD ordered by a connected pilot is not a failsafe and has no limit here.
  * Pure logic. No HAL, no RTOS.

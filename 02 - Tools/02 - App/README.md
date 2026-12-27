@@ -142,7 +142,8 @@ confirmation in the air if the setting asks for it.
 
 Indoor models (no GPS) are detected from the drone's CAPS frame: every
 GPS-only item (home, GPS failsafe, GPS compass)
-disappears. "Return to home" is on no model until the firmware flies it (`RTH_FLOWN`).
+disappears. "Return to home" and the largest distance need
+firmware 0.49 and the GPS board (`src/link/goesHome.ts`).
 
 ## Run
 

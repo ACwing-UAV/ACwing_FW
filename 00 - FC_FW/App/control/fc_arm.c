@@ -88,7 +88,7 @@ void fci_disarm(uint8_t cause)
     ll_release(&fc.ll);
     fc.in_air = 0u;                 /* motors off: not flying any more */
     fc.dbg_forced = 0u;
-    fc.geofence = 0u;
+    fc.geofence = fc.pos_bad = 0u;
     fc.batt_lock = fc.esc_lost = fc.motor_out = 0u;
     ew_reset(&fc.ew);
     fc.land_idle = 0u; fc.air_thr = 0u; fc.air_thr_ms = 0u; fc.land_ol = 0u;
