@@ -126,6 +126,7 @@ CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF, no reflection, no xor-out) over
 | `0x0F` | **CHECKS** | 2 + 4·n B | 2 Hz disarmed, 0.5 Hz armed, on REQUEST | new |
 | `0x10` | **LOG_ENTRY** | 15 B | answer to LOG_LIST, one per log (§5.1) | firmware 0.5.0 |
 | `0x11` | **LOG_DATA** | 6 + n B (n ≤ 240) | answer to LOG_READ (§5.1) | firmware 0.5.0 |
+| `0x12` | **FW** | 39 B | firmware update: phase, bytes received, room (`proto_v2.h`; `decodeFw()` in `messages.ts`) | firmware 0.46.0 |
 | `0x20` | **CMD** | 2 + args | **app → drone over USB only**: the bytes a BLE CMD write carries (§5.1) | firmware 0.5.0 |
 
 The app reads STATE for the attitude (HUD, telemetry) and STATUS for the BLE
@@ -1057,6 +1058,7 @@ is the same on every device.
 | **Settings › Alerts & voice** | EVENT, FLIGHT, POWER (callouts are generated in the app) | – |
 | **Settings › Drone & firmware** | CAPS (fw, hwRev, serial, model, sensors, nMotors, frame, cells); SYSTEM.log; PARAM 70 | PARAM_DEFAULTS + PARAM_SAVE (reset), PARAM_SET 70 |
 | **Flight logs** (last flight, all logs, viewer, export) | LOG_ENTRY, LOG_DATA, ACK; CAPS.sensors (FLASH_LOG); SYSTEM.log; FLIGHT.arm | BLE: LOG_LIST, LOG_READ, `[0x02 N]`; USB: the same in CMD frames, LOG_ERASE |
+| **Update firmware** | FW, ACK; CAPS.fw; POWER.pct; FLIGHT.arm | FW_INFO, FW_BEGIN, FW_DATA (no ACK), FW_APPLY, FW_ABORT, BLE and USB |
 
 ## 13. Indoor and outdoor models
 
@@ -1170,8 +1172,10 @@ simulator (Connect › Simulator).
   2026-12-24): requirements for the app and the firmware, with the acceptance
   tests, in [`HANDOVER_INDOOR.md`](HANDOVER_INDOOR.md). To do on both sides
   before the first free indoor flight.
-- **Firmware update over BLE** – not in v2 (Settings shows "with the USB
-  tools"). A later DFU service can be added without touching this protocol.
+- **Firmware update** – done in firmware 0.46.0 (STM32H743 boards) with the
+  commands `0x60`–`0x64` and the frame `0x12`, over BLE and USB; app:
+  `#/firmware`, `src/fwupdate/`. Still open: the list of the releases, and the
+  update from inside the app without a file.
 - **USB as a flight link** – by design never (ADR 0009): from firmware 0.6.0
   USB is a ground link (§5.2). App side still to do: a `Drone` over Web
   Serial for telemetry, settings and calibrations with the flight controls

@@ -11,7 +11,7 @@ import { go, useDrone, useRoute } from "../ui/hooks";
 import { toast } from "../ui/kit";
 
 /** pages that do not need a drone session: a drop does not leave them */
-export const STAY_ON_DROP = new Set(["connect", "logs", "help"]);
+export const STAY_ON_DROP = new Set(["connect", "logs", "help", "firmware"]);
 
 export function LinkWatcher() {
   const { t } = useT();

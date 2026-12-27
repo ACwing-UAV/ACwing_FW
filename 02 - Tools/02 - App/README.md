@@ -36,6 +36,7 @@ UI languages: English (default), Italiano, Français, Deutsch, Español
 | `#/calib/<1…8>` | Calibration wizards: accelerometer, level trim, gyroscope, compass, optical flow + ToF, battery, motors, ELRS sticks |
 | `#/help` | Flight controls reference |
 | `#/logs`, `#/logs/view/<key>` | Flight logs: last flight over Bluetooth, all logs over USB, logs on this device, viewer (charts, events), export `.bin` / CSV |
+| `#/firmware` | Firmware update over Bluetooth or USB: choose the signed file, send it, follow the restart and the confirmation |
 
 Every screen has a phone layout and a tablet/PC layout. Inputs: touch sticks,
 keyboard (W/S, A/D, arrows, T takeoff, L land, Space pause), gamepad
@@ -326,9 +327,11 @@ src/
   log/        the drone's flight log: format.ts (decoder, encoder, CSV as the Python tools),
               client.ts (LOG_LIST/READ/ERASE), ports.ts (BLE, USB), store.ts (IndexedDB),
               session.ts (Flight logs screen state), share.ts (export); testdata/ (firmware test vector)
-  sim/        simDrone.ts (reference drone, flight log included), simTransport.ts (BLE), simUsbTransport.ts (USB)
+  fwupdate/   image.ts (the signed file), client.ts (sends it, port of `acwing-tools fw flash`), links.ts (BLE, USB),
+              session.ts (transfer, restart, confirmation; goes on without the screen)
+  sim/        simDrone.ts (reference drone, flight log included), simFirmware.ts (its firmware update), simTransport.ts (BLE), simUsbTransport.ts (USB)
   preflight/  indoor pre-flight page, arm lock, screen on, phone battery, watch in flight
-  screens/    Connect, Cockpit, Telemetry, Help, Logs, settings/*
+  screens/    Connect, Cockpit, Telemetry, Help, Logs, Firmware, settings/*
   calib/      Wizard.tsx (shared shell), wizards.tsx (8 calibrations)
   alerts/     events → toast, voice (speechSynthesis, app language), vibration; callouts
   input/      sticks/keyboard/gamepad mapping, haptics
@@ -350,7 +353,10 @@ preferences (language, units, theme, stick feel, voice) live on the device.
   platform; every log and erase over USB in Chrome/Edge (PC, Mac, Android
   Chrome) through Web Serial. Not on iPhone/iPad (no USB serial) nor inside
   the native Android app yet (needs a USB-serial Capacitor plugin).
-- Not yet: USB and Wi‑Fi as flight links, firmware update from the app.
+- Firmware update (firmware 0.46.0, flight board with the STM32H743): over Bluetooth
+  on every platform, over USB in Chrome/Edge. The file is chosen by hand; the
+  list of the releases does not exist yet. Tried with the simulator only.
+- Not yet: USB and Wi‑Fi as flight links.
 
 In development builds (`npm run dev`) the simulated drone is reachable from the
 browser console as `acwingSim`, e.g. `acwingSim.usedMah = 440` to drain its

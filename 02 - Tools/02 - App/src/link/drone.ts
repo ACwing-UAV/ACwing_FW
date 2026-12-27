@@ -154,6 +154,7 @@ export class Drone implements GuardedDrone {
 
   private landedListeners = new Set<() => void>();
   private lostAt: number | null = null;
+  private patientUntil = 0;
   private sessionAt = 0;
   private killedAt = -Infinity;
   private lease = new ControlLease({
@@ -343,7 +344,7 @@ export class Drone implements GuardedDrone {
 
   private async reconnectLoop(t: Transport) {
     const end = Date.now() + RECONNECT_MS;
-    const deadline = () => Math.max(end, this.killSwitch.waitingUntil);
+    const deadline = () => Math.max(end, this.patientUntil, this.killSwitch.waitingUntil);
     while (this.transport === t && Date.now() < deadline()) {
       try {
         await withDeadline(this.openLink(t), deadline);
@@ -358,6 +359,12 @@ export class Drone implements GuardedDrone {
       }
     }
     if (this.transport === t) await this.drop();
+  }
+
+  /** A firmware update: the drone restarts, or a cut link must not end the transfer. A link that closes is opened again
+   *  for this long instead of RECONNECT_MS; 0 = as always. */
+  waitForDrone(ms: number) {
+    this.patientUntil = ms ? Date.now() + ms : 0;
   }
 
   /** the link did not come back: end of the session, and say which drone was lost */
@@ -541,6 +548,12 @@ export class Drone implements GuardedDrone {
     const seq = this.nextSeq();
     this.fire(build(seq));
     return seq;
+  }
+
+  /** A block of a firmware update (FW_DATA, no ACK): resolves when it is written. */
+  sendBlock(bytes: Uint8Array): Promise<void> {
+    if (!this.online() || !this.lane) return Promise.reject(new CommandError("offline", 0));
+    return this.lane.writeBlock(bytes);
   }
 
   /** Sends a command and resolves with its ACK. `build` receives the sequence number. */

@@ -40,6 +40,8 @@ export const FT = {
   // flight log (firmware 0.5.0): answers to LOG_LIST / LOG_READ, over BLE and USB
   LOG_ENTRY: 0x10,
   LOG_DATA: 0x11,
+  /** firmware update of the STM32H743 (ADR 0024, firmware 0.46), over BLE and USB */
+  FW: 0x12,
   /** PC/app → drone over USB only: payload = op, seq, args (the bytes a BLE CMD write carries) */
   CMD: 0x20,
 } as const;
@@ -83,6 +85,13 @@ export const OP = {
   LOG_LIST: 0x50,
   LOG_READ: 0x51,
   LOG_ERASE: 0x52,
+  // firmware update (ADR 0024, firmware 0.46), BLE and USB
+  FW_INFO: 0x60,
+  FW_BEGIN: 0x61,
+  /** seq 0, offset u32, bytes: no ACK; the only command longer than BLE.cmdMaxLen */
+  FW_DATA: 0x62,
+  FW_APPLY: 0x63,
+  FW_ABORT: 0x64,
 } as const;
 
 export const ARM_MAGIC = [0xa5, 0x5a] as const;
@@ -141,7 +150,12 @@ export enum Reason {
   NO_BRIDGE = 25, // firmware 0.25: the Bluetooth module does not answer (flight boards with a separate one)
   NO_FRAME = 26, // firmware 0.30: no frame profile chosen, or number of cells not set or wrong
   MOTOR_LAYOUT = 27, // firmware 0.30: motor layout or outputs not possible on this board, or changed and not restarted yet
+  FW_UPDATE = 28, // firmware 0.46: a firmware update is running
+  FW_UNCONFIRMED = 29, // firmware 0.46: the running firmware is still on trial, no update yet
 }
+
+/** phases of a firmware update on the drone (FW frame) */
+export enum FwPhase { IDLE, ERASING, RECEIVING, CHECKING, READY, RESTARTING, FAILED }
 
 export enum FlightMode {
   ACRO = 0,

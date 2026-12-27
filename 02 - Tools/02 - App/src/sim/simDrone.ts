@@ -14,6 +14,7 @@ import { fwAtLeast } from "../link/fwVersion";
 import { LAYOUTS, OUT_KEYS, mapOk } from "../protocol/motorLayout";
 import { FRAME_VALUES, Frame, frameReady, thrustTop } from "../protocol/frameProfile";
 import { NoSticks } from "./noSticks";
+import { SimFirmware, isFwOp } from "./simFirmware";
 import { landsAloneIndoors } from "../link/landsAlone";
 import { encodeFrame, Reader } from "../protocol/frame";
 import * as M from "../protocol/messages";
@@ -229,6 +230,8 @@ export class SimDrone {
   /* ================================================================ */
 
   command(bytes: Uint8Array) {
+    if (this.firmware.off) return;
+    if (bytes[0] === OP.FW_DATA) return this.firmware.block("ble", bytes);
     const c = parseCommand(bytes);
     if (!c) return;
     if (c.op === OP.SEND_INIT) return this.emit(FT.INIT, new Uint8Array(137));
@@ -258,7 +261,7 @@ export class SimDrone {
     const key = `${op}:${seq}`;
     const cached = this.ackCache.get(key);
     if (cached) return this.out.push(cached);
-    const [result, reason] = this.exec(op, r);
+    const [result, reason] = isFwOp(op) ? this.firmware.command("ble", op, r, this.armed, this.t) : this.firmware.blocks(op) ? [AckResult.REJECTED, Reason.FW_UPDATE] : this.exec(op, r);
     const ack = encodeFrame(FT.ACK, M.encodeAck({ op, seq, result, reason }));
     this.ackCache.set(key, ack);
     if (this.ackCache.size > 64) this.ackCache.delete(this.ackCache.keys().next().value!);
@@ -517,6 +520,8 @@ export class SimDrone {
   /** the version in CAPS; tests set an older one, without that rule */
   fw: [number, number, number] = [0, 31, 0];
   private noSticks = new NoSticks();
+  /** firmware update (simFirmware.ts) */
+  readonly firmware = new SimFirmware((link, m) => this.logOut(link, FT.FW, M.encodeFw(m)));
   private landLocked = false;
   /** firmware 0.22.0: a failsafe hover ends after fsHoverTime and never replaces a landing (control/hover_timeout.c) */
   private hoverEnds() { return fwAtLeast(this.fw, [0, 22, 0]); }
@@ -847,6 +852,9 @@ export class SimDrone {
   tick(dt: number) {
     this.t += dt;
     this.lastTickAt = Date.now();
+    const started = this.firmware.step(this.t);
+    if (started) { this.fw = started; this.onSubscribe(); }
+    if (this.firmware.off) { this.out = []; this.usbOut = []; return; }
     this.stepFlight(dt);
     this.stepCal(dt);
     this.stepBattMonitor();
@@ -1360,13 +1368,18 @@ export class SimDrone {
     return o;
   }
 
-  /** A CMD frame payload received on the (simulated) USB port: only the log commands are served. */
+  /** A CMD frame payload received on the (simulated) USB port: the log commands and the firmware update. */
   usbCommand(payload: Uint8Array) {
-    if (payload.length < 2) return;
+    if (payload.length < 2 || this.firmware.off) return;
+    if (payload[0] === OP.FW_DATA) return this.firmware.block("usb", payload);
     const r = new Reader(payload);
     const op = r.u8_(), seq = r.u8_();
     if (op === OP.HEARTBEAT) return;
     if (op === OP.LOG_LIST || op === OP.LOG_READ || op === OP.LOG_ERASE) return this.logCommand("usb", op, seq, r);
+    if (isFwOp(op)) {
+      const [result, reason] = this.firmware.command("usb", op, r, this.armed, this.t);
+      return this.logOut("usb", FT.ACK, M.encodeAck({ op, seq, result, reason }));
+    }
     this.logOut("usb", FT.ACK, M.encodeAck({ op, seq, result: AckResult.UNSUPPORTED, reason: Reason.NONE }));
   }
 
