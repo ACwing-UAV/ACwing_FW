@@ -12,9 +12,11 @@
 #include "fc_core.h"
 #include "fc_shared.h"
 #include "flow_tof.h"
+#include "gnss_pos.h"
 #include "iis2mdc.h"
 #include "imu_watch.h"
 #include "log_feed.h"
+#include "log_nav.h"
 #include "log_queue.h"
 #include "params.h"
 #include "proto_v2.h"
@@ -39,6 +41,7 @@ static est_t          s_est;
 static est_config_t   s_ec;                  /* estimator config (restart after a calibration) */
 static alt_est_t      s_alt;
 static flow_tof_t     s_ft;
+static gnss_pos_t     s_gp;
 static csel_t         s_cs;                  /* which compass gives the heading */
 static float          s_fc_map[9], s_fc_latency[2];   /* compass of the flight controller: axes; age and its spread, s */
 static const float    s_gps_map[9] = APP_GPS_MAG_MAP;
@@ -155,6 +158,7 @@ static void on_state(const est_t *e, void *user)
     const float nom = (e->f.nom_acc > 0.5f ? e->f.nom_acc : 1.0f);
     vibration(e->acc_mean, nom);
     world_accel(q, e->acc_mean, nom);             /* specific force and world acceleration (hand launch) */
+    gp_predict(&s_gp, s.a_w, s.acc_win_s);
     cal_sample(e, q);
     if (s_board.on_state) s_board.on_state(e);
 }
@@ -169,6 +173,7 @@ static void est_restart(void)
 {
     est_init(&s_est, &s_ec, on_state, on_init, NULL);
     s_est.trace_enable = s_cfg.trace;
+    gp_heading_restart(&s_gp);
 }
 
 /* ================================================================ calibrations */
@@ -431,6 +436,10 @@ static void publish_vertical(fsh_est_t *o)
     o->flow_usable = s_ft.flow_usable;
     o->vel_body[0] = s_ft.v[0]; o->vel_body[1] = s_ft.v[1];
     o->baro_pa = baro_pa();
+    o->decl = s_gp.e.decl;
+    o->gnss_usable = (uint8_t)(s_gp.e.ok && s_gp.heading_ok && !s_gp.w.bad);
+    o->pos_sd = pe_sigma(&s_gp.e);
+    o->gnss_speed = sqrtf(s_gp.e.v[0] * s_gp.e.v[0] + s_gp.e.v[1] * s_gp.e.v[1]);
 }
 
 static void publish_est(uint32_t now)
@@ -463,6 +472,7 @@ static void log_records(uint32_t now, const float q[4], const fc_vert_t *v, cons
     }
     if (logf_due(&s.log20_ms, now, 50u)) log_motors(now);
     if (logf_due(&s.log10_ms, now, 100u)) {
+        logf_nav(now, &s_gp, v);
         fc_state_t f;
         memset(&f, 0, sizeof f);
         fc_snapshot(&f);
@@ -516,6 +526,12 @@ static void expansion_samples(uint32_t now, float cos_tilt)
     ftof_silence(&s_ft, now);
 }
 
+/* the heading comes from a calibrated compass that measures: without it a position cannot be held */
+static uint8_t heading_known(uint32_t now)
+{
+    return (uint8_t)(s_cs.src != CSEL_NONE && s_cs.d[s_cs.src].calibrated && csel_measures(&s_cs, s_cs.src, now));
+}
+
 static void flight_service(void)
 {
     const uint32_t now = s_board.now_ms();
@@ -533,6 +549,7 @@ static void flight_service(void)
     const uint8_t est_ok = (uint8_t)(s_est.running && (now - s.gyro_ms) < FLOOP_IMU_STALE_MS);
     fc_vert_t v;
     vertical_state(&v, est_ok, q, ct);
+    gp_service(&s_gp, &v, s.was_armed, (uint8_t)(est_ok && heading_known(now)), now);
     fc_service(now, est_ok, &v);
     s_est.vector_hold = fc_vector_hold();            /* flip: gyro only until level again (ADR 0012) */
     est_mag_hold(&s_est, fc_mag_hold());             /* indoors: heading on the gyro while armed (F9) */
@@ -750,6 +767,7 @@ void floop_init(const floop_board_t *board, const floop_cfg_t *cfg)
     alt_est_default_cfg(&ac);
     alt_est_init(&s_alt, &ac);
     ftof_init(&s_ft);
+    gp_init(&s_gp);
     saved_calibrations();
     est_restart();
     ctrl_init();

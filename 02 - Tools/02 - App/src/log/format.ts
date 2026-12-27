@@ -17,7 +17,7 @@ export const LOG_FORMAT = 1;
 export const SECTOR = 4096;
 export const HDR_SIZE = 20;
 
-export const LR = { INFO: 0x01, TIME: 0x02, ATT: 0x10, VERT: 0x11, FLIGHT: 0x12, EVENT: 0x13, EST: 0x14, MOTOR: 0x15, POWER: 0x20, DROP: 0x7f } as const;
+export const LR = { INFO: 0x01, TIME: 0x02, ATT: 0x10, VERT: 0x11, FLIGHT: 0x12, EVENT: 0x13, EST: 0x14, MOTOR: 0x15, NAV: 0x16, POWER: 0x20, DROP: 0x7f } as const;
 
 /** CRC-8/SMBUS (poly 0x07, init 0), as `log_crc8()`. */
 export function crc8(d: Uint8Array, start = 0, end = d.length) {
@@ -49,6 +49,7 @@ export const RECORDS: Record<number, { name: string; fields: [string, Kind][] }>
   [LR.EVENT]: { name: "event", fields: [["t_ms", "u32"], ["level", "u8"], ["code", "u16"], ["arg", "i32"]] },
   [LR.EST]: { name: "est", fields: [["t_ms", "u32"], ["bx", "i16"], ["by", "i16"], ["bz", "i16"], ["att_unc_cdeg", "u16"], ["vib_mg", "u16"], ["loop_hz", "u16"], ["jitter_us", "u16"], ["cpu_pct", "u8"], ["mag_interf_pct", "u8"]] },
   [LR.MOTOR]: { name: "motor", fields: [["t_ms", "u32"], ["motors", "u8"], ["poles", "u8"], ["suspect", "u8"], ["lost", "u8"], ["miss0", "i16"], ["miss1", "i16"], ...each("pct", "u8"), ...each("erpm", "u16"), ...each("temp", "i8")] },
+  [LR.NAV]: { name: "nav", fields: [["t_ms", "u32"], ["lat0_e7", "i32"], ["lon0_e7", "i32"], ["n_cm", "i32"], ["w_cm", "i32"], ["vn_cms", "i16"], ["vw_cms", "i16"], ["gnss_n_cm", "i32"], ["gnss_w_cm", "i32"], ["gnss_vn_cms", "i16"], ["gnss_vw_cms", "i16"], ["sd_cm", "u16"], ["decl_cdeg", "i16"], ["heading_err_cdeg", "i16"], ["refused", "u16"], ["flags", "u8"]] },
   [LR.POWER]: { name: "power", fields: [["t_ms", "u32"], ["vbat_mv", "u16"], ["current_ca", "i16"], ["used_mah", "u16"], ["cell_mv", "u16"], ["cell_rest_mv", "u16"], ["pct", "u8"], ["level", "u8"], ["r_cell_mohm", "u16"], ["cells", "u8"]] },
   [LR.DROP]: { name: "drop", fields: [["t_ms", "u32"], ["lost", "u16"], ["source", "u8"]] },
 };
@@ -133,6 +134,8 @@ export interface DecodedLog {
   est: { n: number; t: Col; gyroBias: [Col, Col, Col]; attUncDeg: Col; vibMg: Col; loopHz: Col; jitterUs: Col; cpuPct: Col; magInterfPct: Col };
   /** firmware >= 0.42, boards with the telemetry of the ESCs; pct, rpm, temp: one column for each of eight motors */
   motor: { n: number; t: Col; motors: Col; poles: Col; suspect: Col; lost: Col; missing: [Col, Col]; pct: Col[]; rpm: Col[]; temp: Col[] };
+  /** firmware >= 0.48, from the first good GNSS solution; true north and west, m and m/s from the origin (lat, lon in degrees) */
+  nav: { n: number; t: Col; origin: [Col, Col]; p: [Col, Col]; v: [Col, Col]; gnssP: [Col, Col]; gnssV: [Col, Col]; sd: Col; decl: Col; headingErr: Col; refused: Col; usable: Col; headingKnown: Col; headingWrong: Col; accurate: Col };
   power: { n: number; t: Col; vbat: Col; current: Col; usedMah: Col; cell: Col; cellRest: Col; pct: Col; level: Col; rCell: Col; cells: Col; present: Col };
   drop: { n: number; t: Col; lost: Col; source: Col };
   /** LR_TIME (firmware >= 0.6): wall clock sent by the app at connection */
@@ -169,8 +172,10 @@ export function decodeLog(data: Uint8Array): DecodedLog {
   const col = (r: Raw[], k: string) => r.map((x) => x[k] as number);
   const tOf = (r: Raw[]) => r.map((x) => (x.t_ms as number) * 1e-3);
   const info0 = rows[LR.INFO][0];
-  const tm = rows[LR.TIME], a = rows[LR.ATT], v = rows[LR.VERT], f = rows[LR.FLIGHT], e = rows[LR.EVENT], es = rows[LR.EST], mo = rows[LR.MOTOR], p = rows[LR.POWER], d = rows[LR.DROP];
+  const tm = rows[LR.TIME], a = rows[LR.ATT], v = rows[LR.VERT], f = rows[LR.FLIGHT], e = rows[LR.EVENT], es = rows[LR.EST], mo = rows[LR.MOTOR], nv = rows[LR.NAV], p = rows[LR.POWER], d = rows[LR.DROP];
   const na = (r: Raw[], k: string, nil: number, scale = 1) => r.map((x) => ((x[k] as number) === nil ? NaN : (x[k] as number) * scale));
+  const sc = (r: Raw[], k: string, scale: number) => r.map((x) => (x[k] as number) * scale);
+  const bit = (r: Raw[], b: number) => r.map((x) => ((x.flags as number) & b ? 1 : 0));
   const eight = (f: (i: number) => Col) => Array.from({ length: 8 }, (_, i) => f(i));
   return {
     sectors, bad, unknown,
@@ -206,6 +211,12 @@ export function decodeLog(data: Uint8Array): DecodedLog {
       pct: eight((i) => col(mo, `pct${i}`)),
       rpm: eight((i) => mo.map((x) => (x[`erpm${i}`] === 0xffff ? NaN : ((x[`erpm${i}`] as number) * 200) / Math.max(x.poles as number, 2)))),
       temp: eight((i) => na(mo, `temp${i}`, -128)),
+    },
+    nav: {
+      n: nv.length, t: tOf(nv), origin: [sc(nv, "lat0_e7", 1e-7), sc(nv, "lon0_e7", 1e-7)], p: [sc(nv, "n_cm", 1e-2), sc(nv, "w_cm", 1e-2)], v: [sc(nv, "vn_cms", 1e-2), sc(nv, "vw_cms", 1e-2)],
+      gnssP: [sc(nv, "gnss_n_cm", 1e-2), sc(nv, "gnss_w_cm", 1e-2)], gnssV: [sc(nv, "gnss_vn_cms", 1e-2), sc(nv, "gnss_vw_cms", 1e-2)],
+      sd: sc(nv, "sd_cm", 1e-2), decl: sc(nv, "decl_cdeg", 1e-2), headingErr: sc(nv, "heading_err_cdeg", 1e-2), refused: col(nv, "refused"),
+      usable: bit(nv, 1), headingKnown: bit(nv, 2), headingWrong: bit(nv, 4), accurate: bit(nv, 8),
     },
     power: {
       n: p.length, t: tOf(p), vbat: p.map((x) => (x.vbat_mv as number) * 1e-3), current: p.map((x) => (x.current_ca as number) * 1e-2), usedMah: col(p, "used_mah"),
@@ -263,17 +274,20 @@ export function summarize(L: DecodedLog): LogSummary {
 /* CSV, interchangeable with `save_csv()` of the Python tools           */
 /* ------------------------------------------------------------------ */
 
-/** Python's `f"{x:.6g}"`. */
-export function g6(x: number): string {
+/** Python's `f"{x:.{n}g}"`. */
+function digits(x: number, n: number): string {
   if (Number.isNaN(x)) return "nan";
   if (!Number.isFinite(x)) return x > 0 ? "inf" : "-inf";
   if (x === 0) return Object.is(x, -0) ? "-0" : "0";
-  const [m, e] = x.toExponential(5).split("e");
+  const [m, e] = x.toExponential(n - 1).split("e");
   const exp = parseInt(e, 10);
   const strip = (s: string) => (s.includes(".") ? s.replace(/0+$/, "").replace(/\.$/, "") : s);
-  if (exp < -4 || exp >= 6) return `${strip(m)}e${exp < 0 ? "-" : "+"}${String(Math.abs(exp)).padStart(2, "0")}`;
-  return strip(x.toFixed(5 - exp));
+  if (exp < -4 || exp >= n) return `${strip(m)}e${exp < 0 ? "-" : "+"}${String(Math.abs(exp)).padStart(2, "0")}`;
+  return strip(x.toFixed(n - 1 - exp));
 }
+
+/** Python's `f"{x:.6g}"`. */
+export const g6 = (x: number) => digits(x, 6);
 
 /** Columns of every CSV, in the order of the Python tools. */
 function csvColumns(L: DecodedLog): Record<string, [string, number[]][]> {
@@ -289,6 +303,9 @@ function csvColumns(L: DecodedLog): Record<string, [string, number[]][]> {
       ["jitter_us", L.est.jitterUs], ["cpu_pct", L.est.cpuPct], ["mag_interf_pct", L.est.magInterfPct]],
     motor: [["t_s", L.motor.t], ["motors", L.motor.motors], ["poles", L.motor.poles], ["suspect", L.motor.suspect], ["lost", L.motor.lost],
       ...vec("missing", L.motor.missing), ...vec("pct", L.motor.pct), ...vec("rpm", L.motor.rpm), ...vec("temp", L.motor.temp)],
+    nav: [["t_s", L.nav.t], ...vec("origin", L.nav.origin), ...vec("p", L.nav.p), ...vec("v", L.nav.v), ...vec("gnss_p", L.nav.gnssP), ...vec("gnss_v", L.nav.gnssV),
+      ["sd", L.nav.sd], ["decl", L.nav.decl], ["heading_err", L.nav.headingErr], ["refused", L.nav.refused], ["usable", L.nav.usable],
+      ["heading_known", L.nav.headingKnown], ["heading_wrong", L.nav.headingWrong], ["accurate", L.nav.accurate]],
     power: [["t_s", L.power.t], ["vbat", L.power.vbat], ["current", L.power.current], ["used_mah", L.power.usedMah], ["cell", L.power.cell],
       ["cell_rest", L.power.cellRest], ["pct", L.power.pct], ["level", L.power.level], ["r_cell", L.power.rCell], ["cells", L.power.cells], ["present", L.power.present]],
     drop: [["t_s", L.drop.t], ["lost", L.drop.lost], ["source", L.drop.source]],
@@ -303,7 +320,7 @@ export function toCsv(L: DecodedLog, stem: string): Record<string, string> {
     if (!n) continue;
     const ev = name === "event";
     const lines = [[...cols.map(([h]) => h), ...(ev ? ["name"] : [])].join(",")];
-    for (let i = 0; i < n; i++) lines.push([...cols.map(([, c]) => g6(c[i])), ...(ev ? [L.event.name[i]] : [])].join(","));
+    for (let i = 0; i < n; i++) lines.push([...cols.map(([h, c]) => digits(c[i], h.startsWith("origin") ? 10 : 6)), ...(ev ? [L.event.name[i]] : [])].join(","));
     out[`${stem}_${name}.csv`] = lines.join("\n") + "\n";
   }
   return out;

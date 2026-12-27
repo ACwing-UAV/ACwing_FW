@@ -84,6 +84,7 @@ static void field(const mag_sim_t *m, double b[3])
 static ext_sample_t s_q[32];
 static uint32_t s_qw, s_qr;
 uint16_t ext_sensors(void) { return 0u; }
+int ext_gnss_read(ext_gnss_t *g) { (void)g; return 0; }
 int ext_take(ext_sample_t *x) { if (s_qr == s_qw) return 0; *x = s_q[s_qr++ % 32u]; return 1; }
 
 static uint32_t now_ms(void) { return (uint32_t)(d.t * 1e3); }

@@ -60,9 +60,10 @@ typedef struct {
     float    eff;                 /* thrust of every motor, 1 healthy */
     float    push;                /* N, vertical, external */
     float    wind;                /* m/s, along x */
+    float    f[3];                /* specific force in the world, m/s^2 */
     float    amps[2]; uint32_t amps_ms;
     float    tilt_max, h_min, t_dn_v;
-    int16_t  rc[4]; uint8_t sticks;
+    int16_t  rc[4]; uint8_t sticks, app_gone;
     int      lost, arg, disarmed, cause, record; uint32_t t_lost;
     int      stopped, stopped_arg, out, out_arg; uint32_t t_out;
 } sim_t;
@@ -147,6 +148,7 @@ static void plant8(float dt, float *f_g)
         p->q[0] = cosf(yaw/2); p->q[1] = p->q[2] = 0; p->q[3] = sinf(yaw/2);
     }
     for (int i = 0; i < 3; ++i) p->p[i] += p->v[i] * dt;
+    memcpy(S.f, f, sizeof S.f);
     *f_g = sqrtf(f[0]*f[0] + f[1]*f[1] + f[2]*f[2]) / G0;
 }
 
@@ -175,6 +177,8 @@ static void answers(void)
 
 static float tilt(void) { const float *q = S.pl.q, c = 1.0f - 2.0f * (q[1]*q[1] + q[2]*q[2]); return acosf(c > 1 ? 1 : (c < -1 ? -1 : c)) / DEG; }
 
+static void (*s_sensors)(fc_vert_t *v);         /* the test changes what the flight core sees */
+static void (*s_on_event)(const fc_event_t *e);
 static void core(float f_g)
 {
     const plant_t *p = &S.pl; const float *q = p->q;
@@ -186,9 +190,11 @@ static void core(float f_g)
     v.vel_b[0] = cosf(v.yaw) * p->v[0] + sinf(v.yaw) * p->v[1]; v.vel_b[1] = -sinf(v.yaw) * p->v[0] + cosf(v.yaw) * p->v[1];
     v.f_g = f_g + 0.05f * gauss(); v.v_cell = VCELL; v.a_up = (f_g - 1.0f) * G0;
     memcpy(v.w_b, p->w, sizeof v.w_b); v.w = sqrtf(p->w[0]*p->w[0] + p->w[1]*p->w[1] + p->w[2]*p->w[2]);
+    if (s_sensors) s_sensors(&v);
     fc_service(S.t, 1u, &v);
     fc_event_t e;
     while (fc_take_event(&e)) {
+        if (s_on_event) s_on_event(&e);
         if (e.code == PV2_E_ESC_LOST) { S.lost++; S.arg = e.arg; S.t_lost = S.t; CHECK(e.level == PV2_EV_CRITICAL, "ESC_LOST is CRITICAL"); }
         if (e.code == PV2_E_MOTOR_STOPPED) { S.stopped++; S.stopped_arg = e.arg; }
         if (e.code == PV2_E_MOTOR_OUT) { S.out++; S.out_arg = e.arg; S.t_out = S.t; CHECK(e.level == PV2_EV_CRITICAL, "MOTOR_OUT is CRITICAL"); }
@@ -203,7 +209,7 @@ static void step(void)
 {
     static float f_g = 1.0f;
     S.t++;
-    if (S.t % 40u == 0u) app_send();
+    if (S.t % 40u == 0u && !S.app_gone) app_send();
     currents();
     answers();
     if (S.t % 4u == 0u) core(f_g);

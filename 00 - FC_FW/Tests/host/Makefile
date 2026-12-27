@@ -2,7 +2,7 @@
 #   make        build and run
 APP  = ../../App
 # the flight core (fc_int.h)
-FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_failsafe.c fc_air.c fc_ref.c fc_manoeuvre.c fc_motors.c spin_watch.c motor_fault.c esc_tlm.c)
+FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_failsafe.c fc_gnss.c fc_air.c fc_ref.c fc_manoeuvre.c fc_motors.c spin_watch.c motor_fault.c esc_tlm.c)
 SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/ack_cache.c \
        $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/app/restart.c $(APP)/telemetry/tlm_ble.c \
        $(APP)/app/params.c $(APP)/app/cfg_store.c $(APP)/app/fc_shared.c $(APP)/app/app_task.c \
@@ -17,12 +17,14 @@ SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry
        $(APP)/drivers/vl53l1x/vl53l1x.c $(APP)/drivers/flow_bridge/flow_bridge.c \
        $(APP)/drivers/ublox/ubx.c $(APP)/app/gnss_nav.c $(APP)/app/boot_confirm.c \
        host_stubs.c test_main.c
-INC  = -I$(APP)/log -I$(APP)/drivers/w25q -I$(APP)/telemetry -I$(APP)/app -I$(APP)/control -I$(APP)/bsp -I$(APP)/filters/altitude_kf -I$(APP)/filters/hover_est -I$(APP)/drivers/rc \
+INC  = -I$(APP)/log -I$(APP)/drivers/w25q -I$(APP)/telemetry -I$(APP)/app -I$(APP)/control -I$(APP)/bsp -I$(APP)/filters/altitude_kf -I$(APP)/filters/hover_est -I$(APP)/filters/pos_est -I$(APP)/filters/declination -I$(APP)/filters/heading_watch -I$(APP)/drivers/rc \
        -I$(APP)/drivers/common -I$(APP)/drivers/vl53l1x -I$(APP)/drivers/flow_bridge \
        -I$(APP)/drivers/ublox -I$(APP)/drivers/teseo -I$(APP)/drivers/iis2mdc
 CFLAGS = -std=c11 -O1 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST \
          -DAPP_BLE_STATE_DECIM_DEFAULT=4 -fsanitize=address,undefined
 
+# position from the GNSS and the IMU, with its log record
+GPOS = $(APP)/app/gnss_pos.c $(APP)/log/log_nav.c $(addprefix $(APP)/filters/,pos_est/pos_est.c declination/declination.c heading_watch/heading_watch.c)
 FLOW = ../../../01 - FLOW_FW
 # both receivers of the GPS boards
 TESEO = $(APP)/app/gnss_rx.c $(APP)/drivers/teseo/teseo.c $(APP)/drivers/teseo/teseo_pvt.c $(APP)/drivers/teseo/nmea.c
@@ -36,7 +38,8 @@ EXT_SRC = $(APP)/app/ext_sens.c $(APP)/drivers/vl53l1x/vl53l1x.c $(APP)/drivers/
 
 PWR_SRC = $(filter-out test_main.c,$(SRC)) test_power.c
 LOG_SRC = $(filter-out test_main.c,$(SRC)) \
-          $(APP)/log/log_flash_ram.c $(APP)/drivers/w25q/w25q.c test_log.c
+          $(APP)/log/log_flash_ram.c $(APP)/drivers/w25q/w25q.c $(APP)/log/log_nav.c \
+          $(APP)/filters/heading_watch/heading_watch.c test_log.c
 LINK_SRC = $(filter-out test_main.c,$(SRC)) $(APP)/log/log_flash_ram.c test_link.c
 
 CTRL_SRC = $(APP)/control/att_ctrl.c $(APP)/control/mixer.c $(APP)/control/mixer_left.c $(APP)/control/motor_layout.c test_ctrl.c
@@ -69,6 +72,9 @@ ESC_SRC = $(filter-out test_vert.c $(APP)/filters/altitude_kf/alt_est.c,$(VERT_S
 # one motor lost in flight, every layout
 OUT_SRC = $(filter-out test_esc.c,$(ESC_SRC)) test_motor_out.c
 
+# position on the GNSS: the same, with a receiver, wind and a compass that can be wrong
+GPOS_SRC = $(filter-out test_esc.c,$(ESC_SRC)) $(GPOS) $(APP)/log/log_queue.c test_gnss_pos.c
+
 BOOT = ../../Boot
 MCB  = $(BOOT)/third_party/mcuboot
 BOOT_SRC = $(BOOT)/port/flash_map.c $(BOOT)/src/keys.c \
@@ -94,7 +100,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test ext_test flow_load_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test
+run: host_test ext_test flow_load_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test gnss_pos_test
 	./host_test
 	./ext_test
 	./flow_load_test
@@ -123,7 +129,9 @@ run: host_test ext_test flow_load_test gnss_test teseo_test boot_test power_test
 	./esc_test
 	./motor_out_test
 	./esc_tlm_test
+	./imu_spare_test
 	./failsafe_test
+	./gnss_pos_test
 	./rc_test
 	./bridge_test
 	./app_time_test
@@ -144,7 +152,7 @@ FLOOP_WRAP = imu_init imu_fifo_level lsm6dsv16x_xl_data_rate_set lsm6dsv16x_gy_d
 FLOOP_CC   = $(CC) $(CFLAGS) -DMOTORS_ENABLE=1 $(FLOOP_INC)
 FLOOP_LD   = $(addprefix -Wl$(comma)--wrap=,$(FLOOP_WRAP)) -lm
 comma      = ,
-FLOOP_NEW  = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c compass_sel.c imu_spare.c)
+FLOOP_NEW  = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c compass_sel.c imu_spare.c) $(GPOS)
 flight_loop_test: $(FLOOP_SRC) $(APP)/app/app_main.c $(wildcard $(APP)/*/*.h stubs_board/*.h)
 	$(FLOOP_CC) -UHOST_TEST -c $(APP)/app/app_main.c -o flight_loop_main.o
 	$(FLOOP_CC) $(FLOOP_SRC) flight_loop_main.o $(FLOOP_LD) -o $@
@@ -185,6 +193,8 @@ esc_test: $(ESC_SRC) multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters
 
 motor_out_test: $(OUT_SRC) multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) -DMOTORS_N=8u $(INC) $(OUT_SRC) -lm -o $@
+gnss_pos_test: $(GPOS_SRC) multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
+	$(CC) $(CFLAGS) -O2 -DMOTORS_N=8u $(INC) $(GPOS_SRC) -lm -o $@
 crash_test: $(CRASH_SRC) plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(CRASH_SRC) -lm -o $@
 rc_test: $(RC_SRC) $(wildcard $(APP)/drivers/rc/*.h $(APP)/control/rc_input.h)
@@ -207,7 +217,7 @@ imu_spare_test: $(IMU_SPARE_SRC) $(APP)/app/imu_spare.h
 
 COMPASS_SRC = $(filter-out test_iekf.c,$(IEKF_SRC)) $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c compass_sel.c imu_spare.c imu_watch.c fc_shared.c params.c) \
               $(addprefix $(APP)/control/,calib_mgr.c cal_compass.c cal_motors.c cal_sticks.c) $(APP)/filters/altitude_kf/alt_est.c \
-              $(APP)/log/log_queue.c $(APP)/log/log_feed.c $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c test_compass.c
+              $(APP)/log/log_queue.c $(APP)/log/log_feed.c $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(GPOS) test_compass.c
 compass_test: $(COMPASS_SRC) $(wildcard $(APP)/*/*.h $(APP)/*/*/*.h)
 	$(CC) $(IEKF_CFLAGS) $(INC) $(IEKF_INC) $(COMPASS_SRC) -lm -o $@
 flow_test: $(FLOW_SRC) $(wildcard $(APP)/app/*.h $(APP)/control/*.h $(APP)/filters/*/*.h)
@@ -251,5 +261,5 @@ gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/teseo/
 teseo_test: $(TES_SRC) teseo_model.h $(wildcard $(APP)/drivers/teseo/*.h $(APP)/drivers/common/*.h $(APP)/app/*.h)
 	$(CC) $(CFLAGS) $(INC) $(TES_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test layout_test ext_test flow_load_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test compass_test land_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test frames.bin power_frames.bin log_sample.bin
+	rm -rf boot_img; rm -f host_test gnss_pos_test layout_test ext_test flow_load_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test compass_test land_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test flight_loop_ref

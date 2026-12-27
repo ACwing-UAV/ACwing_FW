@@ -102,7 +102,7 @@ even then, and nothing while a motor stop is under way. **Outdoors**, in the
 air, covered or left: neutral sticks and HOLD at once (three times), then, in the
 background, silence and the failsafe set in the drone (`fsAppShort`, `fsAppLong`);
 moving a stick ends the hover, without a button. Without a position from the
-optical flow the hover keeps the height and drifts with the wind.
+optical flow or, outdoors, a good GPS position (firmware 0.48) the hover keeps the height and drifts with the wind.
 **The hover is temporary**, indoors and outdoors: still covered after `fsHoverTime`, the app orders LAND; in the background
 the drone ends the hover by itself, after the same time of silence (firmware 0.22.0).
 

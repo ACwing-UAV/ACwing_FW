@@ -54,14 +54,15 @@ uint8_t checks_build(const checks_in_t *in, pv2_check_t *it, uint8_t *ready, uin
     }
 
     /* 4 GNSS: WARN below a 3D fix or CHECKS_GNSS_MIN_SATS; 5 home: WARN until set. N/A without the GPS board.
-     * Both are WARN, never FAIL: the GNSS is no position source yet, so it cannot be a condition to fly. */
+     * Both are WARN, never FAIL: the drone flies without them, but it does not hold its position. */
     if (!(S & PV2_S_GNSS)) {
         put(&it[n++], PV2_CHK_GNSS, PV2_CK_NA, 0);
         put(&it[n++], PV2_CHK_HOME, PV2_CK_NA, 0);
     } else {
         put(&it[n++], PV2_CHK_GNSS,
             (in->gnss_fix < 3u || in->gnss_sats < CHECKS_GNSS_MIN_SATS) ? PV2_CK_WARN : PV2_CK_OK, in->gnss_sats);
-        put(&it[n++], PV2_CHK_HOME, in->home_set ? PV2_CK_OK : PV2_CK_WARN, 0);
+        put(&it[n++], PV2_CHK_HOME, in->home_set ? PV2_CK_OK : PV2_CK_WARN,
+            in->home_set ? (int32_t)(in->home_sd * 10.0f + 0.5f) : 0);
     }
     /* 6 RC receiver: N/A until one has been seen; WARN with the link lost or LQ < 70 % */
     if (!in->rc_ever) put(&it[n++], PV2_CHK_RADIO, PV2_CK_NA, 0);

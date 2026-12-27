@@ -23,7 +23,7 @@ static uint8_t batt_owns_auto(void)
 static uint8_t fs_action(int p_idx)
 {
     const int a = (int)(PARAM(p_idx) + 0.5f);
-    if (a == 2) return (gnss() && home_set()) ? PV2_AUTO_RTH : PV2_AUTO_LAND;
+    if (a == 2) return rth_ready() ? PV2_AUTO_RTH : PV2_AUTO_LAND;
     if (a == 1) return PV2_AUTO_LAND;
     return PV2_AUTO_HOLD;
 }
@@ -207,8 +207,7 @@ void fci_battery(uint32_t now)
     battery_heartbeat(now);
     if (!fc.armed || !fc.in_air) return;
     if (fc.batt_level >= PV2_BATT_CRITICAL && !(fc.failsafe & PV2_FS_BATTERY)) {
-        /* RTH needs GNSS, home and enough charge to get there: none on this hardware */
-        const uint8_t act = (gnss() && home_set()) ? PV2_AUTO_RTH : PV2_AUTO_LAND;
+        const uint8_t act = rth_ready() ? PV2_AUTO_RTH : PV2_AUTO_LAND;
         fc.failsafe |= PV2_FS_BATTERY;
         if (fc.autom != PV2_AUTO_LAND && fc.autom != PV2_AUTO_RTH) { fc.autom = act; fc.touch_ms = 0u; fr_cause(&fc.rec, FR_BATTERY); }
         fc.fs_short_hold = 0u;

@@ -3,7 +3,8 @@
  * @brief Horizontal position hold (POS_HOLD, and the automatic actions with a position source): sticks or the held
  *        point -> roll / pitch setpoints for the tilt loop.
  *
- *   position   p  (world NW plane, m): dead reckoning of the measured velocity, p += Rz(yaw) v_b dt
+ *   position   p  (world NW plane, m): the one of the GNSS; without it, dead reckoning of the measured velocity,
+ *              p += Rz(yaw) v_b dt. When the source changes, or its position jumps, the held point moves by the same step
  *   stick out of the deadband: v_sp = stick * v_max (heading frame); the held point follows the drone
  *   stick released:           brake (v_sp = 0) until |v| < PC_LATCH_V or PC_BRAKE_MAX_S, then hold that point
  *   holding:                  v_sp = clamp(kp_pos * (p_sp - p), PC_HOLD_VMAX)
@@ -11,9 +12,9 @@
  *   frame (x forward, y left); the tilt atan(|a| / g) <= tilt_max, split along the direction of a
  *   tilt:  pitch = tilt a_x / |a|  (+ nose down, forward),   roll = -tilt a_y / |a|  (+ right wing down, -y)
  *
- * The velocity comes from the optical flow (flow_tof.c: flow rate minus the body rotation, times the ToF height) in
- * body axes; for the tilts of a hold (< 30 deg) it is taken as the velocity in the heading frame. The position is
- * relative and drifts slowly with the flow scale error: it is only used to come back to a point held a few seconds
+ * With the GNSS, the velocity comes from its estimator (pos_est.h). Without it, from the optical flow (flow_tof.c: flow
+ * rate minus the body rotation, times the ToF height) in body axes; for the tilts of a hold (< 30 deg) it is taken as the
+ * velocity in the heading frame. The position is then relative and drifts slowly with the flow scale error: it is only used to come back to a point held a few seconds
  * or minutes ago. Design (control-loops.md): velocity loop crossover kp_vel 1.8 rad/s, a third of the tilt loop
  * (6 rad/s), PI zero at 0.5 rad/s; position loop kp_pos 0.8 1/s.
  *
@@ -44,6 +45,7 @@ typedef struct {
     float   i[2];               /**< world frame, m/s^2 (wind, trim)                     */
     float   v_sp[2];            /**< heading frame, m/s (log, tests)                     */
     float   brake_s;
+    uint8_t had_pos, epoch;     /**< p is the measured position; its epoch at the last step */
     uint8_t state;              /**< PC_MOVE / PC_BRAKE / PC_HOLD                        */
 } pos_ctrl_t;
 
@@ -59,6 +61,8 @@ typedef struct {
     float v_max;                /**< m/s at full stick                                    */
     float tilt_max;             /**< rad                                                  */
     float dt;                   /**< s                                                    */
+    uint8_t have_pos, epoch;    /**< pos is measured (GNSS); it changes when pos jumps    */
+    float pos[2];               /**< m, world NW plane, any origin                        */
 } pc_in_t;
 
 /** one step: roll / pitch setpoints (rad, FLU) for the tilt loop */

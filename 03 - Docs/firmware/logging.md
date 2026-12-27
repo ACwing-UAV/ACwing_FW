@@ -20,7 +20,7 @@ card of the STM32H743 board, and sends it to the PC over the FC's USB port. Reco
 
 ```mermaid
 flowchart LR
-  IMU["ImuTask<br/>LR_ATT, LR_VERT 50 Hz<br/>LR_MOTOR 20 Hz<br/>LR_FLIGHT, LR_EST 10 Hz<br/>LR_EVENT"] -- "queue 4 KB" --> LT
+  IMU["ImuTask<br/>LR_ATT, LR_VERT 50 Hz<br/>LR_MOTOR 20 Hz<br/>LR_FLIGHT, LR_EST, LR_NAV 10 Hz<br/>LR_EVENT"] -- "queue 4 KB" --> LT
   BT["BattTask<br/>LR_POWER 10 Hz"] -- "queue 512 B" --> LT
   LT["LogTask · Low<br/>page buffer 256 B"] -- "page program,<br/>sector erase" --> FL[("W25Q128JV 16 MB<br/>(bench: 48 KB RAM)")]
   PC(["PC: acwing-tools log"]) <-- "USB CDC<br/>A5 5A frames" --> LT
@@ -101,6 +101,7 @@ A record never crosses a sector. All values are little-endian.
 | `0x13` | EVENT | on event | level, code, argument (same codes as the EVENT frame) |
 | `0x14` | EST | 10 Hz | gyro bias, attitude uncertainty, vibration, loop rate, jitter, CPU, magnetic interference |
 | `0x15` | MOTOR | 20 Hz, boards with the telemetry of the ESCs (firmware 0.42) | for each motor throttle, electrical speed, temperature of the ESC; magnets of the rotor; motors suspected and lost; missing torque ([below](#motors)) |
+| `0x16` | NAV | 10 Hz, from the first good solution of the GNSS (firmware 0.48) | position and velocity of the estimate and of the receiver, accuracy, declination, error of the heading, solutions refused ([below](#position)) |
 | `0x20` | POWER | 10 Hz | vbat, current, mAh, cell (sagged and at rest), %, level, R per cell, cells, present |
 | `0x7F` | DROP | when records were lost | count, producer |
 
@@ -117,6 +118,17 @@ The MOTOR record shows why the drone gave up a motor, or did not ([Loss of one m
 - **lost**: the drone flies without it. A motor good in the speeds and in `lost` is a false alarm: keep that log.
 - The speed is the electrical one in steps of 100 rpm: mechanical rpm = 200 × value / magnets. The decoders do it, with `motorPoles` as it was in flight.
 - The telemetry gives about 40 values per second for each motor, so the record takes every second one.
+
+### Position
+
+The NAV record compares the estimate with the last solution of the receiver, both in metres to the true north and west of `origin`.
+
+- **estimate and receiver:** the solution is late. In a flight at constant speed the difference is speed × delay: that measures the delay
+  assumed by the filter (0.12 s).
+- **usable** false in flight = the position was lost; `accurate` false = the accuracy of the receiver was the reason.
+- **heading_err:** the error of the compass that the motion shows, 0 while there was too little acceleration. Values that stay above
+  10° ask for a new calibration of the compass. `heading_wrong` = above 40°, position not used.
+- **refused** that grows in every flight = noise limits too tight, or a bad place for the antenna.
 
 ### Wall clock
 

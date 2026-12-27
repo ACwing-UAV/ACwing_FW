@@ -11,6 +11,10 @@ import argparse, os, re, shutil, subprocess, sys, xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))   # 00 - FC_FW
+# MCUboot leaves half of the flash to the application: these parts, outside the control path, are compiled for size
+COLD = ("App/telemetry/", "App/log/", "App/app/app_task.c", "App/app/log_task.c", "App/app/cfg_store.c", "App/control/cal",
+        "App/control/checks.c", "App/drivers/teseo/", "App/drivers/ublox/", "App/drivers/w25q/",
+        "App/third_party/st_usb/", "App/third_party/st_hal_usb_adc/", "Drivers/STM32WBxx_HAL_Driver/Src/stm32wbxx_hal_rcc")
 CPU = ["-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]
 
 
@@ -68,7 +72,7 @@ def main():
                     help="extra preprocessor define, e.g. \"APP_HW_REV='A'\" (the board); may repeat")
     ap.add_argument("--out", default=None, help="build folder name (default: the configuration)")
     ap.add_argument("--mcuboot", action="store_true",
-                    help="link after MCUboot (slot 0, ADR 0015) and sign the image with imgtool")
+                    help="link after MCUboot (slot 0, ADR 0015), the parts of COLD for size, and sign the image with imgtool")
     ap.add_argument("--key", default=os.path.join(ROOT, "Boot", "keys", "dev-ecdsa-p256.pem"),
                     help="signing key for --mcuboot (default: the development key)")
     a = ap.parse_args()
@@ -114,8 +118,9 @@ def main():
     print(f"{a.config}: {len(srcs)} sources, {len(incs)} include paths, {opt}, defines {' '.join(defs)}")
 
     def compile_one(src):
+        size = a.mcuboot and os.path.relpath(src, ROOT).replace(os.sep, "/").startswith(COLD)
         obj = os.path.join(out, os.path.relpath(src, ROOT).replace(os.sep, "_").replace(" ", "_") + ".o")
-        cmd = ["arm-none-eabi-gcc"] + cflags + (["-x", "assembler-with-cpp"] if src.endswith(".s") else []) + \
+        cmd = ["arm-none-eabi-gcc"] + cflags + (["-Os"] if size else []) + (["-x", "assembler-with-cpp"] if src.endswith(".s") else []) + \
               ["-c", src, "-o", obj]
         r = subprocess.run(cmd, capture_output=True, text=True)
         return src, obj, r.returncode, r.stderr

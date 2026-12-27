@@ -245,14 +245,19 @@ static uint8_t auto_holds_position(void)
                      fc.autom == PV2_AUTO_HOLD || fc.autom == PV2_AUTO_FAILSAFE);
 }
 
+/* The GNSS measures on the ground too, but there a tilt only pushes the drone over: not before the lift-off, nor when
+ * a landing touches */
+static uint8_t gnss_holds(void) { return (uint8_t)(gnss() && fci_off_ground() && !fc.v.tof_ground && fc.touch_ms < FC_GNSS_TOUCH_MS); }
+/* the flow is not usable below its minimum height, so it needs no such rule */
+static uint8_t flow_holds(void) { return (uint8_t)(fc.have_v && fc.v.flow_usable && !(fc.failsafe & PV2_FS_FLOW)); }
+
 /* the horizontal group of the reference: a velocity (zero = hold the point) while a position can be held */
 void fci_horizontal_ref(void)
 {
     ctl_ref_t *r = &fc.ref;
     const uint8_t wanted = (uint8_t)(fc.mode == PV2_MODE_POS_HOLD || auto_holds_position());
-    /* a position needs the flow above its minimum height, and the height held by the altitude loop */
-    fc.ref_sp.pos_hold = (uint8_t)(fc.armed && fc.in_air && fc.ref_sp.alt_ctrl && wanted && fc.have_v && fc.v.flow_usable &&
-                                  !(fc.failsafe & PV2_FS_FLOW));
+    /* a position needs a source that measures here, and the height held by the altitude loop */
+    fc.ref_sp.pos_hold = (uint8_t)(fc.armed && fc.in_air && fc.ref_sp.alt_ctrl && wanted && (gnss_holds() || flow_holds()));
     if (!fc.ref_sp.pos_hold) { r->horiz = CTL_H_NONE; return; }
     float vmax = PARAM(P_MAX_HSPEED) * beginner_k();
     if (fc.area_indoor && vmax > FC_INDOOR_HSPEED) vmax = FC_INDOOR_HSPEED;
@@ -274,9 +279,12 @@ void fci_control_step(uint32_t dt_ms)
     ctl_vehicle_t veh;
     veh.h_valid = (uint8_t)(fc.have_v && fc.v.valid);
     veh.h = fc.v.h; veh.vz = fc.v.vz; veh.a_up = fc.v.a_up;
-    veh.cos_tilt = fc.have_v ? fc.v.cos_tilt : 1.0f; veh.yaw = fc.v.yaw;
-    veh.vel_valid = (uint8_t)(fc.have_v && fc.v.flow_usable);
-    veh.vel_b[0] = fc.v.vel_b[0]; veh.vel_b[1] = fc.v.vel_b[1];
+    veh.cos_tilt = fc.have_v ? fc.v.cos_tilt : 1.0f; veh.yaw = fc.v.yaw - fc.v.decl;
+    veh.pos_valid = gnss();
+    veh.pos[0] = fc.v.pos[0]; veh.pos[1] = fc.v.pos[1]; veh.pos_epoch = fc.v.pos_epoch;
+    veh.vel_valid = (uint8_t)(veh.pos_valid || (fc.have_v && fc.v.flow_usable));
+    const float *const vel = veh.pos_valid ? fc.v.vel_h : fc.v.vel_b;
+    veh.vel_b[0] = vel[0]; veh.vel_b[1] = vel[1];
     ctl_io_feed_vehicle(&veh);
     ctl_io_feed_hover(fc.hover);
     ctl_io_feed_thrust_share(ml_share());

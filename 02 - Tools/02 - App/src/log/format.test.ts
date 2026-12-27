@@ -44,6 +44,14 @@ describe("flight log format 1", () => {
     expect(toCsv(L, "motorlog_sample")["motorlog_sample_motor.csv"]).toBe(readFileSync(join(DIR, "motorlog_sample_motor.csv"), "utf8"));
   });
 
+  it("position: the record of the firmware, and the same CSV as the Python tools", () => {
+    const L = decodeLog(new Uint8Array(readFileSync(join(DIR, "navlog_sample.bin")))), N = L.nav;
+    expect([L.bad, L.unknown, N.n]).toEqual([0, 0, 300]);
+    expect(N.origin[0][0]).toBeCloseTo(41.9000123, 9);
+    expect([N.usable[214], N.usable[215], N.headingWrong[249], N.headingWrong[250], N.refused[299]]).toEqual([1, 0, 0, 1, 2]);
+    expect(toCsv(L, "navlog_sample")["navlog_sample_nav.csv"]).toBe(readFileSync(join(DIR, "navlog_sample_nav.csv"), "utf8"));
+  });
+
   it("a damaged record skips only the rest of its sector, a damaged header only its sector", () => {
     const d = sample();
     d[SECTOR + 100] ^= 0x55;

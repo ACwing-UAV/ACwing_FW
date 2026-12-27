@@ -78,6 +78,9 @@
    python3 "00 - FC_FW/Tests/target/build_fw.py" --mcuboot
    ```
 
+   The telemetry, the log, the calibrations, USB and the receivers of the GNSS are compiled for size (`COLD` in `build_fw.py`), the rest
+   as in the IDE: a slot holds half of the flash. The CI stops at 90 % of it.
+
    The first command builds `Boot/build/acwing_boot.bin`. The second builds
    `Tests/target/build/Debug/ACwing_FC_FW.signed.bin`, signed with the development key in `Boot/keys`
    (`pip install imgtool`). The first time, with STM32CubeProgrammer, load `acwing_boot.bin` at **0x08000000**

@@ -172,7 +172,7 @@ is merely supported: the app hides every feature whose sensor bit is 0.
 | 13 | i16 | vz | cm/s, + up |
 | 15 | u16 | groundSpeed | cm/s |
 | 17 | u16 | heading | cdeg 0…35999, 0 = north, clockwise (compass heading). Indoors, from ARM to DISARM, from the gyro alone: it drifts (firmware 0.21.0) |
-| 19 | u16 | homeDist | m, `0xFFFF` = n/a (no GNSS or no home) |
+| 19 | u16 | homeDist | m, `0xFFFF` = n/a (no home, or no good position now) |
 | 21 | u16 | homeBearing | cdeg, direction **from the drone to home**, clockwise from north |
 | 23 | u16 | rthEta | s, `0xFFFF` = n/a |
 
@@ -594,8 +594,9 @@ position loop in **POS_HOLD and in every automatic action** (TAKEOFF, LAND, RTH,
   (±5 %), the drone brakes and holds the point where it stopped (no flying back the braking distance);
 - automatic actions: the sticks are ignored, the drone holds the point;
 - flow not usable (below 80 mm, lost): angles from the sticks, level when centred, height still held;
-- GNSS is not a position source yet (ADR 0014): with the GPS board and no flow, POS_HOLD is refused (`SENSOR_MISSING`)
-  and the takeoff ends in ALT_HOLD; the receiver data reach NAV and CHECKS only.
+- outdoors, from firmware 0.48.0 (ADR 0026), the position of the GNSS does the same while it is good: accuracy within limits, compass
+  calibrated and measuring at the arming, and a motion that agrees with the heading. Without it and without flow POS_HOLD is refused
+  (`SENSOR_MISSING`) and the takeoff ends in ALT_HOLD. Indoors the GNSS is never used.
 
 The setpoint carries two flags, `alt_ctrl` (vertical loop) and `pos_hold` (position loop); `pos_hold` implies
 `alt_ctrl`. Both are in the flight log (VERT flags bits 4, 5).
@@ -657,7 +658,8 @@ Accept only if **all** of:
 - if `armRequireChecks`=1: CHECKS `ready` (`CHECKS_FAILING`); battery FAIL → `BATTERY_LOW`;
 - while the internal flash is being written, some 50 ms after a SAVE (`CHECKS_FAILING`, firmware 0.32.0).
 
-On success: motors at idle, EVENT 1, HOME set now if GNSS 3D fix (EVENT 7),
+On success: motors at idle, EVENT 1, HOME set now if the GNSS position is good (EVENT 7), else as soon as it is, but only while the
+drone still stands on the ground (firmware 0.48.0): never in the air,
 flight time reset. Auto-disarm if not taken off within 10 s.
 
 ### 7.2 TAKEOFF
@@ -684,7 +686,7 @@ auto-disarm (firmware 0.6.1).
 
 ### 7.4 RTH (GNSS models only)
 
-**Not flown by any firmware yet**: without a position from the GNSS (§13) the command gets `NO_GPS` and every
+**Not flown by any firmware yet**: the command gets `NO_GPS`, from firmware 0.48.0 `NO_HOME` without a home and `UNSUPPORTED` with one, and every
 failsafe set to RTH lands where the drone is. The app offers no return until then: `RTH_FLOWN` in
 `src/protocol/ids.ts` is false, a failsafe set to RTH is shown as "Land". Set it to true together with the firmware.
 
@@ -778,7 +780,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 11 | fsAppLong | 2 | 1 | 2 | enum | after the hover: 1 land, 2 RTH (0 hover until firmware 0.21). Outdoors only, as fsAppShort |
 | 12 | fsRadio | 2 | 0 | 2 | enum | 0 hover, then land after fsHoverTime, 1 land, 2 RTH |
 | 15 | fsHoverTime | 5 | 2 | 30 | s | longest failsafe hover, counted from the last frame (firmware 0.22.0). The app uses it too when it is covered |
-| 13 | fsGpsLost | 0 | 0 | 2 | enum | 0 use flow, 1 ALT_HOLD, 2 land (GNSS models) |
+| 13 | fsGpsLost | 0 | 0 | 2 | enum | position lost in POS_HOLD: 0 use the flow if it measures there, else ALT_HOLD; 1 ALT_HOLD; 2 land. An automatic action goes on, with the flow or level (firmware 0.48.0) |
 | 14 | fsFlowLost | 0 | 0 | 1 | enum | 0 ALT_HOLD + warn, 1 land (FLOW models) |
 | 20 | battWarn | 3.6 | 3.3 | 3.9 | V/cell | |
 | 21 | battCrit | 3.5 | 3.2 | 3.8 | V/cell | |
@@ -846,9 +848,9 @@ no item in FAIL.
 |---|---|---|---|
 | 1 | Battery | average cell mV; **0** = no battery measured | N/A without a monitor; WARN with value 0 = no battery (USB power); FAIL with value 0 = battery monitor stopped; else FAIL < battCrit (or latched CRITICAL), WARN < battWarn (or latched LOW) |
 | 2 | IMU & level | from firmware 0.43.0 the second IMU: 1 = it does not measure, 2 = the two disagree, 4 = the first stopped in flight, restart needed; else 0 | FAIL if IMU missing / not calibrated (accel never calibrated), 2 or 4; WARN 1 |
-| 3 | Compass | bits 0–7 interference %; from firmware 0.38.0 also 0x100 = the two compasses do not agree, 0x200 = the one in use does not measure | WARN > 15 %, compass recommended, 0x100 or 0x200; FAIL if uncalibrated on GNSS models (from firmware 0.15: once the GNSS is a navigation source, ADR 0014) |
+| 3 | Compass | bits 0–7 interference %; from firmware 0.38.0 also 0x100 = the two compasses do not agree, 0x200 = the one in use does not measure | WARN > 15 %, compass recommended, 0x100 or 0x200; FAIL if uncalibrated on GNSS models, outdoors (firmware 0.48.0) |
 | 4 | GNSS | satellites | N/A without GNSS; WARN < 3D or < 8 sats (or the solution older than 2 s) |
-| 5 | Home | horizontal accuracy dm (value/10 = m) | N/A without GNSS; WARN not set |
+| 5 | Home | horizontal accuracy dm (value/10 = m) | N/A without GNSS; OK when set or, disarmed, when arming now would set it; else WARN |
 | 6 | ELRS radio | LQ % | N/A without receiver/not bound; WARN LQ < 70. From firmware 0.7.0 any RC receiver: LQ from CRSF link statistics, from the SBUS lost frames, 100 for i-BUS/DSM while frames arrive, 0 when the link is lost |
 | 7 | EKF | 0 | FAIL if not converged; WARN if attUnc > 3° |
 | 8 | Geofence · failsafe | geofence radius m (gfMaxDist), or gfMaxAlt without GNSS. The app shows gfMaxAlt on every model: the radius is not applied (§13) | WARN if a failsafe action cannot be executed |
@@ -994,7 +996,7 @@ calibrated).
 | 4 | INFO | LANDED | – | touchdown |
 | 5 | INFO | MODE_CHANGED | mode | |
 | 6 | INFO | RTH_STARTED | – | command or failsafe |
-| 7 | INFO | HOME_SET | – | |
+| 7 | INFO | HOME_SET | accuracy, dm | firmware 0.48.0 |
 | 8 | WARN | TAKEOFF_ABORTED | – | no lift-off within 6 s, or the height lost before it: back on the ground, motors at idle until the stick has been at the bottom (firmware 0.23.1; before, a centred stick in ACRO / ANGLE gave the hover thrust) — firmware 0.5.0 |
 | 9 | WARN | RADIO_REFUSED | op << 8 \| reason | a radio-switch command refused (§6 radio switches) — firmware 0.8.0 |
 | 10 | INFO | LAUNCH_READY | launchDrop | LAUNCH accepted: armed, motors stopped (§7.7) — firmware 0.11 |
@@ -1006,7 +1008,7 @@ calibrated).
 | 21 | ERROR | FAILSAFE_RADIO | action | |
 | 22 | ERROR | FAILSAFE_BATTERY | action | |
 | 23 | WARN | GEOFENCE_BREACH | 0 alt, 1 ceiling, 2 distance | |
-| 24 | WARN | GPS_LOST | – | |
+| 24 | WARN | GPS_LOST | 0 no good solution, 1 the compass is wrong | firmware 0.48.0. With 1 the position is not used until the disarm |
 | 25 | WARN | FLOW_LOST | – | |
 | 30 | WARN | BATTERY_LOW | cell mV | crossing battWarn |
 | 31 | ERROR | BATTERY_CRITICAL | cell mV | crossing battCrit |
@@ -1073,9 +1075,8 @@ The app does not know model names; it reads CAPS:
 | no `ELRS` | no radio items, no sticks calibration |
 | `cells` | battery thresholds shown per cell; 1S indoor models fine |
 
-**Firmware 0.15 (ADR 0014):** CAPS `GNSS` / `MAG_GPS` mean the GPS board answered. Until the horizontal
-estimator fuses the solution the drone does not navigate on it: RTH → `NO_GPS`, POS_HOLD needs the flow, the
-`gfMaxDist` fence is not enforced. The app still shows the GNSS data and the outdoor items, but not the fence: `gfMaxDist`
+**Firmware 0.15 (ADR 0014):** CAPS `GNSS` / `MAG_GPS` mean the GPS board answered. **Firmware 0.48 (ADR 0026):** the drone holds its position on
+the GNSS and records home; it has no return to home yet, and the `gfMaxDist` fence is not enforced. The app still shows the GNSS data and the outdoor items, but not the fence: `gfMaxDist`
 and `gfAction` have no control in Settings, and the cockpit and CHECKS item 8 show `gfMaxAlt`. Show them again together with the
 firmware that applies them.
 

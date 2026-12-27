@@ -86,11 +86,34 @@ flowchart LR
   3D (or GNSS + DR) fix, `gnssFixOK`, position valid, younger than 2 s (`gnss_nav.c`).
 - **Compass:** raw samples into the ExtTask queue (`EXT_MAG`, sensor axes, 1.5 mG/LSB). The flight loop turns them into the body
   axes, corrects them and gives them to the estimator: [Two compasses](#two-compasses).
-- **Detected is not usable.** CAPS `GNSS` / `MAG_GPS` say that the hardware answered. The flight core navigates on the
-  GNSS only when the estimator fuses it (`gnss()` in `fc_int.h` is 0 until then). With the GPS board alone,
-  POS_HOLD is refused (`SENSOR_MISSING`), the takeoff ends in ALT_HOLD, RTH is refused (`NO_GPS`).
+- **Detected is not usable.** CAPS `GNSS` / `MAG_GPS` say that the hardware answered. The flight core uses the position only while
+  `app/gnss_pos.c` says that it is good (firmware 0.48.0, [Position outdoors](#position-outdoors)). Until then POS_HOLD without the flow is
+  refused (`SENSOR_MISSING`) and the takeoff ends in ALT_HOLD.
 - **Telemetry:** NAV `fix`, `sats`, `lat`, `lon`, `altMsl`, `vel NED` from the receiver; the `hdop` field carries the
   **pDOP** (NAV-PVT has no hDOP; from GSA on the Teseo). CHECKS item 4 (3D and ≥ 8 satellites) and item 5 (home not set) are WARN, not FAIL.
+
+### Position outdoors
+
+```mermaid
+flowchart LR
+  RX["receiver<br/>5 Hz, late"] --> PE["pos_est.c<br/>position, velocity, bias"]
+  IMU["world acceleration<br/>240 Hz"] --> PE
+  FL["optical flow<br/>10 Hz, if it measures"] --> PE
+  WMM["declination.c<br/>true north"] --> PE
+  PE --> HW["heading_watch.c<br/>is the compass right?"]
+  PE --> GP["gnss_pos.c<br/>usable or not"]
+  HW --> GP
+  CM["compass calibrated<br/>and measuring at the arming"] --> GP
+  GP --> FC["flight core<br/>home, POS_HOLD, HOLD, LAND"]
+```
+
+- **Usable** = 5 solutions in a row with 3 m and 0.5 m/s or better (1 sigma, from the receiver), then until 5 m or 1 m/s, or 1.5 s without a
+  good one. A receiver that does not give its accuracy is not used.
+- **Lost in flight:** `fsGpsLost`, EVENT 24 (HANDOVER_FW §6). Good again: the pilot chooses POS_HOLD again.
+- **Compass wrong by more than 40°:** EVENT 24 with argument 1, and no position until the disarm.
+- The heading sent to the app is from the true north once the place is known.
+- Why it is made so, and its limits: [ADR 0026](../decisions/0026-position-from-the-gnss.md). The log has it in the
+  [NAV record](logging.md#position).
 
 ## Altitude estimate
 

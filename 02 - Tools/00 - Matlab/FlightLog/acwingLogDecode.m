@@ -48,6 +48,8 @@ R(20)  = {'est',    {'t_ms','uint32',1; 'b','int16',3; 'unc','uint16',1; 'vib','
                      'jit','uint16',1; 'cpu','uint8',1; 'mi','uint8',1}};
 R(21)  = {'motor',  {'t_ms','uint32',1; 'n_mot','uint8',1; 'poles','uint8',1; 'susp','uint8',1; 'lost','uint8',1; ...
                      'miss','int16',2; 'pct','uint8',8; 'erpm','uint16',8; 'temp','int8',8}};
+R(22)  = {'nav',    {'t_ms','uint32',1; 'o','int32',2; 'p','int32',2; 'v','int16',2; 'z','int32',2; 'zv','int16',2; ...
+                     'sd','uint16',1; 'decl','int16',1; 'herr','int16',1; 'ref','uint16',1; 'flags','uint8',1}};
 R(32)  = {'power',  {'t_ms','uint32',1; 'vbat','uint16',1; 'cur','int16',1; 'used','uint16',1; 'cell','uint16',1; ...
                      'rest','uint16',1; 'pct','uint8',1; 'level','uint8',1; 'r','uint16',1; 'cells','uint8',1}};
 R(127) = {'drop',   {'t_ms','uint32',1; 'lost','uint16',1; 'source','uint8',1}};
@@ -171,6 +173,12 @@ switch name
         S.missing = C.miss * 1e-3; S.pct = C.pct;
         S.rpm = C.erpm * 200 ./ repmat(max(C.poles, 2), 8, 1); S.rpm(C.erpm == 65535) = NaN;
         S.temp = C.temp; S.temp(C.temp == -128) = NaN;
+    case 'nav'                                          % m, m/s, deg; true north and west
+        S.origin = C.o * 1e-7; S.p = C.p * 1e-2; S.v = C.v * 1e-2;
+        S.gnss_p = C.z * 1e-2; S.gnss_v = C.zv * 1e-2; S.sd = C.sd * 1e-2;
+        S.decl = C.decl * 1e-2; S.heading_err = C.herr * 1e-2; S.refused = C.ref;
+        S.usable = bitand(C.flags, 1) > 0; S.heading_known = bitand(C.flags, 2) > 0;
+        S.heading_wrong = bitand(C.flags, 4) > 0; S.accurate = bitand(C.flags, 8) > 0;
     case 'power'
         S.vbat = C.vbat * 1e-3; S.current = C.cur * 1e-2; S.used_mah = C.used;
         S.cell = C.cell * 1e-3; S.cell_rest = C.rest * 1e-3; S.pct = C.pct; S.level = C.level;

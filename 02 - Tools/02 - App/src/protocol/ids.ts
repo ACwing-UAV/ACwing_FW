@@ -290,7 +290,7 @@ export enum EventCode {
   FAILSAFE_RADIO = 21,
   FAILSAFE_BATTERY = 22,
   GEOFENCE_BREACH = 23,
-  GPS_LOST = 24,
+  GPS_LOST = 24, // firmware 0.48: arg 0 = no good solution, 1 = the motion says that the compass is wrong
   FLOW_LOST = 25,
   BATTERY_LOW = 30,
   BATTERY_CRITICAL = 31,
