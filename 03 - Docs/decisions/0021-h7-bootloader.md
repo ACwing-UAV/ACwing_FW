@@ -23,7 +23,7 @@ two microcontrollers ([ADR 0016](0016-h7-and-ble-bridge.md)), and the flow and G
 | Chip | Decision |
 |---|---|
 | STM32H743 | **MCUboot**, the same sources and key format as the STM32WB55, with the flash of this chip (below) |
-| STM32WB5MMG | no bootloader of ours. The H743 loads it through the ROM bootloader, from an image that it has checked first. To be written |
+| STM32WB5MMG | no bootloader of ours. The H743 loads it through the ROM bootloader, from the image inside its own firmware: [ADR 0023](0023-ble-bridge-update.md) |
 | STM32C011 | no room for one. The same, as in ADR 0015 §3. The firmware of the flow board needs a command to enter the ROM bootloader. To be written |
 | Teseo-LIV4F | nothing to write. The flight controller could read and show its version |
 

@@ -24,17 +24,18 @@ JRN    = test_journal.c flash_model.c ../app/journal.c ../app/cfg_flash.c \
          $(addprefix $(APP)/,app/cfg_store.c app/params.c control/calib_mgr.c control/cal_compass.c control/cal_sticks.c control/cal_motors.c telemetry/proto_v2.c telemetry/telemetry.c)
 
 # the link to the BLE bridge, both ends, with the protocol task and the flight core
-LINK    = test_link.c ../app/bridge_app.c ../app/no_arm.c \
+LINK    = test_link.c rom_model.c ../app/bridge_app.c ../app/bridge_load.c ../app/no_arm.c \
           $(addprefix $(APP)/telemetry/,bridge_link.c bridge_fc.c bridge_sup.c bridge_tx.c bridge_wb.c tlm_ble.c telemetry.c proto_v2.c \
             app_link.c app_time.c ack_cache.c usb_link.c) \
           $(addprefix $(APP)/app/,app_task.c params.c cfg_store.c fc_shared.c batt_task.c ctrl_loop.c imu_watch.c gnss_nav.c boot_confirm.c log_task.c) \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 
-run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test batt_test sens_test qwiic_test log_card_test boot_test
+run: watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test batt_test sens_test qwiic_test log_card_test boot_test
 	./watch_test
 	./journal_test
 	./link_test
+	./bridge_load_test
 	./imu_test_960
 	./imu_test_1920
 	./motors_test
@@ -49,7 +50,9 @@ watch_test: test_watch.c ../app/watch.c ../app/watch.h
 	$(CC) $(CFLAGS) -I../app test_watch.c ../app/watch.c -o $@
 journal_test: $(JRN) flash_model.h $(wildcard ../app/*.h $(APP)/*/*.h)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -I. -I../app $(patsubst %,-I$(APP)/%,app control telemetry filters drivers drivers/rc) $(JRN) -lm -o $@
-link_test: $(LINK) $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
+bridge_load_test: test_bridge_load.c rom_model.c rom_model.h ../app/bridge_load.c ../app/bridge_load.h
+	$(CC) $(CFLAGS) -I../app test_bridge_load.c rom_model.c ../app/bridge_load.c -o $@
+link_test: rom_model.h $(LINK) $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
 	$(CC) $(CFLAGS) -Wno-unused-parameter -Wno-missing-field-initializers -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR) drivers/w25q) $(LINK) -lm -o $@
 imu_test_%: $(IMU) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -DIMU_ODR=$* -I../board/fc_b -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(IMU) -lm -o $@
@@ -98,5 +101,5 @@ boot_test: $(BOOT_OWN) $(wildcard *.h ../app/flash_map.h ../bsp/flash_h7.h ../bo
 	$(CC) -O2 -g -Wall -Wextra -Werror -Wno-clobbered $(BOOT_DEF) $(BOOT_INC) $(BOOT_OWN) build/mcb/*.o -Wl,--gc-sections -o $@
 clean:
 	rm -rf build
-	rm -f watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test batt_test sens_test qwiic_test log_card_test boot_test
+	rm -f watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test batt_test sens_test qwiic_test log_card_test boot_test
 .PHONY: run clean

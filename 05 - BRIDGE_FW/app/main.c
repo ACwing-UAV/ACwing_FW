@@ -8,9 +8,11 @@
 #include "clock.h"
 #include "cmsis_os2.h"
 #include "periph.h"
+#include "rom_boot.h"
 
 int main(void)
 {
+    rom_boot_leave();
     const uint8_t cause = (uint8_t)(RCC->CSR >> 24);
     __HAL_RCC_CLEAR_RESET_FLAGS();
     HAL_Init();

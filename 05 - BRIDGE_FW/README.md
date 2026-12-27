@@ -39,7 +39,8 @@ generates those files again, `Tests/check_image.py` tells whether the bridge is 
 | PA11 USART1_CTS | `BLE_RTS` | PD12 USART3_RTS |
 | PA12 USART1_RTS | `BLE_CTS` | PD11 USART3_CTS |
 
-The STM32H743 also drives the reset and the boot pin. On the NUCLEO-WB55, PA11 and PA12 are also the pins of the user USB
+The STM32H743 also drives the reset and the boot pin. **It loads its own copy of this firmware when the version differs**: after a change here, raise
+`app/bridge_version.h` and build `04 - FC_H7_FW` again. With another version loaded by the debugger, disconnect the boot pin. On the NUCLEO-WB55, PA11 and PA12 are also the pins of the user USB
 connector: leave it free.
 
 ## First start
@@ -47,7 +48,7 @@ connector: leave it free.
 1. Install the BLE stack of the radio core, as on the bench board
    ([Wireless stack](../03%20-%20Docs/firmware/ble.md#wireless-stack-on-the-cortex-m0)). A new module may have none: without it the
    bridge never advertises.
-2. `make flash`, over the SWD pads of the module.
+2. The firmware: the STM32H743 loads it by itself in about 20 s ([ADR 0023](../03%20-%20Docs/decisions/0023-ble-bridge-update.md)). Or `make flash`, over the SWD pads of the module.
 3. The phone must find `ACwFC`. Without the STM32H743 it connects and receives nothing.
 
 At the first power-up the 32 kHz crystal can take longer than the 3 s after which the STM32H743 resets the bridge again. The

@@ -8,13 +8,16 @@
 #include "bridge_tx.h"
 #include "fc_core.h"
 #include "tlm_ble.h"
+#include <string.h>
 
 static ba_port_t s_port;
 static bfc_t     s_h;
 static bsup_t    s_sup;
 static ltx_t     s_tx;
 static volatile uint8_t s_healthy;
-static uint8_t   s_in_reset;
+static uint8_t   s_in_reset, s_loads;
+static uint16_t  s_alive_at;                /* count of the resets when the bridge last worked, or was loaded */
+static volatile uint8_t s_loading;          /* the interrupts of the UART belong to bridge_load.c */
 static bl_status_t s_st;
 
 /* as ble_tlm_svc.c on the STM32WB55 */
@@ -30,19 +33,30 @@ static uint16_t next_frame(uint32_t now, uint8_t *out, uint16_t cap)
     return bfc_next(&s_h, now, tlm_ble_chunk_max(), out, cap);
 }
 
+static void start_link(uint32_t now)
+{
+    const ltx_port_t tx = { next_frame, s_port.start, s_port.stop };
+    ltx_init(&s_tx, &tx);
+    const uint16_t resets = s_sup.resets;
+    bsup_init(&s_sup, now);
+    s_sup.resets = s_alive_at = resets;         /* the count goes on: the flight core reports every change as a fault */
+    s_in_reset = 1u;
+    s_port.reset(1u);
+}
+
 void ba_init(const ba_port_t *port, uint32_t now)
 {
     static const bfc_cfg_t cfg = { on_cmd, tlm_ble_peek, tlm_ble_consume };
-    const ltx_port_t tx = { next_frame, port->start, port->stop };
+    const brl_port_t load = { port->start, port->stop, port->reset, port->rom };
     static const bl_status_t none;
     s_port = *port;
     s_healthy = 0u;
-    s_in_reset = 1u;
+    s_loading = s_loads = 0u;
+    s_sup.resets = 0u;
     s_st = none;
     bfc_init(&s_h, &cfg);
-    ltx_init(&s_tx, &tx);
-    bsup_init(&s_sup, now);
-    s_port.reset(1u);
+    brl_init(&load, port->image);
+    start_link(now);
 }
 
 /* ------------------------------------------------------------ supervision */
@@ -78,16 +92,49 @@ static void follow(void)
     if (st != TLM_BLE_STREAMING && tlm_ble_queued()) tlm_ble_discard();
 }
 
+/* ------------------------------------------------------------ its firmware */
+static uint8_t wrong_firmware(void)
+{
+    if (s_healthy) {
+        s_alive_at = s_sup.resets;
+        return (uint8_t)(memcmp(s_st.fw, s_port.image->fw, sizeof s_st.fw) != 0);
+    }
+    return (uint8_t)((uint16_t)(s_sup.resets - s_alive_at) >= BA_DEAD_RESETS && brl_state() != BRL_SAME);
+}
+
+static void load_if_needed(uint32_t now)
+{
+    if (!s_port.rom || !s_port.image || s_loads >= BA_LOADS || !wrong_firmware() || !s_port.still()) return;
+    s_healthy = 0u;                             /* from here on no arming; it may have come just before */
+    if (!s_port.still()) return;
+    s_loading = 1u;
+    if (!brl_start(now)) { s_loading = 0u; s_loads = BA_LOADS; return; }
+    s_loads++;
+}
+
+static void load_step(uint32_t now)
+{
+    brl_step(now);
+    if (brl_busy()) return;
+    s_loading = 0u;
+    start_link(now);
+}
+
 void ba_step(uint32_t now)
 {
-    supervise(now);
-    follow();
+    if (s_loading) load_step(now);
+    else {
+        supervise(now);
+        follow();
+        load_if_needed(now);
+    }
+    if (s_loading) { follow(); return; }
     if (!s_in_reset) ltx_step(&s_tx, now);
 }
 
 /* ------------------------------------------------------------ interrupts */
-void ba_rx(const uint8_t *data, uint32_t n, uint32_t now) { bfc_rx(&s_h, data, n, now); }
-void ba_tx_done(void) { ltx_done(&s_tx); }
+void ba_rx(const uint8_t *data, uint32_t n, uint32_t now) { if (s_loading) brl_rx(data, n); else bfc_rx(&s_h, data, n, now); }
+void ba_tx_done(void) { if (s_loading) brl_tx_done(); else ltx_done(&s_tx); }
 
 /* ------------------------------------------------------------ readers */
 uint8_t ba_healthy(void)      { return s_healthy; }

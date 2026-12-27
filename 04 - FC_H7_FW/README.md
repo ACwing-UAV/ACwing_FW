@@ -257,7 +257,7 @@ For telemetry, logs, parameters and calibrations from a PC ([what goes over it](
 ## BLE bridge on the NUCLEO
 
 A **NUCLEO-WB55** with the firmware of `05 - BRIDGE_FW` (`make BOARD=nucleo_wb55`) takes the place of the module. USART3 of the
-NUCLEO-H753ZI is the serial port of the ST-LINK, so here the link is on **USART2**. Seven wires, 10 cm or shorter: 2 Mbaud.
+NUCLEO-H753ZI is the serial port of the ST-LINK, so here the link is on **USART2**. Eight wires, 10 cm or shorter: 2 Mbaud.
 **Disconnect both USB cables before wiring.** Each board has its own USB supply: connect the grounds, **not** the 3V3.
 
 | Signal | NUCLEO-H753ZI | NUCLEO-WB55 |
@@ -267,18 +267,21 @@ NUCLEO-H753ZI is the serial port of the ST-LINK, so here the link is on **USART2
 | H7 may send (CTS) | PD3, D55 | PA12, morpho |
 | WB may send | PD4, D54 | PA11, morpho |
 | reset of the bridge | PE4, D57 | NRST |
+| boot pin of the bridge | PE10, D40 | PH3-BOOT0, morpho |
 | ground, two wires | GND | GND |
 
 - PA11 and PA12 are also the user USB connector of the NUCLEO-WB55: leave it free.
 - The labels come from the pin tables of ST's Arduino core. Check them against UM2407 and UM2435 first.
 - The H7 resets the bridge at its start, and every 3 s while it does not answer. **To flash or debug the NUCLEO-WB55, remove
-  the reset wire first.**
+  the reset wire and the boot wire first.**
+- **The H7 loads the firmware of the bridge by itself** when the version is another one or the bridge does not answer, in about 10 s:
+  [Update of the bridge](../03%20-%20Docs/firmware/bridge-link.md#update-of-the-bridge).
 
 One line per second on the console:
 
 | Field | Good value |
 |---|---|
-| `bridge` | `ok`. `NO ANSWER`: no STATUS for 0.5 s |
+| `bridge` | `ok`. `NO ANSWER`: no STATUS for 0.5 s. `UPDATING`, `updated`: firmware of the bridge |
 | `resets` | does not grow |
 | `state` | 0 bridge off, 1 no phone, 2 connected, 3 the app receives |
 | `mtu`, `rssi` | 247 with the app; dBm |

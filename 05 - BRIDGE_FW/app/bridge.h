@@ -11,10 +11,7 @@
 #define BRIDGE_H
 
 #include <stdint.h>
-
-#define BR_FW_MAJOR 0u
-#define BR_FW_MINOR 1u
-#define BR_FW_PATCH 1u
+#include "bridge_version.h"
 
 /** Before the scheduler starts. reset_cause: RCC_CSR bits 24..31 */
 void bridge_start(uint8_t reset_cause);

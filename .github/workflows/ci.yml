@@ -10,8 +10,8 @@
 #   firmware-h7  04 - FC_H7_FW (STM32H743): pin table against the hardware pin map, flash map, host tests (watchdog
 #             rule, configuration journal with power cuts, flight loop on two simulated IMUs, no arming, DShot driver and telemetry wires of the ESCs on a model of their registers, ARM
 #             and KILL to simulated ESCs, battery on a model of the ADC, barometer and compass on
-#             a simulated bus, axes of the flight board, devices on the Qwiic ports, flight log on a simulated microSD card, telemetry and arming with a PC on the USB, link to the BLE bridge from the phone to the flight core), NUCLEO and flight
-#             board built with the shared App/, with and without motor outputs, FLASH and RAM report
+#             a simulated bus, axes of the flight board, devices on the Qwiic ports, flight log on a simulated microSD card, telemetry and arming with a PC on the USB, link to the BLE bridge from the phone to the flight core, loading of the bridge on a model of its ROM bootloader), NUCLEO and flight
+#             board built with the shared App/ and the firmware of the BLE bridge inside, with and without motor outputs, FLASH and RAM report
 #   bridge    05 - BRIDGE_FW (STM32WB5MMG): host tests, build with the ST stack of 00 - FC_FW, checks on the image
 #   app       ACwing Pilot: typecheck, unit tests (protocol, simulator, log decoder), production build
 #   python    acwing_tools: log decoder (the reference of the app's), telemetry, filters
