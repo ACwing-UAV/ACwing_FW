@@ -83,8 +83,15 @@ it("the H key sends nothing", async () => {
 });
 });
 
+it("0.49.0 has no choice for the critical battery", async () => {
+  await connect("outdoor", [0, 49, 0]);
+  await open("#/settings/safety");
+  expect(host.querySelector("#p-rthAlt, #p-fsAppLong")).not.toBeNull();
+  expect(host.querySelector("#p-battCritAct")).toBeNull();
+});
+
 describe("firmware 0.49, GPS", () => {
-  beforeEach(() => connect("outdoor", [0, 49, 0]));
+  beforeEach(() => connect("outdoor", [0, 49, 1]));
   it("Settings: distance, action, height of the return, and RTH as a failsafe", async () => {
     await open("#/settings/safety");
     expect(host.textContent).toMatch(/Flight limits.*Max distance from home.*At the max distance.*RTH altitude/);

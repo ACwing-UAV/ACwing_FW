@@ -545,7 +545,7 @@ export class SimDrone {
    *  true / false: tests, with or without the rule. */
   landKept: boolean | null = null;
   /** the version in CAPS; tests set an older one, without that rule */
-  fw: [number, number, number] = [0, 49, 0];
+  fw: [number, number, number] = [0, 49, 1];
   private noSticks = new NoSticks();
   /** firmware update (simFirmware.ts) */
   readonly firmware = new SimFirmware((link, m) => this.logOut(link, FT.FW, M.encodeFw(m)));
@@ -957,7 +957,7 @@ export class SimDrone {
       if (this.battLevel >= BattWarn.CRITICAL && !(this.failsafe & FS.BATTERY)) {
         this.failsafe |= FS.BATTERY;
         if (this.auto !== AutoAction.LAND && this.auto !== AutoAction.RTH)
-          this.auto = this.p("battCritAct") === 2 && this.canRth() ? AutoAction.RTH : AutoAction.LAND;
+          this.auto = (this.p("battCritAct") === 2 || !fwAtLeast(this.fw, [0, 49, 1])) && this.canRth() ? AutoAction.RTH : AutoAction.LAND;
         this.event(EventLevel.ERROR, EventCode.FAILSAFE_BATTERY, "Battery failsafe", this.auto);
       }
       if (this.battLevel >= BattWarn.EMERGENCY) {
@@ -1152,6 +1152,7 @@ export class SimDrone {
 
   private emitParam(id: number) {
     if (id === PARAM_BY_KEY.fsHoverTime.id && !this.hoverEnds()) return;
+    if (id === PARAM_BY_KEY.battCritAct.id && !fwAtLeast(this.fw, [0, 49, 1])) return;
     const idx = PARAMS.findIndex((p) => p.id === id);
     const v = this.params.get(id)!;
     this.emit(FT.PARAM, M.encodeParam({ id, value: v, flags: Math.abs(v - (this.saved.get(id) ?? v)) > 1e-6 ? 1 : 0, index: idx, count: PARAMS.length }));

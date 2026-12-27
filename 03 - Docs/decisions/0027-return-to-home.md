@@ -40,7 +40,7 @@ at the limit. So the question is not only how to fly home, but also when to give
 6. **The modes without a position go to POS_HOLD near the limit** (ALT_HOLD, ANGLE, ACRO), when they are too fast for the room left.
    They cannot stop at a point. The app sees the change of mode, as after a take-off.
 7. `gfAction` adds to the stop: 0 nothing, 1 HOLD, 2 RTH.
-8. **The critical battery lands on the spot from the factory** (`battCritAct` = 1); 2 returns. Nobody knows yet whether the charge is
+8. **The critical battery lands on the spot from the factory** (`battCritAct` = 1, firmware 0.49.1; 0.49.0 always returned); 2 returns. Nobody knows yet whether the charge is
    enough for the way: a landing where the drone is, with some charge left, is better than one forced on the way. A return that runs
    when the battery becomes critical goes on, and the pilot can still order one.
 

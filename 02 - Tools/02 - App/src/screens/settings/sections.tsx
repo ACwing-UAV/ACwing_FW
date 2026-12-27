@@ -4,7 +4,7 @@ import { useState } from "react";
 import { LANGS, translate, useT, type Lang } from "../../i18n";
 import { drone } from "../../link/drone";
 import { appSettings } from "../../settings/appSettings";
-import { CalType, CheckId, SENSOR, Model } from "../../protocol/ids";
+import { CalType, CheckId, PARAM_BY_KEY, SENSOR, Model } from "../../protocol/ids";
 import { useDrone, useSettings, useViewport } from "../../ui/hooks";
 import { NewFirmware } from "../../ui/NewFirmware";
 import { Icon, Mark } from "../../ui/icons";
@@ -190,7 +190,7 @@ export function Safety() {
             <div className="row first" style={{ minHeight: 48, justifyContent: "space-between" }}><h2>{t("safety.battery")}</h2>{cells > 0 && <span className="small muted">{t("safety.cellsDetected", { n: cells })}</span>}</div>
             <ParamNumber k="battWarn" hint={t("safety.alert")} suffix={t("safety.perCell")} />
             <ParamNumber k="battCrit" hint={drone.goesHome ? undefined : t("actions.land")} suffix={t("safety.perCell")} />
-            {drone.goesHome && <ParamSelect k="battCritAct" hint={t("safety.critActHint")} />}
+            {drone.goesHome && (!s.caps || PARAM_BY_KEY.battCritAct.id in s.params) && <ParamSelect k="battCritAct" hint={t("safety.critActHint")} />}
             <ParamNumber k="battEmerg" hint={t("safety.landNow")} suffix={t("safety.perCell")} />
             <ParamNumber k="battCapacity" hint={t("safety.capacityHint")} suffix="mAh" />
             <ParamSelect k="battCells" hint={t("safety.cellsHint")} />
