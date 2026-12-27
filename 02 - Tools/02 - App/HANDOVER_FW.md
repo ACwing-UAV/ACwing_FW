@@ -844,7 +844,7 @@ no item in FAIL.
 | id | item | value (i16) | OK / WARN / FAIL |
 |---|---|---|---|
 | 1 | Battery | average cell mV; **0** = no battery measured | N/A without a monitor; WARN with value 0 = no battery (USB power); FAIL with value 0 = battery monitor stopped; else FAIL < battCrit (or latched CRITICAL), WARN < battWarn (or latched LOW) |
-| 2 | IMU & level | 0 | FAIL if IMU missing / not calibrated (accel never calibrated) |
+| 2 | IMU & level | from firmware 0.43.0 the second IMU: 1 = it does not measure, 2 = the two disagree, 4 = the first stopped in flight, restart needed; else 0 | FAIL if IMU missing / not calibrated (accel never calibrated), 2 or 4; WARN 1 |
 | 3 | Compass | bits 0–7 interference %; from firmware 0.38.0 also 0x100 = the two compasses do not agree, 0x200 = the one in use does not measure | WARN > 15 %, compass recommended, 0x100 or 0x200; FAIL if uncalibrated on GNSS models (from firmware 0.15: once the GNSS is a navigation source, ADR 0014) |
 | 4 | GNSS | satellites | N/A without GNSS; WARN < 3D or < 8 sats (or the solution older than 2 s) |
 | 5 | Home | horizontal accuracy dm (value/10 = m) | N/A without GNSS; WARN not set |
@@ -1027,6 +1027,7 @@ calibrated).
 | 56 | WARN, ERROR, INFO | COMPASS | 1, 2, 3 | in flight the compass in use stopped: 1 (WARN) the heading comes from the other one, 2 (ERROR) from the gyro alone, it drifts, 3 (INFO) the compass measures again — firmware 0.38.0 |
 | 57 | CRITICAL | MOTOR_STOPPED | motor | armed, the motor does not turn although it is asked to (telemetry of its ESC), or its ESC alone no longer answers; once until the next ARM, on the ground the drone disarms (0.41.0), in the air see 58 — firmware 0.40.0 |
 | 58 | CRITICAL | MOTOR_OUT | motor, + 256 heading not controlled, + 512 landing at once | 6 or 8 motors: this motor stopped in flight and the drone flies on with the others. Tilt limited to 20°; ACRO, FLIP and TAKEOFF are refused; no arming until a restart. Motor 0 (arg 768): it turns too fast, landing — firmware 0.41.0 |
+| 59 | CRITICAL, WARN, ERROR, INFO | IMU_SPARE | 1 flying on the second IMU, 2 it does not measure, 3 the two disagree, 4 good again | with 1 the pilot must land soon: there is no other spare, and ARM is refused until a restart; with 3 disarmed, ARM is refused — firmware 0.43.0 |
 | 50 | INFO | CALIB_DONE | type | after CAL_SAVE |
 | 51 | ERROR | CALIB_FAILED | type | |
 | 52 | ERROR | FC_RESTARTED | reason << 24 \| address | the previous run ended badly: 1 fault, 2 failed check, 3 stack overflow, 4 no memory, 5 watchdog, 6 reset while armed. Address from the start of the flash, 0 = not known. Sent at every connection until the first ARM — firmware 0.27.0 |

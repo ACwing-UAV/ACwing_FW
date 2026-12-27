@@ -16,6 +16,7 @@
 
 typedef struct {
     uint8_t  imu_ok, running, acc_gated, mag_gated;
+    uint8_t  imu_note;           /**< ISP_NOTE_* (imu_spare.h), 0 = good or a board with one IMU */
     float    q[4];               /**< body -> world NWU                       */
     float    att_unc_deg;        /**< 1 sigma, largest axis                   */
     float    mag_interf_pct;     /**< of the compass in use                   */

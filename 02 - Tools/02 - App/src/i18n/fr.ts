@@ -157,6 +157,7 @@ const fr: Translation = {
     battMonitorLost: "Surveillance batterie arrêtée : niveau de batterie inconnu et armement bloqué. Redémarrez le drone.",
   },
   checks: {
+    imuUsed: "l’IMU principale s’est arrêtée en vol ; redémarrez le drone", imuDiffer: "les deux IMU ne concordent pas", imuNoSpare: "la deuxième IMU ne donne pas de données, pas de secours",
     compassDiffer: "les deux boussoles ne concordent pas", compassLost: "pas de données", noBattery: "Pas de batterie (alimentation USB)", battMonitor: "Surveillance batterie arrêtée", thrustNeeded: "{p} % de la poussée pour le vol stationnaire", noFrame: "Choisissez le châssis et vérifiez les éléments de la batterie", layoutBad: "Sorties des moteurs : manquantes, en double ou absentes de cette carte", layoutRestart: "Disposition des moteurs modifiée : enregistrez et redémarrez le drone", layoutEsc: "Un ESC s’est arrêté en vol : vérifiez l’ESC et son câblage, puis débranchez la batterie", layoutMotor: "Un moteur s’est arrêté en vol : vérifiez le moteur, l’ESC et le câblage, puis débranchez la batterie",
     1: "Batterie", 2: "IMU et niveau", 3: "Boussole", 4: "GNSS", 5: "Home défini", 6: "Radio ELRS", 7: "État EKF",
     8: "Altitude max", 9: "Flux optique", 10: "Gaz au minimum", 11: "Calibration", 12: "USB débranché", 13: "Marge de poussée",
@@ -218,7 +219,7 @@ const fr: Translation = {
     20: "Liaison app perdue : failsafe", 21: "Liaison radio perdue : failsafe", 22: "Failsafe batterie", 23: "Géobarrière atteinte",
     24: "GPS perdu", 25: "Flux optique perdu", 30: "Batterie faible", 31: "Batterie critique", 32: "Batterie vide : atterrissage",
     40: "Interférence boussole", 41: "Vibrations élevées", 42: "Moteur ou ESC chaud", 43: "La radio ELRS a la main", 44: "Poussée de stationnaire anormale", 45: "IMU perdue : redémarrage du capteur", 46: "IMU de nouveau active", 47: "Choc ou saisie détectés : moteurs arrêtés", 48: "Vol : plus long silence de l’app {s} s, {n} au‑delà de 0,25 s. {why}", 49: "Module Bluetooth du drone redémarré ({n})",
-    53: "Aucune commande de l’app : vol stationnaire", 54: "Capteur de hauteur perdu : atterrissage", 55: "Un ESC s’est arrêté : atterrissage immédiat sur l’autre", 56: "Boussole utilisée changée", 57: "Un moteur s’est arrêté", "57n": "Le moteur {n} ne tourne pas", 58: "Vol sans un moteur", "42n": "ESC du moteur {n} chaud",
+    53: "Aucune commande de l’app : vol stationnaire", 54: "Capteur de hauteur perdu : atterrissage", 55: "Un ESC s’est arrêté : atterrissage immédiat sur l’autre", 56: "Boussole utilisée changée", 57: "Un moteur s’est arrêté", "57n": "Le moteur {n} ne tourne pas", 59: "Deuxième IMU", 58: "Vol sans un moteur", "42n": "ESC du moteur {n} chaud",
     50: "Calibration enregistrée", 51: "Échec de la calibration", 52: "Le contrôleur de vol a redémarré : {why}", 60: "Réglages enregistrés", 70: "Moteurs arrêtés",
   },
   reasons: {
@@ -396,6 +397,7 @@ const fr: Translation = {
     },
     say: { alt: "Altitude {v} mètres", batt: "Batterie {v} pour cent", timer: "{v} minutes" },
     radioOp: { arm: "armement", disarm: "désarmement", mode: "changement de mode", kill: "arrêt" },
+    imuSpare: { 1: "L’IMU principale s’est arrêtée : vol avec la deuxième. Atterrissez dès que possible", 2: "Deuxième IMU arrêtée : pas de secours", 3: "Les deux IMU ne concordent pas : atterrissez dès que possible", 4: "Deuxième IMU de nouveau bonne" },
     motorOut: { on: "Moteur {n} perdu : vol avec les autres. Atterrissez dès que possible", noHeading: "Moteur {n} perdu : le drone peut tourner sur lui‑même, mais l’avant reste la direction d’avant. Atterrissez dès que possible", land: "Moteur {n} perdu : atterrissage immédiat", turning: "Le drone tourne trop vite : atterrissage" },
     landReason: { 0: "Aucun atterrissage", 1: "Posé au manche", 2: "Atterrissage commandé", 3: "Atterrissage : liaison avec l’app perdue", 4: "Atterrissage : radio perdue", 5: "Atterrissage : batterie", 6: "Atterrissage : flux optique perdu", 7: "Atterrissage : lancer ou flip non rétabli", 8: "Atterrissage : capteur de hauteur perdu", 9: "Atterrissage : aucune commande de l’app", 10: "Atterrissage : ESC perdu", 11: "Atterrissage : moteur perdu" },
     noSticksLand: "Aucune commande de l’app : atterrissage",

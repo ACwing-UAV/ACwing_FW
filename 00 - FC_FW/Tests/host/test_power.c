@@ -18,6 +18,7 @@
 extern int g_flash_fail;
 #include "calib_mgr.h"
 #include "checks.h"
+#include "imu_spare.h"
 #include <stdio.h>
 #include <string.h>
 #include <stddef.h>
@@ -662,6 +663,29 @@ static void test_check_compass(void)
     }
 }
 
+/* CHECKS item 2: the second IMU (firmware 0.43) */
+static void test_imu_check(void)
+{
+    const uint32_t acc = 1u << (PV2_CAL_ACCEL - 1u);
+    const struct { uint8_t ok, note; uint32_t done; uint8_t st; } t[] = {
+        { 1, 0, acc, PV2_CK_OK },                   { 0, 0, acc, PV2_CK_FAIL }, { 1, 0, 0, PV2_CK_FAIL },
+        { 1, ISP_NOTE_NO_SPARE, acc, PV2_CK_WARN }, { 0, ISP_NOTE_NO_SPARE, acc, PV2_CK_FAIL },
+        { 1, ISP_NOTE_NO_SPARE, 0, PV2_CK_FAIL },   { 1, ISP_NOTE_DIFFER, acc, PV2_CK_FAIL }, { 1, ISP_NOTE_USED, acc, PV2_CK_FAIL },
+    };
+    for (unsigned k = 0; k < sizeof t / sizeof t[0]; ++k) {
+        checks_in_t in; memset(&in, 0, sizeof in);
+        in.frame_ok = in.est_running = 1u;
+        in.imu_ok = t[k].ok; in.imu_note = t[k].note; in.cal_done_mask = t[k].done; in.sensors = PV2_S_IMU;
+        pv2_check_t it[PV2_CHECKS_MAX]; uint8_t ready, bf;
+        const uint8_t n = checks_build(&in, it, &ready, &bf);
+        for (uint8_t j = 0; j < n; ++j) {
+            int16_t v; memcpy(&v, &it[j].value, 2);
+            if (it[j].id == PV2_CHK_IMU) CHECK(it[j].state == t[k].st && v == t[k].note, "imu %u: state %u value %d", k, it[j].state, v);
+        }
+        CHECK(t[k].st != PV2_CK_FAIL || !ready, "imu %u: not ready", k);
+    }
+}
+
 /* ================================================================== */
 static size_t fake_init(uint8_t *dst, size_t cap) { (void)dst; (void)cap; return 0; }
 
@@ -987,6 +1011,7 @@ int main(void)
     test_calibration();
     test_checks();
     test_check_compass();
+    test_imu_check();
     test_power_frame();
     test_migration();
     test_migration_v2();

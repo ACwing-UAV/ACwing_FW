@@ -92,6 +92,7 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
   bench image only, tested on the PC. To be seen on an oscilloscope, then with an ESC. Speed and temperature come back on the telemetry
   wire (firmware 0.40.0); a motor that does not turn is told to the pilot.
 - Loss of one motor in flight with 6 or 8 motors: the drone flies on with the others (firmware 0.41.0, simulation only).
+- The second IMU takes over in flight when the first one stops (firmware 0.43.0, [ADR 0020](../decisions/0020-second-imu.md)): host tests and emulator only.
 - Barometer and compass of the flight board are read, and the axes of its sensors are turned into the body axes
   ([Barometer and compass](../firmware/h7.md#barometer-and-compass)): host tests and emulator only.
 - The two Qwiic ports are written ([Qwiic ports](../firmware/h7.md#qwiic-ports)): ToF, flow and GPS compass on the PC and in the

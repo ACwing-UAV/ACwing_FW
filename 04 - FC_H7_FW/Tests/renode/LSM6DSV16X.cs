@@ -2,6 +2,7 @@
 // LSM6DSV16X for Renode, on SPI: the registers that the driver of App/ uses, the FIFO in stream mode, INT1 at the
 // watermark. A board at rest: gyroscope at 0, gravity in AccX, AccY, AccZ (g). Fault: 0 none, 1 unplugged (0xFF),
 // 2 another sensor, 3 supply lost for a moment (registers and FIFO cleared, then 0 again).
+// MgPerLsb: 0.976 for the LSM6DSV32X, the second IMU. One LSB of noise: a sensor that always says the same counts as stopped.
 //
 using System;
 using System.Collections.Generic;
@@ -18,6 +19,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
             Interrupt1 = new GPIO();
             thread = machine.ObtainManagedThread(Sample, 945, "imu samples");     // 960 Hz nominal, 1.6 % slow
             AccZ = 1.0;
+            MgPerLsb = 0.488;
             Reset();
             thread.Start();
         }
@@ -63,6 +65,8 @@ namespace Antmicro.Renode.Peripherals.Sensors
         public double AccX { get; set; }
         public double AccY { get; set; }
         public double AccZ { get; set; }
+        public double MgPerLsb { get; set; }
+        public double GyroZ { get; set; }                                         // LSB of 0.14 deg/s
 
         public int Fault
         {
@@ -142,13 +146,14 @@ namespace Antmicro.Renode.Peripherals.Sensors
             {
                 return;
             }
+            noise = noise == 1 ? -1 : noise + 1;
             if((reg[0x11] & 0x0F) != 0 && (reg[0x09] >> 4) != 0)
             {
-                Put(1, 0, 0, 0);
+                Put(1, 0, 0, GyroZ + noise);
             }
             if((reg[0x10] & 0x0F) != 0 && (reg[0x09] & 0x0F) != 0)
             {
-                Put(2, AccX / 0.000488, AccY / 0.000488, AccZ / 0.000488);
+                Put(2, 1000 * AccX / MgPerLsb, 1000 * AccY / MgPerLsb, 1000 * AccZ / MgPerLsb + noise);
             }
             Update();
         }
@@ -159,7 +164,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
         }
 
         private bool first, read;
-        private int address, wordByte, fault;
+        private int address, wordByte, fault, noise;
         private readonly byte[] reg = new byte[128];
         private readonly Queue<byte[]> fifo = new Queue<byte[]>();
         private readonly IManagedThread thread;

@@ -623,7 +623,7 @@ int32_t __wrap_imu_init(imu_t *imu, const sensor_bus_t *bus, const imu_config_t 
     memset(imu, 0, sizeof *imu);
     imu->bus = *bus;
     imu->ctx.mdelay = bus->delay_ms;
-    imu->odr_nom_hz = 960.0f; imu->odr_hz = 920.0f;
+    imu->odr_nom_hz = 960.0f; imu->odr_hz = 920.0f; imu->g_per_lsb = 0.488e-3f;
     imu->mag_enabled = 1u; imu->baro_enabled = 1u; imu->baro_slot = 1u;
     for (int i = 0; i < 4; ++i) bus->delay_ms(10);
     const int32_t st = s_init_err > 0 ? (s_init_err--, IMU_ERR_BUS) : IMU_OK;
@@ -811,7 +811,7 @@ static void check_rates(uint32_t step_hz)
                                          .fifo_read = b_read, .imu_restart = b_restart, .wdg_feed = b_feed };
     static imu_t imu;
     memset(&imu, 0, sizeof imu);
-    imu.odr_hz = (float)step_hz; imu.mag_enabled = 1u; imu.baro_enabled = 1u; imu.baro_slot = 1u;
+    imu.odr_hz = (float)step_hz; imu.g_per_lsb = 0.488e-3f; imu.mag_enabled = 1u; imu.baro_enabled = 1u; imu.baro_slot = 1u;
     est_config_t ec;
     app_est_config(&ec);
     ec.mag_map[0] = 1.0f; ec.mag_map[4] = ec.mag_map[8] = -1.0f;    /* MAG_AXIS_MAP */

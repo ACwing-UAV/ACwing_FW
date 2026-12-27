@@ -6,6 +6,7 @@
 | ToF height | VL53L1X at 0x29 on the Qwiic bus (ACwing Flow), long mode, 33 ms (30 Hz) | `vl53l1x.c` (from ST's ULD, BSD-3) | ACwing Flow |
 | Optical flow | PMW3901 behind the STM32C011 bridge at 0x3B, 100 Hz motion burst | `flow_bridge.c` on the FC; bridge firmware in [`01 - FLOW_FW`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/01%20-%20FLOW_FW/README.md), same register map (checked by its host test). An unprogrammed bridge leaves FLOW at 0 in CAPS | ACwing Flow |
 | Gyroscope, accelerometer | LSM6DSV16X, I²C1 on the bench (SPI on the ACwing FC), FIFO at 960 Hz nominal: the real rate (its RC oscillator, 916 Hz on the bench board) is seeded from `INTERNAL_FREQ_FINE` at start-up, then measured against the MCU clock | `imu_lsm6dsv16x.c` | bench and FC |
+| Second IMU | LSM6DSV32X on SPI4 of the flight board rev B, same rates, accelerometer ±32 g | `imu_lsm6dsv16x.c` with `xl_32g`; [rule](#two-imus) | FC rev B |
 | Compass | LIS2MDL (bench) / IIS2MDC (FC), slave 0 of the sensor hub, 100 Hz, in the same FIFO | `imu_lsm6dsv16x.c` | bench and FC |
 | GNSS | u-blox M10 at 0x42 on the Qwiic bus (DDC), UBX only, NAV-PVT at 5 Hz, airborne < 4 g | `drivers/ublox/ubx.c` (parser, builders), `m10.c` (DDC, configuration) | u-blox M10 board |
 | GNSS | Teseo-LIV4F at 0x3A on the Qwiic bus, NMEA and two sentences of ST, 5 Hz | `drivers/teseo`: `nmea.c` (text), `teseo_pvt.c` (solution), `teseo.c` (bus, configuration) | ACwing GPS rev C |
@@ -169,6 +170,20 @@ but the last. So `flowScale` (id 109) must be **measured before the first positi
 4. The sign: forward and left must be positive. If not, `APP_FLOW_SIGN_X/Y` in `app_config.h` (they follow the frame-C2
    mounting and still have to be confirmed on the first board).
 5. Tilt the drone by hand, ±15° in place: `dist` must come back to within a few centimetres.
+
+## Two IMUs
+
+On the STM32H743 the first IMU flies and the second is a spare ([ADR 0020](../decisions/0020-second-imu.md)). `app/imu_spare.c`
+decides, `app/flight_loop.c` reads both.
+
+| When | What happens | EVENT 59 |
+|---|---|---|
+| armed, the first gives nothing for 10 ms or repeats the same sample 24 times | the second flies, without a gap or a step in the attitude; no ARM until the restart | `1`, CRITICAL |
+| the second stops | the drone goes on with the first; warning in the checks | `2`, WARN |
+| the two disagree, disarmed | ARM refused | `3`, ERROR |
+| the two disagree, armed | only the warning: nobody knows which one is wrong | `3`, ERROR |
+| they agree again, or the second is back | the check is good again | `4`, INFO |
+| the second stops after it took over | as with one IMU: motors off | 45 `IMU_LOST` |
 
 ## Two compasses
 

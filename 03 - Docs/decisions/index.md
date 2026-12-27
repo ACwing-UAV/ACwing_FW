@@ -26,6 +26,7 @@ record replaces the old one, and the old one is marked *Superseded*.
 | [0017](0017-h7-flash-map-and-configuration-journal.md) | STM32H743: flash map (bootloader, two slots, configuration) and append-only configuration journal | Proposed |
 | [0018](0018-teseo-gnss-receiver.md) | GPS board rev C: Teseo-LIV4F, configured in its own flash, NMEA with PSTMPVRAW | Accepted |
 | [0019](0019-two-compasses.md) | Two compasses: one gives the heading, the other one checks it | Accepted |
+| [0020](0020-second-imu.md) | Second IMU: a spare that takes over, never an average | Accepted |
 
 **New record.** Copy the template below to `NNNN-short-title.md`, add it to
 this table and to `nav` in `mkdocs.yml`.

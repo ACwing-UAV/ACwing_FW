@@ -18,6 +18,8 @@ export function checkValue(c: CheckItem, t: (k: string, v?: Record<string, strin
       // value 0: no battery measured -- USB power only (WARN) or the battery monitor stopped (FAIL)
       if (c.value === 0) return c.state === CheckState.FAIL ? t("checks.battMonitor") : t("checks.noBattery");
       return `${cells || "?"}S · ${(c.value / 1000).toFixed(2)} V/cell`;
+    case CheckId.IMU:              // second IMU (firmware >= 0.43): 1 = no spare, 2 = the two disagree, 4 = the first stopped in flight
+      return c.value & 4 ? t("checks.imuUsed") : c.value & 2 ? t("checks.imuDiffer") : c.value & 1 ? t("checks.imuNoSpare") : t(`checks.state.${c.state}`);
     case CheckId.COMPASS: {
       // low byte: interference %; 0x100: the two compasses disagree, 0x200: the one in use does not measure (firmware >= 0.38)
       if (c.value & 0x200) return t("checks.compassLost");

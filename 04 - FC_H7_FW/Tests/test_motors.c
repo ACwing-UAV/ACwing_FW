@@ -8,6 +8,7 @@
 #include "test_frame.h"
 #include "app_link.h"
 #include "calib_mgr.h"
+#include "checks.h"
 #include "ext_sens.h"
 #include "fc_core.h"
 #include "fc_shared.h"
@@ -122,6 +123,17 @@ static uint8_t wait_samples(uint32_t ms, uint32_t *edge)
     *edge = (uint32_t)(uint64_t)(g_m.edge_us * 400.0);
     return came;
 }
+static uint32_t s_seen2;
+static uint8_t s_two;                                        /* 1 = a board with two IMUs, 2 = the second does not answer at the start */
+static uint8_t wait_samples2(uint32_t ms, uint32_t *edge)
+{
+    const double end = g_m.us + ms * 1000.0;
+    while (g_m2.edges == s_seen2 && g_m.us < end) imu_model_run(5.0);
+    const uint8_t came = (uint8_t)(g_m2.edges != s_seen2);
+    s_seen2 = g_m2.edges;
+    *edge = (uint32_t)(uint64_t)(g_m2.edge_us * 400.0);
+    return came;
+}
 static uint8_t esc_tlm(uint8_t m, esc_tlm_t *t) { return mout_tlm(ml_output(ml_now(), m), now_ms(), t); }
 static uint8_t s_no_wires;                                   /* a board without the telemetry wires */
 static void test_hook(uint8_t m, float duty) { motors_test(ml_output(ml_now(), m), duty); }
@@ -131,7 +143,10 @@ static struct { unsigned n; int32_t arg; uint8_t level; } s_ev[64];
 static void set_up(uint8_t hw_ok, float layout)
 {
     static const float along[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
-    static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_ms, now_ms, cycles, idle_cycles, wait_samples, feed, 400000000u, NULL, NULL, NULL, along, along };
+    static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_ms, now_ms, cycles, idle_cycles, wait_samples, feed, 400000000u, NULL, NULL, NULL, along, along, imu_model2_xfer, bus_reset, wait_samples2, along };
+    static imu_app_board_t one;
+    one = b;
+    if (!s_two) one.xfer2 = NULL;
     mout_port_t port = { port_ready, port_start, port_abort, port_cut, cycles, 400u, kill_pending, bridge_ok, s_no_wires ? NULL : port_tlm, 0u };
     static const float none[3];
     cal_set_t c;
@@ -147,6 +162,15 @@ static void set_up(uint8_t hw_ok, float layout)
     g_m.odr_hz = IMU_ODR * 0.985;
     g_m.acc_g[2] = 1.0f;
     imu_model_power_on();
+    memset(&g_m2, 0, sizeof g_m2);
+    s_seen2 = 0u;
+    if (s_two) {
+        g_m2.on = g_m2.noise = g_m.noise = 1u;
+        g_m2.odr_hz = IMU_ODR * 1.012;
+        g_m2.acc_g[2] = 1.0f;
+        g_m2.fault = s_two == 2u ? M_UNPLUGGED : M_OK;
+        imu_model2_power_on();
+    }
     imu_model_run(50000.0);
     params_defaults();
     test_frame(FRAME_BENCH);
@@ -164,8 +188,9 @@ static void set_up(uint8_t hw_ok, float layout)
     usbl_reset();
     fc_init(&fc);
     fc_set_ground_info(1u, 0u, 0u);
-    imu_app_init(&b);
+    imu_app_init(&one);
     CHECK(imu_app_start() == IMU_LINK_OK, "start");
+    if (s_two) CHECK(imu_app_start_spare() == (s_two == 1u ? IMU_LINK_OK : IMU_LINK_ABSENT), "start of the second IMU");
     imu_app_loop_init(1u);
     floop_start();
 }
@@ -199,7 +224,19 @@ static fc_res_t cmd(uint8_t op, const void *p, uint8_t n)
     return r;
 }
 static const uint8_t MAGIC[2] = { PV2_ARM_MAGIC0, PV2_ARM_MAGIC1 };
-static fc_res_t arm(void) { return cmd(PV2_OP_ARM, MAGIC, 2u); }
+/* the item IMU of the checks, as the AppTask gives it to the core */
+static void checks_imu(void)
+{
+    pv2_check_t it[PV2_CHECKS_MAX];
+    uint8_t ready, batt;
+    fsh_est_t e;
+    memset(&e, 0, sizeof e);
+    fsh_est_read(&e);
+    const checks_in_t in = { .imu_ok = e.imu_ok, .imu_note = e.imu_note, .cal_done_mask = 0xFFu };
+    (void)checks_build(&in, it, &ready, &batt);
+    fc_set_ground_info(it[1].state != PV2_CK_FAIL, 0u, 0u);
+}
+static fc_res_t arm(void) { if (s_two) checks_imu(); return cmd(PV2_OP_ARM, MAGIC, 2u); }
 static fc_res_t test(uint8_t m, uint8_t pct, uint16_t ms)
 {
     const uint8_t p[5] = { m, pct, (uint8_t)ms, (uint8_t)(ms >> 8), PV2_PROPS_OFF_MAGIC };
@@ -341,6 +378,140 @@ static void test_imu_lost(void)
     check_wires();
 }
 
+/* ================================================================ two IMUs */
+static fsh_est_t est(void) { fsh_est_t e; memset(&e, 0, sizeof e); fsh_est_read(&e); return e; }
+static float roll_deg(void)
+{
+    const fsh_est_t e = est();
+    const float *q = e.q;
+    return 57.29578f * atan2f(2.0f * (q[0]*q[1] + q[2]*q[3]), 1.0f - 2.0f * (q[1]*q[1] + q[2]*q[2]));
+}
+static void both(float gx_dps, float roll)                   /* the drone turns about x; the second IMU has its own offsets */
+{
+    const float r = roll / 57.29578f;
+    g_m.gyro_dps[0] = gx_dps; g_m2.gyro_dps[0] = gx_dps + 1.5f;
+    g_m.acc_g[1] = g_m2.acc_g[1] = sinf(r); g_m.acc_g[2] = cosf(r); g_m2.acc_g[2] = cosf(r) + 0.03f;
+}
+static unsigned s_note(void) { return est().imu_note; }
+
+/* how the first can fail: no answer, transactions that fail, no samples, the same sample for ever */
+static void test_spare_takes_over(void)
+{
+    static const imu_model_fault_t how[] = { M_UNPLUGGED, M_BUS_ERROR, M_SILENT, M_OK };
+    for (unsigned i = 0; i < 4u; ++i) {
+        s_two = 1u;
+        set_up(1u, 0.0f);
+        both(0.0f, 0.0f);
+        run(8.0);
+        CHECK(s_note() == 0u && s_ev[PV2_E_IMU_SPARE].n == 0u, "%u: good at the start, note %u", i, s_note());
+        CHECK(fabsf(floop_spare()->add[0][0] + 1.5f / 57.29578f) < 0.003f && fabsf(floop_spare()->add[1][2] + 0.03f) < 0.003f, "difference learnt: %.4f rad/s %.4f g",
+              (double)floop_spare()->add[0][0], (double)floop_spare()->add[1][2]);
+        CHECK(arm().result == PV2_ACK_OK, "ARM");
+        run(0.3);
+        const unsigned n = turning();
+        /* 60 deg/s; the first stops half way: the angle must have no gap */
+        const float r0 = roll_deg();
+        for (unsigned k = 0; k < 50u; ++k) {
+            both(60.0f, 0.6f * (float)k);
+            if (k == 25u) { g_m.fault = how[i]; g_m.stuck = 1u; }
+            run(0.01);
+            CHECK(turning() == n && core_armed(), "%u: motors on at %u", i, k);
+        }
+        both(0.0f, 30.0f);
+        run(0.1);
+        CHECK(fabsf(roll_deg() - r0 - 30.0f) < 1.0f, "%u: turned by %.2f deg", i, (double)(roll_deg() - r0));
+        CHECK(fabsf(floop_est()->omega[0]) < 0.006f, "%u: still, with the gyro of the first: %.4f rad/s", i, (double)floop_est()->omega[0]);
+        CHECK(s_ev[PV2_E_IMU_SPARE].n == 1u && s_ev[PV2_E_IMU_SPARE].arg == PV2_IMU2_FLYING && s_ev[PV2_E_IMU_SPARE].level == PV2_EV_CRITICAL, "%u: told once", i);
+        CHECK(!s_ev[PV2_E_IMU_LOST].n && s_note() == ISP_NOTE_USED && est().running, "%u: note %u", i, s_note());
+        run(3.0);
+        CHECK(fabsf(roll_deg() - r0 - 30.0f) < 1.0f && fabsf(floop_diag()->odr_hz - (float)g_m2.odr_hz) < 2.0f, "%u: %.2f deg, rate %.1f", i, (double)(roll_deg() - r0), (double)floop_diag()->odr_hz);
+        /* back: not used any more, and no second flight */
+        g_m.fault = M_OK; g_m.stuck = 0u;
+        const uint32_t t = g_m.transactions;
+        run(1.0);
+        CHECK(g_m.transactions == t && floop_spare()->flying, "%u: no way back", i);
+        (void)cmd(PV2_OP_DISARM, "", 0u); run(0.5);
+        both(0.0f, 0.0f);
+        run(2.0);
+        CHECK(!core_armed() && arm().reason == PV2_R_CHECKS_FAILING, "%u: no ARM until the restart", i);
+        check_wires();
+    }
+    s_two = 0u;
+}
+
+static void test_both_lost(void)
+{
+    s_two = 1u;
+    set_up(1u, 0.0f);
+    run(7.0);
+    (void)arm(); run(0.3);
+    g_m.fault = M_UNPLUGGED; run(0.5);
+    CHECK(core_armed(), "on the second");
+    g_m2.fault = M_UNPLUGGED; run(0.1);
+    CHECK(!core_armed() && turning() == 0u && s_ev[PV2_E_IMU_LOST].n == 1u, "both lost: motors off");
+    g_m.fault = M_OK; run(6.0);
+    CHECK(est().running && !floop_spare()->flying && arm().reason == PV2_R_CHECKS_FAILING, "attitude from the first again, no ARM");
+    /* the second already dead: as a board with one IMU */
+    set_up(1u, 0.0f);
+    run(7.0);
+    (void)arm(); run(0.3);
+    g_m2.fault = M_UNPLUGGED; run(0.3);
+    CHECK(core_armed() && s_ev[PV2_E_IMU_SPARE].arg == PV2_IMU2_STOPPED && s_note() == ISP_NOTE_NO_SPARE, "the spare stops in flight: only told");
+    g_m.fault = M_SILENT; run(0.15);
+    CHECK(!core_armed() && turning() == 0u && !floop_spare()->flying, "then the first: motors off");
+    s_two = 0u;
+}
+
+static void test_no_spare(void)
+{
+    s_two = 2u;
+    set_up(1u, 0.0f);
+    run(6.0);
+    CHECK(s_note() == ISP_NOTE_NO_SPARE && s_ev[PV2_E_IMU_SPARE].n == 0u && arm().result == PV2_ACK_OK, "not found at the start: warning, ARM allowed: note %u, %u events, %u", s_note(), s_ev[PV2_E_IMU_SPARE].n, arm().reason);
+    const uint32_t t = g_m2.transactions;
+    g_m2.fault = M_OK;
+    imu_model2_power_on();
+    run(8.0);
+    CHECK(s_note() == ISP_NOTE_NO_SPARE && g_m2.transactions - t > 100u, "no restart while armed");
+    (void)cmd(PV2_OP_DISARM, "", 0u);
+    run(6.0);
+    CHECK(s_note() == 0u && s_ev[PV2_E_IMU_SPARE].arg == PV2_IMU2_GOOD, "started on the ground, note %u", s_note());
+    CHECK(imu_model2_reg(LSM6DSV16X_IF_CFG) & 1u, "I2C of the second off");
+    CHECK(est().running && s_ev[PV2_E_IMU_LOST].n == 0u, "the first did not notice");
+    s_two = 0u;
+}
+
+static void test_differ(void)
+{
+    s_two = 1u;
+    set_up(1u, 0.0f);
+    run(7.0);
+    g_m2.acc_g[2] = 0.5f;                                    /* what a wrong full scale would give */
+    run(1.0);
+    CHECK(s_note() == ISP_NOTE_DIFFER && s_ev[PV2_E_IMU_SPARE].arg == PV2_IMU2_DIFFER && arm().reason == PV2_R_CHECKS_FAILING, "no ARM, note %u", s_note());
+    g_m2.acc_g[2] = 1.0f;
+    run(1.0);
+    CHECK(s_note() == 0u && fabsf(floop_spare()->add[1][2]) < 0.01f && arm().result == PV2_ACK_OK, "agree again, nothing learnt: %.3f", (double)floop_spare()->add[1][2]);
+    g_m2.gyro_dps[1] = 15.0f; run(1.0);
+    CHECK(core_armed() && s_note() == ISP_NOTE_DIFFER && s_ev[PV2_E_IMU_SPARE].level == PV2_EV_ERROR && s_ev[PV2_E_IMU_SPARE].arg == PV2_IMU2_DIFFER, "in flight only told");
+    g_m2.gyro_dps[1] = 0.0f; run(1.0);
+    CHECK(s_note() == 0u, "and forgotten");
+    /* a fast turn, 2 % of scale error, with the sampling not simultaneous: no alarm */
+    const unsigned n = s_ev[PV2_E_IMU_SPARE].n;
+    for (unsigned k = 0; k < 300u; ++k) {
+        const float w = 600.0f * sinf(0.2f * (float)k);
+        g_m.gyro_dps[2] = w; g_m2.gyro_dps[2] = 1.02f * w;
+        run(0.01);
+    }
+    CHECK(s_ev[PV2_E_IMU_SPARE].n == n && core_armed(), "no false alarm in a turn");
+    /* stuck on the ground */
+    set_up(1u, 0.0f);
+    run(7.0);
+    g_m.stuck = 1u; run(1.0);
+    CHECK(s_note() == ISP_NOTE_DIFFER && arm().reason == PV2_R_CHECKS_FAILING, "the first repeats itself: no ARM");
+    s_two = 0u;
+}
+
 static void test_stuck(void)
 {
     set_up(1u, 0.0f);
@@ -458,6 +629,10 @@ int main(void)
     test_motor_test();
     test_silence();
     test_imu_lost();
+    test_spare_takes_over();
+    test_both_lost();
+    test_no_spare();
+    test_differ();
     test_stuck();
     test_layouts();
     test_no_hardware();

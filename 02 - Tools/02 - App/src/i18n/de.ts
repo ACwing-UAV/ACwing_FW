@@ -157,6 +157,7 @@ const de: Translation = {
     battMonitorLost: "Akkuüberwachung gestoppt: Ladestand unbekannt, Scharfschalten gesperrt. Drohne neu starten.",
   },
   checks: {
+    imuUsed: "die Haupt‑IMU ist im Flug ausgefallen; Drohne neu starten", imuDiffer: "die beiden IMUs stimmen nicht überein", imuNoSpare: "die zweite IMU liefert keine Daten, keine Reserve",
     compassDiffer: "die beiden Kompasse stimmen nicht überein", compassLost: "keine Daten", noBattery: "Kein Akku (USB‑Versorgung)", battMonitor: "Akkuüberwachung gestoppt", thrustNeeded: "{p} % des Schubs zum Schweben", noFrame: "Rahmen wählen und Akkuzellen prüfen", layoutBad: "Motorausgänge: fehlen, doppelt oder nicht auf dieser Platine", layoutRestart: "Motoranordnung geändert: speichern und Drohne neu starten", layoutEsc: "Ein ESC ist im Flug ausgefallen: ESC und Verkabelung prüfen, dann den Akku trennen", layoutMotor: "Ein Motor ist im Flug ausgefallen: Motor, ESC und Verkabelung prüfen, dann den Akku trennen",
     1: "Akku", 2: "IMU und Horizont", 3: "Kompass", 4: "GNSS", 5: "Home gesetzt", 6: "ELRS‑Funk", 7: "EKF‑Status",
     8: "Max. Höhe", 9: "Optischer Fluss", 10: "Gas auf Minimum", 11: "Kalibrierung", 12: "USB getrennt", 13: "Schubreserve",
@@ -218,7 +219,7 @@ const de: Translation = {
     20: "App‑Verbindung verloren: Failsafe", 21: "Funkverbindung verloren: Failsafe", 22: "Akku‑Failsafe", 23: "Geofence erreicht",
     24: "GPS verloren", 25: "Optischer Fluss verloren", 30: "Akku schwach", 31: "Akku kritisch", 32: "Akku leer: Landung",
     40: "Kompassstörung", 41: "Starke Vibration", 42: "Motor oder ESC heiß", 43: "ELRS‑Funk hat die Kontrolle", 44: "Schwebeschub ungewöhnlich", 45: "IMU ausgefallen: Sensor wird neu gestartet", 46: "IMU wieder aktiv", 47: "Aufprall oder Festhalten erkannt: Motoren gestoppt", 48: "Flug: längste Funkstille der App {s} s, {n} über 0,25 s. {why}", 49: "Bluetooth‑Modul der Drohne neu gestartet ({n})",
-    53: "Keine Steuereingaben von der App: Schwebeflug", 54: "Höhensensor ausgefallen: Landung", 55: "Ein ESC ist ausgefallen: sofortige Landung mit dem anderen", 56: "Verwendeter Kompass gewechselt", 57: "Ein Motor steht still", "57n": "Motor {n} dreht nicht", 58: "Flug ohne einen Motor", "42n": "ESC von Motor {n} heiß",
+    53: "Keine Steuereingaben von der App: Schwebeflug", 54: "Höhensensor ausgefallen: Landung", 55: "Ein ESC ist ausgefallen: sofortige Landung mit dem anderen", 56: "Verwendeter Kompass gewechselt", 57: "Ein Motor steht still", "57n": "Motor {n} dreht nicht", 59: "Zweite IMU", 58: "Flug ohne einen Motor", "42n": "ESC von Motor {n} heiß",
     50: "Kalibrierung gespeichert", 51: "Kalibrierung fehlgeschlagen", 52: "Der Flugcontroller wurde neu gestartet: {why}", 60: "Einstellungen gespeichert", 70: "Motoren gestoppt",
   },
   reasons: {
@@ -396,6 +397,7 @@ const de: Translation = {
     },
     say: { alt: "Höhe {v} Meter", batt: "Akku {v} Prozent", timer: "{v} Minuten" },
     radioOp: { arm: "Scharfschalten", disarm: "Entschärfen", mode: "Moduswechsel", kill: "Not-Aus" },
+    imuSpare: { 1: "Haupt‑IMU ausgefallen: Flug mit der zweiten. So bald wie möglich landen", 2: "Zweite IMU ausgefallen: keine Reserve", 3: "Die beiden IMUs stimmen nicht überein: so bald wie möglich landen", 4: "Zweite IMU wieder in Ordnung" },
     motorOut: { on: "Motor {n} ausgefallen: Flug mit den übrigen. So bald wie möglich landen", noHeading: "Motor {n} ausgefallen: die Drohne kann sich drehen, vorwärts bleibt aber die bisherige Richtung. So bald wie möglich landen", land: "Motor {n} ausgefallen: sofortige Landung", turning: "Die Drohne dreht sich zu schnell: Landung" },
     landReason: { 0: "Keine Landung", 1: "Mit dem Stick abgesetzt", 2: "Landung befohlen", 3: "Landung: App‑Verbindung verloren", 4: "Landung: Funk verloren", 5: "Landung: Akku", 6: "Landung: optischer Fluss verloren", 7: "Landung: Handstart oder Flip nicht abgefangen", 8: "Landung: Höhensensor ausgefallen", 9: "Landung: keine Steuereingaben von der App", 10: "Landung: ESC ausgefallen", 11: "Landung: Motor ausgefallen" },
     noSticksLand: "Keine Steuereingaben von der App: Landung",

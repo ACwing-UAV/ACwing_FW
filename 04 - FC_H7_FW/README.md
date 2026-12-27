@@ -1,7 +1,7 @@
 # ACwing FC firmware for the STM32H743: flight loop on the IMU, link to the phone, motors on the bench only
 
-**This firmware has never run on hardware, and it does not fly.** It reads one IMU and runs the shared flight loop on it, up
-to the attitude. Through the [BLE bridge](../05%20-%20BRIDGE_FW/README.md) it talks to the app: attitude, checks, parameters.
+**This firmware has never run on hardware, and it does not fly.** It reads two IMUs, one of them a spare, and runs the shared flight
+loop up to the attitude. Through the [BLE bridge](../05%20-%20BRIDGE_FW/README.md) it talks to the app: attitude, checks, parameters.
 The normal image cannot arm, and it has no motor outputs: the motor pins are held low on the flight
 board, and are inputs with a pull-down on the NUCLEO. [`MOTORS_ENABLE=1`](#motors-on-the-bench) makes a bench image that drives
 ESCs.
@@ -27,7 +27,7 @@ make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 | Folder | Content |
 |---|---|
 | `app/` | `main.c` (tasks), self-test, who may feed the watchdog, flash map, configuration journal; IMU registers over SPI (`imu_spi`), flight loop on this board (`imu_app`), its task (`imu_task`), barometer and compass (`sens_app`, its task `sens_task`), Qwiic ports (`qwiic`, `qwiic_board`), battery and ESC currents (`batt_board`, `cur_sum`), flight log on the microSD card (`sd_card`, `log_file`, `log_board`), no arming (`no_arm`), or DShot outputs and arming (`motor_out`, `with_motors`); link to the bridge (`bridge_app`, `link_task`), telemetry (`drone_tlm`), protocol of the app (`pilot`), USB (`usb_board`) |
-| `bsp/` | ADC of the battery (`adc_meas`), timers and DMA of the motor outputs (`dshot_tim`), telemetry wires of the ESCs (`esc_uart`), SPI and DMA of the IMU, its interrupt, the three I2C buses (`i2c_bus`), microSD card (`sdmmc`), USB device (`usb_otg`, and in `usb/` two small headers in place of ST's HAL), serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
+| `bsp/` | ADC of the battery (`adc_meas`), timers and DMA of the motor outputs (`dshot_tim`), telemetry wires of the ESCs (`esc_uart`), SPI and DMA of the IMU, SPI of the second one (`spi_imu2`), their interrupts, the three I2C buses (`i2c_bus`), microSD card (`sdmmc`), USB device (`usb_otg`, and in `usb/` two small headers in place of ST's HAL), serial port to the bridge, pins, clock, MPU and DMA memories, watchdog, fault record, configuration flash, text console |
 | `board/` | one pin table for each board; for the flight board also the copy of the hardware pin map |
 | `rtos/` | `FreeRTOSConfig.h` |
 | `vendor/` | files of ST, FreeRTOS and FatFs, unchanged |
@@ -111,6 +111,30 @@ Every second the console gives one line:
 
 To test the recovery: pull the CS wire and put it back within 5 s. After 5 s without the IMU the watchdog resets the board
 once; then it stays on and says `NOT FOUND` until the sensor is there.
+
+### Second IMU
+
+Optional. An **LSM6DSV32X** breakout board, fixed next to the first and **turned the same way**, same supply. An LSM6DSV16X here gives
+twice the gravity: `DISAGREES`.
+
+| Sensor signal | NUCLEO label | STM32 pin |
+|---|---|---|
+| SCL / SPC (clock) | D56 | PE2 |
+| SDA / SDI (data to the sensor) | D59 | PE6 |
+| SDO / SA0 (data from the sensor) | D58 | PE5 |
+| CS | D60 | PE3 |
+| INT1 | no label, morpho connector | PC13 |
+
+- Labels from the pin table of ST's Arduino core: check them on UM2407. PC13 is also the blue button: do not press it with the sensor
+  connected.
+- The console has one more line a second:
+
+| Field of `imu2` | Good value |
+|---|---|
+| state | `ok`. `NOT FOUND`: no samples, tried again every 5 s while disarmed. `DISAGREES`: ARM refused. `IN USE`: the first one stopped while armed. `USED`: both stopped after that; restart the board |
+| `gyro`, `irq` | about 960, and half of it. `irq` 0 = INT1 not wired |
+| `bus_err` | 0; it grows while the sensor is missing after a good start |
+| `gyro_dps`, `acc_mg` | difference learnt between the two, worst axis: less than 5 and 150 |
 
 **Without a compass** the estimator takes the direction in which the board points as north (`no_mag` in `est_config_t`). It is
 for the NUCLEO only, when no compass answers at the start. The flight board waits for a compass, its own or the one of the GPS
@@ -355,6 +379,7 @@ was removed before the first save: the test erases everything when it starts.
 | IMU: start, 960 Hz, attitude | sample rate and tilt of the simulated sensor found, SPI, DMA and interrupt in use |
 | IMU unplugged 2 s, and supply lost for a moment | `LOST`, started again, right attitude |
 | IMU unplugged for good | one watchdog reset after 5 s, then `NOT FOUND`, no other reset |
+| second IMU: start, wrong scale, unplugged 3 s, turning alone | `ok` with 945 samples a second, `DISAGREES`, `ok` again by itself, `NOT FOUND`, found again, `DISAGREES`; the first one goes on |
 | barometer and compass | 50 Hz each, right values, I2C2 in use |
 | barometer unplugged 3 s | `LOST`, found again; compass and flight loop go on |
 | microSD card in FAT32, `logMode` 2 | file made in less than 1 s, 8 s recorded, then split and decoded on the PC: attitude, height and pressure of the simulated sensors |
@@ -368,7 +393,7 @@ was removed before the first save: the test erases everything when it starts.
 | image with the motors on | starts, runs, no reset. The emulator has no conversions of the ADC (`battery NO SAMPLES`) and no DMA on the timers: every transfer is `stuck` and is started again, so the frames were **not** seen |
 | nothing connected to the link | bridge reset every 3 s, no watchdog reset, everything else runs |
 
-The simulated sensors are in `Tests/renode/`. `log.resc` there is the run with the card, `usb.resc` the one with the PC (`usb_check.py` reads its result). The emulator does the SPI transfers in no time and does not model the wires, the SPI
+The simulated sensors are in `Tests/renode/`. `log.resc` there is the run with the card, `imu2.resc` the one with two IMUs, `usb.resc` the one with the PC (`usb_check.py` reads its result). The emulator does the SPI transfers in no time and does not model the wires, the SPI
 mode, the chip select, the DMA memory rules or errors: the CPU load and `max_us` seen there mean nothing.
 Of the USB block it does not model the 48 MHz, the wires, the size of the packet memories, a suspended bus and the data that the PC sends
 on endpoint 0 (the baud rate, which the firmware ignores). A task and the USB interrupt on the same register at the same moment was not seen either.
@@ -378,4 +403,4 @@ reset, the start on the internal clock.
 
 ## Next
 
-1. Drivers: second IMU, bootloader.
+1. Bootloader.

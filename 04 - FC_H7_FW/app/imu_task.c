@@ -24,6 +24,7 @@
 #include "sens_app.h"
 #include "proto_v2.h"
 #include "spi_imu.h"
+#include "spi_imu2.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "stm32h7xx.h"
@@ -31,6 +32,7 @@
 
 #define FLAG_EDGE 1u
 #define FLAG_SPI  2u
+#define FLAG_EDGE2 4u
 #define RETRY_MS  200u
 #define SENS_WAIT_MS 500u                    /* first attempt with barometer and compass: about 20 ms */
 #define RAD2DEG   57.29578f
@@ -43,6 +45,8 @@ static void (*s_alive)(void);
 
 /* ------------------------------------------------------------ interrupts and waits */
 static void edge_isr(void) { (void)osThreadFlagsSet(s_task, FLAG_EDGE); }
+static volatile uint8_t s_on_spare;           /* the loop waits for the second IMU: until then its interrupts are only counted */
+static void edge2_isr(void) { if (s_on_spare) (void)osThreadFlagsSet(s_task, FLAG_EDGE2); }
 static void spi_isr(void)  { (void)osThreadFlagsSet(s_task, FLAG_SPI); }
 static void spi_start(void) { (void)osThreadFlagsClear(FLAG_SPI); }
 
@@ -57,6 +61,14 @@ static uint8_t wait_samples(uint32_t ms, uint32_t *edge_cyc)
 {
     const uint8_t came = wait_flag(FLAG_EDGE, ms);
     *edge_cyc = imu_int_cycles();
+    return came;
+}
+
+static uint8_t wait_samples2(uint32_t ms, uint32_t *edge_cyc)
+{
+    s_on_spare = 1u;
+    const uint8_t came = wait_flag(FLAG_EDGE2, ms);
+    *edge_cyc = imu_int2_cycles();
     return came;
 }
 
@@ -138,18 +150,21 @@ static void on_event(const fc_event_t *e)
 static void imu_task(void *arg)
 {
     (void)arg;
-    static const float imu_map[9] = BOARD_IMU_MAP, mag_map[9] = BOARD_MAG_MAP;
+    static const float imu_map[9] = BOARD_IMU_MAP, mag_map[9] = BOARD_MAG_MAP, imu2_map[9] = BOARD_IMU2_MAP;
     const imu_app_board_t b = {
         .xfer = spi_imu_xfer, .bus_reset = bus_reset, .delay_ms = wait_alive, .now_ms = osKernelGetTickCount,
         .cycles = cycles, .idle_cycles = idle_cycles, .wait_samples = wait_samples, .wdg_feed = s_alive, .cycles_hz = SystemCoreClock,
         .on_state = drone_tlm_state, .on_init = drone_tlm_init_frame,
-        .more_events = more_events, .imu_map = imu_map, .mag_map = mag_map
+        .more_events = more_events, .imu_map = imu_map, .mag_map = mag_map,
+        .xfer2 = spi_imu2_xfer, .bus_reset2 = spi_imu2_reset, .wait_samples2 = wait_samples2, .imu2_map = imu2_map
     };
     s_task = osThreadGetId();
     core_init(ba_kill_take, on_event);
     imu_int_init(edge_isr);
+    imu_int2_init(edge2_isr);
     imu_app_init(&b);
     first_start();
+    (void)imu_app_start_spare();
     imu_app_loop_init(without_compass());
     g_imu.in_loop = 1u;
     floop_start();
@@ -178,6 +193,9 @@ static void report_attitude(const float q[4])
     console_kd("yaw", RAD2DEG * atan2f(2.0f * (q[0] * q[3] + q[1] * q[2]), 1.0f - 2.0f * (q[2] * q[2] + q[3] * q[3])));
 }
 
+/* the difference between the two IMUs, worst axis */
+static float largest(const float v[3]) { return fmaxf(fabsf(v[0]), fmaxf(fabsf(v[1]), fabsf(v[2]))); }
+
 static void report_missing(void)
 {
     static const char *const why[] = { "ok", "NOT FOUND", "ERROR", "NO SAMPLES", "starting" };
@@ -185,6 +203,24 @@ static void report_missing(void)
     console_str(why[g_imu.link < 5u ? g_imu.link : 2u]);
     console_kx("id", g_imu.id);
     console_kv("attempts", g_imu.attempts);
+}
+
+/* irq2 stands still if INT1 of the second IMU is not wired: it would be needed only when the first one stops */
+static void report_spare(void)
+{
+    static uint32_t gyro_last, irq_last;
+    const volatile floop_diag_t *d = floop_diag();
+    const isp_t *s = floop_spare();
+    const uint32_t gyro = d->n_spare, irq = imu_int2_count();
+    console_str("\r\nimu2 ");
+    console_str(s->flying ? "IN USE" : s->used ? "USED" : !s->up ? "NOT FOUND" : s->differ ? "DISAGREES" : "ok");
+    console_kv("gyro", gyro - gyro_last);
+    console_kv("irq", irq - irq_last);
+    console_kv("bus_err", d->spare_err);
+    console_kd("gyro_dps", RAD2DEG * largest(s->add[0]));
+    console_kd("acc_mg", 1000.0f * largest(s->add[1]));
+    gyro_last = gyro;
+    irq_last = irq;
 }
 
 static void report_loop(void)
@@ -209,6 +245,7 @@ static void report_loop(void)
     if (e.running && e.imu_ok) report_attitude(e.q);
     gyro_last = gyro;
     irq_last = irq;
+    report_spare();
 }
 
 #if MOTORS_ENABLE

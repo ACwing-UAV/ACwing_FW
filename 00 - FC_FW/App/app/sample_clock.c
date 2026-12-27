@@ -50,6 +50,8 @@ static void window(sample_clock_t *c, uint32_t cyc)
     }
 }
 
+void sclk_skip(sample_clock_t *c, uint32_t edge_cyc) { c->last_cyc = edge_cyc; }
+
 void sclk_read(sample_clock_t *c, uint32_t edge_cyc, uint32_t gyro)
 {
     const uint8_t fresh = (uint8_t)(edge_cyc != c->last_cyc);     /* a new INT1 edge since the last read */

@@ -27,6 +27,8 @@ matching `encode*()`: the bytes must be identical.
 
 `esc_tlm_test` covers the telemetry of the ESCs and the rule of the motor that does not turn.
 
+`imu_spare_test` covers the rules of the second IMU; the loop with two sensors is in `04 - FC_H7_FW/Tests/test_motors.c`.
+
 `dshot_test` covers the DShot outputs: frames, timer ticks, DMA words, and the arming, test, command and KILL rules
 against a model of an ESC.
 

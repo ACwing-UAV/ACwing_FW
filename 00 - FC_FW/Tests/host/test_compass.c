@@ -170,7 +170,7 @@ static void power_on(uint8_t no_fc)
     ec.gyro_per_step = 1u;
     ec.no_mag = no_fc;
     memcpy(ec.mag_map, fc_map, sizeof fc_map);
-    imu.odr_hz = 960.0f; imu.mag_enabled = (uint8_t)!no_fc;
+    imu.odr_hz = 960.0f; imu.g_per_lsb = 0.488e-3f; imu.mag_enabled = (uint8_t)!no_fc;
     const floop_cfg_t cfg = { .imu = &imu, .est = &ec, .step_hz = 960u, .watermark_words = 2u, .cycles_hz = 64000000u, .service_ms = 4u };
     floop_init(&board, &cfg);
     floop_start();

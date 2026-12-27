@@ -161,6 +161,7 @@ static const char *ev_text(uint16_t code)
     case PV2_E_MOTOR_STOPPED:      return "Motor stopped";
     case PV2_E_RADIO_OVERRIDE:     return "Radio took control";
     case PV2_E_HOVER_THRUST:       return "Hover thrust abnormal";
+    case PV2_E_IMU_SPARE:          return "Second IMU";
     case PV2_E_COMPASS:            return "Compass in use changed";
     case PV2_E_IMU_LOST:           return "IMU lost: restarting the sensor";
     case PV2_E_IMU_RECOVERED:      return "IMU back";
@@ -427,6 +428,7 @@ static void build_checks(pv2_check_t *it, uint8_t *n)
     memset(&in, 0, sizeof in);
     in.sensors = s_sensors;
     in.imu_ok = e.imu_ok;
+    in.imu_note = e.imu_note;
     in.est_running = e.running;
     in.att_unc_deg = e.att_unc_deg;
     in.mag_interf_pct = e.mag_interf_pct;

@@ -28,6 +28,7 @@
 #define ACC_SAT_WINDOWS 3u                   /* a saturated sample is in this accelerometer window or one of the next */
 #define MORE_EVENTS 2u                       /* compass and barometer that are not in the FIFO */
 #define GPS_EVENTS  1u                       /* compass of the GPS board */
+#define SPARE_RETRY_MS 5000u
 #define PUBLISH_MS  20u                      /* 50 Hz */
 
 volatile uint8_t g_dbg_imu_off;
@@ -43,6 +44,7 @@ static float          s_fc_map[9], s_fc_latency[2];   /* compass of the flight c
 static const float    s_gps_map[9] = APP_GPS_MAG_MAP;
 static sample_clock_t s_clk;
 static imw_t          s_imw;                 /* IMU stall watch (#106) */
+static isp_t          s_isp;                 /* second IMU */
 static cal_set_t      s_calset;              /* calibration in effect, applied at event level */
 static uint8_t        s_fifo[IMU_FIFO_MAX_WORDS * IMU_FIFO_WORD_BYTES];
 static imu_event_t    s_ev[IMU_FIFO_MAX_WORDS + MORE_EVENTS + GPS_EVENTS];
@@ -75,11 +77,14 @@ static struct {
     uint32_t cpu_cyc, stat_ms, stat_win;
     uint32_t stat_cyc, idle_cyc;             /* counters at the start of the window */
     float    loop_hz, cpu_pct;
+    uint8_t  backlog;                        /* the second IMU took over: old samples in its FIFO */
+    uint32_t spare_ms;                       /* last restart of the second IMU */
     uint32_t pub_ms, log50_ms, log10_ms;
 } s;
 
 const volatile floop_diag_t *floop_diag(void) { return &s_diag; }
 const est_t *floop_est(void)               { return &s_est; }
+const isp_t *floop_spare(void)             { return &s_isp; }
 
 void floop_wdg_feed(void)
 {
@@ -126,7 +131,7 @@ static void cal_compasses(const est_t *e, cal_sample_t *c)
 /* raw samples (calibration in effect removed) for a calibration in progress, ~48 Hz */
 static void cal_sample(const est_t *e, const float q[4])
 {
-    if (!g_fsh_cal_want || (++s.cal_div % 5u) != 0u) return;
+    if (s_isp.used || !g_fsh_cal_want || (++s.cal_div % 5u) != 0u) return;
     cal_sample_t c;
     for (int i = 0; i < 3; ++i) {
         c.acc[i]  = e->acc_mean[i] / scale_or_1(s_calset.accel.scale[i]) + s_calset.accel.off[i];
@@ -171,30 +176,33 @@ static void correct_gyro(float v[3])
 {
     for (int i = 0; i < 3; ++i) {
         if (fabsf(v[i]) > IMU_GYRO_SAT_RADS) s.gyro_sat = 1u;
-        v[i] -= s_calset.gyro.bias[i];
     }
+    if (s_isp.flying) isp_correct(&s_isp, 0u, v);
+    else for (int i = 0; i < 3; ++i) v[i] -= s_calset.gyro.bias[i];
 }
 
 static void correct_acc(float v[3])
 {
-    if (fabsf(v[0]) > 15.9f || fabsf(v[1]) > 15.9f || fabsf(v[2]) > 15.9f) {
+    const float top = s_isp.flying ? IMU_ACC_SAT_32G : IMU_ACC_SAT_G;
+    if (fabsf(v[0]) > top || fabsf(v[1]) > top || fabsf(v[2]) > top) {
         if (s.acc_clip < 0xFFFFu) s.acc_clip++;
         s.acc_sat = ACC_SAT_WINDOWS;
     }
+    if (s_isp.flying) { isp_correct(&s_isp, 1u, v); return; }
     for (int i = 0; i < 3; ++i) v[i] = scale_or_1(s_calset.accel.scale[i]) * (v[i] - s_calset.accel.off[i]);
 }
 
-static void to_body(float v[3])
+static void to_body(const float *m, float v[3])
 {
-    const float *const m = s_cfg.imu_map, x = v[0], y = v[1], z = v[2];
+    const float x = v[0], y = v[1], z = v[2];
     for (int i = 0; i < 3; ++i) v[i] = m[3*i] * x + m[3*i + 1] * y + m[3*i + 2] * z;
 }
 
 /* gyro and accelerometer from the axes of the sensor to the ones of the body, before anything uses them */
-static void imu_to_body(imu_event_t *ev, size_t n)
+static void imu_to_body(const float *map, imu_event_t *ev, size_t n)
 {
-    if (!s_cfg.imu_map) return;
-    for (size_t j = 0; j < n; ++j) if (ev[j].type == IMU_EV_GYRO || ev[j].type == IMU_EV_ACC) to_body(ev[j].v);
+    if (!map) return;
+    for (size_t j = 0; j < n; ++j) if (ev[j].type == IMU_EV_GYRO || ev[j].type == IMU_EV_ACC) to_body(map, ev[j].v);
 }
 
 static size_t more_events(imu_event_t *ev)
@@ -317,7 +325,7 @@ static void take_calibrations(void)
 {
     uint8_t restart = 0u;
     fsh_apply_t a;
-    while (fsh_apply_take(&a)) restart |= apply_calibration(&a);
+    while (fsh_apply_take(&a)) { restart |= apply_calibration(&a); isp_forget(&s_isp); }
     if (restart) est_restart();
 }
 
@@ -388,6 +396,7 @@ static void statistics(uint32_t now)
 static void publish_attitude(fsh_est_t *o)
 {
     o->imu_ok = (uint8_t)(s.imu_up && s.imu_ok);     /* CHECKS item IMU: also a stalled sensor (#106) */
+    o->imu_note = isp_note(&s_isp);
     o->running = s_est.running;
     o->acc_gated = (uint8_t)(s_est.f.acc_infl > 2.0f);
     o->mag_gated = (uint8_t)(s_est.f.mag_infl > 2.0f);
@@ -554,6 +563,7 @@ static void bench_imu_off(void)
  * still). */
 static void imu_recover(void)
 {
+    isp_leave(&s_isp);                               /* the spare was flying and stopped too: back to the first */
     s.imu_up = (uint8_t)(s_board.imu_restart() == IMU_OK);
     if (s.imu_up) est_restart();
     sclk_restart(&s_clk);
@@ -591,14 +601,18 @@ static void next_wait(uint16_t words, uint8_t by_irq)
     }
 }
 
+/* the IMU in use */
+static imu_t       *now_imu(void)     { return s_isp.flying ? s_cfg.spare->imu : s_cfg.imu; }
+static const float *now_imu_map(void) { return s_isp.flying ? s_cfg.spare->imu_map : s_cfg.imu_map; }
+
 /* FIFO -> s_fifo; returns the words read, 0 = none */
 static uint16_t read_fifo(uint8_t by_irq)
 {
     uint16_t words = 0;
-    if (imu_fifo_level(s_cfg.imu, &words) != IMU_OK) { s_diag.bus_err++; s.wait_ms = WAIT_MS; return 0u; }
+    if (imu_fifo_level(now_imu(), &words) != IMU_OK) { s_diag.bus_err++; s.wait_ms = WAIT_MS; return 0u; }
     if (words == 0u) { s.wait_ms = WAIT_MS; return 0u; }
     if (words > IMU_FIFO_MAX_WORDS) { words = IMU_FIFO_MAX_WORDS; s_diag.fifo_ovr++; }
-    if (s_board.fifo_read(s_fifo, (uint16_t)(words * IMU_FIFO_WORD_BYTES)) != 0) {
+    if ((s_isp.flying ? s_cfg.spare->fifo_read : s_board.fifo_read)(s_fifo, (uint16_t)(words * IMU_FIFO_WORD_BYTES)) != 0) {
         s_diag.bus_err++; s.wait_ms = 1u;
         return 0u;
     }
@@ -612,20 +626,84 @@ static void count_words(const imu_parse_stats_t *ps)
     s_diag.n_mag_dup += ps->mag_dup;  s_diag.n_sh_nack += ps->sh_nack;
 }
 
+/* ---- the second IMU (imu_spare.h) */
+static void compare_with(uint8_t src, size_t n)
+{
+    const uint32_t now = s_board.now_ms();
+    for (size_t j = 0; j < n; ++j) {
+        if (s_ev[j].type == IMU_EV_GYRO) isp_sample(&s_isp, src, 0u, s_ev[j].v, now);
+        if (s_ev[j].type == IMU_EV_ACC)  isp_sample(&s_isp, src, 1u, s_ev[j].v, now);
+    }
+}
+
+static void spare_read(void)
+{
+    const floop_spare_t *const p = s_cfg.spare;
+    uint16_t words = 0u;
+    if (imu_fifo_level(p->imu, &words) != IMU_OK) { s_diag.spare_err++; return; }
+    if (words > IMU_FIFO_MAX_WORDS) words = IMU_FIFO_MAX_WORDS;
+    if (!words) return;
+    if (p->fifo_read(s_fifo, (uint16_t)(words * IMU_FIFO_WORD_BYTES)) != 0) { s_diag.spare_err++; return; }
+    imu_parse_stats_t ps = { 0 };
+    const size_t n = imu_fifo_parse(p->imu, s_fifo, words, s_ev, IMU_FIFO_MAX_WORDS, &ps);
+    imu_to_body(p->imu_map, s_ev, n);
+    compare_with(1u, n);
+    s_diag.n_spare += ps.gyro;
+}
+
+/* The samples that wait in its FIFO are the ones the first did not give: the loop reads them next, and the attitude has no
+ * gap. The estimator goes on. */
+static void spare_takes_over(void)
+{
+    uint16_t words = 0u;
+    if (imu_fifo_level(s_cfg.spare->imu, &words) != IMU_OK || !words) return;
+    isp_take(&s_isp);
+    sclk_init(&s_clk, s_cfg.spare->imu->odr_hz, s_cfg.cycles_hz, s_cfg.watermark_words / 2u);
+    s.wait_ms = 0u;
+    s.backlog = 1u;
+    fc_raise_event(PV2_EV_CRITICAL, PV2_E_IMU_SPARE, PV2_IMU2_FLYING);
+}
+
+/* It takes some 20 ms if the sensor answers, nothing if it does not: only on the ground */
+static void spare_restart(uint32_t now)
+{
+    if (s_isp.up || (uint32_t)(now - s.spare_ms) < SPARE_RETRY_MS) return;
+    s.spare_ms = now;
+    (void)s_cfg.spare->imu_restart();
+}
+
+/* after the control has had its samples. While the first is silent, the ones of the spare stay in its FIFO */
+static void spare(uint8_t first_read)
+{
+    static const uint8_t level[] = { [PV2_IMU2_STOPPED] = PV2_EV_WARN, [PV2_IMU2_DIFFER] = PV2_EV_ERROR, [PV2_IMU2_GOOD] = PV2_EV_INFO };
+    if (!s_cfg.spare || s_isp.used) return;
+    fc_setpoint_t sp;
+    fc_setpoint(&sp);
+    const uint32_t now = s_board.now_ms();
+    if (isp_wanted(&s_isp, now, sp.armed)) { spare_takes_over(); return; }
+    if (!first_read) return;
+    spare_read();
+    const uint8_t news = isp_step(&s_isp, s_board.now_ms(), sp.armed);
+    if (news) fc_raise_event(level[news], PV2_E_IMU_SPARE, news);
+    if (!sp.armed) spare_restart(now);
+}
+
 /* s_fifo -> s_ev, corrected; returns the events */
 static size_t decode(uint16_t words, uint32_t edge_cyc)
 {
     imu_parse_stats_t ps = { 0 };
-    size_t n = imu_fifo_parse(s_cfg.imu, s_fifo, words, s_ev, IMU_FIFO_MAX_WORDS, &ps);
-    imu_to_body(s_ev, n);
+    size_t n = imu_fifo_parse(now_imu(), s_fifo, words, s_ev, IMU_FIFO_MAX_WORDS, &ps);
+    imu_to_body(now_imu_map(), s_ev, n);
     n += more_events(&s_ev[n]);
     correct_events(s_ev, n);
+    if (s_cfg.spare && !s_isp.flying) compare_with(0u, n);
     n = compass_events(s_ev, n);
     /* After a restart that failed, samples can come back by themselves (a cable touching again). They do not count: the
      * attitude across the gap is unknown, so the watch must go on until a restart succeeds and the estimator starts again. */
     if (ps.gyro && s.imu_up) { s.gyro_ms = s_board.now_ms(); imw_sample(&s_imw, s.gyro_ms); }
     count_words(&ps);
-    sclk_read(&s_clk, edge_cyc, ps.gyro);
+    if (!s.backlog) sclk_read(&s_clk, edge_cyc, ps.gyro);
+    else { sclk_skip(&s_clk, edge_cyc); s.backlog = (uint8_t)(words > s_cfg.watermark_words); }
     s_diag.odr_hz = s_clk.odr_hz;
     return n;
 }
@@ -653,6 +731,7 @@ void floop_init(const floop_board_t *board, const floop_cfg_t *cfg)
     s_fc_latency[1] = s_ec.mag_latency_std_s;
     csel_init(&s_cs, s_fc_map, s_gps_map, s_ec.no_mag);
     memset(&s, 0, sizeof s);
+    isp_init(&s_isp, 0u, 0u, 0u);
     memset(&s_calset, 0, sizeof s_calset);
     s.wait_ms = WAIT_MS;
     s.feed = 1u; s.imu_up = 1u; s.imu_ok = 1u;
@@ -676,6 +755,8 @@ void floop_start(void)
     s.svc_ms = s_board.now_ms();
     imw_init(&s_imw, s.svc_ms);
     s.gyro_ms = s.svc_ms;
+    s.spare_ms = s.svc_ms;
+    isp_init(&s_isp, (uint8_t)(s_cfg.spare != NULL), (uint8_t)(s_cfg.spare && s_cfg.spare->up), s.svc_ms);
 }
 
 void floop_step(void)
@@ -686,9 +767,11 @@ void floop_step(void)
     if (imu_watch()) return;
 
     uint32_t edge_cyc = 0u;
-    const uint8_t by_irq = s_board.wait_samples(s.wait_ms, &edge_cyc);
+    const uint8_t by_irq = (s_isp.flying ? s_cfg.spare->wait_samples : s_board.wait_samples)(s.wait_ms, &edge_cyc);
     const uint16_t words = read_fifo(by_irq);
-    if (words == 0u) return;
-    const size_t n = decode(words, edge_cyc);
-    estimate(n, words);
+    if (words) {
+        const size_t n = decode(words, edge_cyc);
+        estimate(n, words);
+    }
+    spare((uint8_t)(words != 0u));
 }
