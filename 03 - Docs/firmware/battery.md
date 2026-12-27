@@ -9,30 +9,15 @@ estimator, the calibration, the checks, the failsafes and how to test them.
 |---|---|
 | Estimator (pure C, host-tested) | `App/control/battery.c` |
 | BattTask: ADC sampling, signals, last-flight charge | `App/app/batt_task.c` |
-| ADC binding (injected group, VREFINT) | `App/bsp/batt_adc.c`; STM32H743: [below](#stm32h743) |
+| ADC binding | STM32H743, [below](#stm32h743) |
 | Failsafes and events | `App/control/fc_failsafe.c`, `fci_battery()` |
 | POWER frame, CHECKS item 1, BATTERY calibration glue | `App/app/app_task.c`, `App/control/checks.c`, `App/control/calib_mgr.c` |
-| Settings | `APP_BATT_*` in `App/app/app_config.h`; parameters 20–24 |
+| Settings | parameters 20–24 |
 
 ## Hardware
 
-| Signal | ACwing FC rev A | Bench (NUCLEO-WB55) |
-|---|---|---|
-| VBAT | PA5 = ADC1_IN10, divider 100k/10k (×1/11, 34 V full scale) | A0 = PC0 = ADC1_IN1, optional |
-| Current | PA4 = ADC1_IN9, `CUR` pin of ESC link A | A1 = PC1 = ADC1_IN2, optional |
-| Current sensor | ACwing ESC 1S: TSC213 + 2 mΩ shunt = **0.1 V/A** | – |
-
-On the bench nothing is wired, so `APP_BATT_ADC` is 0: no BattTask, no POWER
-frame, CHECKS item 1 is N/A and the app hides the battery, as before. To try
-the chain on the bench, wire a 100k/10k divider from a bench supply to A0 (and
-a voltage for the "current" to A1, 0.1 V = 1 A), then set `APP_BATT_ADC 1`.
-
-The ADC runs three conversions in the **injected group** (VBAT, CUR,
-VREFINT), 16× hardware oversampling, 247.5-cycle sampling for the 9 kΩ source
-of the divider. Each `batt_adc_read()` returns the previous result and starts
-the next conversion, so nothing waits for the ADC. The pin voltages are scaled
-with VREFINT and its factory calibration, so they do not depend on the exact
-3.1 V supply.
+The NUCLEO-WB55 bench does not measure the battery: no BattTask, no POWER frame, CHECKS item 1 is N/A and the app hides the
+battery.
 
 ### STM32H743
 
@@ -280,7 +265,5 @@ measures the battery; CAPS.cells carries the cell count.
   heartbeat, the calibration (through calib_mgr and through the protocol),
   CHECKS, the POWER frame and the migration of the flash image. The POWER and
   CALIB frames it produces are decoded by the app's own decoders.
-- **On the bench.** With `APP_BATT_ADC 1` and a bench supply on A0 through the
-  divider: lower the supply slowly through 3.6 / 3.5 / 3.3 V per cell and
-  watch EVENT 30 / 31 / 32 in the app; arm with the debugger flag
-  `g_fc_dbg_in_air` set to see LAND and the lock.
+- **On the bench.** NUCLEO-H753ZI with a bench supply through the divider: lower the supply slowly through 3.6 / 3.5 / 3.3 V per
+  cell and watch EVENT 30 / 31 / 32 in the app.

@@ -707,7 +707,7 @@ static void test_power_frame(void)
     bt_setup(PV2_S_IMU | PV2_S_CURRENT);
     { uint8_t why; (void)params_set(24, 0.0f, &why); }    /* battCells: detected */
     app_task_cfg_t ac; memset(&ac, 0, sizeof ac);
-    ac.hw_rev = 'A'; ac.n_motors = 4; ac.get_init = fake_init;
+    ac.hw_rev = 'B'; ac.n_motors = 4; ac.get_init = fake_init;
     ac.batt_monitor = 1; ac.board_sensors = PV2_S_CURRENT;
     app_init(&ac);
     tlm_ble_set_state(TLM_BLE_CONNECTED);

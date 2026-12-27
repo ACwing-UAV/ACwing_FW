@@ -32,12 +32,11 @@ ACwing_FW/
 │   │   │                           log_queue (producer rings), log_feed (record builders), log_flash_ram
 │   │   ├── drivers/                chip drivers, portable (bus given as function pointers, host-testable):
 │   │   │                           sensor_bus.h, imu_lsm6dsv16x (IMU, sensor hub with compass and barometer,
-│   │   │                           FIFO parser), vl53l1x (ToF), flow_bridge (ACwing Flow), w25q (log flash)
+│   │   │                           FIFO parser), vl53l1x (ToF), flow_bridge (ACwing Flow)
 │   │   ├── bsp/                    board support, tied to the STM32WB55 + HAL/RTOS: imu_i2c (HAL I²C + DMA
 │   │   │                           binding, bus lock), ble_tlm_svc (GATT service + TX thread on STM32_WPAN),
 │   │   │                           cfg_flash_wb (flash pages shared with CPU2), ext_i2c (HAL binding of the
-│   │   │                           Qwiic devices for the vl53l1x / flow_bridge drivers), batt_adc (ADC1
-│   │   │                           injected group), usb_cdc + usb/ (USB CDC device: usbd_conf, descriptors;
+│   │   │                           Qwiic devices for the vl53l1x / flow_bridge drivers), usb_cdc + usb/ (USB CDC device: usbd_conf, descriptors;
 │   │   │                           usb_cdc and usbd_glue are shared with the STM32H743)
 │   │   ├── telemetry/              frame format and CRC (telemetry.h), UART + DMA transport;
 │   │   │                           tlm_ble: BLE queues HI/LO + link state; proto_v2 (app protocol ids and

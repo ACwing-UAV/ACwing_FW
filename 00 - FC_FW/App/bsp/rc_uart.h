@@ -1,9 +1,9 @@
 /**
  * @file  rc_uart.h
- * @brief Receiver UART (USART1 on the ACwing FC rev A, connector J5): reception into a lock-free ring.
+ * @brief Receiver UART: reception into a lock-free ring. Built by the STM32H743 (04 - FC_H7_FW/bsp/rc_uart.c); the
+ *        NUCLEO-WB55 has no receiver.
  *
- * The ISR (HAL receive-to-idle) is the only producer, the RcTask the only consumer. Built only with APP_RC_UART.
- * Not run on hardware yet.
+ * The DMA is the only producer, the RcTask the only consumer. Not run on hardware yet.
  */
 #ifndef RC_UART_H
 #define RC_UART_H

@@ -594,8 +594,6 @@ void tlm_uart_tx_cplt_isr(UART_HandleTypeDef *h) { (void)h; }
 uint32_t tlm_uart_dropped(void) { return 0; }
 int  usb_cdc_init(void) { return -1; }
 void usb_cdc_pump(void) { }
-int  batt_adc_init(void) { return -1; }
-int  batt_adc_read(float *v, float *i) { (void)v; (void)i; return -1; }
 int app_task_start(const app_task_cfg_t *c) { (void)c;  return 0; }
 void *ext_sens_start(void) { return NULL; }
 void batt_task_start(const batt_task_cfg_t *c);

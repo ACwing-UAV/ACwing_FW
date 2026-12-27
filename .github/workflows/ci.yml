@@ -5,7 +5,7 @@
 #             the portable drivers include no HAL and no RTOS (ADR 0005)
 #   firmware-target  cross-build of the STM32WB55 firmware with arm-none-eabi-gcc from the CubeIDE project
 #             (.cproject include paths, defines and sources), Debug and Release on the bench board (90 % of RAM or
-#             FLASH), and the rev A flight board (80 % of RAM); the portable App/ sources compiled for the
+#             FLASH; 80 % of RAM with the bootloader); the portable App/ sources compiled for the
 #             Cortex-M7 of the next board (ADR 0016)
 #   firmware-h7  04 - FC_H7_FW (STM32H743): pin table against the hardware pin map, flash map, host tests (watchdog
 #             rule, configuration journal with power cuts, flight loop on two simulated IMUs, no arming, DShot driver and telemetry wires of the ESCs on a model of their registers, ARM
@@ -95,24 +95,16 @@ jobs:
       - name: Instructions of the flight loop on an emulated Cortex-M4F, within the budget
         working-directory: "00 - FC_FW"
         run: python3 Tests/target/perf_fw.py
-      - name: ACwing FC rev A (the flight board), tighter RAM budget
-        # the bench build keeps the flight log in RAM (48 KB); rev A logs to the W25Q flash, so its RAM is the real
-        # figure. 80 % leaves the boot / interrupt stack and room for the GPS work.
-        working-directory: "00 - FC_FW"
-        run: python3 Tests/target/build_fw.py --config Debug --define "APP_HW_REV='A'" --out revA --max-ram-pct 80
-      - name: MCUboot application images (bench and rev A), signed with the development key, at most 90 % of slot 1
+      - name: MCUboot application image, signed with the development key, at most 90 % of slot 1
         working-directory: "00 - FC_FW"
         run: |
-          python3 Tests/target/build_fw.py --config Debug --mcuboot --out mcuboot
-          python3 Tests/target/build_fw.py --config Debug --mcuboot --define "APP_HW_REV='A'" --out mcubootA --max-ram-pct 80
+          python3 Tests/target/build_fw.py --config Debug --mcuboot --out mcuboot --max-ram-pct 80
           imgtool verify -k Boot/keys/dev-ecdsa-p256.pem Tests/target/build/mcuboot/ACwing_FC_FW.signed.bin
-      - name: Motors enabled (Debug-Motors, and rev A), the PWM binding must link
+      - name: Motors enabled (Debug-Motors), the PWM binding must link
         # MOTORS_ENABLE is 0 in Debug and Release; the Debug-Motors configuration of the IDE turns the outputs on
-        # (bench with the power stage). These builds keep bsp/motor_pwm.c and TIM2 from rotting while they are off
+        # (bench with the power stage). This build keeps bsp/motor_pwm.c and TIM2 from rotting while they are off
         working-directory: "00 - FC_FW"
-        run: |
-          python3 Tests/target/build_fw.py --config Debug-Motors --out motors
-          python3 Tests/target/build_fw.py --config Debug --define MOTORS_ENABLE=1 --define "APP_HW_REV='A'" --out motorsA --max-ram-pct 80
+        run: python3 Tests/target/build_fw.py --config Debug-Motors --out motors
 
   firmware-h7:
     name: firmware STM32H743 (NUCLEO and flight board)

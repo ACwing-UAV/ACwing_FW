@@ -74,7 +74,7 @@ Each line is one issue with its steps. Nothing of the current firmware has flown
 
 ## Port to the STM32H743 and the BLE bridge
 
-The rev A board with the STM32WB55 is archived and was never built. The target is the new flight board: an
+The rev A board with the STM32WB55 was never built, and its code is gone from the firmware. The target is the new flight board: an
 **STM32H743** for the flight and an **STM32WB5MMG** for Bluetooth ([ADR 0016](../decisions/0016-h7-and-ble-bridge.md)).
 The WB55 NUCLEO stays as the bench until the H7 flies.
 

@@ -46,8 +46,7 @@
    It compiles every source folder of the configuration with the same paths and defines (at its own optimisation level), links with
    `STM32WB55RGVX_FLASH.ld` and prints the memory usage. It fails above 90 % of the static RAM or of the flash
    (`--max-ram-pct`, `--max-flash-pct`): the RAM left is the boot stack, which the interrupts use after the kernel
-   starts, and the margin for growth. `--define "APP_HW_REV='A'"` builds the rev A flight board, whose flight log is
-   on the W25Q flash instead of a 48 KB RAM buffer; the CI holds it to 80 % of the RAM.
+   starts, and the margin for growth. The CI holds the image with the bootloader to 80 % of the RAM.
 
    | NUCLEO bench, firmware 0.32 (log in RAM) | Flash (504 KB) | RAM (192 KB) |
    |---|---|---|

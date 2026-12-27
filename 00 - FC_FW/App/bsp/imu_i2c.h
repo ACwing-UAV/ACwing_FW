@@ -6,8 +6,7 @@
  * In IKS4A1 Mode 3 the LIS2MDL and the LPS22DF sit behind the LSM6DSV16X sensor
  * hub. The expansion devices (ACwing Flow: VL53L1X 0x29, flow bridge 0x3B) share
  * the bus on the bench, so every transaction takes a mutex with priority
- * inheritance (imu_i2c_lock). On the ACwing FC rev A the IMU is on SPI and I2C1
- * is the expansion bus only.
+ * inheritance (imu_i2c_lock).
  */
 #ifndef IMU_I2C_H
 #define IMU_I2C_H

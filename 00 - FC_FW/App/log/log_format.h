@@ -2,7 +2,7 @@
  * @file  log_format.h
  * @brief On-flash format of the ACwing flight log (format 1).
  *
- * The log flash (W25Q128JV, 16 MB, 4 KB sectors) is a **ring of sectors**.
+ * The log memory (4 KB sectors) is a **ring of sectors**.
  * A log (one per arming, or one per power-on with logMode = always) is a run
  * of consecutive sectors; when the flash is full the oldest sectors are
  * erased and reused, so the oldest log may lose its beginning ("truncated").

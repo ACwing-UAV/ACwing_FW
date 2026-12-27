@@ -142,9 +142,7 @@
 #define APP_BLE_CONN_INT_MAX   24u     /**< x1.25 ms = 30 ms (iOS: max >= min + 15 ms)   */
 #define APP_BLE_SUPERV_TIMEOUT 400u    /**< x10 ms   = 4 s                               */
 /* ---------------- ACwing Pilot protocol v2 ---------------- */
-#ifndef APP_HW_REV                /* the CI also builds rev A: build_fw.py --define "APP_HW_REV='A'" */
-#define APP_HW_REV        'N'     /**< CAPS hwRev: 'N' = NUCLEO-WB55 + IKS4A1 bench, 'A' = ACwing FC rev A */
-#endif
+#define APP_HW_REV        'N'     /**< CAPS hwRev: NUCLEO-WB55 + IKS4A1 bench */
 /* ACwing Flow: PMW3901 counts -> body axes (frame C2: board t forward, s left).
  * To be confirmed on the first build (FLOW_TOF calibration, "match"). */
 #define APP_FLOW_SIGN_X   (1.0f)
@@ -154,39 +152,9 @@
  * (no velocity, no POS_HOLD, no FLOW_LOST failsafe); usable again 20 mm above. */
 #define APP_FLOW_MIN_H    0.08f
 
-/* ---------------- battery (BattTask) ---------------- */
-/* ADC1 injected group, VBAT + CUR + VREFINT, 16x oversampling.
- * ACwing FC rev A: PA5 = VBAT_SNS (ADC1_IN10, 100k/10k), PA4 = ESC_CUR (ADC1_IN9).
- * Bench (NUCLEO-WB55): off by default -- nothing is wired. To try it, wire a
- * 100k/10k divider from a bench supply to A0 (PC0, ADC1_IN1) and optionally a
- * voltage for the current to A1 (PC1, ADC1_IN2), then set APP_BATT_ADC 1. */
-#if APP_HW_REV == 'A'
-#define APP_BATT_ADC        1
-#define APP_BATT_VBAT_CH    10u
-#define APP_BATT_VBAT_PORT  GPIOA
-#define APP_BATT_VBAT_PIN   (1u << 5)
-#define APP_BATT_CUR_CH     9u
-#define APP_BATT_CUR_PORT   GPIOA
-#define APP_BATT_CUR_PIN    (1u << 4)
-#else
-#define APP_BATT_ADC        0
-#define APP_BATT_VBAT_CH    1u
-#define APP_BATT_VBAT_PORT  GPIOC
-#define APP_BATT_VBAT_PIN   (1u << 0)
-#define APP_BATT_CUR_CH     2u
-#define APP_BATT_CUR_PORT   GPIOC
-#define APP_BATT_CUR_PIN    (1u << 1)
-#endif
-#define APP_BATT_CURRENT    1          /**< a current sensor is wired (CAPS CURRENT)     */
-#define APP_BATT_SENS_V_A   0.1f       /**< ACwing ESC 1S: TSC213 + 2 mOhm = 0.1 V/A     */
-
 /* ---------------- flight log (LogTask) ---------------- */
-/* 0 none, 1 RAM (bench: the log is lost at power-off), 2 W25Q128JV on SPI1 (rev A) */
-#if APP_HW_REV == 'A'
-#define APP_LOG_FLASH       2
-#else
+/* the bench has no log memory: RAM, lost at power-off. 0 = no log */
 #define APP_LOG_FLASH       1
-#endif
 #define APP_LOG_RAM_KB      48u        /**< RAM log on the bench: ~14 s at ~3.4 kB/s     */
 
 /* ---------------- USB device (CDC: ground link, ADR 0009) ---------------- */
@@ -194,22 +162,13 @@
 /* The USB link carries the flight log, parameters, calibrations and telemetry,
  * never flight commands; ARM, TAKEOFF and MOTOR_TEST are refused while a USB
  * host is connected. With a program on the port it also gets the PC telemetry
- * (STATE, INIT, STATUS, and REPLAY when enabled) that the UART carries: on the
- * ACwing FC there is no ST-LINK virtual COM port. */
+ * (STATE, INIT, STATUS, and REPLAY when enabled) that the UART carries. */
 #define APP_USB_TLM         1
 
 /* ---------------- RC receiver (RcTask, drivers/rc, control/rc_input) ---------------- */
-/* ACwing FC rev A: USART1 PB6 TX / PB7 RX -> receiver connector J5 (ELRS, CRSF 420 kbaud; the protocol is the
- * parameter rcProtocol). USART1 then no longer carries the PC telemetry: the USB port does (APP_USB_TLM).
- * NUCLEO-WB55: USART1 is the ST-LINK virtual COM port (PC telemetry): no receiver unless the ST-LINK VCP solder
- * bridges are opened and APP_RC_UART is set to 1. */
-#ifndef APP_RC_UART                          /* the STM32H743 gives it in its Makefile: UART4, 04 - FC_H7_FW/bsp/rc_uart.c */
-#if APP_HW_REV == 'A'
-#define APP_RC_UART         1
-#else
+/* The bench has no receiver: its USART1 is the ST-LINK virtual COM port (PC telemetry). */
+#ifndef APP_RC_UART                          /* the STM32H743 gives 1 in its Makefile: UART4, 04 - FC_H7_FW/bsp/rc_uart.c */
 #define APP_RC_UART         0
 #endif
-#endif
-#define APP_TLM_UART        (!APP_RC_UART)   /**< PC telemetry on USART1 (ST-LINK VCP)        */
 
 #endif /* APP_CONFIG_H */
