@@ -104,6 +104,7 @@ nav:
       - decisions/0018-teseo-gnss-receiver.md
       - decisions/0019-two-compasses.md
       - decisions/0020-second-imu.md
+      - decisions/0021-h7-bootloader.md
   - Project:
       - Lessons learned: project/lessons-learned.md
       - Roadmap: project/roadmap.md

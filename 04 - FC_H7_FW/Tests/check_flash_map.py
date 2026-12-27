@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The flash map (app/flash_map.h, ADR 0017) against what depends on it:
 
-  - the image of today starts at the beginning of bank 1, and cannot be longer than one that fits its MCUboot slot;
+  - an image without the bootloader starts at the beginning of bank 1; with it, after the header in slot 0 (Makefile). Neither
+    can be longer than one that fits its slot;
+  - the bootloader is linked in its own sector (boot/Makefile);
   - the largest image of the map is the one that swap-using-move allows, computed here as MCUboot does (app_max_size() in
     swap_move.c: the swap state takes whole sectors, and slot 0 needs one more to move the image by one sector);
   - the code of the application never leaves bank 1, the bank that it does not erase.
@@ -26,7 +28,7 @@ def defines(text):
 
 
 def flash_region(ld):
-    m = re.search(r"^\s*FLASH\s*\(rx\)\s*:\s*ORIGIN\s*=\s*(0x[0-9A-Fa-f]+)\s*,\s*LENGTH\s*=\s*(\d+)K", ld, re.M)
+    m = re.search(r"^\s*FLASH\s*\(rx\)\s*:\s*ORIGIN\s*=.*?:\s*(0x[0-9A-Fa-f]+)\s*,\s*LENGTH\s*=.*?:\s*(\d+)K", ld, re.M)
     return int(m.group(1), 16), int(m.group(2)) * 1024
 
 
@@ -43,6 +45,12 @@ def main():
     m = defines(re.sub(r"_Static_assert.*", "", read("app/flash_map.h")).replace("#define FLASH_MAP_H", ""))
     origin, length = flash_region(read("STM32H743xI.ld"))
     err = []
+    mk, boot = read("Makefile"), read("boot/Makefile")
+    start = int(re.search(r"_flash_start=(0x[0-9A-Fa-f]+)", mk).group(1), 16)
+    if start != m["MAP_SLOT0_ADDR"] + m["MAP_IMAGE_HEADER"] or f"VECT_TAB_OFFSET={start - m['MAP_BANK1_ADDR']:#x}" not in mk:
+        err.append(f"the image for the bootloader starts at {start:#x} with another vector table, or not after the header of slot 0")
+    if f"_flash_start={m['MAP_BOOT_ADDR']:#010x}" not in boot or f"_flash_size={m['MAP_BOOT_BYTES'] // 1024}K" not in boot:
+        err.append("the bootloader is not linked in its sector")
     if origin != m["MAP_BANK1_ADDR"]:
         err.append(f"the image starts at {origin:#x}, not at {m['MAP_BANK1_ADDR']:#x}")
     if swap_move_max(m) != m["MAP_IMAGE_MAX"]:

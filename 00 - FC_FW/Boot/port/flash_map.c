@@ -5,7 +5,10 @@
  */
 #include "flash_map_backend/flash_map_backend.h"
 #include "sysflash/sysflash.h"
-#include "acwing_flash_layout.h"
+#ifndef ACW_LAYOUT_FILE                      /* another chip: its own map (04 - FC_H7_FW/boot) */
+#define ACW_LAYOUT_FILE "acwing_flash_layout.h"
+#endif
+#include ACW_LAYOUT_FILE
 #include <stddef.h>
 
 static const struct flash_area s_areas[] = {

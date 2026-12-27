@@ -5,6 +5,9 @@
 #include "app_task.h"
 #include "batt_board.h"
 #include "board_pins.h"
+#if MCUBOOT
+#include "boot_slot.h"
+#endif
 #include "drone_tlm.h"
 #include "fault.h"
 #include "log_task.h"
@@ -40,6 +43,9 @@ void pilot_start(void (*mem_health)(uint16_t *heap, uint16_t *stack, char task[4
     c.get_init = drone_tlm_get_init;
     c.mem_health = mem_health;
     c.log_pct = log_task_pct;
+#if MCUBOOT
+    c.boot_confirm = boot_slot_confirm;
+#endif
 #if MOTORS_ENABLE
     c.esc_tlm = with_motors_tlm;
 #endif
