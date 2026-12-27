@@ -224,7 +224,7 @@ int main(void)
     mem_init();
     start_info();
     g_boot.clock = clock_init();
-    iwdg_start();
+    iwdg_start(IWDG_MS);
     console_init();
     selftest_t st;
     selftest_run(&st);

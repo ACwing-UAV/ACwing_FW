@@ -96,6 +96,8 @@
    A new image runs once on trial. The firmware confirms it after 60 s of IMU and attitude estimate running, while
    disarmed (`app/boot_confirm.c`). Before that, any reset brings back the previous image.
 
+   The STM32H743 has its own: [Bootloader](h7.md#bootloader).
+
 Bring-up check in *Live Expressions*: `s_irqCount` grows by ~480/s at 960 Hz,
 `s_diag.bus_err` stays 0, `s_est.running` (both in `flight_loop.c`) becomes 1 about 2 s after reset with the board
 still. `s_diag.proc_cyc_max / 64` = worst-case processing time in µs.

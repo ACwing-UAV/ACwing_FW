@@ -1,0 +1,22 @@
+# As boot.resc: the new image runs for over a minute and confirms itself, so at the reset it stays. 0x080FFFC0 is the confirmation:
+# 0xFFFFFFFF = not given, 0xFFFFFF01 = given. About 5 minutes on a PC.
+include $ORIGIN/LSM6DSV16X.cs
+include $ORIGIN/I2CSensors.cs
+include $ORIGIN/QwiicFlow.cs
+include $ORIGIN/Teseo.cs
+mach create
+machine LoadPlatformDescription $ORIGIN/imu.repl
+logLevel 3
+machine LoadPlatformDescription $ORIGIN/sensor.repl
+usart3 CreateFileBackend $out true
+macro reset "cpu VectorTableOffset 0x08000000"
+sysbus LoadBinary $flash 0x08000000
+runMacro $reset
+emulation RunFor "30"
+sysbus ReadDoubleWord 0x080FFFC0
+emulation RunFor "45"
+sysbus ReadDoubleWord 0x080FFFC0
+machine Reset
+emulation RunFor "5"
+sysbus ReadDoubleWord 0x08020014
+quit

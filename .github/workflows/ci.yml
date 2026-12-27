@@ -122,7 +122,9 @@ jobs:
       - uses: actions/checkout@v6
       - name: Install the ARM toolchain
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
-      - name: Pin table, flash map, host tests, both boards (FLASH and RAM report)
+      - name: imgtool (signed images for the bootloader)
+        run: pip install imgtool==2.5.0
+      - name: Pin table, flash map, host tests, bootloader, both boards (FLASH and RAM report)
         working-directory: "04 - FC_H7_FW"
         run: make check
 

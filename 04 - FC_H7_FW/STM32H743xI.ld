@@ -1,12 +1,13 @@
 /* ACwing FC on the STM32H743VI / ZI (2 MB of flash). See bsp/mem.h for which DMA reaches which memory.
  *
- * FLASH: until there is a bootloader the image starts at 0x08000000. Its length is already the one of an image in the
- * layout with MCUboot (app/flash_map.h, checked by Tests/check_flash_map.py): what links now will fit its slot. */
+ * FLASH: an image starts at 0x08000000 (for the debugger), or after the bootloader with make MCUBOOT=1. In both cases its
+ * length is the one that fits a slot (app/flash_map.h, checked by Tests/check_flash_map.py). boot/Makefile uses this file too,
+ * with its own numbers. */
 ENTRY(Reset_Handler)
 
 MEMORY
 {
-  FLASH   (rx)  : ORIGIN = 0x08000000, LENGTH = 636K
+  FLASH   (rx)  : ORIGIN = DEFINED(_flash_start) ? _flash_start : 0x08000000, LENGTH = DEFINED(_flash_size) ? _flash_size : 636K
   DTCM    (rw)  : ORIGIN = 0x20000000, LENGTH = 128K
   AXI     (rw)  : ORIGIN = 0x24000000, LENGTH = 480K
   AXI_NC  (rw)  : ORIGIN = 0x24078000, LENGTH = 32K
@@ -14,7 +15,7 @@ MEMORY
   D3      (rw)  : ORIGIN = 0x38000000, LENGTH = 64K
 }
 
-_main_stack = 4K;      /* start-up and interrupts; the tasks have their own */
+_main_stack = DEFINED(_main_stack) ? _main_stack : 4K;      /* start-up and interrupts; the tasks have their own */
 
 SECTIONS
 {

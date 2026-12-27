@@ -3,13 +3,14 @@
  * @brief Who owns each part of the 2 MB of flash (ADR 0017). Two banks of 8 sectors of 128 KB; a sector is the
  *        smallest part that can be erased.
  *
- *   bank 1  sector  0      bootloader (MCUboot, not written yet)
+ *   bank 1  sector  0      bootloader (MCUboot, boot/)
  *           sectors 1..7   slot 0, the application that runs
  *   bank 2  sectors 0..5   slot 1, the received update
  *           sectors 6..7   configuration (journal.h)
  *
  * All the code runs from bank 1 and everything erased by the application is in bank 2: the flash reads one bank while it
- * erases the other, so an erase of 1 s or more does not stop the code.
+ * erases the other, so an erase of 1 s or more does not stop the code. The confirmation of an update is the only write in
+ * bank 1: one word, disarmed (bsp/boot_slot.c).
  *
  * Slot 0 has one sector more than slot 1: MCUboot's swap-using-move needs it, and it wants the same sector size in both.
  * Tests/check_flash_map.py compares this file with the linker script.

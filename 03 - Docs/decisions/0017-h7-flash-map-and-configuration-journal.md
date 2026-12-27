@@ -24,7 +24,7 @@ ADR 0015 covers updates on the STM32WB55 only: the new map must leave room for M
 
 | Bank | Sectors | Address | Size | Use |
 |---|---|---|---|---|
-| 1 | 0 | `0x08000000` | 128 KB | bootloader (not written yet) |
+| 1 | 0 | `0x08000000` | 128 KB | bootloader ([ADR 0021](0021-h7-bootloader.md)) |
 | 1 | 1–7 | `0x08020000` | 896 KB | slot 0: the application that runs |
 | 2 | 0–5 | `0x08100000` | 768 KB | slot 1: the received update |
 | 2 | 6–7 | `0x081C0000` | 256 KB | configuration |
@@ -32,12 +32,12 @@ ADR 0015 covers updates on the STM32WB55 only: the new map must leave room for M
 - **The code runs from bank 1; everything that the application erases is in bank 2.** The flash reads one bank while it
   erases the other, so an erase does not stop the flight code, the interrupts or the motor outputs. Besides, the
   commands that save are refused while armed, as today.
-- **One exception for later:** MCUboot's "image confirmed" flag is in slot 0, so in bank 1. It is one word and no
+- **One exception:** MCUboot's "image confirmed" flag is in slot 0, so in bank 1. It is one word and no
   erase, written while disarmed (ADR 0015).
 - **The slots differ by one sector on purpose:** swap-using-move, the method of ADR 0015, wants one sector more in
   slot 0. The largest image is 640 KB with header and signature. The shared code is 118 KB today.
-- **Until the bootloader exists** the image starts at `0x08000000`, but the linker script already limits it to 636 KB:
-  what links now will fit its slot.
+- An image for the debugger starts at `0x08000000`, one for the bootloader at `0x08020400`. The linker script limits both to
+  636 KB: what links always fits its slot.
 - `app/flash_map.h` is the only definition. `Tests/check_flash_map.py` compares it with the linker script and with the
   rules of MCUboot.
 
@@ -67,7 +67,7 @@ migrations and API are the ones of the STM32WB55, whose code and stored data are
 
 ### 4. Hardware access
 
-- `bsp/nvm_h7.c` takes offsets inside the configuration area: no mistake of a caller can erase the code.
+- `bsp/nvm_h7.c`, on `bsp/flash_h7.c`, takes offsets inside the configuration area: no mistake of a caller can erase the code.
 - **Damaged words:** they are read with the bus fault turned into a flag (`FAULTMASK` + `BFHFNMIGN`, then `DBECCERR`),
   so a record cut by a power loss cannot stop the start-up. Interrupts are off for the eight reads of one word.
 - **Cache:** the MPU makes the area Device memory. It never enters the cache, and the CPU never reads it ahead by

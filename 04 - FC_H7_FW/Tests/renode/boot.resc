@@ -1,0 +1,25 @@
+# Bootloader and signed image of the NUCLEO in Renode 1.17.1 (boot_flash.py makes the flash). The version in slot 0 is printed at
+# each step: 0x00000909 = the new image (9.9.9).
+#   python3 boot_flash.py <flash.bin>
+#   renode --disable-xwt --console --plain -e '$flash=@<flash.bin>; $out=@<console.txt>; include @<this folder>/boot.resc'
+# The new image runs for some seconds and is not confirmed: at the reset the old one is back.
+# boot_confirm.resc is the other case. The model does not know the ECC nor the time that the flash takes.
+include $ORIGIN/LSM6DSV16X.cs
+include $ORIGIN/I2CSensors.cs
+include $ORIGIN/QwiicFlow.cs
+include $ORIGIN/Teseo.cs
+mach create
+machine LoadPlatformDescription $ORIGIN/imu.repl
+logLevel 3
+machine LoadPlatformDescription $ORIGIN/sensor.repl
+usart3 CreateFileBackend $out true
+macro reset "cpu VectorTableOffset 0x08000000"
+sysbus LoadBinary $flash 0x08000000
+runMacro $reset
+sysbus ReadDoubleWord 0x08020014
+emulation RunFor "12"
+sysbus ReadDoubleWord 0x08020014
+machine Reset
+emulation RunFor "12"
+sysbus ReadDoubleWord 0x08020014
+quit

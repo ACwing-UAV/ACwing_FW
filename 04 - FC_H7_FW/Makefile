@@ -6,16 +6,20 @@
 #   make check                  pin table against the hardware pin map, flash map, both boards, shared code, host tests
 #   make BOARD=... MOTORS_ENABLE=1  DShot outputs on, it can arm: BENCH ONLY, PROPELLERS OFF (app/with_motors.h)
 #   make BOARD=nucleo_h743 BATT_ENABLE=1  battery monitor on the NUCLEO: only with the divider wired (README.md)
-#   make flash BOARD=...        STM32CubeProgrammer CLI over SWD
+#   make BOARD=... MCUBOOT=1    the image for the bootloader, signed (needs imgtool): ACwing_FC_H7.signed.bin
+#   make boot BOARD=...         the bootloader (boot/, ADR 0021)
+#   make flash BOARD=...        STM32CubeProgrammer CLI over SWD. With MCUBOOT=1: bootloader and signed image
 BOARD  ?= fc_b
 PREFIX ?= arm-none-eabi-
 CC      = $(PREFIX)gcc
 IMU_ODR ?= 960
 FLASH_TEST ?= 0
 MOTORS_ENABLE ?= 0
+MCUBOOT ?= 0
 # battery monitor: always on the flight board; on the NUCLEO only with a divider wired, or it reads open pins
 BATT_ENABLE ?= $(if $(filter fc_b,$(BOARD)),1,0)
-BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)$(if $(filter 1,$(MOTORS_ENABLE)),_motors)$(if $(filter nucleo_h7431,$(BOARD)$(BATT_ENABLE)),_batt)
+comma = ,
+BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)$(if $(filter 1,$(MOTORS_ENABLE)),_motors)$(if $(filter nucleo_h7431,$(BOARD)$(BATT_ENABLE)),_batt)$(if $(filter 1,$(MCUBOOT)),_boot)
 ELF     = $(BUILD)/ACwing_FC_H7.elf
 
 # The shared code. The folder names have spaces, which make cannot handle: a link without spaces inside build/
@@ -31,6 +35,9 @@ endif
 ifeq ($(filter 0 1,$(MOTORS_ENABLE)),)
 $(error MOTORS_ENABLE: 0 or 1)
 endif
+ifeq ($(filter 0 1,$(MCUBOOT)),)
+$(error MCUBOOT: 0 or 1)
+endif
 ifeq ($(filter fc_b1 nucleo_h7430 nucleo_h7431,$(BOARD)$(BATT_ENABLE)),)
 $(error BATT_ENABLE: 0 or 1, and always 1 on the flight board)
 endif
@@ -44,9 +51,15 @@ APP_SRC  := $(filter-out %/app_main.c %/tlm_uart.c %/control_hooks.c $(if $(filt
 USB_SRC   = $(addprefix $(APP)/,bsp/usb_cdc.c bsp/usb/usbd_desc.c bsp/usb/usbd_glue.c third_party/st_usb/Core/Src/usbd_core.c \
               third_party/st_usb/Core/Src/usbd_ctlreq.c third_party/st_usb/Core/Src/usbd_ioreq.c third_party/st_usb/Class/CDC/Src/usbd_cdc.c) \
             $(addprefix vendor/st_hal_pcd/Src/,stm32h7xx_hal_pcd.c stm32h7xx_hal_pcd_ex.c stm32h7xx_ll_usb.c)
-OWN_SRC   = $(filter-out $(if $(filter 1,$(MOTORS_ENABLE)),app/no_arm.c,app/motor_out.c app/with_motors.c),$(wildcard app/*.c bsp/*.c))
+OWN_SRC   = $(filter-out $(if $(filter 1,$(MOTORS_ENABLE)),app/no_arm.c,app/motor_out.c app/with_motors.c) $(if $(filter 1,$(MCUBOOT)),,bsp/boot_slot.c),$(wildcard app/*.c bsp/*.c)) \
+            $(if $(filter 1,$(MCUBOOT)),boot/port/slot_flash.c)
+# the image for the bootloader: linked after it and after the header of MCUboot, which writes the confirmation (boot_slot.c)
+BOOTDIR   = $(FC)/Boot
+BOOT_FLAGS = -DUSER_VECT_TAB_ADDRESS -DVECT_TAB_OFFSET=0x20400 -DACW_LAYOUT_FILE='"boot_layout.h"' -Iboot/port -I$(BOOTDIR)/port \
+            -I$(BOOTDIR)/third_party/mcuboot/boot/bootutil/include -I$(BOOTDIR)/third_party/mcuboot/boot/bootutil/src
+BOOT_KEY ?= $(BOOTDIR)/keys/dev-ecdsa-p256.pem
 SYS_SRC   = vendor/cmsis_device_h7/Source/system_stm32h7xx.c vendor/freertos_cm7/port.c \
-            vendor/fatfs/ff.c $(USB_SRC) \
+            vendor/fatfs/ff.c $(USB_SRC) $(if $(filter 1,$(MCUBOOT)),$(BOOTDIR)/port/flash_map.c $(BOOTDIR)/third_party/mcuboot/boot/bootutil/src/bootutil_public.c) \
             $(addprefix $(RTOS)/,tasks.c queue.c list.c timers.c event_groups.c stream_buffer.c \
               CMSIS_RTOS_V2/cmsis_os2.c portable/MemMang/heap_4.c)
 # the firmware of the flow board goes inside this one (app/flow_image.c)
@@ -63,9 +76,9 @@ INC  = -Irtos -Iapp -Ibsp -Iboard/$(BOARD) -Ivendor/cmsis_device_h7/Include -Ive
        -Ibsp/usb -Ivendor/st_hal_pcd/Inc -I$(APP)/bsp/usb -I$(APP)/third_party/st_usb/Core/Inc -I$(APP)/third_party/st_usb/Class/CDC/Inc
 MCU  = -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard
 CFLAGS  = $(MCU) -std=gnu11 -O2 -g3 -Wall -ffunction-sections -fdata-sections -MMD -MP \
-          -DSTM32H743xx -DMOTORS_ENABLE=$(MOTORS_ENABLE) -DMOTORS_N=8 -DBATT_ENABLE=$(BATT_ENABLE) -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) $(INC)
+          -DSTM32H743xx -DMOTORS_ENABLE=$(MOTORS_ENABLE) -DMOTORS_N=8 -DBATT_ENABLE=$(BATT_ENABLE) -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) -DMCUBOOT=$(MCUBOOT) $(INC) $(if $(filter 1,$(MCUBOOT)),$(BOOT_FLAGS))
 OWN_FLAGS = -Wextra -Wno-unused-parameter -Werror
-LDFLAGS = $(MCU) -TSTM32H743xI.ld --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections -Wl,-Map=$(ELF:.elf=.map) \
+LDFLAGS = $(MCU) -TSTM32H743xI.ld $(if $(filter 1,$(MCUBOOT)),-Wl$(comma)--defsym=_flash_start=0x08020400) --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections -Wl,-Map=$(ELF:.elf=.map) \
           -Wl,--print-memory-usage -Wl,--no-warn-rwx-segments
 
 APP_OBJ = $(APP_SRC:$(FC)/%.c=$(BUILD)/fc/%.o)
@@ -75,13 +88,12 @@ SYS_OBJ = $(patsubst %.c,$(BUILD)/%.o,$(SYS_SRC:$(FC)/%=fc/%)) $(BUILD)/startup.
 # Not in the image, or the build fails: motor outputs. The refusal to arm is in app/no_arm.h, with its test. With
 # MOTORS_ENABLE=1 the other way round, and the fault handler must be able to stop the ESCs
 FORBIDDEN = $(if $(filter 1,$(MOTORS_ENABLE)),motor_pwm|no_arm|HAL_TIM,motor_pwm|dshot|mout_|HAL_TIM)
-REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut esc_uart_read mout_step mout_refusal,no_arm_ok) sens_take ext_step i2c_bus_read log_file_open sdmmc_write usb_cdc_pump flow_image flow_load_step $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read)
+REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut esc_uart_read mout_step mout_refusal,no_arm_ok) sens_take ext_step i2c_bus_read log_file_open sdmmc_write usb_cdc_pump flow_image flow_load_step $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read) $(if $(filter 1,$(MCUBOOT)),boot_slot_confirm)
 
 # interrupts of the link and of the USB: a wrong name leaves the empty default handler, and nothing else would say so
 HANDLERS = DMA1_Stream1_IRQHandler DMA1_Stream2_IRQHandler OTG_FS_IRQHandler $(if $(filter fc_b,$(BOARD)),USART3_IRQHandler,USART2_IRQHandler)
 
-comma = ,
-all: $(ELF:.elf=.bin) $(BUILD)/unbound.txt $(BUILD)/no_motors.txt
+all: $(ELF:.elf=.bin) $(if $(filter 1,$(MCUBOOT)),$(ELF:.elf=.signed.bin)) $(BUILD)/unbound.txt $(BUILD)/no_motors.txt
 
 $(BUILD)/fc/%.o: $(FC)/%.c Makefile
 	@mkdir -p $(@D)
@@ -108,6 +120,13 @@ $(ELF): $(OWN_OBJ) $(SYS_OBJ) $(BUILD)/libapp.a STM32H743xI.ld
 	$(PREFIX)size $@
 %.bin: %.elf
 	$(PREFIX)objcopy -O binary $< $@
+
+# signed with the name of the board: the bootloader of another one refuses it (boot/boot_board.c)
+VERSION = $(shell sed -n 's/^\#define *APP_FW_M[AI][JN]OR *\([0-9]*\)u.*/\1./p; s/^\#define *APP_FW_PATCH *\([0-9]*\)u.*/\1/p' $(APP)/app/app_task.h | tr -d '\n')
+%.signed.bin: %.bin
+	imgtool sign -k $(BOOT_KEY) --header-size 0x400 --pad-header --align 32 --max-align 32 --slot-size 0xC0000 --max-sectors 8 \
+	  --vid acwing --cid h7-$(BOARD) --version $(VERSION) $< $@
+	@s=$$(stat -c %s $@); echo "signed image $(VERSION): $$s B of 655360"; test $$s -le 655360 || { rm $@; exit 1; }
 
 # The shared code as a whole: size, and the functions that still miss an STM32H7 binding (list in unbound.txt)
 $(BUILD)/unbound.txt: $(APP_OBJ) $(ELF) unbound.txt Tests/check_unbound.py
@@ -137,12 +156,25 @@ check: pins host
 	$(MAKE) BOARD=nucleo_h743 MOTORS_ENABLE=1
 	$(MAKE) BOARD=nucleo_h743 MOTORS_ENABLE=1 BATT_ENABLE=1
 	$(MAKE) BOARD=fc_b MOTORS_ENABLE=1
+	$(MAKE) boot BOARD=nucleo_h743
+	$(MAKE) boot BOARD=fc_b
+	$(MAKE) BOARD=nucleo_h743 MCUBOOT=1
+	$(MAKE) BOARD=fc_b MCUBOOT=1
+	python3 Tests/check_boot_images.py
 
+boot:
+	$(MAKE) -C boot BOARD=$(BOARD)
+ifeq ($(MCUBOOT),1)
+flash: $(ELF:.elf=.signed.bin) boot
+	STM32_Programmer_CLI -c port=SWD mode=UR -w boot/build/$(BOARD)/ACwing_boot_H7.bin 0x08000000 -v -w $< 0x08020000 -v -rst
+else
 flash: $(ELF)
 	STM32_Programmer_CLI -c port=SWD mode=UR -w $< -v -rst
+endif
 clean:
 	rm -rf build
+	$(MAKE) -C boot clean
 	$(MAKE) -C Tests clean
 
 -include $(OWN_OBJ:.o=.d) $(APP_OBJ:.o=.d) $(SYS_OBJ:.o=.d)
-.PHONY: all pins host check flash clean
+.PHONY: all boot pins host check flash clean
