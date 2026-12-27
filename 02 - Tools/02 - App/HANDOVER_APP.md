@@ -384,7 +384,7 @@ in Settings). With logMode = 0 nothing is recorded.
 ## 9. Acceptance tests
 
 With the simulator (unit tests) and then with a board (Nucleo: USB_USER port,
-RAM log; ACwing FC: W25Q log):
+RAM log; ACwing FC: microSD card):
 
 1. **Decoder:** the test vector decodes as in §6. A flipped byte in a record
    skips only the rest of that sector; a flipped byte in a header skips only

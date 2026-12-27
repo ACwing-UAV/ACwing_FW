@@ -109,10 +109,10 @@ flowchart TB
     LG["log/<br/>log_store · log_queue · log_feed"]
     F["filters/<br/>iekf/ · altitude_kf/"]
     T["telemetry/<br/>proto_v2 · app_link · tlm_ble · ack_cache · usb_link · spsc"]
-    D["drivers/<br/>imu_lsm6dsv16x · vl53l1x · flow_bridge · w25q"]
+    D["drivers/<br/>imu_lsm6dsv16x · vl53l1x · flow_bridge"]
   end
   subgraph BOARD["bsp/ · STM32WB55, HAL, FreeRTOS"]
-    B["imu_i2c · ext_i2c · ble_tlm_svc · cfg_flash_wb<br/>batt_adc · usb_cdc + usb/ (ST USB device)"]
+    B["imu_i2c · ext_i2c · ble_tlm_svc · cfg_flash_wb<br/>usb_cdc + usb/ (ST USB device)"]
   end
   HAL[["CubeMX: HAL · FreeRTOS · STM32_WPAN"]]
   APPL --> LOGIC
@@ -125,9 +125,8 @@ flowchart TB
   what `00 - FC_FW/Tests/host` does: see [Testing](testing.md).
 - `drivers/` and `bsp/` are separate on purpose: the reasons are in
   [ADR 0005](../decisions/0005-drivers-and-bsp.md).
-- Porting to the ACwing FC rev A (IMU on SPI, compass and baro on the sensor
-  hub, I²C1 only for the expansion bus) changes `bsp/` and the CubeMX project,
-  not the logic.
+- The flight board (STM32H743) has its own `bsp/` and start-up in `04 - FC_H7_FW`,
+  and uses the logic of `App/` as it is.
 
 ### The flight loop
 
@@ -241,8 +240,7 @@ Wire*. The ACwing Flow board, if used on the bench, goes on the same
 I²C1 (D14/D15) with a Qwiic cable.
 
 **Motors (prepared, disabled).** `motors.c` writes the duty through the board binding `bsp/motor_pwm.c`:
-TIM2 CH1–CH4 on PA0–PA3, 64 MHz / 2000 = 32 kHz PWM with 2000 levels. The same pins as M1–M4 of the ACwing FC
-rev A (ESC link A). TIM1 is not usable for four motors on the WB55, because its CH4 exists only on PA11 (USB_DM).
+TIM2 CH1–CH4 on PA0–PA3, 64 MHz / 2000 = 32 kHz PWM with 2000 levels. TIM1 is not usable for four motors on the WB55, because its CH4 exists only on PA11 (USB_DM).
 `MOTORS_ENABLE = 0` until a power stage is connected; the CI also builds with 1, so the binding keeps linking. On
 the bench PA0–PA3 are A3, A2, D1, D0 of the Arduino connector. A power stage is required: low-side logic-level
 N-MOSFET, gate resistor, **pull-down on the gate** (it keeps the motor off while the MCU boots or resets, before

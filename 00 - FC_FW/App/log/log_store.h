@@ -3,9 +3,9 @@
  * @brief Flight-log store: ring of sectors on a NOR flash (format in
  *        log_format.h).
  *
- * The store works on any flash described by log_flash_t: the W25Q128JV of
- * the ACwing FC (drivers/w25q) or a RAM area on the bench
- * (bsp/log_flash_ram.c). It is used by one task only (the LogTask), so it
+ * The store works on any memory described by log_flash_t: a file of the
+ * microSD card (STM32H743, app/log_file.c of 04 - FC_H7_FW) or a RAM area on the bench
+ * (log_flash_ram.c). It is used by one task only (the LogTask), so it
  * has no locks. Host-testable.
  *
  * - log_mount() reads every sector header once and rebuilds the list of

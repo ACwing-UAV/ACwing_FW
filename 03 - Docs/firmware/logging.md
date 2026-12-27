@@ -10,7 +10,6 @@ card of the STM32H743 board, and sends it to the PC over the FC's USB port. Reco
 | Sector ring store | `App/log/log_store.c` |
 | Record queues, record builders | `App/log/log_queue.c`, `App/log/log_feed.c` |
 | LogTask: recording policy, USB commands | `App/app/log_task.c` |
-| W25Q128JV driver | `App/drivers/w25q/w25q.c` |
 | microSD card (STM32H743) | `app/log_file.c`, `app/sd_card.c`, `bsp/sdmmc.c` in `04 - FC_H7_FW` |
 | RAM "flash" for the bench | `App/log/log_flash_ram.c` |
 | USB link (framing) and CDC binding | `App/telemetry/usb_link.c`, `App/bsp/usb_cdc.c`, `App/bsp/usb/`; STM32H743: `bsp/usb_otg.c` in `04 - FC_H7_FW` |
@@ -22,7 +21,7 @@ card of the STM32H743 board, and sends it to the PC over the FC's USB port. Reco
 flowchart LR
   IMU["ImuTask<br/>LR_ATT, LR_VERT 50 Hz<br/>LR_MOTOR 20 Hz<br/>LR_FLIGHT, LR_EST, LR_NAV 10 Hz<br/>LR_EVENT"] -- "queue 4 KB" --> LT
   BT["BattTask<br/>LR_POWER 10 Hz"] -- "queue 512 B" --> LT
-  LT["LogTask · Low<br/>page buffer 256 B"] -- "page program,<br/>sector erase" --> FL[("W25Q128JV 16 MB<br/>(bench: 48 KB RAM)")]
+  LT["LogTask · Low<br/>page buffer 256 B"] -- "page program,<br/>sector erase" --> FL[("microSD card<br/>(bench: 48 KB RAM)")]
   PC(["PC: acwing-tools log"]) <-- "USB CDC<br/>A5 5A frames" --> LT
   APP(["ACwing Pilot"]) <-- "BLE: last flight<br/>(via the AppTask)" --> LT
 ```
@@ -144,7 +143,7 @@ the format number: older readers skip it as unknown.
 ## The store
 
 - **Mount** (at boot): the store reads the 20-byte header of every sector
-  once (4096 headers on the W25Q128, about 0.1 s), finds the newest sector by
+  once, finds the newest sector by
   its serial, and rebuilds the list of logs from the oldest. The next write
   goes to the sector after the newest.
 - **Writing**: records are packed into a 256-byte page buffer; a full page is
@@ -284,9 +283,6 @@ streams never hides a lost ACK). Tests: `tests/test_flightlog.py` and
   area (about 14 s), lost at power-off: enough to test the whole chain
   (recording, USB download, decoding). The USB port is the **USB_USER**
   connector of the Nucleo board.
-- **ACwing FC rev A**: the W25Q128JV driver is written and tested against a
-  simulated chip; its SPI1 binding (shared with the IMU, CS on PE4) comes with
-  the rev A port, together with the IMU on SPI.
 - **STM32H743**: the card has been used only on the PC and in the emulator, never a real one. USB only with a
   simulated PC, in the emulator.
 - **Not run on hardware yet**: the USB CDC device (ST USB device library

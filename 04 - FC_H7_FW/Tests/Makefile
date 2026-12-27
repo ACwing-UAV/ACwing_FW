@@ -56,7 +56,7 @@ journal_test: $(JRN) flash_model.h $(wildcard ../app/*.h $(APP)/*/*.h)
 bridge_load_test: test_bridge_load.c rom_model.c rom_model.h ../app/bridge_load.c ../app/bridge_load.h
 	$(CC) $(CFLAGS) -I../app test_bridge_load.c rom_model.c ../app/bridge_load.c -o $@
 link_test: rom_model.h $(LINK) $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
-	$(CC) $(CFLAGS) -Wno-unused-parameter -Wno-missing-field-initializers -DHOST_TEST -DUSBL_RX_SIZE=8192u -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR) drivers/w25q) $(LINK) -lm -o $@
+	$(CC) $(CFLAGS) -Wno-unused-parameter -Wno-missing-field-initializers -DHOST_TEST -DUSBL_RX_SIZE=8192u -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(LINK) -lm -o $@
 imu_test_%: $(IMU) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -DIMU_ODR=$* -I../board/fc_b -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(IMU) -lm -o $@
 motors_test: $(MOT) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)

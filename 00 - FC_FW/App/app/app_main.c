@@ -48,14 +48,11 @@
 #include "boot_slot.h"
 #include "ext_sens.h"
 #include "proto_v2.h"
-#include "batt_task.h"
-#include "batt_adc.h"
 #include "log_task.h"
 #include "log_feed.h"
 #include "log_flash_ram.h"
 #include "usb_cdc.h"
 #include "usb_link.h"
-#include "rc_task.h"
 #include <string.h>
 
 extern I2C_HandleTypeDef  hi2c1;     /* PB8 SCL (D15) / PB9 SDA (D14)          */
@@ -264,9 +261,7 @@ static void ImuTask(void *arg)
  * BLE with its own selection */
 static void tx_frame(const uint8_t *f, uint16_t len)
 {
-#if APP_TLM_UART
     (void)tlm_uart_send(f, len, APP_TLM_TX_TIMEOUT_MS);
-#endif
 #if APP_USB_CDC && APP_USB_TLM
     if (usbl_open(osKernelGetTickCount())) (void)usbl_put_frame(USBL_SRC_TLM, f, len);
 #endif
@@ -319,9 +314,7 @@ static void TelemetryTask(void *arg)
     static tlm_msg_t msg;
     uint8_t  frame[128];
     uint32_t n = 0;
-#if APP_TLM_UART
     (void)tlm_uart_init(&huart1);
-#endif
 
     uint32_t nextStatus = osKernelGetTickCount();
     for (;;) {
@@ -407,15 +400,12 @@ static void mem_health(uint16_t *heap, uint16_t *stack, char task[4])
 /* log flash of this board (APP_LOG_FLASH) */
 static const log_flash_t *log_flash(void)
 {
-#if APP_LOG_FLASH == 1
+#if APP_LOG_FLASH
     static uint8_t     ram[APP_LOG_RAM_KB * 1024u];
     static log_flash_t f;
     static uint8_t     init;
     if (!init) { log_flash_ram_init(&f, ram, sizeof ram); init = 1u; }
     return &f;
-#elif APP_LOG_FLASH == 2
-    /* W25Q128JV on SPI1 (shared with the IMU): bound with the rev A port (bsp/) */
-    return NULL;
 #else
     return NULL;
 #endif
@@ -438,16 +428,14 @@ void app_start(void)
     imu_i2c_bus_init(&hi2c1);
 
     /* flash image: parameters, name, calibrations (posted to the ImuTask) */
-    const cal_set_t *saved;
     {
         static const float H[3] = MAG_HARD_IRON;
-        saved = app_task_boot(H);
+        (void)app_task_boot(H);
     }
-    const uint8_t batt = (uint8_t)(APP_BATT_ADC && batt_adc_init() == 0);
     {
         const fc_config_t fc = { .sensors = 0u, .n_motors = ml_boot(MOTORS_N)->layout->n, .motors_built = MOTORS_ENABLE,
                                  .motors_arm = arm_outputs, .motor_test = motor_test_hook,
-                                 .on_event = logf_event, .kill_take = appl_kill_take, .batt_monitor = batt,
+                                 .on_event = logf_event, .kill_take = appl_kill_take,
 #if APP_USB_CDC
                                  .usb_host = usbl_host,
 #endif
@@ -471,9 +459,7 @@ void app_start(void)
         ac.motors_built = MOTORS_ENABLE;
         ac.uid[0] = HAL_GetUIDw0(); ac.uid[1] = HAL_GetUIDw1(); ac.uid[2] = HAL_GetUIDw2();
         ac.get_init = get_init;
-        ac.batt_monitor = batt;
-        ac.board_sensors = (uint16_t)((batt && APP_BATT_CURRENT ? PV2_S_CURRENT : 0u) |
-                                      (log_flash() ? PV2_S_FLASH_LOG : 0u));
+        ac.board_sensors = log_flash() ? PV2_S_FLASH_LOG : 0u;
         ac.log_pct = log_task_pct;
         ac.mem_health = mem_health;
 #if defined(APP_MCUBOOT) && APP_MCUBOOT
@@ -483,19 +469,6 @@ void app_start(void)
         if (app_task_start(&ac) != 0) fault_stop(RST_MEMORY);
     }
     ext_sens_start();
-#if APP_RC_UART
-    rc_task_start();                     /* the receiver on USART1 (J5): its own task */
-#endif
-    if (batt) {
-        batt_task_cfg_t bc;
-        memset(&bc, 0, sizeof bc);
-        bc.batt.scale_v = saved->battery.scale_v;
-        bc.batt.scale_i = saved->battery.scale_i;
-        bc.batt.sens_v_per_a = APP_BATT_SENS_V_A;
-        bc.batt.has_current = APP_BATT_CURRENT;
-        bc.adc_read = batt_adc_read;
-        batt_task_start(&bc);
-    }
     {
 #if APP_USB_CDC
         const uint8_t usb = (uint8_t)(usb_cdc_init() == 0);

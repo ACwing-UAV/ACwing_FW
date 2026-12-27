@@ -1,7 +1,7 @@
 /**
  * @file  imu_lsm6dsv16x.h
  * @brief IMU library: LSM6DSV16X (gyro + acc) with the LIS2MDL and the barometer
- *        (LPS22DF on the X-NUCLEO-IKS4A1 in Mode 3, LPS22HB on the ACwing FC rev A)
+ *        (LPS22DF on the X-NUCLEO-IKS4A1 in Mode 3)
  *        read by the internal sensor hub and placed in the same FIFO.
  *
  * Built on top of the official ST driver lsm6dsv16x-pid (third_party/), which
@@ -38,11 +38,10 @@ typedef struct {
                                      registers, but every full-scale code of the accelerometer means twice as much */
     uint8_t   mag_enable;       /**< LIS2MDL via sensor hub (requires IKS4A1 Mode 3)   */
     uint8_t   mag_fast;         /**< 0: LIS2MDL 50 Hz / hub 60 Hz; 1: 100 Hz / 120 Hz   */
-    uint8_t   baro_enable;      /* LPS22DF/LPS22HB via sensor hub, optional: a missing
+    uint8_t   baro_enable;      /* LPS22DF via sensor hub, optional: a missing
                                    part leaves baro_enabled = 0 and is not an error   */
 } imu_config_t;
 
-typedef enum { IMU_BARO_NONE = 0, IMU_BARO_LPS22DF = 1, IMU_BARO_LPS22HB = 2 } imu_baro_t;
 
 /* Sensor-hub re-read rate, used to compute the age of the mag sample */
 #define IMU_SH_HZ(fast)   ((fast) ? 120.0f : 60.0f)
@@ -84,7 +83,7 @@ typedef struct {
     uint8_t      mag_enabled;
     uint8_t      last_mag_raw[6];   /**< to discard sensor-hub duplicates       */
     uint8_t      have_mag;
-    uint8_t      baro_enabled, baro_model, baro_addr8, baro_slot;
+    uint8_t      baro_enabled, baro_addr8, baro_slot;
     uint8_t      last_baro_raw[5];
     uint8_t      have_baro;
 } imu_t;

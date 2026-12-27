@@ -1,10 +1,9 @@
 /*
- * Host tests of the flight log: W25Q driver against a simulated chip, the
+ * Host tests of the flight log on a simulated NOR memory: the
  * sector-ring store (wrap, re-mount, power loss), the record queues, the
  * LogTask recording policy and the USB download protocol.
  * Writes log_sample.bin (one downloaded log) for the PC decoder tests.
  */
-#include "w25q.h"
 #include "test_frame.h"
 #include "log_store.h"
 #include "log_flash_ram.h"
@@ -28,58 +27,38 @@
 static int s_fail, s_pass;
 #define CHECK(c, ...) do { if (c) s_pass++; else { s_fail++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-/* ================================================================== simulated W25Q (1 MB) */
+/* ================================================================== simulated NOR memory (1 MB): bits go 1 -> 0, pages, sectors */
 #define CHIP_SIZE (1u << 20)
-static uint8_t  s_chip[CHIP_SIZE];
-static uint8_t  s_wel;
-static int      s_busy;               /* status polls left with BUSY = 1 */
-static int      s_pp_count, s_se_count, s_cs_errors;
-
-static int chip_xfer(void *ctx, const uint8_t *tx, uint32_t ntx, uint8_t *rx, uint32_t nrx)
-{
-    (void)ctx;
-    const uint8_t c = tx[0];
-    if (s_busy && c != 0x05u) { s_cs_errors++; return 0; }        /* chip ignores commands while busy */
-    const uint32_t a = ntx >= 4 ? ((uint32_t)tx[1] << 16 | (uint32_t)tx[2] << 8 | tx[3]) % CHIP_SIZE : 0;
-    switch (c) {
-    case 0x9F: rx[0] = 0xEF; rx[1] = 0x40; rx[2] = 0x14; break;
-    case 0xAB: break;
-    case 0x05: rx[0] = (uint8_t)((s_busy ? 1u : 0u) | (s_wel ? 2u : 0u)); if (s_busy) s_busy--; break;
-    case 0x06: s_wel = 1; break;
-    case 0x03: for (uint32_t k = 0; k < nrx; ++k) rx[k] = s_chip[(a + k) % CHIP_SIZE]; break;
-    case 0x20:
-        if (!s_wel) { s_cs_errors++; break; }
-        memset(&s_chip[a & ~0xFFFu], 0xFF, 4096); s_wel = 0; s_busy = 5; s_se_count++; break;
-    case 0xC7:
-        if (!s_wel) { s_cs_errors++; break; }
-        memset(s_chip, 0xFF, sizeof s_chip); s_wel = 0; s_busy = 50; break;
-    default: s_cs_errors++; break;
-    }
-    return 0;
-}
-static int chip_xfer_w(void *ctx, const uint8_t *tx, uint32_t ntx, const uint8_t *d, uint32_t n)
-{
-    (void)ctx; (void)ntx;
-    if (tx[0] != 0x02 || !s_wel || s_busy) { s_cs_errors++; return 0; }
-    const uint32_t a = ((uint32_t)tx[1] << 16 | (uint32_t)tx[2] << 8 | tx[3]) % CHIP_SIZE;
-    for (uint32_t k = 0; k < n; ++k) {
-        const uint32_t x = (a & ~0xFFu) | ((a + k) & 0xFFu);           /* wraps inside the page */
-        s_chip[x] &= d[k];
-    }
-    s_wel = 0; s_busy = 2; s_pp_count++;
-    return 0;
-}
-
-static w25q_t      s_w;
+static uint8_t     s_chip[CHIP_SIZE];
+static int         s_misuse;          /* calls that a real chip would refuse or wrap */
 static log_flash_t s_fl;
+
+static int nor_read(void *c, uint32_t a, void *b, uint32_t n)
+{
+    (void)c;
+    if (a > CHIP_SIZE || n > CHIP_SIZE - a) { s_misuse++; return -1; }
+    memcpy(b, &s_chip[a], n);
+    return 0;
+}
+static int nor_prog(void *c, uint32_t a, const void *b, uint32_t n)
+{
+    (void)c;
+    if (a >= CHIP_SIZE || (a % LOG_PAGE) + n > LOG_PAGE) { s_misuse++; return -1; }
+    for (uint32_t k = 0; k < n; ++k) s_chip[a + k] &= ((const uint8_t *)b)[k];
+    return 0;
+}
+static int nor_erase(void *c, uint32_t a)
+{
+    (void)c;
+    if (a >= CHIP_SIZE || a % LOG_SECTOR) { s_misuse++; return -1; }
+    memset(&s_chip[a], 0xFF, LOG_SECTOR);
+    return 0;
+}
 
 static void chip_setup(void)
 {
     memset(s_chip, 0x5A, sizeof s_chip);                             /* not erased: the store must cope */
-    const w25q_bus_t b = { chip_xfer, chip_xfer_w, NULL, NULL, NULL };
-    CHECK(w25q_init(&s_w, &b) == 0 && s_w.size == CHIP_SIZE, "W25Q JEDEC id, 1 MB part (size %u)", (unsigned)s_w.size);
-    s_fl.ctx = &s_w; s_fl.size = s_w.size;
-    s_fl.read = w25q_lf_read; s_fl.prog = w25q_lf_prog; s_fl.erase = w25q_lf_erase;
+    s_fl = (log_flash_t){ .ctx = NULL, .size = CHIP_SIZE, .read = nor_read, .prog = nor_prog, .erase = nor_erase };
 }
 
 /* ================================================================== record parser (as the PC tools) */
@@ -130,7 +109,7 @@ static void test_store(void)
     CHECK(log_close() == 0 && !log_is_open(), "close");
     CHECK(log_count() == 1 && log_entry(0)->id == 1 && log_entry(0)->nsect == 7 && !log_entry(0)->truncated,
           "one log, 7 sectors (27 B x 1000 = 27 kB) -> %u", log_entry(0)->nsect);
-    CHECK(s_cs_errors == 0, "no command sent while the chip was busy (%d)", s_cs_errors);
+    CHECK(s_misuse == 0, "every call inside a page, a sector, the chip (%d)", s_misuse);
 
     const uint32_t sz = log_size(1);
     CHECK(log_read(1, 0, s_buf, sz) == 0, "read back");
@@ -178,7 +157,7 @@ static void test_store(void)
         parse_log(s_buf, log_size(first.id), &p);
         CHECK(p.bad == 0 && p.n[LR_ATT] > 0, "truncated log still decodes");
     }
-    CHECK(s_cs_errors == 0 && s_append_err == 0, "no bus errors (%d), no append errors (%d)", s_cs_errors, s_append_err);
+    CHECK(s_misuse == 0 && s_append_err == 0, "no wrong access (%d), no append errors (%d)", s_misuse, s_append_err);
 
     CHECK(log_erase_all() == 0 && log_count() == 0 && log_used_pct() == 0, "erase all");
     CHECK(log_mount(&s_fl) == 0 && log_count() == 0, "empty after erase and re-mount");

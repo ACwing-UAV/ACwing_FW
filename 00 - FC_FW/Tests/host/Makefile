@@ -17,7 +17,7 @@ SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry
        $(APP)/drivers/vl53l1x/vl53l1x.c $(APP)/drivers/flow_bridge/flow_bridge.c \
        $(APP)/drivers/ublox/ubx.c $(APP)/app/gnss_nav.c $(APP)/app/boot_confirm.c \
        host_stubs.c test_main.c
-INC  = -I$(APP)/log -I$(APP)/drivers/w25q -I$(APP)/telemetry -I$(APP)/app -I$(APP)/control -I$(APP)/bsp -I$(APP)/filters/altitude_kf -I$(APP)/filters/hover_est -I$(APP)/filters/pos_est -I$(APP)/filters/declination -I$(APP)/filters/heading_watch -I$(APP)/drivers/rc \
+INC  = -I$(APP)/log -I$(APP)/telemetry -I$(APP)/app -I$(APP)/control -I$(APP)/bsp -I$(APP)/filters/altitude_kf -I$(APP)/filters/hover_est -I$(APP)/filters/pos_est -I$(APP)/filters/declination -I$(APP)/filters/heading_watch -I$(APP)/drivers/rc \
        -I$(APP)/drivers/common -I$(APP)/drivers/vl53l1x -I$(APP)/drivers/flow_bridge \
        -I$(APP)/drivers/ublox -I$(APP)/drivers/teseo -I$(APP)/drivers/iis2mdc
 CFLAGS = -std=c11 -O1 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST \
@@ -38,7 +38,7 @@ EXT_SRC = $(APP)/app/ext_sens.c $(APP)/drivers/vl53l1x/vl53l1x.c $(APP)/drivers/
 
 PWR_SRC = $(filter-out test_main.c,$(SRC)) test_power.c
 LOG_SRC = $(filter-out test_main.c,$(SRC)) \
-          $(APP)/log/log_flash_ram.c $(APP)/drivers/w25q/w25q.c $(APP)/log/log_nav.c \
+          $(APP)/log/log_flash_ram.c $(APP)/log/log_nav.c \
           $(APP)/filters/heading_watch/heading_watch.c test_log.c
 LINK_SRC = $(filter-out test_main.c,$(SRC)) $(APP)/log/log_flash_ram.c test_link.c
 

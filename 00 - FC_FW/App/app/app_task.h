@@ -40,7 +40,7 @@ typedef struct {
 } app_fw_t;
 
 typedef struct {
-    char     hw_rev;              /**< CAPS hwRev: 'N' Nucleo bench, 'A' ACwing FC rev A */
+    char     hw_rev;              /**< CAPS hwRev: 'N' NUCLEO bench, 'B' ACwing FC rev B */
     uint8_t  n_motors;
     uint8_t  motor_outputs;      /**< outputs of the board: a layout with more motors is refused (0 = 4) */
     uint8_t  motors_built;

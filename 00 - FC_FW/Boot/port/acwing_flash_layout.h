@@ -6,7 +6,7 @@
  *
  *   0x08000000  MCUboot                         28 KB   ( 7 pages; the build is ~14 KB)
  *   0x08007000  slot 0: running image           240 KB   (60 pages; MCUboot header 0x400, then the application)
- *   0x08043000  slot 1: new image (bench)       236 KB   (59 pages; on the ACwing FC: the W25Q, ADR 0015 phase 6)
+ *   0x08043000  slot 1: new image               236 KB   (59 pages)
  *   0x0807E000  configuration pages (cfg_store)    8 KB  (untouched by MCUboot)
  *   0x08080000  end of the CPU1 area (the CPU2 BLE stack above)
  *

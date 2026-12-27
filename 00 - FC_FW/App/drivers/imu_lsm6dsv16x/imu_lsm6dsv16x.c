@@ -18,12 +18,11 @@
 #define LIS2MDL_OUTX_L      0x68u
 #define LIS2MDL_UT_PER_LSB  0.15f
 
-/* ---- LPS22DF (IKS4A1) / LPS22HB (ACwing FC rev A), behind the same hub ---- */
+/* ---- LPS22DF (IKS4A1), behind the same hub ---- */
 #define LPS22_ADDR_8BIT_H   0xBAu    /* SA0 = 1 -> 0x5D */
 #define LPS22_ADDR_8BIT_L   0xB8u    /* SA0 = 0 -> 0x5C */
 #define LPS22_WHO_AM_I      0x0Fu
 #define LPS22DF_ID          0xB4u
-#define LPS22HB_ID          0xB1u
 #define LPS22_CTRL_REG1     0x10u
 #define LPS22_CTRL_REG2     0x11u
 #define LPS22_PRESS_OUT_XL  0x28u    /* PRESS XL, L, H, TEMP L, H */
@@ -103,22 +102,12 @@ static int32_t baro_setup(imu_t *imu)
     for (unsigned k = 0; k < 2u; ++k) {
         uint8_t id = 0;
         if (sh_read(imu, addr[k], LPS22_WHO_AM_I, &id, 1) != IMU_OK) continue;
-        if (id == LPS22DF_ID) {
-            /* CTRL_REG2: SWRESET, then BDU | EN_LPFP (ODR/4); CTRL_REG1: ODR 50 Hz, AVG 16 */
-            if (sh_write(imu, addr[k], LPS22_CTRL_REG2, 0x04u)) return -1;
-            dly(imu, 5);
-            if (sh_write(imu, addr[k], LPS22_CTRL_REG2, 0x18u)) return -1;
-            if (sh_write(imu, addr[k], LPS22_CTRL_REG1, 0x2Au)) return -1;
-            imu->baro_model = IMU_BARO_LPS22DF;
-        } else if (id == LPS22HB_ID) {
-            /* CTRL_REG2: SWRESET (IF_ADD_INC kept); CTRL_REG1: ODR 50 Hz | EN_LPFP | BDU */
-            if (sh_write(imu, addr[k], LPS22_CTRL_REG2, 0x14u)) return -1;
-            dly(imu, 5);
-            if (sh_write(imu, addr[k], LPS22_CTRL_REG1, 0x4Au)) return -1;
-            imu->baro_model = IMU_BARO_LPS22HB;
-        } else {
-            continue;
-        }
+        if (id != LPS22DF_ID) continue;
+        /* CTRL_REG2: SWRESET, then BDU | EN_LPFP (ODR/4); CTRL_REG1: ODR 50 Hz, AVG 16 */
+        if (sh_write(imu, addr[k], LPS22_CTRL_REG2, 0x04u)) return -1;
+        dly(imu, 5);
+        if (sh_write(imu, addr[k], LPS22_CTRL_REG2, 0x18u)) return -1;
+        if (sh_write(imu, addr[k], LPS22_CTRL_REG1, 0x2Au)) return -1;
         imu->baro_addr8 = addr[k];
         return 0;
     }

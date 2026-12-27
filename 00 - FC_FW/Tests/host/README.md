@@ -58,7 +58,7 @@ BATTERY calibration, CHECKS item 1, the POWER frame and the migration of the
 flash image from version 1. Its frames go to `power_frames.bin` for the same
 cross-check.
 
-`log_test` covers the flight log: the W25Q driver against a simulated chip,
+`log_test` covers the flight log: on a simulated NOR memory,
 the sector ring (wrap, re-mount, power loss), the record queues, the LogTask
 policy, the USB download protocol and the BLE last-flight download through
 the AppTask. It writes one downloaded log to

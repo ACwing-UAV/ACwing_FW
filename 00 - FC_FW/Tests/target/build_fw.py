@@ -14,7 +14,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))   # 
 # MCUboot leaves half of the flash to the application: these parts, outside the control path, are compiled for size
 COLD = ("App/telemetry/", "App/log/", "App/app/app_task.c", "App/app/log_task.c", "App/app/cfg_store.c", "App/control/cal",
         "App/control/checks.c", "App/control/fc_cmd.c", "App/control/fc_arm.c", "App/control/fc_home.c", "App/control/rth.c",
-        "App/drivers/teseo/", "App/drivers/ublox/", "App/drivers/w25q/",
+        "App/drivers/teseo/", "App/drivers/ublox/",
         "App/third_party/st_usb/", "App/third_party/st_hal_usb_adc/", "Drivers/STM32WBxx_HAL_Driver/Src/stm32wbxx_hal_rcc")
 CPU = ["-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]
 
@@ -70,7 +70,7 @@ def main():
     ap.add_argument("--max-ram-pct", type=float, default=90.0, help="fail above this RAM use (static), %%")
     ap.add_argument("--max-flash-pct", type=float, default=90.0, help="fail above this FLASH use, %%")
     ap.add_argument("--define", action="append", default=[], metavar="NAME=VALUE",
-                    help="extra preprocessor define, e.g. \"APP_HW_REV='A'\" (the board); may repeat")
+                    help="extra preprocessor define, e.g. MOTORS_ENABLE=1; may repeat")
     ap.add_argument("--out", default=None, help="build folder name (default: the configuration)")
     ap.add_argument("--mcuboot", action="store_true",
                     help="link after MCUboot (slot 0, ADR 0015), the parts of COLD for size, and sign the image with imgtool")
