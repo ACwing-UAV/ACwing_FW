@@ -7,6 +7,7 @@
 #include "board_pins.h"
 #if MCUBOOT
 #include "boot_slot.h"
+#include "fw_board.h"
 #endif
 #include "drone_tlm.h"
 #include "fault.h"
@@ -44,6 +45,7 @@ void pilot_start(void (*mem_health)(uint16_t *heap, uint16_t *stack, char task[4
     c.mem_health = mem_health;
     c.log_pct = log_task_pct;
 #if MCUBOOT
+    c.fw = fw_board_start();
     c.boot_confirm = boot_slot_confirm;
 #endif
 #if MOTORS_ENABLE

@@ -100,8 +100,8 @@ static void run(uint32_t ms)
 static void set_up(int tof, int flow, int mag)
 {
     static const qw_hw_t hw = { rd, wr, ping, reset, power, good, delay };
-    static const uint8_t a[QW_DEVS] = { 0x29, 0x3B, 0x42, 0x3A, 0x1E, 0x64 };
-    const int port[QW_DEVS] = { tof, flow, -1, -1, mag, -1 };
+    static const uint8_t a[QW_DEVS] = { [QW_TOF] = 0x29, [QW_FLOW] = 0x3B, [QW_GNSS] = 0x42, [QW_TESEO] = 0x3A, [QW_MAG] = 0x1E, [QW_FLOW_ROM] = 0x64 };
+    const int port[QW_DEVS] = { [QW_TOF] = tof, [QW_FLOW] = flow, [QW_GNSS] = -1, [QW_TESEO] = -1, [QW_MAG] = mag, [QW_FLOW_ROM] = -1 };
     ext_buses_t b = { 0 };
     memset(s_p, 0, sizeof s_p);
     for (unsigned i = 0; i < QW_DEVS; ++i) { s_m[i].addr = a[i]; s_m[i].port = port[i]; defaults(i); }

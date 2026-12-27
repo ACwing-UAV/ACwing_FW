@@ -8,7 +8,7 @@
 #include "spsc.h"
 #include <string.h>
 
-static uint8_t           s_rx[USBL_RX_SIZE];
+static USBL_RX_WHERE uint8_t s_rx[USBL_RX_SIZE];
 static volatile uint32_t s_rx_h, s_rx_t;
 
 typedef struct {
@@ -31,6 +31,9 @@ static volatile uint32_t s_cmd_ms;
 static uint8_t  s_acc[4 + 255 + 2];
 static uint32_t s_na;
 static uint32_t s_err;
+static void   (*s_bulk)(const uint8_t *cmd, uint16_t len);
+
+void usbl_on_bulk(void (*sink)(const uint8_t *cmd, uint16_t len)) { s_bulk = sink; }
 
 void usbl_reset(void)
 {
@@ -112,7 +115,10 @@ uint32_t usbl_poll(uint8_t *cmd, uint32_t cap, uint32_t now)
             const uint32_t len = s_acc[3];
             const uint8_t type = s_acc[2];
             uint32_t n = 0;
-            if (type == PV2_FT_CMD && len >= 2u) {                 /* only commands come this way */
+            if (type == PV2_FT_CMD && len >= 2u && s_acc[4] == PV2_OP_FW_DATA) {
+                if (s_bulk) s_bulk(&s_acc[4], (uint16_t)len);
+                s_cmd_ms = now; s_ever = 1u;
+            } else if (type == PV2_FT_CMD && len >= 2u) {          /* only commands come this way */
                 n = len > cap ? cap : len;
                 memcpy(cmd, &s_acc[4], n);
             }

@@ -37,6 +37,9 @@ static uint32_t          s_conn_seen;
 static volatile uint8_t  s_armed;
 static volatile uint32_t s_kills;         /* written by the BLE context only */
 static uint32_t          s_kills_taken;   /* by the flight core only */
+static void            (*s_bulk)(const uint8_t *cmd, uint16_t len);
+
+void appl_on_bulk(void (*sink)(const uint8_t *cmd, uint16_t len)) { s_bulk = sink; }
 
 void appl_reset(void)
 {
@@ -80,6 +83,7 @@ void appl_on_cmd_write(const uint8_t *d, uint16_t len, uint32_t now_ms)
     const uint8_t op = d[0];
     if (op < PV2_OP_HEARTBEAT) return;         /* legacy 0x01/0x02: handled inline */
     if (op == PV2_OP_HEARTBEAT) return;        /* time only */
+    if (op == PV2_OP_FW_DATA) { if (s_bulk) s_bulk(d, len); return; }
 
     if (op == PV2_OP_RC) {
         if (len < 11u) return;                 /* op seq thr yaw pitch roll buttons */

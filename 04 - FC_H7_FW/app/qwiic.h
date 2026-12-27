@@ -30,7 +30,8 @@ typedef struct {
     void    (*delay_ms)(uint32_t ms);
 } qw_hw_t;
 
-enum { QW_TOF = 0, QW_FLOW, QW_GNSS, QW_TESEO, QW_MAG, QW_FLOW_ROM, QW_DEVS };
+/* the order of the calls. The compass last: see Tests/renode/sensor.repl */
+enum { QW_TOF = 0, QW_FLOW, QW_GNSS, QW_TESEO, QW_FLOW_ROM, QW_MAG, QW_DEVS };
 
 /** for the console and the debugger */
 typedef struct {

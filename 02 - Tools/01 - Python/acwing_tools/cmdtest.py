@@ -47,6 +47,7 @@ OP: Dict[str, int] = {
     "cal-set-ref": 0x35, "motor-test": 0x36, "motor-reverse": 0x37, "motor-remap": 0x38,
     "stream-rates": 0x40, "request": 0x41, "set-name": 0x42, "set-time": 0x43,
     "log-list": 0x50, "log-read": 0x51, "log-erase": 0x52,
+    "fw-info": 0x60, "fw-begin": 0x61, "fw-apply": 0x63, "fw-abort": 0x64,
 }
 OP_NAMES = {v: k for k, v in OP.items()}
 ARM_MAGIC, KILL_MAGIC, PROPS_OFF, WIPE = b"\xA5\x5A", b"KILL", 0x50, b"WIPE"
@@ -57,7 +58,8 @@ REASONS = {
     6: "NO_HOME", 7: "RADIO_OVERRIDE", 8: "ARMED", 9: "PROPS_CONFIRM_MISSING", 10: "NOT_ARMED",
     11: "CALIBRATING", 12: "NOT_CALIBRATING", 13: "NOT_STILL", 14: "OUT_OF_RANGE", 15: "UNKNOWN_PARAM",
     16: "SENSOR_MISSING", 17: "USB_CONNECTED", 18: "NOT_OVER_USB", 19: "OTHER_LINK", 20: "THRUST_LOW",
-    21: "MOTORS_DISABLED", 22: "FIXED_DIRECTION",
+    21: "MOTORS_DISABLED", 22: "FIXED_DIRECTION", 23: "INDOOR", 24: "NO_TOF", 25: "NO_BRIDGE", 26: "NO_FRAME",
+    27: "MOTOR_LAYOUT", 28: "FW_UPDATE", 29: "FW_UNCONFIRMED",
 }
 FT = {"state": 0x01, "init": 0x02, "status": 0x03, "caps": 0x05, "flight": 0x06, "power": 0x07, "nav": 0x08,
       "motors": 0x09, "system": 0x0A, "event": 0x0B, "param": 0x0C, "calib": 0x0D, "ack": 0x0E, "checks": 0x0F}
@@ -69,14 +71,14 @@ NO_ACK = (OP["heartbeat"], OP["rc"])
 USB_ALLOWED = {OP[k] for k in ("param-get", "param-set", "param-save", "param-defaults", "param-list",
                                "cal-start", "cal-capture", "cal-abort", "cal-save", "cal-restore",
                                "cal-set-ref", "stream-rates", "request", "set-name", "set-time",
-                               "log-list", "log-read", "log-erase")}
+                               "log-list", "log-read", "log-erase", "fw-info", "fw-begin", "fw-apply", "fw-abort")}
 #: ops whose payload may be empty (an empty payload is valid, not INVALID)
 EMPTY_OK = {OP[k] for k in ("disarm", "takeoff", "land", "rth", "hold", "param-save", "param-defaults", "param-list",
-                            "cal-capture", "cal-abort", "cal-save", "log-list")}
+                            "cal-capture", "cal-abort", "cal-save", "log-list", "fw-info", "fw-apply", "fw-abort")}
 #: refused because of the drone's state before the payload is looked at (fc_core.c / app_task.c): also fine in
 #: the "bad" suite. MOTOR_TEST on a build without motor outputs, MOTOR_REVERSE/REMAP on brushed motors.
 REFUSED_FIRST = {OP["motor-test"]: {(4, 21)}, OP["motor-reverse"]: {(4, 0), (4, 22), (1, 22)},
-                 OP["motor-remap"]: {(4, 0)}}
+                 OP["motor-remap"]: {(4, 0)}, OP["fw-begin"]: {(4, 0)}}
 
 
 def param_names() -> Dict[str, int]:
@@ -212,6 +214,13 @@ class CmdLink:
             self.log += fr
             out += fr
         return out
+
+    def poll(self) -> List:
+        """What has arrived so far, without waiting (a serial port would wait for its time-out)."""
+        n = getattr(self.port, "in_waiting", 4096)
+        fr, self.rest = parse_telemetry(self.rest + (self.port.read(n) if n else b""))
+        self.log += fr
+        return fr
 
     def write(self, op: int, payload: bytes = b"", seq: Optional[int] = None) -> int:
         if seq is None and op in NO_ACK:

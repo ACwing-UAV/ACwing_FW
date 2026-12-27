@@ -8,6 +8,6 @@
 
 #define BR_FW_MAJOR 0u
 #define BR_FW_MINOR 1u
-#define BR_FW_PATCH 2u
+#define BR_FW_PATCH 3u
 
 #endif /* BRIDGE_VERSION_H */

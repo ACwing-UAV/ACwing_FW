@@ -11,6 +11,7 @@
  *   HEARTBEAT   of the app: one slot, as RC
  *   STATUS      the bridge's own, 10 Hz, only while the caller says the bridge is healthy (bridge_sup.h)
  *   CREDIT      when the downlink window has opened by BWB_CREDIT_STEP
+ *   FW_DATA     queue of BWB_BULKQ long writes, for a firmware update; full = dropped, the app sends them again
  * The bridge never creates or repeats RC or HEARTBEAT (F3).
  *
  * The arrival time must be taken as early as possible: in the interrupt that signals the event of the radio core.
@@ -29,6 +30,7 @@
 #include "spsc.h"
 
 #define BWB_CMDQ            8u       /**< power of 2 */
+#define BWB_BULKQ           4u       /**< power of 2 */
 #define BWB_RING            1024u    /**< downlink bytes waiting for the radio, power of 2 (<= 16384) */
 #define BWB_KILL_REPEAT_MS  5u
 #define BWB_STATUS_MS       100u
@@ -42,6 +44,8 @@ typedef struct {
     uint8_t  b[BL_CMD_MAX];
 } bwb_cmd_t;
 
+typedef struct { uint8_t len; uint8_t b[BL_CHUNK_MAX]; } bwb_bulk_t;
+
 /** latest-value slot: the writer never waits, the reader takes each value once */
 typedef struct {
     volatile uint32_t seq;           /**< odd: write in progress; 0: never written */
@@ -54,6 +58,8 @@ typedef struct {
     bwb_slot_t kill, rc, hb;
     spsc_t     cmdq;
     uint8_t    cmdq_buf[BWB_CMDQ * sizeof(bwb_cmd_t)];
+    spsc_t     bulkq;
+    uint8_t    bulkq_buf[BWB_BULKQ * sizeof(bwb_bulk_t)];
     /* sender */
     uint8_t    tx_ctr;
     uint32_t   kill_ms, status_ms;
@@ -69,6 +75,7 @@ typedef struct {
     volatile uint16_t rx_end;        /**< stream offset after the last DATA */
     /* diagnostics */
     uint32_t   cmd_full;             /**< commands refused: queue full (writer)    */
+    uint32_t   bulk_full;            /**< FW_DATA dropped: queue full or too long (writer) */
     uint32_t   stale;                /**< frames dropped for their age (sender)    */
     uint32_t   killed;               /**< start commands dropped by a KILL (sender) */
     uint32_t   data_drop;            /**< DATA without room or malformed (receiver) */

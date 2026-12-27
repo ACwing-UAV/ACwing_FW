@@ -1,0 +1,34 @@
+# A firmware update over USB from end to end (ADR 0024), on the NUCLEO: the firmware in slot 0 takes the bootloader's word that it is
+# confirmed, receives version 9.9.9, checks it and is told to restart. The flash of that moment goes into after.bin, for fw_update_start.resc.
+#   python3 fw_update_files.py <work>
+#   renode --disable-xwt --console --plain <work>/run.resc
+# control.txt has the phases: 1 erasing, 2 receiving, 3 checking, 4 ready, 5 restarting. About 3 minutes on a PC.
+include $ORIGIN/LSM6DSV16X.cs
+include $ORIGIN/I2CSensors.cs
+include $ORIGIN/QwiicFlow.cs
+include $ORIGIN/Teseo.cs
+include $ORIGIN/UsbPc.cs
+mach create
+machine LoadPlatformDescription $ORIGIN/imu.repl
+logLevel 3
+machine LoadPlatformDescription $ORIGIN/sensor.repl
+machine LoadPlatformDescription $ORIGIN/usb.repl
+usart3 CreateFileBackend $out true
+sysbus.pc Files $control $data
+macro reset "cpu VectorTableOffset 0x08000000"
+sysbus LoadBinary $flash 0x08000000
+runMacro $reset
+emulation RunFor "4"
+sysbus.pc Plug
+emulation RunFor "0.05"
+sysbus.pc Enumerate
+emulation RunFor "1.2"
+sysbus.pc Dtr true
+emulation RunFor "0.5"
+sysbus.pc Update $frames $size
+sysbus.pc Send $begin
+emulation RunFor "12"
+sysbus.pc Send $apply
+emulation RunFor "0.3"
+sysbus.pc SaveFlash $after
+quit

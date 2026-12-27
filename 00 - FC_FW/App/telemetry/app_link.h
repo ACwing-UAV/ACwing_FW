@@ -50,6 +50,8 @@ void     appl_reset(void);
 /* ---- BLE context (one producer) ----
  * now_ms: the flight core's clock (osKernelGetTickCount on the target). */
 void     appl_on_cmd_write(const uint8_t *data, uint16_t len, uint32_t now_ms);
+/** FW_DATA (firmware update) does not fit the queue: it goes here, in the BLE context. NULL = dropped */
+void     appl_on_bulk(void (*sink)(const uint8_t *cmd, uint16_t len));
 void     appl_on_connect(void);                /**< any context: the time of the app starts again */
 void     appl_on_disconnect(void);
 

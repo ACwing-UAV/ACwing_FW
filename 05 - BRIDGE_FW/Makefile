@@ -39,7 +39,7 @@ MCU  = -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
 # STM32WB55xx: the chip inside the module, for the device header. STM32WB5Mxx: the module, so that app_conf.h tells the
 # radio core which low-speed crystal it has (without it the connections may drop)
 CFLAGS  = $(MCU) -std=gnu11 -Os -g3 -Wall -ffunction-sections -fdata-sections -MMD -MP --specs=nano.specs \
-          -DUSE_HAL_DRIVER -DSTM32WB55xx $(if $(filter module,$(BOARD)),-DSTM32WB5Mxx) $(INC)
+          -DUSE_HAL_DRIVER -DCMD_CHAR_MAX_LEN=244 -DSTM32WB55xx $(if $(filter module,$(BOARD)),-DSTM32WB5Mxx) $(INC)
 OWN_FLAGS = -Wextra -Wno-unused-parameter -Werror
 # functions of the ST stack that app/bridge.c puts itself in front of
 WRAP    = hci_notify_asynch_evt hci_user_evt_proc SVCCTL_UserEvtRx

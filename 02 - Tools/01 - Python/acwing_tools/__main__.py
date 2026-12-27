@@ -15,12 +15,14 @@ Commands (MATLAB equivalent in brackets):
                                                           [acwingLogDecode]
   cmd            protocol v2 commands from the PC (USB or BLE): send, listen,
                  test_suite (repeat, bad, rates, usb)
+  fw             firmware update of the flight board (USB or BLE): info, flash
 """
 from __future__ import annotations
 
 import argparse
 import os
 import sys
+import time
 
 
 def _cmd_viewer(a):
@@ -282,6 +284,59 @@ def _cmd_cmd(a):
         link.close()
 
 
+def _cmd_fw(a):
+    from . import cmdtest as ct, fwupdate as fw
+    if (a.port is None) == (a.ble is None):
+        print("fw: give the FC USB port (--port COM7) or --ble [NAME]", file=sys.stderr)
+        return 2
+
+    def opener():
+        return ct.CmdLink.open(port=a.port, ble=a.ble, wait=2.0)
+
+    def show(what, part):
+        text = {"erase": "erasing", "send": "sending", "confirm": "the new firmware runs, waiting for its confirmation"}[what]
+        print(f"\r{text}" + (f" {100 * part:3.0f} %" if what != "confirm" else "") + "   ", end="", flush=True)
+    link = None
+    try:
+        image = None
+        if a.action == "flash":
+            if not a.file:
+                print("fw flash FILE.signed.bin", file=sys.stderr)
+                return 2
+            with open(a.file, "rb") as fh:
+                image = fw.parse_image(fh.read())
+        link = opener()
+        u = fw.Updater(link, show)
+        m = u.info()
+        print(f"running {m.run.hex()} ({'confirmed' if m.confirmed else 'ON TRIAL'}), board {m.board.hex()}, "
+              f"update: {fw.PHASES[m.phase] if m.phase < len(fw.PHASES) else m.phase}")
+        if image is None:
+            return 0
+        if m.run == image.id and not a.force:
+            print(f"{image.version} already runs (--force sends it again)")
+            return 0
+        t0 = time.monotonic()
+        u.send(image)
+        print(f"\n{image.version}, {image.size} B, received and checked in {time.monotonic() - t0:.0f} s")
+        if a.no_start:
+            return 0
+        u.start()
+        link.frames(0.3)
+        link.close()
+        link = None
+        print("restart: the drone changes its firmware, do not remove the power")
+        time.sleep(3.0)
+        fw.wait_confirmed(opener, image, progress=show)
+        print(f"\n{image.version} runs and is confirmed")
+        return 0
+    except (fw.UpdateError, OSError, RuntimeError) as exc:
+        print(f"\nERROR: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        if link is not None:
+            link.close()
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="acwing_tools", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -372,6 +427,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--seconds", type=float, default=10.0, help="listen: how long")
     s.add_argument("--checks", action="store_true", help="listen: also print the CHECKS frames")
     s.set_defaults(func=_cmd_cmd)
+
+    s = sub.add_parser("fw", help="firmware update of the flight board (USB or BLE): info / flash FILE.signed.bin")
+    s.add_argument("action", choices=("info", "flash"))
+    s.add_argument("file", nargs="?", help="flash: the signed image (*.signed.bin)")
+    s.add_argument("--port", help="FC USB port (CDC), e.g. COM7 or /dev/ttyACM0")
+    s.add_argument("--ble", nargs="?", const="", metavar="NAME_OR_ADDRESS",
+                   help="use BLE instead (needs bleak; disconnect the app first)")
+    s.add_argument("--no-start", action="store_true", help="send and check only: nothing changes until it is started")
+    s.add_argument("--force", action="store_true", help="also when this firmware already runs")
+    s.set_defaults(func=_cmd_fw)
 
     s = sub.add_parser("info", help="summary of a capture .bin or a log .mat")
     s.add_argument("file")

@@ -70,8 +70,8 @@ written again before an erase. MCUboot knows only "written" and "blank". `boot/p
 
 ## Consequences
 
-- **This does not yet bring an update from the app.** The images reach the slots with the debugger. The transfer (ADR 0015 §2) and
-  the app are the next steps, in this order. The bridge and the flow board follow by themselves (ADR 0022 and 0023).
+- The first image needs the debugger, the next ones arrive over USB or Bluetooth ([ADR 0024](0024-firmware-transfer.md)). The bridge and
+  the flow board follow by themselves (ADR 0022 and 0023).
 - A start takes longer: hash and signature of about 180 KB at 64 MHz. Estimated below one second, to be measured.
 - An exchange moves whole sectors of 128 KB. With the image of today, estimated 10 to 30 s: the app will have to say so.
 - One case ends with the old image though nothing is wrong with the new one: power lost at the very last write before the trial run. It

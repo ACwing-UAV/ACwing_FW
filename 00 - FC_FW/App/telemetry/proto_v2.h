@@ -41,6 +41,7 @@
 /* USB link only (firmware extension, not used by the app over BLE) */
 #define PV2_FT_LOG_ENTRY 0x10u  /**< answer to LOG_LIST, one per log        */
 #define PV2_FT_LOG_DATA  0x11u  /**< answer to LOG_READ                     */
+#define PV2_FT_FW        0x12u  /**< pv2_fw_t: firmware update (ADR 0024), both links */
 #define PV2_FT_CMD       0x20u  /**< PC -> drone: payload = op, seq, args (as a BLE CMD write) */
 
 /* ---------------- command opcodes, app -> drone ---------------- */
@@ -79,6 +80,13 @@
 #define PV2_OP_LOG_LIST       0x50u   /**< reserved in HANDOVER §16, USB link     */
 #define PV2_OP_LOG_READ       0x51u   /**< id u16, offset u32, len u32            */
 #define PV2_OP_LOG_ERASE      0x52u   /**< "WIPE" (firmware extension)            */
+/* firmware update of the STM32H743 (ADR 0024), firmware 0.46 */
+#define PV2_OP_FW_INFO        0x60u   /**< -> FW frame                            */
+#define PV2_OP_FW_BEGIN       0x61u   /**< size u32, id u8[8]                     */
+#define PV2_OP_FW_DATA        0x62u   /**< seq 0, offset u32, bytes: NO ACK, the FW frame says how far it is. The only
+                                       *   command longer than PV2_CMD_MAX_LEN: up to 6 + pv2_fw_t.chunk bytes */
+#define PV2_OP_FW_APPLY       0x63u   /**< restart with the received image        */
+#define PV2_OP_FW_ABORT       0x64u
 
 #define PV2_ARM_MAGIC0        0xA5u
 #define PV2_ARM_MAGIC1        0x5Au
@@ -105,7 +113,9 @@ enum {
     PV2_R_NO_TOF = 24,          /**< ARM while the indoor rules apply, without a ToF that answers                 */
     PV2_R_NO_BRIDGE = 25,       /**< ARM, LAUNCH, TAKEOFF, MOTOR_TEST: the Bluetooth bridge does not answer (F4)     */
     PV2_R_NO_FRAME = 26,        /**< ARM, LAUNCH: no frame profile chosen, or no number of cells (control/frame.h)   */
-    PV2_R_MOTOR_LAYOUT = 27     /**< ARM, MOTOR_TEST, PARAM_SET: layout or outputs not possible, restart needed, or an ESC lost */
+    PV2_R_MOTOR_LAYOUT = 27,    /**< ARM, MOTOR_TEST, PARAM_SET: layout or outputs not possible, restart needed, or an ESC lost */
+    PV2_R_FW_UPDATE = 28,       /**< a firmware update is running: only its commands, KILL, DISARM and the reads       */
+    PV2_R_FW_UNCONFIRMED = 29   /**< FW_BEGIN: the running firmware is on trial and still needs the previous one       */
 };
 
 /* ---------------- enums and bit masks ---------------- */
@@ -336,6 +346,27 @@ typedef struct {                  /**< 0x11 LOG_DATA header (USB), then data */
 } pv2_log_data_hdr_t;             /**< 6 */
 #define PV2_LOG_DATA_MAX 240u
 
+/* firmware update */
+enum { PV2_FW_IDLE = 0, PV2_FW_ERASING = 1, PV2_FW_RECEIVING = 2, PV2_FW_CHECKING = 3,
+       PV2_FW_READY = 4,        /**< complete, signature good: waits for FW_APPLY */
+       PV2_FW_RESTARTING = 5, PV2_FW_FAILED = 6 };
+enum { PV2_FWE_NONE = 0, PV2_FWE_FLASH = 1,
+       PV2_FWE_IMAGE = 2,       /**< damaged, not signed with our key, or for another board */
+       PV2_FWE_TIMEOUT = 3 };   /**< no data for 2 minutes */
+#define PV2_FWF_CONFIRMED 0x01u /**< the running firmware stays; 0 = on trial: a restart brings the previous one back */
+typedef struct {                /**< 0x12 FW: answer to FW_INFO, 5 Hz during an update */
+    uint8_t  phase, error, flags;
+    uint8_t  progress;          /**< % of the erase */
+    uint8_t  chunk;             /**< bytes of image in one FW_DATA, on this link */
+    uint16_t room;              /**< bytes it can take after 'next': never send further */
+    uint32_t next;              /**< offset it expects; everything before has arrived */
+    uint32_t size;              /**< of the image being received */
+    uint32_t max;               /**< largest image */
+    uint32_t board;             /**< first 4 bytes of the board number in the image (TLV 0x75) */
+    uint8_t  id[8];             /**< image being received: start of its SHA-256 (TLV 0x10) */
+    uint8_t  run[8];            /**< the same of the running image */
+} pv2_fw_t;                     /**< 39 */
+
 typedef struct {                  /**< 0x0D CALIB header */
     uint8_t type, state, step, progress, quality, reason;
 } pv2_calib_hdr_t;                /**< 6 */
@@ -381,6 +412,7 @@ _Static_assert(sizeof(pv2_ack_t)         == 4,  "ACK layout");
 _Static_assert(sizeof(pv2_check_t)       == 4,  "CHECKS item layout");
 _Static_assert(sizeof(pv2_log_entry_t)   == 15, "LOG_ENTRY layout");
 _Static_assert(sizeof(pv2_log_data_hdr_t) == 6, "LOG_DATA layout");
+_Static_assert(sizeof(pv2_fw_t)          == 39, "FW layout");
 #endif
 
 #define PV2_EVENT_TEXT_MAX   40u
