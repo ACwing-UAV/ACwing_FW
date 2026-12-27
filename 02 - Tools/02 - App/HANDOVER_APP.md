@@ -45,7 +45,7 @@ ones.
 > | `00 - FC_FW/App/telemetry/proto_v2.h` | `PV2_FT_LOG_ENTRY`, `PV2_FT_LOG_DATA`, `PV2_FT_CMD`, `PV2_OP_LOG_*`, `pv2_log_entry_t` |
 > | `02 - Tools/01 - Python/acwing_tools/flightlog.py` | working client (`FcLink`) and decoder (`decode_log`): port these |
 > | `02 - Tools/01 - Python/tests/test_flightlog.py` | `FakeFC` / `FakeBle`: emulated drones answering the log commands over USB and BLE |
-> | `02 - Tools/01 - Python/tests/data/flightlog_sample.bin` | a log written by the firmware's own code: the test vector |
+> | `02 - Tools/01 - Python/tests/data/flightlog_sample.bin` | a log written by the firmware's own code: the test vector; `motorlog_sample.bin` beside it has the MOTOR records |
 > | `03 - Docs/firmware/battery.md`, `03 - Docs/firmware/logging.md` | behaviour, explained |
 
 ---
@@ -307,10 +307,11 @@ Defined in `log_format.h`; the Python `decode_log()` and MATLAB
   | `0x12` | FLIGHT | 15 | t, armed, mode, auto, failsafe u8, flags u8 (0 in air, 1 landed, 2 RC stale, 3 geofence), sticks i8×4 (/100: thr, yaw, pitch, roll), silence ms u16 |
   | `0x13` | EVENT | 11 | t, level u8, code u16, arg i32 (same codes as the EVENT frame) |
   | `0x14` | EST | 20 | t, gyro bias i16×3 (0.1 mrad/s), att unc cdeg u16, vib mg u16, loop Hz u16, jitter µs u16, cpu % u8, mag interf % u8 |
+  | `0x15` | MOTOR | 44 | t, motors u8, magnets u8, suspected u8, lost u8 (bit 0 = motor 1), missing torque i16×2 (‰ of the collective), then for 8 motors: throttle % u8×8, electrical speed u16×8 (100 rpm, 0xFFFF n/a), ESC °C i8×8 (−128 n/a) — firmware 0.42, boards with the telemetry of the ESCs |
   | `0x20` | POWER | 19 | t, vbat mV u16, current cA i16, used mAh u16, cell mV u16, cell at rest mV u16, pct u8, level u8, R cell mΩ u16, cells u8 (bit 7 = present) |
   | `0x7F` | DROP | 7 | t, lost u16, source u8 (0 ImuTask, 1 BattTask) |
 
-  Rates: ATT and VERT 50 Hz, FLIGHT, EST and POWER 10 Hz.
+  Rates: ATT and VERT 50 Hz, MOTOR 20 Hz, FLIGHT, EST and POWER 10 Hz.
 - **Time** is ms after the drone's power-on. The drone has no clock, so the
   app should stamp each download with the phone's date and show times relative
   to the log start (`INFO.t0`).

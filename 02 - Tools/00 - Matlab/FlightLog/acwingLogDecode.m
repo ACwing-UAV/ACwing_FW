@@ -46,6 +46,8 @@ R(18)  = {'flight', {'t_ms','uint32',1; 'armed','uint8',1; 'mode','uint8',1; 'au
 R(19)  = {'event',  {'t_ms','uint32',1; 'level','uint8',1; 'code','uint16',1; 'arg','int32',1}};
 R(20)  = {'est',    {'t_ms','uint32',1; 'b','int16',3; 'unc','uint16',1; 'vib','uint16',1; 'hz','uint16',1; ...
                      'jit','uint16',1; 'cpu','uint8',1; 'mi','uint8',1}};
+R(21)  = {'motor',  {'t_ms','uint32',1; 'n_mot','uint8',1; 'poles','uint8',1; 'susp','uint8',1; 'lost','uint8',1; ...
+                     'miss','int16',2; 'pct','uint8',8; 'erpm','uint16',8; 'temp','int8',8}};
 R(32)  = {'power',  {'t_ms','uint32',1; 'vbat','uint16',1; 'cur','int16',1; 'used','uint16',1; 'cell','uint16',1; ...
                      'rest','uint16',1; 'pct','uint8',1; 'level','uint8',1; 'r','uint16',1; 'cells','uint8',1}};
 R(127) = {'drop',   {'t_ms','uint32',1; 'lost','uint16',1; 'source','uint8',1}};
@@ -164,6 +166,11 @@ switch name
     case 'est'
         S.gyro_bias = C.b * 1e-4; S.att_unc_deg = C.unc / 100; S.vib_mg = C.vib;
         S.loop_hz = C.hz; S.jitter_us = C.jit; S.cpu_pct = C.cpu; S.mag_interf_pct = C.mi;
+    case 'motor'
+        S.motors = C.n_mot; S.poles = C.poles; S.suspect = C.susp; S.lost = C.lost;
+        S.missing = C.miss * 1e-3; S.pct = C.pct;
+        S.rpm = C.erpm * 200 ./ repmat(max(C.poles, 2), 8, 1); S.rpm(C.erpm == 65535) = NaN;
+        S.temp = C.temp; S.temp(C.temp == -128) = NaN;
     case 'power'
         S.vbat = C.vbat * 1e-3; S.current = C.cur * 1e-2; S.used_mah = C.used;
         S.cell = C.cell * 1e-3; S.cell_rest = C.rest * 1e-3; S.pct = C.pct; S.level = C.level;

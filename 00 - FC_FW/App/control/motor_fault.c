@@ -11,9 +11,11 @@ static void average(float *y, float x, float dt, float tau) { *y += (x - *y) * d
 
 static uint16_t more(uint16_t t, uint32_t dt, uint16_t top) { return (uint16_t)(t + dt < top ? t + dt : top); }
 
+float mft_missing(const mft_t *m, int k) { return m->now[k] - m->ref[k]; }
+
 float mft_share(const mft_t *m, const ml_layout_t *l, uint8_t i)
 {
-    return 0.5f * (float)l->n * ((m->now[0] - m->ref[0]) * l->r[i] + (m->now[1] - m->ref[1]) * l->p[i]);
+    return 0.5f * (float)l->n * (mft_missing(m, 0) * l->r[i] + mft_missing(m, 1) * l->p[i]);
 }
 
 /* the suspicions that are still young */

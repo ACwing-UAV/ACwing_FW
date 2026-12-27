@@ -479,6 +479,7 @@ const it: Translation = {
     cellRest: "Cella (a riposo)",
     chartAttitude: "Assetto",
     heading: "Prua",
+    chartMotors: "Velocità dei motori",
     chartHealth: "Vibrazioni e anello di controllo",
     timeline: "Eventi",
     decodeStats: "{s} settori · {b} danneggiati · {u} record sconosciuti",

@@ -143,7 +143,7 @@ of these:
 ## Not done yet
 
 - The commands of `dso_command()` (direction, beeps) have no button in the app: set the direction with the AM32 tool.
-- Motor speeds in the flight log, and a notch filter that follows them.
+- A notch filter that follows the speeds of the motors. They are in the [flight log](logging.md#motors) (firmware 0.42.0).
 - **Bidirectional DShot** (speed of the motor on the same wire, at every frame). It turns the line round (high at rest, inverted
   checksum) and needs an input capture: the decoder depends on how the edges are captured, so it comes with that
   design.

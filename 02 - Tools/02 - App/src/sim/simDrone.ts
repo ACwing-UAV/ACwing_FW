@@ -1241,6 +1241,7 @@ export class SimDrone {
         }
       };
       tick("log50", 50, () => this.logFast(L.w));
+      if (this.sensors & SENSOR.ESC_TLM) tick("log20", 20, () => this.logMotors(L.w, this.uptimeMs(), this.armed ? (this.inAir ? 55 : 8) : 0));
       tick("log10", 10, () => this.logSlow(L.w));
     }
     this.stepLogRead();
@@ -1288,6 +1289,17 @@ export class SimDrone {
     });
   }
 
+  private logMotors(w: LogWriter, t: number, out: number) {
+    const r: Record<string, number> = { t_ms: t, motors: this.nMotors, poles: 14, suspect: 0, lost: 0, miss0: 0, miss1: 0 };
+    for (let i = 0; i < 8; i++) {
+      const on = i < this.nMotors, pct = on ? clamp(Math.round(out + (out > 20 ? noise(2) : 0)), 0, 100) : 0;
+      r[`pct${i}`] = pct;
+      r[`erpm${i}`] = on ? Math.round(pct * 14 + (pct ? noise(6) : 0)) : 0xffff;      // 100 rpm: 200 rpm of the motor for each %
+      r[`temp${i}`] = on ? Math.round(30 + pct / 5) : -128;
+    }
+    w.record(LR.MOTOR, r);
+  }
+
   private logSlow(w: LogWriter) {
     const t = this.uptimeMs();
     w.record(LR.FLIGHT, {
@@ -1325,6 +1337,7 @@ export class SimDrone {
       const q = eulerToQuat(roll * D2R, pitch * D2R, -(270 + 10 * Math.sin(ts * 0.2)) * D2R);
       w.record(LR.ATT, { t_ms: t, qw: q[0] * 32767, qx: q[1] * 32767, qy: q[2] * 32767, qz: q[3] * 32767, gx: roll * 4, gy: pitch * 4, gz: 2, az: 1000 + noise(15) });
       w.record(LR.VERT, { t_ms: t, h_mm: h * 1000, vz_mms: 0, h_sp_mm: inAir ? hM * 1000 : 0, thrust: inAir ? 128 : 25, tof_mm: h * 1000 + 12, flow_q: inAir ? 78 : 90, baro_pa: 100680, flags: 0x0b | (inAir ? 16 : 4) });
+      if (i % 5 === 0 && this.sensors & SENSOR.ESC_TLM) this.logMotors(w, t, inAir ? 55 : 8);
       if (i % 5 === 0) {
         const cur = inAir ? (this.outdoor ? 14 : 3.2) : 0.4;
         mah += (cur * 1000 * 0.1) / 3600;

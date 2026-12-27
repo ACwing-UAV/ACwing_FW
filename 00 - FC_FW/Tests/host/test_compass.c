@@ -149,6 +149,7 @@ static unsigned s_nev;
 void fc_service(uint32_t now, uint8_t run, const fc_vert_t *v) { (void)now; (void)run; (void)v; }
 void fc_setpoint(fc_setpoint_t *o) { memset(o, 0, sizeof *o); o->armed = d.armed; }
 void fc_snapshot(fc_state_t *o) { memset(o, 0, sizeof *o); }
+uint8_t fc_motors(fc_motors_t *m) { (void)m; return 0u; }
 uint8_t fc_vector_hold(void) { return 0u; }
 uint8_t fc_mag_hold(void) { return (uint8_t)(d.armed && d.indoor); }
 void fc_imu_lost(void) { }

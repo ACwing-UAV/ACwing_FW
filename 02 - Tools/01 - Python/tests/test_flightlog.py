@@ -39,6 +39,22 @@ def test_decode_sample():
     assert L.flight.armed.max() == 1 and L.flight.armed[-1] == 0
 
 
+def test_decode_motors(tmp_path):
+    """LR_MOTOR, written by logf_motors() of the firmware: hexa, motor 3 stops at 10 s."""
+    L = fl.decode_log(open(os.path.join(os.path.dirname(DATA), "motorlog_sample.bin"), "rb").read())
+    M = L.motor
+    assert L.bad == 0 and L.unknown == 0 and M.n == 400 and np.allclose(np.diff(M.t), 0.05)
+    assert np.all(M.motors == 6) and np.all(M.poles == 14)
+    assert np.isclose(M.rpm[0, 0], 100000 / 7) and np.isclose(M.rpm[1, 10], 102000 / 7)
+    assert np.all(M.rpm[2, 200:210] == 0) and np.all(np.isnan(M.rpm[2, 210:])) and np.all(np.isnan(M.rpm[6:]))
+    assert np.all(M.temp[0] == -5) and np.all(M.temp[1] == 31) and np.all(np.isnan(M.temp[7]))
+    assert np.all(M.suspect[200:] == 4) and np.all(M.lost[:210] == 0) and np.all(M.lost[210:] == 4)
+    assert np.allclose(M.missing[:, -1], [-0.25, 0.123]) and np.all(M.pct[2, 210:] == 0) and M.pct[5, 0] == 45
+    assert any(x.startswith("motors: 6, max ") for x in fl.summary(L))
+    rows = open([f for f in fl.save_csv(L, str(tmp_path), "m") if f.endswith("m_motor.csv")][0]).read().splitlines()
+    assert len(rows) == 401 and rows[0].startswith("t_s,motors,poles,suspect,lost,missing0,missing1,pct0") and rows[0].endswith("temp7")
+
+
 def test_decode_damaged():
     d = bytearray(open(DATA, "rb").read())
     d[fl.SECTOR + 100] ^= 0x55                       # a record in sector 1

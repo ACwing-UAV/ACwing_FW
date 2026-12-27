@@ -88,6 +88,7 @@ typedef struct {
     ew_t     ew;                            /* one ESC of two stopped (esc_watch.c) */
     spw_t    spw;                           /* a motor that does not turn, a hot ESC (spin_watch.c) */
     mft_t    mft;                           /* the torque says that it is gone (motor_fault.c) */
+    uint8_t  suspect;                       /* motors that the telemetry suspects now */
     uint8_t  motor_out;                     /* flying without a motor (fc_motors.c) */
     uint32_t out_spin_ms;                   /* turning faster than FC_OUT_SPIN for so long */
     float    out_yaw;                       /* heading when it was lost: the sticks keep it if the drone turns */

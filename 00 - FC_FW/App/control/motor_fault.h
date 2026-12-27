@@ -58,6 +58,8 @@ typedef struct {
 void    mft_reset(mft_t *m);
 /** every step in flight; bit i of the result: motor i + 1 is gone */
 uint8_t mft_step(mft_t *m, const mft_in_t *in, uint32_t dt_ms);
+/** missing torque / collective, less what it was before: k = 0 roll, 1 pitch */
+float   mft_missing(const mft_t *m, int k);
 /** how much of the thrust of motor i + 1 is missing */
 float   mft_share(const mft_t *m, const ml_layout_t *l, uint8_t i);
 

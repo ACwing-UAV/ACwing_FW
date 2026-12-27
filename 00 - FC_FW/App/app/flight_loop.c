@@ -79,7 +79,7 @@ static struct {
     float    loop_hz, cpu_pct;
     uint8_t  backlog;                        /* the second IMU took over: old samples in its FIFO */
     uint32_t spare_ms;                       /* last restart of the second IMU */
-    uint32_t pub_ms, log50_ms, log10_ms;
+    uint32_t pub_ms, log50_ms, log20_ms, log10_ms;
 } s;
 
 const volatile floop_diag_t *floop_diag(void) { return &s_diag; }
@@ -446,7 +446,13 @@ static void publish_est(uint32_t now)
     fsh_est_write(&o);
 }
 
-/* flight log: 50 Hz attitude and vertical, 10 Hz flight state and estimator (records are queued only while a log is
+static void log_motors(uint32_t now)
+{
+    fc_motors_t m;
+    if (fc_motors(&m)) logf_motors(now, &m, (uint8_t)(PARAM(P_MOTOR_POLES) + 0.5f));
+}
+
+/* flight log: 50 Hz attitude and vertical, 20 Hz motors, 10 Hz flight state and estimator (records are queued only while a log is
  * open, see log_feed.h) */
 static void log_records(uint32_t now, const float q[4], const fc_vert_t *v, const fc_setpoint_t *sp)
 {
@@ -455,6 +461,7 @@ static void log_records(uint32_t now, const float q[4], const fc_vert_t *v, cons
         logf_att(now, q, s_est.omega, s_est.acc_mean);
         logf_vert(now, v, sp, s_ft.tof_mm, baro_pa());
     }
+    if (logf_due(&s.log20_ms, now, 50u)) log_motors(now);
     if (logf_due(&s.log10_ms, now, 100u)) {
         fc_state_t f;
         memset(&f, 0, sizeof f);

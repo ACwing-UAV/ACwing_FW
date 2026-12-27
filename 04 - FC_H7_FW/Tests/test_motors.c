@@ -12,6 +12,8 @@
 #include "ext_sens.h"
 #include "fc_core.h"
 #include "fc_shared.h"
+#include "log_format.h"
+#include "log_queue.h"
 #include "motor_out.h"
 #include "motor_select.h"
 #include "params.h"
@@ -582,6 +584,19 @@ static void test_telemetry(void)
         CHECK(!other && !s_ev[PV2_E_MOTOR_STOPPED].n && !s_ev[PV2_E_MOTOR_HOT].n, "only the outputs with a motor are asked; no event");
         CHECK(info().tlm_good > 250u && !info().tlm_missed, "%u answers, %u missed", (unsigned)info().tlm_good, (unsigned)info().tlm_missed);
         check_wires();
+        /* the flight log: 20 records a second, with the speeds that the ESCs gave */
+        unsigned recs = 0u, good = 0u; uint8_t ty; uint32_t len; union { log_motor_t m; uint8_t b[LOG_REC_MAX]; } r;
+        log_q_reset(); log_q_set_active(1u);
+        for (unsigned k = 0; k < 40u; ++k) {
+            run(0.05);
+            while ((len = log_q_get(LOG_SRC_IMU, &ty, &r, sizeof r)) != 0u) {
+                if (ty != LR_MOTOR) continue;
+                recs++;
+                good += len == sizeof r.m + 1u && r.m.n == n && r.m.poles == 14u && !r.m.suspect && !r.m.lost && r.m.pct[0] && r.m.erpm[n - 1u] && r.m.erpm[n - 1u] != LOG_NO_ERPM && (n == 8u || r.m.erpm[n] == LOG_NO_ERPM);
+            }
+        }
+        log_q_set_active(0u);
+        CHECK(recs >= 39u && recs <= 41u && good == recs, "layout %.0f, flight log: %u records in 2 s, %u right", (double)id, recs, good);
     }
     /* motor 2 is on output 4 */
     set_up(1u, 0.0f);
