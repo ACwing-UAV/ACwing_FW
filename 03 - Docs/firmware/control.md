@@ -174,10 +174,77 @@ change of tilt in a hover, at most 25° when the pilot was asking for 14 to 20°
 
 - ESC A supplies the flight controller. A fault that takes the supply away is the end of the flight.
 - A short circuit is not seen as a loss: the current goes up.
-- One motor alone that stops is not seen here, where the current is the one of the four together. The telemetry of the ESCs sees it and
-  tells the pilot, nothing more: [A motor that does not turn](dshot.md#a-motor-that-does-not-turn).
+- One motor alone that stops is not seen here, where the current is the one of the four together: [Loss of one motor](#loss-of-one-motor).
 - The sag of the battery and the heat of four motors at double thrust are not in the simulation.
 - No ESC may draw less than 2 A at a hover, or it is not watched. To be measured on the frame.
+
+### Loss of one motor
+
+Firmware 0.41.0, requirement FR6. **Simulation only, never tried on hardware.** One motor stops in the air: with 6 or 8 motors the drone
+flies on with the others and the pilot keeps the control. It needs the [telemetry of the ESCs](dshot.md#telemetry-of-the-escs), so the
+STM32H743.
+
+| Layout | Without one motor | Hardest motor left, in a hover |
+|---|---|---|
+| Quad X | **nothing can be done**: it falls, and the [crash detection](flight-core.md#crash-and-grab-detection) stops the motors | – |
+| Hexa X | height, roll and pitch. **The heading is not controlled**: the opposite motor stops too, and only brakes the turn one way | 1.5 × |
+| Y6 | every axis; the yaw is weak one way | 2 × (the motor alone on its arm) |
+| Octo X, X8 | every axis | 1.5 × |
+
+```mermaid
+flowchart LR
+  T["telemetry of the ESCs<br>spin_watch.c"] -- suspected --> G["motor_fault.c"]
+  C["torque commanded,<br>angular rate"] --> G
+  G -- gone --> F["fc_motors.c<br>EVENT 58, limits"]
+  G -- gone --> M["motor_select.c, motor_layout.c<br>table without the motor"]
+  M --> X["mixer_left.c, outputs"]
+```
+
+**When it is gone.** Two witnesses together, because to give up a good motor is worse than the fault:
+
+| Witness | Rule |
+|---|---|
+| telemetry (`spin_watch.c`) | 3 answers in a row with the motor stopped, or its ESC silent for 90 ms while another one on the wire answers |
+| torque (`motor_fault.c`) | for 20 ms at least half of the thrust of that motor is missing on its arm: the control asks for a torque and the drone does not turn as much as it should |
+
+- The missing torque is $\tau - \dot\omega / b$: commanded torque less the one that the angular acceleration shows. The gain $b$ is learned in
+  flight. What was missing before (battery out of the centre, steady wind) is taken away.
+- The torque must confirm within 0.5 s of the suspicion. An ESC that has lost only its telemetry is then left alone.
+- Not looked for during a flip or a hand launch, nor after the loss of a whole ESC.
+
+**The mixer.** `ml_without()` computes the table of the motors left, as for one ESC, but each motor has its own share of the collective.
+`mixer_left.c` uses the exact limits of each motor. When there is not thrust enough, roll and pitch come first, then yaw, then the collective.
+
+**What changes for the pilot**
+
+- Tilt limited to 20°, no ACRO (back to ALT_HOLD), no flip, no TAKEOFF. The other modes, LAND and the failsafes work as before.
+- Hexa: the drone can turn by itself. "Forward" on the stick stays the direction that the nose had when the motor stopped.
+- **It lands by itself** when the hover takes more than 80 % of the thrust left, when a second motor stops, or when a drone without heading turns faster
+  than 5 rad/s for 0.5 s.
+- After the touchdown the motors stop at once. **No arming until a restart**: reason `27`, CHECKS item 13 FAIL with value −4.
+- On the ground a motor that does not turn disarms the drone (cause 10).
+
+**In the simulation** (`motor_out_test`, 6-DOF plant, **assumed** numbers, thrust-to-weight 3 and 4, every motor of every layout):
+
+| | Hexa X | Y6 | Octo X | X8 |
+|---|---|---|---|---|
+| seen after | 112 ms | 112 ms | 112 ms | 112 ms |
+| largest tilt, from a hover: motor stopped, ESC silent (T/W 3) | 17°, 22° | 20°, 30° | 12°, 16° | 12°, 17° |
+| height lost | 3 cm | 8 cm | 2 cm | 2 cm |
+
+- Stopped at full stick in hard flight: found 48 times out of 48, level again within 1.5 s. Only the telemetry lost in the same flight: 1 good motor out of 48
+  given up (Y6), and the drone went on flying.
+
+**Limits**
+
+- **Hexa: the battery must be centred.** In the model, 1 cm out of the centre gives a turn of 1 to 4 rad/s, 2 cm up to the automatic landing; above about
+  7 rad/s the attitude is no longer steady. It depends on how much the air brakes the turn, which is not measured.
+- The motors of the simulation follow with a time constant of 20 to 40 ms. At 50 ms the attitude loop is already poor with every motor, and a
+  good motor can be given up in hard flight: to be measured on the frame.
+- The hardest motor works at up to twice its thrust: heat and sag of the battery are not in the simulation. **Land as soon as possible.**
+- A propeller that comes off is not seen: its motor turns, and faster. A broken blade neither.
+- Low in the air there is no room for the 0.1 s of the detection.
+- Without the telemetry of the ESCs nothing of this works.
 
 ## Frame profile
 

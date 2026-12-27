@@ -36,6 +36,15 @@ static uint8_t silent(spw_t *w, const spw_in_t *in, uint8_t i, uint32_t dt)
     return (uint8_t)(w->silent_ms[i] >= SPW_SILENT_MS);
 }
 
+/* no new answer, while the wire works */
+static uint8_t quiet(const spw_t *w, const spw_in_t *in, uint8_t i)
+{
+    if (!(w->heard & (1u << i)) || w->on_ms[i] < SPW_START_MS || w->quiet_ms[i] < SPW_SUSPECT_MS) return 0u;
+    for (uint8_t k = 0; k < in->n; ++k)
+        if (k != i && (w->heard & (1u << k)) && w->wire[k] == w->wire[i] && w->quiet_ms[k] <= SPW_FRESH_MS) return 1u;
+    return 0u;
+}
+
 static uint8_t tell(spw_t *w, uint8_t i)
 {
     const uint8_t bit = (uint8_t)(1u << i);
@@ -69,12 +78,14 @@ static uint8_t hot(spw_t *w, int8_t temp_c, uint8_t i)
 
 spw_news_t spw_step(spw_t *w, const spw_in_t *in, uint32_t dt)
 {
-    spw_news_t r = { 0u, 0u };
+    spw_news_t r = { 0u, 0u, 0u };
     for (uint8_t i = 0; i < in->n && i < SPW_MOTORS; ++i) {
         const uint8_t known = (uint8_t)((in->known >> i) & 1u);
         const uint8_t fresh = (uint8_t)(known && in->v[i].ms != w->ms[i]);
+        w->quiet_ms[i] = (uint16_t)(fresh ? 0u : (w->quiet_ms[i] + dt < 0xFFFFu ? w->quiet_ms[i] + dt : 0xFFFFu));
         if (fresh) { w->ms[i] = in->v[i].ms; w->wire[i] = in->v[i].wire; w->heard |= (uint8_t)(1u << i); }
         if (stopped(w, in, i, fresh, dt)) r.stopped |= (uint8_t)(1u << i);
+        if (w->low[i] >= SPW_SUSPECT_N || quiet(w, in, i)) r.suspect |= (uint8_t)(1u << i);
         if (fresh && hot(w, in->v[i].temp_c, i)) r.hot |= (uint8_t)(1u << i);
     }
     return r;

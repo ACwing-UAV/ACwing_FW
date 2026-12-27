@@ -15,7 +15,8 @@
  *               without leaving the floor. Only after it has been off the floor: before, it may just be a take-off with
  *               too little thrust.
  *   CD_SPIN     yaw rate above CD_SPIN_RATE, more than twice the fastest one a pilot can ask for: a motor or a
- *               propeller is lost.
+ *               propeller is lost. Not judged when the motors left do not control the heading (motor_layout.h ml_without()):
+ *               the drone turns, and is level.
  *
  * Indoors the times are short: the drone is low, and the danger is the propellers. Outdoors they are long: aggressive
  * flight at the limits of the parameters with a low battery keeps a tilt above 70 deg for up to 0.9 s and recovers
@@ -51,6 +52,7 @@ typedef struct {
     uint8_t indoor;         /**< rules of the room (indoor_rules.h)                               */
     uint8_t floor;          /**< FN_* (floor_near.h)                                              */
     uint8_t exempt;         /**< ACRO, flip, hand launch                                          */
+    uint8_t turns;          /**< the heading is not controlled any more                          */
     uint8_t flying;         /**< off the ground: CD_BLOCKED may be judged                         */
     float   q[4];           /**< attitude, body -> world                                          */
     float   roll, pitch;    /**< rad, attitude asked for                                          */

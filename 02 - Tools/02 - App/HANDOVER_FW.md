@@ -855,7 +855,7 @@ no item in FAIL.
 | 10 | Throttle low | 0 | FAIL if the active input throttle is not low (§7.1) |
 | 11 | Calibration | **low byte = required** calibrations, **high byte = recommended** (bit = CalType − 1) | FAIL if any required, WARN if any recommended |
 | 12 | USB | 0 | FAIL while a USB host (a computer) is connected: ARM refused with `USB_CONNECTED` (§5.2) — firmware 0.6.0 |
-| 13 | Thrust margin | hover thrust needed at the present cell voltage, % of the maximum ($\hat t_h (4.2/V_{cell})^2$) | N/A without a battery measurement; WARN above 80 % (less than 20 % of the thrust left for control); FAIL only with value 0 (no frame profile), −1 (motor layout or outputs not possible) or −2 (changed: restart), firmware 0.30.0, or −3 (an ESC stopped in the last flight: restart), 0.33.0 — firmware 0.7.0 (ADR 0010) |
+| 13 | Thrust margin | hover thrust needed at the present cell voltage, % of the maximum ($\hat t_h (4.2/V_{cell})^2$) | N/A without a battery measurement; WARN above 80 % (less than 20 % of the thrust left for control); FAIL only with value 0 (no frame profile), −1 (motor layout or outputs not possible) or −2 (changed: restart), firmware 0.30.0, or −3 (an ESC stopped in the last flight: restart), 0.33.0, or −4 (a motor stopped in the last flight: restart), 0.41.0 — firmware 0.7.0 (ADR 0010) |
 
 Item 11 drives the badges in Settings › Calibration and the "Calibrate"
 shortcut on the pre-flight screen. Suggested logic: ACCEL required if never
@@ -988,7 +988,7 @@ calibrated).
 | code | level | name | arg | when |
 |---|---|---|---|---|
 | 1 | INFO | ARMED | – | arm accepted |
-| 2 | INFO | DISARMED | cause: 0 command, 1 no take-off in 10 s, 2 landed (`autoDisarm`), 3 app silent on the ground, 4 radio failsafe, 5 KILL, 6 hand launch cancelled, 7 IMU lost (0.16.9), 8 crash or grab (0.19.0), 9 the control gave a number that is not one (0.27.0) (`PV2_DISARM_*`, firmware 0.16.3; 0 before it) | any disarm |
+| 2 | INFO | DISARMED | cause: 0 command, 1 no take-off in 10 s, 2 landed (`autoDisarm`), 3 app silent on the ground, 4 radio failsafe, 5 KILL, 6 hand launch cancelled, 7 IMU lost (0.16.9), 8 crash or grab (0.19.0), 9 the control gave a number that is not one (0.27.0), 10 a motor does not turn, on the ground (0.41.0) (`PV2_DISARM_*`, firmware 0.16.3; 0 before it) | any disarm |
 | 3 | INFO | TAKEOFF_STARTED | target cm | |
 | 4 | INFO | LANDED | – | touchdown |
 | 5 | INFO | MODE_CHANGED | mode | |
@@ -1019,13 +1019,14 @@ calibrated).
 | 45 | ERROR | IMU_LOST | outages since boot | no gyro sample for 50 ms: the IMU or its I2C bus stopped. The firmware recovers the bus and re-initialises the sensor every 250 ms; armed, the rate-loop watchdog has already cut the motors; disarmed and still lost after 5 s, the MCU resets (IWDG) — firmware 0.16.9, #106 |
 | 46 | INFO | IMU_RECOVERED | outage ms | samples flowing again for 100 ms after a recovery; the estimator restarts (keep the drone still ~2 s) — firmware 0.16.9 |
 | 47 | CRITICAL | CRASH_STOP | rule << 8 \| value | crash or grab detected, motors off and DISARMED (cause 8). Rule 1 tilt (value in deg), 2 blocked (torque in %), 3 spin (yaw rate in rad/s) — firmware 0.19.0; rule 2 also on the floor, pushing without leaving it — 0.31.0 |
-| 48 | INFO | FLIGHT_RECORD | packed | at every disarm, before DISARMED: bits 0–15 longest silence of the phone in ms, 16–23 silences above 0.25 s, 24–27 why the last landing began (0 none, 1 stick, 2 ordered, 3 app silent, 4 radio, 5 battery, 6 flow lost, 7 launch or flip not recovered, 8 ToF lost, 9 no sticks from the app — firmware 0.28.0, 10 ESC lost — 0.33.0), 28–30 bridge resets — firmware 0.24.0 |
+| 48 | INFO | FLIGHT_RECORD | packed | at every disarm, before DISARMED: bits 0–15 longest silence of the phone in ms, 16–23 silences above 0.25 s, 24–27 why the last landing began (0 none, 1 stick, 2 ordered, 3 app silent, 4 radio, 5 battery, 6 flow lost, 7 launch or flip not recovered, 8 ToF lost, 9 no sticks from the app — firmware 0.28.0, 10 ESC lost — 0.33.0, 11 motor lost — 0.41.0), 28–30 bridge resets — firmware 0.24.0 |
 | 49 | ERROR | BRIDGE_RESET | resets since the start | the Bluetooth module did not answer for 0.5 s and was reset. The app sees it only if the link comes back; the flight log always has it — firmware 0.25.0 |
 | 53 | ERROR | NO_STICKS | action | the app sends HEARTBEAT but no RC: 4 (HOLD) after 0.5 s, 2 (LAND) after `fsHoverTime` — firmware 0.28.0 |
 | 54 | ERROR | TOF_LOST | – | indoors, no height from the ToF for 2 s: landing — firmware 0.28.0 |
 | 55 | CRITICAL | ESC_LOST | 0 = ESC A, 1 = ESC B | X8 and octo X: one ESC stopped in flight, the drone lands at once on the other — firmware 0.33.0 |
 | 56 | WARN, ERROR, INFO | COMPASS | 1, 2, 3 | in flight the compass in use stopped: 1 (WARN) the heading comes from the other one, 2 (ERROR) from the gyro alone, it drifts, 3 (INFO) the compass measures again — firmware 0.38.0 |
-| 57 | CRITICAL | MOTOR_STOPPED | motor | armed, the motor does not turn although it is asked to (telemetry of its ESC), or its ESC alone no longer answers; once until the next ARM, no reaction of the drone — firmware 0.40.0 |
+| 57 | CRITICAL | MOTOR_STOPPED | motor | armed, the motor does not turn although it is asked to (telemetry of its ESC), or its ESC alone no longer answers; once until the next ARM, on the ground the drone disarms (0.41.0), in the air see 58 — firmware 0.40.0 |
+| 58 | CRITICAL | MOTOR_OUT | motor, + 256 heading not controlled, + 512 landing at once | 6 or 8 motors: this motor stopped in flight and the drone flies on with the others. Tilt limited to 20°; ACRO, FLIP and TAKEOFF are refused; no arming until a restart. Motor 0 (arg 768): it turns too fast, landing — firmware 0.41.0 |
 | 50 | INFO | CALIB_DONE | type | after CAL_SAVE |
 | 51 | ERROR | CALIB_FAILED | type | |
 | 52 | ERROR | FC_RESTARTED | reason << 24 \| address | the previous run ended badly: 1 fault, 2 failed check, 3 stack overflow, 4 no memory, 5 watchdog, 6 reset while armed. Address from the start of the flash, 0 = not known. Sent at every connection until the first ARM — firmware 0.27.0 |

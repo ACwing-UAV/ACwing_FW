@@ -9,9 +9,9 @@
 
 static ml_now_t s_now = { NULL, { 1u, 2u, 3u, 4u }, 1u };
 static uint8_t  s_id, s_user[ML_MOTORS_MAX];              /* the parameters at boot */
-static ml_left_t s_left[2];                               /* without ESC A, without ESC B */
-static uint8_t   s_can[2];
-static int8_t    s_lost = -1;
+static ml_left_t s_left;                                  /* valid when something is lost */
+static uint8_t   s_can[2];                                /* can fly without ESC A, without ESC B */
+static uint8_t   s_esc, s_motors;                         /* one ESC lost; motors lost one by one */
 
 static uint8_t from_params(uint8_t user[ML_MOTORS_MAX])
 {
@@ -25,8 +25,8 @@ const ml_now_t *ml_boot(uint8_t outputs)
     const ml_layout_t *l = ml_get(s_id);
     s_now.layout = l ? l : ml_get(ML_QUAD_X);
     s_now.ok = (uint8_t)(l && ml_map(l, s_user, outputs, s_now.out));
-    for (uint8_t e = 0u; e < 2u; ++e) s_can[e] = (uint8_t)(s_now.ok && ml_without_esc(s_now.layout, s_now.out, e, &s_left[e]));
-    s_lost = -1;
+    for (uint8_t e = 0u; e < 2u; ++e) s_can[e] = (uint8_t)(s_now.ok && ml_without_esc(s_now.layout, s_now.out, e, &s_left));
+    s_esc = s_motors = 0u;
     return &s_now;
 }
 
@@ -39,18 +39,39 @@ const ml_now_t *ml_now(void)
 int8_t ml_state(void)
 {
     uint8_t user[ML_MOTORS_MAX];
-    if (s_lost >= 0) return ML_ESC_LOST;
+    if (s_esc) return ML_ESC_LOST;
+    if (s_motors) return ML_MOTOR_LOST;
     if (from_params(user) != s_id || memcmp(user, s_user, sizeof user) != 0) return ML_RESTART;
     return s_now.ok ? ML_OK : ML_BAD;
 }
 
-uint8_t ml_can_lose(uint8_t esc) { return (uint8_t)(esc < 2u && s_can[esc] && s_lost < 0); }
+/* the motors already lost must be on that ESC: the other one has to be whole */
+uint8_t ml_can_lose(uint8_t esc)
+{
+    return (uint8_t)(esc < 2u && s_can[esc] && !s_esc && !(s_motors & (uint8_t)~ml_on_esc(s_now.layout, s_now.out, esc)));
+}
 
-void ml_lose(uint8_t esc) { if (ml_can_lose(esc)) s_lost = (int8_t)esc; }
+void ml_lose(uint8_t esc) { if (ml_can_lose(esc)) s_esc = ml_without_esc(s_now.layout, s_now.out, esc, &s_left); }
 
-const ml_left_t *ml_left(void) { return s_lost < 0 ? NULL : &s_left[s_lost]; }
+uint8_t ml_lose_motor(uint8_t motor)
+{
+    const ml_now_t *const m = ml_now();
+    ml_left_t left;
+    if (!m->ok || s_esc || motor < 1u || motor > m->layout->n) return 0u;
+    const uint8_t lost = (uint8_t)(s_motors | (1u << (motor - 1u)));
+    if (!ml_without(m->layout, m->out, lost, &left)) return 0u;
+    s_left = left;
+    s_motors = lost;
+    return 1u;
+}
 
-float ml_share(void) { return s_lost < 0 ? 1.0f : 1.0f / s_left[s_lost].gain; }
+const ml_left_t *ml_left(void) { return (s_esc || s_motors) ? &s_left : NULL; }
+
+uint8_t ml_lost_motors(void) { return s_motors; }
+
+uint8_t ml_yaw(void) { return (uint8_t)(!ml_left() || s_left.yaw); }
+
+float ml_share(void) { return ml_left() ? 1.0f / s_left.gain : 1.0f; }
 
 uint8_t ml_output(const ml_now_t *m, uint8_t motor)
 {

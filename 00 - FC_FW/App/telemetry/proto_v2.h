@@ -175,6 +175,7 @@ enum {
     PV2_E_TOF_LOST = 54,             /**< firmware 0.28 (ERROR): indoors, no height from the ToF for 2 s: landing     */
     PV2_E_ESC_LOST = 55,             /**< firmware 0.33 (CRITICAL): one ESC of two stopped, landing at once on the other; arg 0 = A, 1 = B */
     PV2_E_MOTOR_STOPPED = 57,        /**< firmware 0.40 (CRITICAL): armed, this motor does not turn although it is asked to, or its ESC is silent; arg = motor */
+    PV2_E_MOTOR_OUT = 58,            /**< firmware 0.41 (CRITICAL): the drone flies on without this motor; arg = motor, + 256: the heading is not controlled, + 512: landing at once. Motor 0: it turns too fast, landing */
     PV2_E_COMPASS = 56,              /**< firmware 0.38: the compass in use stopped in flight; arg PV2_COMPASS_*, level WARN, ERROR, INFO */
     PV2_E_CALIB_DONE = 50, PV2_E_CALIB_FAILED = 51,
     PV2_E_PARAMS_SAVED = 60, PV2_E_MOTOR_KILLED = 70
@@ -191,7 +192,8 @@ enum {
     PV2_DISARM_LAUNCH     = 6,  /**< hand launch cancelled                                            */
     PV2_DISARM_IMU        = 7,  /**< firmware 0.16.9: no gyro for 50 ms while armed (imu_watch, #106)  */
     PV2_DISARM_CRASH      = 8,  /**< firmware 0.19: crash or grab detected (crash_detect.h)            */
-    PV2_DISARM_CONTROL    = 9   /**< firmware 0.27: the control gave a number that is not one         */
+    PV2_DISARM_CONTROL    = 9,  /**< firmware 0.27: the control gave a number that is not one         */
+    PV2_DISARM_MOTOR      = 10  /**< firmware 0.41: a motor does not turn, on the ground              */
 };
 
 /** EVENT COMPASS arg */

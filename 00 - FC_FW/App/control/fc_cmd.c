@@ -198,6 +198,10 @@ static uint8_t refused(const fc_cmd_t *c)
     if (fc.esc_lost && (c->op == PV2_OP_SET_MODE || c->op == PV2_OP_HOLD || c->op == PV2_OP_RTH ||
                         c->op == PV2_OP_TAKEOFF)) { reject(c, PV2_R_NONE); return 1u; }
 
+    /* without a motor: no free rotation, and not up again once it is down */
+    if (fc.motor_out && (c->op == PV2_OP_FLIP || c->op == PV2_OP_TAKEOFF ||
+                         (c->op == PV2_OP_SET_MODE && c->len && c->p[0] == PV2_MODE_ACRO))) { reject(c, PV2_R_NONE); return 1u; }
+
     /* indoors: a landing of the silence or of the app is not given back (land_lock.h) */
     if ((c->op == PV2_OP_HOLD || c->op == PV2_OP_RTH) && ll_keeps(&fc.ll, fc.autom == PV2_AUTO_LAND)) { reject(c, PV2_R_NONE); return 1u; }
 

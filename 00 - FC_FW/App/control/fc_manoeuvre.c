@@ -3,6 +3,7 @@
  * @brief Flight core: hand launch, flip, crash detection. The modules decide, the core applies.
  */
 #include "fc_int.h"
+#include "motor_select.h"
 
 /* ================================================================ hand launch */
 /* LAUNCH: the altitude source it needs besides arming (ADR 0011 §1); PV2_R_NONE = none missing */
@@ -119,7 +120,7 @@ void fci_flip_service(uint8_t est_running, uint32_t dt_ms)
 /* ================================================================ crash */
 /* ---- crash and grab detection (crash_detect.c, HANDOVER_INDOOR F5): the module decides, the core stops the motors ---- */
 /* roll and pitch torque of the last rate step; from the four motors if the law allocates them itself */
-static void torque_commanded(float t[2])
+void fci_torque_commanded(float t[2])
 {
     ctl_cmd_t c;
     ctl_io_take_cmd(&c);
@@ -147,11 +148,12 @@ void fci_crash_service(uint8_t est_running, uint32_t dt_ms)
     in.floor = fn_step(&fc.fn, alt_ok(), fc.v.h, fc.v.tof_valid, fc.v.tof_ground, fc.v.tof_h, dt_ms);
     in.exempt = (uint8_t)(fc.autom == PV2_AUTO_FLIP || fc.autom == PV2_AUTO_LAUNCH ||
                           (fc.mode == PV2_MODE_ACRO && fc.autom == PV2_AUTO_NONE));
-    in.flying = (uint8_t)(fc.in_air && !(fc.autom == PV2_AUTO_TAKEOFF && !fc.to_lifted));
+    in.flying = fci_off_ground();
+    in.turns = (uint8_t)!ml_yaw();
     ctl_get_attitude(in.q);
     ctl_get_level_trim(trim);
     in.roll = fc.sp.roll - trim[0]; in.pitch = fc.sp.pitch - trim[1];
-    torque_commanded(in.torque);
+    fci_torque_commanded(in.torque);
     memset(in.w, 0, sizeof in.w);
     if (fc.have_v) memcpy(in.w, fc.v.w_b, sizeof in.w);
     in.thrust = fc.sp.thrust; in.hover = fc.hover; in.top = fci_thrust_top();

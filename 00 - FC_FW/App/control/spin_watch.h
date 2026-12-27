@@ -30,6 +30,10 @@
 #define SPW_START_MS  1000u
 #define SPW_LOW_N     5u       /**< 0.12 s at 40 Hz per motor */
 #define SPW_RATIO     0.10f
+#define SPW_SUSPECT_N  3u     /**< enough for a suspicion, that the torque has to confirm (motor_fault.h) */
+#define SPW_SUSPECT_MS 90u    /**< the same for an ESC with no new answer for so long (two missed), while another one on its wire
+                                *   has answered in the last SPW_FRESH_MS */
+#define SPW_FRESH_MS   50u
 #define SPW_SILENT_MS 300u     /**< besides the ETL_OLD_MS before a value is too old */
 #define SPW_HOT_C     80       /**< the app is told once ... */
 #define SPW_COOL_C    70       /**< ... until it is back here */
@@ -46,12 +50,16 @@ typedef struct {
     uint8_t  low[SPW_MOTORS];
     uint32_t ms[SPW_MOTORS];       /**< of the last answer that was used             */
     uint16_t silent_ms[SPW_MOTORS];
+    uint16_t quiet_ms[SPW_MOTORS]; /**< since the last new answer                    */
     uint8_t  wire[SPW_MOTORS];     /**< of the last answer                           */
     uint8_t  heard;                /**< bit i: motor i has answered since the arming */
     uint8_t  told, hot;
 } spw_t;
 
-typedef struct { uint8_t stopped, hot; } spw_news_t;    /**< bit i: motor i, only what is new */
+typedef struct {
+    uint8_t stopped, hot;          /**< bit i: motor i, only what is new                          */
+    uint8_t suspect;               /**< bit i: motor i looks stopped now, or its ESC is silent    */
+} spw_news_t;
 
 void       spw_reset(spw_t *w);
 spw_news_t spw_step(spw_t *w, const spw_in_t *in, uint32_t dt_ms);

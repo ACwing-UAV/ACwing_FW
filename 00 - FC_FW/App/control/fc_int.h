@@ -35,6 +35,7 @@
 #include "tof_watch.h"
 #include "esc_watch.h"
 #include "spin_watch.h"
+#include "motor_fault.h"
 #include "hover_timeout.h"
 #include "crash_detect.h"
 #include "floor_near.h"
@@ -86,6 +87,10 @@ typedef struct {
     tofw_t   tofw;
     ew_t     ew;                            /* one ESC of two stopped (esc_watch.c) */
     spw_t    spw;                           /* a motor that does not turn, a hot ESC (spin_watch.c) */
+    mft_t    mft;                           /* the torque says that it is gone (motor_fault.c) */
+    uint8_t  motor_out;                     /* flying without a motor (fc_motors.c) */
+    uint32_t out_spin_ms;                   /* turning faster than FC_OUT_SPIN for so long */
+    float    out_yaw;                       /* heading when it was lost: the sticks keep it if the drone turns */
     uint32_t esc_ms;                        /* time of the last sample of the currents */
     uint8_t  esc_lost;                      /* landing on the other one: nothing but KILL and DISARM changes it */
     uint8_t  batt_level, batt_present, batt_lock, batt_stale, batt_have_hb;
@@ -178,7 +183,10 @@ void     fci_radio_failsafe(void);
 void     fci_flow_failsafe(uint32_t dt);
 void     fci_battery(uint32_t now);
 void     fci_esc_failsafe(uint8_t est_running, uint32_t dt);
-void     fci_motor_watch(uint32_t dt);         /* fc_motors.c */
+
+/* ---- fc_motors.c ---- */
+void     fci_motor_watch(uint8_t est_running, uint32_t dt);
+void     fci_sticks_frame(float *fwd, float *right);     /**< sticks -> body, when the drone turns by itself */
 
 /* ---- fc_air.c ---- */
 void     fci_lift_off(void);
@@ -197,6 +205,7 @@ uint8_t  fci_flip_refusal(void);
 void     fci_flip_start(uint8_t axis);
 void     fci_launch_start(uint8_t drop);
 void     fci_launch_service(uint8_t est_running, uint32_t dt_ms);
+void     fci_torque_commanded(float t[2]);   /**< roll, pitch, last rate step */
 void     fci_flip_service(uint8_t est_running, uint32_t dt_ms);
 void     fci_crash_service(uint8_t est_running, uint32_t dt_ms);
 
@@ -211,6 +220,8 @@ static inline uint8_t pos_source(void)   { return (uint8_t)(gnss() || has(PV2_S_
 static inline uint8_t home_set(void)     { return 0u; }   /* no GNSS on this hardware yet */
 static inline uint8_t alt_sensor(void)   { return has(PV2_S_BARO | PV2_S_TOF); }
 static inline uint8_t alt_ok(void)       { return (uint8_t)(alt_sensor() && fc.have_v && fc.v.valid); }
+/* off the floor: a take-off that has not left it yet is not */
+static inline uint8_t fci_off_ground(void) { return (uint8_t)(fc.in_air && !(fc.autom == PV2_AUTO_TAKEOFF && !fc.to_lifted)); }
 static inline uint8_t hold_mode(void)    { return fc.mode == PV2_MODE_ALT_HOLD || fc.mode == PV2_MODE_POS_HOLD; }
 /* age of a timestamp from another task: it may be a few ms newer than `now` */
 static inline uint32_t age_ms(uint32_t now, uint32_t t) { const int32_t d = (int32_t)(now - t); return d > 0 ? (uint32_t)d : 0u; }

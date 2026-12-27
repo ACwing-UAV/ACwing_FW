@@ -54,62 +54,111 @@ uint8_t ml_map(const ml_layout_t *l, const uint8_t user[ML_MOTORS_MAX], uint8_t 
     return 1u;
 }
 
-/* ------------------------------------------------------------------ one ESC lost */
-#define LEFT      4u
-#define FACTOR_MAX 5.0f       /* above: an axis with no arm (the flat octo has 3.7 on its weak one) */
+/* ------------------------------------------------------------------ motors lost */
+#define AXES       4u         /* thrust, roll, pitch, yaw */
+#define FACTOR_MAX 5.0f       /* above: an axis with no arm (the flat octo on one ESC has 3.7 on its weak one) */
+#define C_MIN      0.2f       /* a motor that carries less in a hover has no room to go down */
+#define C_ZERO     1e-3f
 
-/* a = [E | rhs], 4 equations with 4 right-hand sides: rhs becomes the solution. 0 = singular */
-static uint8_t solve(float a[LEFT][2u * LEFT])
+typedef float axes_t[AXES][ML_MOTORS_MAX];       /* thrust and factors of each motor left */
+
+/* a = [G | I]: I becomes the inverse. 0 = singular */
+static uint8_t invert(float a[AXES][2u * AXES])
 {
-    for (unsigned c = 0; c < LEFT; ++c) {
+    for (unsigned c = 0; c < AXES; ++c) {
         unsigned p = c;
-        for (unsigned r = c + 1u; r < LEFT; ++r) if (fabsf(a[r][c]) > fabsf(a[p][c])) p = r;
+        for (unsigned r = c + 1u; r < AXES; ++r) if (fabsf(a[r][c]) > fabsf(a[p][c])) p = r;
         const float d = a[p][c];
         if (fabsf(d) < 1e-3f) return 0u;
-        for (unsigned k = 0; k < 2u * LEFT; ++k) { const float t = a[c][k]; a[c][k] = a[p][k]; a[p][k] = t; }
-        for (unsigned k = 0; k < 2u * LEFT; ++k) a[c][k] /= d;
-        for (unsigned r = 0; r < LEFT; ++r) {
+        for (unsigned k = 0; k < 2u * AXES; ++k) { const float t = a[c][k]; a[c][k] = a[p][k]; a[p][k] = t; }
+        for (unsigned k = 0; k < 2u * AXES; ++k) a[c][k] /= d;
+        for (unsigned r = 0; r < AXES; ++r) {
             const float f = a[r][c];
-            if (r != c) for (unsigned k = 0; k < 2u * LEFT; ++k) a[r][k] -= f * a[c][k];
+            if (r != c) for (unsigned k = 0; k < 2u * AXES; ++k) a[r][k] -= f * a[c][k];
         }
     }
     return 1u;
 }
 
-/* the motors on the other ESC; returns how many */
-static unsigned survivors(const ml_layout_t *l, const uint8_t out[ML_MOTORS_MAX], uint8_t esc, ml_left_t *left)
+/* The mixer of the whole layout gives, for a command c on one axis, the sum of the squares of the factors = n times c. The
+ * motors left must give the same: E t = n c. Smallest t: t = n E' (E E')^-1 c, one column of x for each axis.
+ * use: bit k = motor left k may be used; axes: the first 3 (no yaw) or all 4 */
+static uint8_t smallest(axes_t e, unsigned m, uint8_t use, unsigned axes, float n, axes_t x)
 {
-    unsigned n = 0;
-    memset(left, 0, sizeof *left);
-    for (unsigned i = 0; i < l->n; ++i) {
-        if (!out[i] || (out[i] > 4u) == (esc != 0u)) continue;
-        left->out[n] = out[i];
-        left->motor[n++] = (uint8_t)(i + 1u);
+    float a[AXES][2u * AXES];
+    memset(a, 0, sizeof a);
+    memset(x, 0, sizeof(axes_t));
+    for (unsigned i = 0; i < AXES; ++i) {
+        a[i][AXES + i] = 1.0f;
+        if (i >= axes) { a[i][i] = 1.0f; continue; }
+        for (unsigned j = 0; j < axes; ++j)
+            for (unsigned k = 0; k < m; ++k) if (use & (1u << k)) a[i][j] += e[i][k] * e[j][k];
     }
-    return n;
+    if (!invert(a)) return 0u;
+    for (unsigned c = 0; c < axes; ++c)
+        for (unsigned k = 0; k < m; ++k) if (use & (1u << k)) {
+            for (unsigned i = 0; i < axes; ++i) x[c][k] += n * e[i][k] * a[i][AXES + c];
+            if (c && fabsf(x[c][k]) > FACTOR_MAX) return 0u;
+        }
+    return 1u;
 }
 
-/* The mixer of the whole layout gives, for a command c on one axis, the sum of the squares of the factors = n times c. The
- * motors left must give the same: E t = n c, with E their thrust and factors. */
+/* the motors left; returns how many */
+static unsigned survivors(const ml_layout_t *l, const uint8_t out[ML_MOTORS_MAX], uint8_t lost, ml_left_t *left, axes_t e)
+{
+    unsigned m = 0;
+    memset(left, 0, sizeof *left);
+    for (unsigned i = 0; i < l->n; ++i) {
+        if (!out[i] || (lost & (1u << i))) continue;
+        e[0][m] = 1.0f; e[1][m] = l->r[i]; e[2][m] = l->p[i]; e[3][m] = l->y[i];
+        left->out[m] = left->layout.out[m] = out[i];
+        left->motor[m++] = (uint8_t)(i + 1u);
+    }
+    left->layout.id = l->id; left->layout.n = (uint8_t)m;
+    return m;
+}
+
+/* bit k = motor left k carries thrust in the hover; -1 = a motor that neither stops nor has room: no flight */
+static int carry(const float *hover, unsigned m)
+{
+    int use = 0;
+    for (unsigned k = 0; k < m; ++k) {
+        if (hover[k] >= C_MIN) use |= 1 << k;
+        else if (fabsf(hover[k]) > C_ZERO) return -1;
+    }
+    return use;
+}
+
+uint8_t ml_without(const ml_layout_t *l, const uint8_t out[ML_MOTORS_MAX], uint8_t lost, ml_left_t *left)
+{
+    axes_t e, all, tilt;
+    const unsigned m = survivors(l, out, lost, left, e);
+    const float n = (float)l->n;
+    if (m < AXES || m >= l->n || !smallest(e, m, 0xFFu, 4u, n, all)) return 0u;
+    const int use = carry(all[0], m);
+    if (use < 0) return 0u;
+    left->yaw = (uint8_t)(use == (1 << m) - 1);
+    if (!left->yaw && !smallest(e, m, (uint8_t)use, 3u, n, tilt)) return 0u;
+    for (unsigned k = 0; k < m; ++k) {
+        left->c[k] = (use >> k) & 1 ? all[0][k] : 0.0f;
+        if (left->c[k] > left->gain) left->gain = left->c[k];
+        left->layout.r[k] = left->yaw ? all[1][k] : tilt[1][k];
+        left->layout.p[k] = left->yaw ? all[2][k] : tilt[2][k];
+        left->layout.y[k] = all[3][k];
+    }
+    return 1u;
+}
+
+uint8_t ml_on_esc(const ml_layout_t *l, const uint8_t out[ML_MOTORS_MAX], uint8_t esc)
+{
+    uint8_t m = 0u;
+    for (unsigned i = 0; i < l->n; ++i) if (out[i] && (out[i] > 4u) == (esc != 0u)) m |= (uint8_t)(1u << i);
+    return m;
+}
+
 uint8_t ml_without_esc(const ml_layout_t *l, const uint8_t out[ML_MOTORS_MAX], uint8_t esc, ml_left_t *left)
 {
-    if (survivors(l, out, esc, left) != LEFT || l->n <= LEFT) return 0u;
-    float a[LEFT][2u * LEFT];
-    memset(a, 0, sizeof a);
-    for (unsigned k = 0; k < LEFT; ++k) {
-        const unsigned m = left->motor[k] - 1u;
-        a[0][k] = 1.0f; a[1][k] = l->r[m]; a[2][k] = l->p[m]; a[3][k] = l->y[m];
-        a[k][LEFT + k] = (float)l->n;
-    }
-    if (!solve(a)) return 0u;
-    ml_layout_t *const t = &left->layout;
-    t->id = l->id; t->n = LEFT;
-    left->gain = (float)l->n / (float)LEFT;
-    for (unsigned k = 0; k < LEFT; ++k) {
-        const float *const x = &a[k][LEFT];
-        if (fabsf(x[0] - left->gain) > 0.01f) return 0u;            /* the hover is not the same thrust on each motor */
-        for (unsigned j = 1u; j < LEFT; ++j) if (fabsf(x[j]) > FACTOR_MAX) return 0u;
-        t->r[k] = x[1]; t->p[k] = x[2]; t->y[k] = x[3]; t->out[k] = left->out[k];
-    }
+    if (!ml_without(l, out, ml_on_esc(l, out, esc), left) || left->layout.n != AXES || !left->yaw) return 0u;
+    for (unsigned k = 0; k < AXES; ++k) if (fabsf(left->c[k] - left->gain) > 0.01f) return 0u;    /* the hover is not the same thrust on each motor */
     return 1u;
 }

@@ -135,9 +135,9 @@ of these:
 | its ESC answered after the ARM, now it has been silent for 0.5 s, and another one on the same wire answers | the question comes with the throttle: an ESC that is dead, or with its signal wire broken, does not hear it, and its motor stops |
 
 - When all the ESCs of a wire are silent, nothing is said: it is the telemetry wire, or the whole ESC ([Loss of one ESC](control.md#loss-of-one-esc)).
-- **It only tells.** On a quad nothing keeps the drone in the air. On 6 and 8 motors a reaction is possible and is not written: owner's
-  decision.
-- On the ground it comes about a second after ARM: do not take off.
+- In the air, with 6 or 8 motors, the drone does not wait for this event: it goes on with the others sooner, when the torque confirms the stop
+  ([Loss of one motor](control.md#loss-of-one-motor)). On a quad the event only tells: nothing keeps it in the air.
+- On the ground it comes about a second after ARM and the drone disarms, cause 10 (firmware 0.41.0).
 - EVENT 42 MOTOR_HOT (WARN): the ESC of that motor at 80 °C, told again only after it has been under 70 °C. It is the temperature of the ESC: the motors have no sensor.
 
 ## Not done yet
