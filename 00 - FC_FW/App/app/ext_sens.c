@@ -28,6 +28,13 @@ static uint8_t           s_probed;
 static volatile uint16_t s_sens;
 static volatile uint32_t s_err;
 
+/* The STM32WB55 has no image of the flow bridge inside, and its slots are almost full: there the loader is not even linked */
+#ifdef STM32WB55xx
+#define LOADS_FLOW 0
+#else
+#define LOADS_FLOW 1
+#endif
+
 void ext_init(const ext_buses_t *b)
 {
     s_bus = *b;
@@ -35,7 +42,7 @@ void ext_init(const ext_buses_t *b)
     s_tof_err = s_flow_err = s_gnss_err = s_mag_err = 0; s_err = 0;
     s_gseq = 0; s_gfix.count = 0;
     gnss_rx_reset();
-    flow_load_init(&b->flow_rom, b->flow_img);
+    if (LOADS_FLOW) flow_load_init(&b->flow_rom, b->flow_img);
     s_probed = 0; s_sens = 0;
     spsc_reset(&s_q);
 }
@@ -108,7 +115,7 @@ static uint8_t still(void) { return (uint8_t)(s_bus.still && s_bus.still()); }
 /* another version than the one in this firmware: to its bootloader, where the next probe finds it */
 static void flow_check_version(uint32_t now)
 {
-    if (!flow_load_wants(&s_flow) || !still()) return;
+    if (!LOADS_FLOW || !flow_load_wants(&s_flow) || !still()) return;
     flow_load_ask(&s_flow);
     lost(&s_flow.ok, now);
 }
@@ -118,7 +125,7 @@ static void probe(uint32_t now)
     const uint16_t here = s_bus.find ? s_bus.find() : 0xFFFFu;
     if (!s_tof.ok && (here & PV2_S_TOF) && vl53_init(&s_tof, &s_bus.tof, EXT_TOF_BUDGET_MS) == 0) { s_tof_err = 0; s_tof_last = now; }
     if (!s_flow.ok && (here & PV2_S_FLOW) && flow_init(&s_flow, &s_bus.flow) == 0) s_flow_err = 0;
-    if (!s_flow.ok && s_bus.find && (here & EXT_S_FLOW_ROM) && still()) (void)flow_load_start();
+    if (LOADS_FLOW && !s_flow.ok && s_bus.find && (here & EXT_S_FLOW_ROM) && still()) (void)flow_load_start();
     /* a receiver that already gave a solution is not restarted for its configuration: the drone can be flying */
     if (!s_gnss_ok && (here & PV2_S_GNSS) && gnss_rx_probe(&s_bus.gnss, &s_bus.teseo, now, (uint8_t)(s_gfix.count == 0u)) == 0) {
         s_gnss_ok = 1; s_gnss_err = 0; s_gnss_last = now;
@@ -129,8 +136,8 @@ static void probe(uint32_t now)
 void ext_step(uint32_t now)
 {
     /* a search sets up the bus again: not while the bridge is being loaded. Armed, the loading waits */
-    const uint8_t loading = (uint8_t)(flow_load_busy() && still());
-    if (loading) flow_load_step(now);
+    const uint8_t loading = (uint8_t)(LOADS_FLOW && flow_load_busy() && still());
+    if (LOADS_FLOW && loading) flow_load_step(now);
 
     /* probe the missing devices at the first step and then regularly */
     if (!loading && (!s_probed || (int32_t)(now - s_next_probe) >= 0) && missing()) {
