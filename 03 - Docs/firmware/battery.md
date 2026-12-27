@@ -211,8 +211,8 @@ stateDiagram-v2
 ```
 
 - **CRITICAL, in air.** Once per flight: the automatic action becomes LAND
-  (RTH needs GNSS, home and enough charge: none of them exists on this
-  hardware yet), FLIGHT.failsafe bit 2 is set, and EVENT 22 is sent after
+  (RTH with a GNSS position and home, firmware 0.49.0; whether the charge is
+  enough is not known, and EMERGENCY lands on the way), FLIGHT.failsafe bit 2 is set, and EVENT 22 is sent after
   EVENT 31 with the action as argument. A LAND or RTH already running is
   kept. The pilot can take over with SET_MODE, as the simulator allows; the
   failsafe does not trigger again.

@@ -18,6 +18,7 @@ The code is in nine files with one state, `fc` (`fc_int.h`, only for these files
 | `fc_sticks.c` | who flies and with which sticks, HOLD cancelled by them |
 | `fc_failsafe.c` | app link, sticks, radio, battery, ToF, flow |
 | `fc_gnss.c` | home, loss of the GNSS position |
+| `fc_home.c` | return to home (`rth.c`), largest distance from it (`dist_fence.c`) |
 | `fc_air.c` | lift-off, touchdown, aborted take-off, when the hover thrust can be learned |
 | `fc_ref.c` | geofence and reference of the control law |
 | `fc_manoeuvre.c` | hand launch, flip, crash detection |
@@ -241,7 +242,7 @@ counted from the last frame) the drone lands by itself, or returns if `fsAppLong
 | no sticks from the app, link up ([below](#no-sticks-with-the-link-up)) | LAND |
 | pilot (HOLD), link up | no limit: the pilot has the controls |
 
-A LAND that runs is not replaced: before, outdoors, 1 s of silence turned a LAND of the pilot into a hover.
+A LAND or a return that runs is not replaced: before, outdoors, 1 s of silence turned a LAND of the pilot into a hover.
 
 ### No sticks with the link up
 
@@ -309,7 +310,7 @@ silence exceeds 1 s.
 |---|---|
 | 0–15 | longest silence of the phone, ms (saturates at 65535) |
 | 16–23 | number of silences above 0.25 s |
-| 24–27 | why the last landing began: 0 none, 1 put down with the stick, 2 LAND or RTH ordered, 3 app silent, 4 radio failsafe, 5 battery, 6 optical flow lost, 7 launch or flip not recovered, 8 ToF lost indoors, 9 no sticks from the app, 10 ESC lost, 11 motor lost, 12 GPS lost |
+| 24–27 | why the last landing began: 0 none, 1 put down with the stick, 2 LAND or RTH ordered, 3 app silent, 4 radio failsafe, 5 battery, 6 optical flow lost, 7 launch or flip not recovered, 8 ToF lost indoors, 9 no sticks from the app, 10 ESC lost, 11 motor lost, 12 GPS lost, 13 largest distance (return) |
 | 28–30 | resets of the Bluetooth bridge in this flight (always 0 on the WB55, which has none) |
 
 - The first cause counts: a LAND ordered by the pilot stays "ordered" when the phone falls silent after it.

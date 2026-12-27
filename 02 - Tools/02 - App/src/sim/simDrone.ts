@@ -11,6 +11,8 @@ import { APP_OLD_MS, AppTime } from "./appTime";
 import { packFlightRecord } from "../link/flightRecord";
 import { indoorRules, ROOM_LIMIT } from "../link/indoorRules";
 import { fwAtLeast } from "../link/fwVersion";
+import { goesHome } from "../link/goesHome";
+import { SimReturn, fenceCut, fenceSpeed, homeEta } from "./simHome";
 import { LAYOUTS, OUT_KEYS, mapOk } from "../protocol/motorLayout";
 import { FRAME_VALUES, Frame, frameReady, thrustTop } from "../protocol/frameProfile";
 import { NoSticks } from "./noSticks";
@@ -67,9 +69,35 @@ export class SimDrone {
   /** motor layout read at start, as ml_boot() of the firmware: [motorLayout, motorOut1..8] */
   private layout: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
   private get nMotors() { return LAYOUTS[this.layout[0]].length; }
-  /** no firmware flies by GPS yet (gnss() of fc_int.h is 0): RTH is refused, a failsafe set to it lands. A test may set it */
-  gpsNav = false;
-  private canRth() { return this.gpsNav && !!(this.sensors & SENSOR.GNSS) && this.homeSet; }
+  /** the position of the GNSS is used: never indoors (gnss() of fc_int.h) */
+  private gpsNav() { return goesHome({ sensors: this.sensors, fw: this.fw }) && !this.indoor(); }
+  private canRth() { return this.gpsNav() && this.homeSet; }
+  private rth = new SimReturn();
+  private rthOn = false;
+  private sticksWait = false;   // pushed when the return or the hover at the limit began: they cancel it after the centre
+  private atFence = false;
+  private homeIn() {
+    return { n: this.posN, e: this.posE, alt: this.alt, rthAlt: this.p("rthAlt"), maxAlt: this.ceiling().m, vMax: this.p("maxHSpeed"), climb: this.p("maxClimb") };
+  }
+  /** gfMaxDist, fc_home.c: the modes without a position go to POS_HOLD near the limit; gfAction at the limit */
+  private stepFence() {
+    const d = Math.hypot(this.posN, this.posE), room = this.p("gfMaxDist") - d;
+    this.failsafe &= ~FS.GEOFENCE;
+    if (!this.canRth() || !this.armed || !this.inAir || d < 1) { this.atFence = false; return; }
+    if (this.auto === AutoAction.NONE && this.mode !== FlightMode.POS_HOLD && (this.vN * this.posN + this.vE * this.posE) / d > fenceSpeed(room)) {
+      this.mode = FlightMode.POS_HOLD;
+      this.event(EventLevel.INFO, EventCode.MODE_CHANGED, "Mode changed", this.mode);
+    }
+    const was = this.atFence;
+    this.atFence = room < (was ? 4 : 1);
+    if (this.atFence) this.failsafe |= FS.GEOFENCE;
+    if (!this.atFence || was) return;
+    this.event(EventLevel.WARN, EventCode.GEOFENCE_BREACH, "Geofence reached", 2);
+    const a = this.p("gfAction");
+    if (!a || this.auto !== AutoAction.NONE) return;
+    this.auto = a === 2 ? AutoAction.RTH : AutoAction.HOLD;
+    this.sticksWait = true;
+  }
 
   // ---- flight state ----
   private t = 0;
@@ -379,7 +407,6 @@ export class SimDrone {
         if (!this.canRth()) return rej(Reason.NO_GPS);
         if (!this.armed || !this.inAir) return rej(Reason.NOT_ARMED);
         this.auto = AutoAction.RTH;
-        this.event(EventLevel.INFO, EventCode.RTH_STARTED, "Return to home");
         return ok;
       case OP.HOLD:
         this.auto = this.inAir ? AutoAction.HOLD : AutoAction.NONE;
@@ -518,7 +545,7 @@ export class SimDrone {
    *  true / false: tests, with or without the rule. */
   landKept: boolean | null = null;
   /** the version in CAPS; tests set an older one, without that rule */
-  fw: [number, number, number] = [0, 31, 0];
+  fw: [number, number, number] = [0, 49, 0];
   private noSticks = new NoSticks();
   /** firmware update (simFirmware.ts) */
   readonly firmware = new SimFirmware((link, m) => this.logOut(link, FT.FW, M.encodeFw(m)));
@@ -895,7 +922,7 @@ export class SimDrone {
     const keep = this.keepsLand();
     if (this.armed && this.inAir && !this.elrsActive && keep && silent > 1) { this.auto = AutoAction.LAND; this.landLocked = true; }
     if (this.armed && this.inAir && !this.elrsActive && !battOwns) {
-      const landing = this.hoverEnds() && this.auto === AutoAction.LAND;
+      const landing = (this.hoverEnds() && this.auto === AutoAction.LAND) || this.auto === AutoAction.RTH;   // ht_keep()
       if (silent > (keep || !this.hoverEnds() ? 3 : this.p("fsHoverTime")) && !this.fsLong) {
         const a = this.p("fsAppLong");
         if (!keep && !landing) this.auto = a === 2 && this.canRth() ? AutoAction.RTH : a === 0 ? AutoAction.HOLD : AutoAction.LAND;   // 0: up to 0.21
@@ -971,7 +998,17 @@ export class SimDrone {
     // counts from where it was when HOLD began: in ACRO / ANGLE it is the collective, not centred (fc_core.c)
     if (this.auto === AutoAction.HOLD && !this.holdPrev) this.holdThr = thr;
     this.holdPrev = this.auto === AutoAction.HOLD;
-    if (this.auto === AutoAction.HOLD && silent < 0.5 && !(this.failsafe & FS.APP_LINK) &&
+    this.stepFence();
+    if (this.auto === AutoAction.RTH && !this.rthOn) {
+      this.rth.start(this.homeIn());
+      this.sticksWait = true;
+      this.event(EventLevel.INFO, EventCode.RTH_STARTED, "Return to home");
+    }
+    this.rthOn = this.auto === AutoAction.RTH;
+    const pushed = Math.abs(pIn) > 0.3 || Math.abs(rIn) > 0.3, pilot = silent < 0.5 && !(this.failsafe & FS.APP_LINK);
+    if (!pushed && !rcStale) this.sticksWait = false;
+    if (this.rthOn && pilot && pushed && !this.sticksWait && this.p("rthStickCancel")) this.auto = AutoAction.NONE;
+    if (this.auto === AutoAction.HOLD && !this.sticksWait && silent < 0.5 && !(this.failsafe & FS.APP_LINK) &&
         (Math.abs(pIn) > 0.3 || Math.abs(rIn) > 0.3 || Math.abs(yawIn) > 0.3 || Math.abs(thr - this.holdThr) > 0.3)) this.auto = AutoAction.NONE;
     // after a touchdown the motors stay at idle until disarm or until the stick is at the bottom (§7.3)
     if (this.landIdle && !rcStale && thr < -0.9) this.landIdle = false;
@@ -1004,16 +1041,10 @@ export class SimDrone {
       } else if (this.auto === AutoAction.LAND) {
         tgtVz = -(this.alt < 1 ? 0.3 : this.p("landSpeed"));
       } else if (this.auto === AutoAction.RTH) {
-        const rthAlt = this.p("rthAlt");
-        const dist = Math.hypot(this.posN, this.posE);
-        if (dist > 1 && this.alt < rthAlt - 0.5) tgtVz = 2;
-        else if (dist > 1) {
-          const sp = Math.min(5, dist);
-          tgtVN = (-this.posN / dist) * sp;
-          tgtVE = (-this.posE / dist) * sp;
-          this.heading = approach(this.heading, wrap360(Math.atan2(-this.posE, -this.posN) / D2R), 1, dt);
-        } else tgtVz = -(this.alt < 1 ? 0.3 : this.p("landSpeed"));
-        if (manual && this.p("rthStickCancel") && (Math.abs(pIn) > 0.3 || Math.abs(rIn) > 0.3)) this.auto = AutoAction.NONE;
+        const go = this.rth.step(this.homeIn());
+        tgtVN = go.vN; tgtVE = go.vE; tgtVz = go.vz;
+        if (go.land) this.auto = AutoAction.LAND;
+        this.heading = wrap360(this.heading + yawIn * this.stickMax("maxYawRate") * dt);
       } else if (collective) {
         this.stepCollective(dt, thr, yawIn, pIn, rIn, beginner);
       } else if (manual) {
@@ -1025,7 +1056,7 @@ export class SimDrone {
         if (this.mode === FlightMode.ALT_HOLD || this.mode === FlightMode.ANGLE || this.mode === FlightMode.ACRO) {
           // no position hold: the drone keeps drifting with the wind
           tgtVN += 0.4;
-        }
+        } else if (this.canRth()) [tgtVN, tgtVE] = fenceCut(tgtVN, tgtVE, this.posN, this.posE, this.p("gfMaxDist"));
       }
       if (this.alt >= this.ceiling().m && tgtVz > 0) tgtVz = 0;
     }
@@ -1045,7 +1076,7 @@ export class SimDrone {
       this.inAir = false;
       this.alt = 0;
       this.vz = 0;
-      if (this.auto === AutoAction.LAND || this.auto === AutoAction.RTH) this.event(EventLevel.INFO, EventCode.LANDED, "Landed");
+      if (this.auto === AutoAction.LAND) this.event(EventLevel.INFO, EventCode.LANDED, "Landed");
       this.auto = AutoAction.NONE;
       this.landedT = 0;
       this.landIdle = this.armed;
@@ -1160,7 +1191,7 @@ export class SimDrone {
       input: this.elrsActive ? InputSource.ELRS : this.t - this.lastAppMsg < 1 ? InputSource.APP : InputSource.NONE,
       flightTimeS: Math.round(this.flightTime), altRelM: this.alt, vzMs: this.vz, groundSpeedMs: Math.hypot(this.vN, this.vE),
       headingDeg: this.heading, homeDistM: gnss && this.homeSet ? Math.round(dist) : null,
-      homeBearingDeg: wrap360(Math.atan2(-this.posE, -this.posN) / D2R), rthEtaS: gnss && this.homeSet ? Math.round(dist / 5 + this.alt / 0.7) : null,
+      homeBearingDeg: wrap360(Math.atan2(-this.posE, -this.posN) / D2R), rthEtaS: this.canRth() && this.inAir ? Math.round(homeEta(this.homeIn(), this.p("landSpeed"))) : null,
     }));
   }
 

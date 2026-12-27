@@ -37,7 +37,7 @@ static void geofence_vz(float *vz)
         }
     } else if (fc.v.h < ceil - 0.2f && fc.geofence) {
         fc.geofence = 0u;
-        fc.failsafe &= (uint8_t)~PV2_FS_GEOFENCE;
+        if (!fc.fence.at) fc.failsafe &= (uint8_t)~PV2_FS_GEOFENCE;
         fc.geofence_ev = 0u;
     }
 }
@@ -88,7 +88,8 @@ static void hold_from_here(void)
 /* attitude from the sticks (neutral when the RC is stale) */
 static void ref_sticks(void)
 {
-    float tilt = indr_limit(fc.area_indoor, PARAM(P_MAX_TILT), INDR_MAX_TILT_DEG) * beginner_k() * DEG2RAD;
+    float tilt = indr_limit(fc.area_indoor, PARAM(P_MAX_TILT), INDR_MAX_TILT_DEG) * DEG2RAD;
+    if (fc.autom != PV2_AUTO_RTH) tilt *= beginner_k();       /* the way home may be against the wind */
     if (fc.motor_out) tilt = fminf(tilt, FC_OUT_TILT_DEG * DEG2RAD);
     const float yawr = indr_limit(fc.area_indoor, PARAM(P_MAX_YAW_RATE), INDR_MAX_YAW_DPS) * beginner_k() * DEG2RAD;
     float fwd = fc.stick[2], right = fc.stick[3];
@@ -150,7 +151,7 @@ static void manual_ceiling(void)
 static void ref_collective(uint32_t now)
 {
     float thr;
-    const uint8_t descent = (uint8_t)(fc.in_air && (fc.autom == PV2_AUTO_LAND || fc.autom == PV2_AUTO_RTH));
+    const uint8_t descent = (uint8_t)(fc.in_air && fc.autom == PV2_AUTO_LAND);
     if (!descent) fc.land_ol = 0u;
     if (!fc.in_air && (hold_mode() || fc.land_idle)) {
         thr = 0.0f;                                      /* hold modes take off with TAKEOFF; idle after a landing */
@@ -184,11 +185,15 @@ static void ref_height(uint32_t now)
         fc.h_sp = fc.v.h;
         break;
     case PV2_AUTO_LAND:
-    case PV2_AUTO_RTH:                       /* no GNSS here: RTH lands in place */
         fc.ref.vert = CTL_V_CLIMB;
         fc.ref.vz_sp = -((has(PV2_S_TOF) && fc.v.tof_valid && fc.v.tof_h < 1.0f) ? FC_LAND_SLOW_VZ : land);
         if (fc.v.tof_ground) fc.ref.vz_sp = -FC_LAND_SLOW_VZ;
         climbing = 0u;
+        fc.h_sp = fc.v.h;
+        break;
+    case PV2_AUTO_RTH:
+        fc.ref.vert = CTL_V_HEIGHT; fc.ref.h_sp = fc.rth.h_sp; fc.ref.vz_up = PARAM(P_MAX_CLIMB); fc.ref.vz_dn = RTH_FAST_VZ;
+        climbing = (uint8_t)(fc.rth.h_sp > fc.v.h);
         fc.h_sp = fc.v.h;
         break;
     case PV2_AUTO_HOLD:
@@ -259,7 +264,8 @@ void fci_horizontal_ref(void)
     /* a position needs a source that measures here, and the height held by the altitude loop */
     fc.ref_sp.pos_hold = (uint8_t)(fc.armed && fc.in_air && fc.ref_sp.alt_ctrl && wanted && (gnss_holds() || flow_holds()));
     if (!fc.ref_sp.pos_hold) { r->horiz = CTL_H_NONE; return; }
-    float vmax = PARAM(P_MAX_HSPEED) * beginner_k();
+    const uint8_t home = (uint8_t)(fc.autom == PV2_AUTO_RTH);
+    float vmax = PARAM(P_MAX_HSPEED) * (home ? 1.0f : beginner_k());
     if (fc.area_indoor && vmax > FC_INDOOR_HSPEED) vmax = FC_INDOOR_HSPEED;
     /* the pilot moves the drone only in POS_HOLD; an automatic action holds the point */
     const uint8_t pilot = (uint8_t)(fc.autom == PV2_AUTO_NONE && !fc.rc_stale);
@@ -269,6 +275,8 @@ void fci_horizontal_ref(void)
     fci_sticks_frame(&fwd, &right);
     r->vel_sp[0] = pilot ? fwd * vmax : 0.0f;                  /* pitch stick + forward  */
     r->vel_sp[1] = pilot ? -right * vmax : 0.0f;         /* roll stick + right = -y */
+    if (home) fci_rth_velocity(r->vel_sp);
+    if (pilot) fci_fence_cut(r->vel_sp);
 }
 
 /* ================================================================ control law */

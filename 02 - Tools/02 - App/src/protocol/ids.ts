@@ -318,6 +318,7 @@ export enum EventCode {
   CALIB_DONE = 50,
   CALIB_FAILED = 51,
   FC_RESTARTED = 52, // firmware 0.27 (ERROR): the previous run ended badly; arg = reason << 24 | address (restart.h)
+  RTH_STOPPED = 61, // firmware 0.49: the return cannot go on, landing here; arg 1 no position, 2 not getting closer, 3 no height, 4 away from home
   PARAMS_SAVED = 60,
   MOTOR_KILLED = 70,
 }
@@ -405,7 +406,7 @@ export const PARAMS: ParamDef[] = [
   { id: 24, key: "battCells", def: 0, min: 0, max: 6, step: 1, unit: "S", options: [0, 1, 2, 3, 4, 5, 6] },
   { id: 30, key: "gfMaxAlt", def: 30, min: 5, max: 120, step: 1, unit: "m" },
   { id: 31, key: "gfCeiling", def: 2.0, min: 1, max: 4, step: 0.1, unit: "m", needs: SENSOR.TOF },
-  // gfMaxDist and gfAction: known to the drone, not applied by it (no position from GPS yet), so no screen shows them
+  // gfMaxDist and gfAction: applied since firmware 0.49 (link/goesHome.ts)
   { id: 32, key: "gfMaxDist", def: 150, min: 20, max: 500, step: 10, unit: "m", needs: SENSOR.GNSS },
   { id: 33, key: "gfAction", def: 0, min: 0, max: 2, step: 1, options: [0, 1, 2] },
   { id: 40, key: "rthAlt", def: 30, min: 5, max: 60, step: 1, unit: "m", needs: SENSOR.GNSS },
@@ -462,10 +463,6 @@ export const PARAM_BY_KEY: Record<string, ParamDef> = Object.fromEntries(PARAMS.
 export const PARAM_BY_ID: Record<number, ParamDef> = Object.fromEntries(PARAMS.map((p) => [p.id, p]));
 
 /** Failsafe/geofence action values used by the enum parameters */
-/** Return to home: no firmware flies it yet (HANDOVER_FW §13). The order is refused, a failsafe set to it lands on the spot.
- *  No screen offers it; to be set together with the firmware that flies it. */
-export const RTH_FLOWN = false as boolean;
-
 export const ACTION = {
   fsAppShort: { 0: "hover", 1: "land" },
   fsAppLong: { 0: "hover", 1: "land", 2: "rth" },

@@ -1,6 +1,6 @@
 import { useT } from "../../i18n";
 import { drone } from "../../link/drone";
-import { PARAM_BY_KEY, ACTION, RTH_FLOWN } from "../../protocol/ids";
+import { PARAM_BY_KEY, ACTION } from "../../protocol/ids";
 import { useDrone } from "../../ui/hooks";
 import { GpsBadge, Row, SliderRow, Switch, toast, useCommand } from "../../ui/kit";
 import { fmt } from "../../ui/format";
@@ -43,7 +43,7 @@ export function ParamSelect({ k, hint }: { k: string; hint?: string }) {
   if (!visible(k)) return null;
   const id = `p-${k}`;
   // "Return to home" is offered only where the drone flies it; elsewhere it lands, and a drone set to it shows "Land"
-  const noRth = !RTH_FLOWN || (!drone.hasGps && !!drone.getSnapshot().caps);
+  const noRth = !drone.goesHome;
   const names = ACTION[k] ?? {};
   const land = (d.options ?? []).find((o) => names[o] === "land");
   const now = Math.round(drone.param(k));

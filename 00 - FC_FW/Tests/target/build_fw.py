@@ -13,7 +13,8 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))   # 00 - FC_FW
 # MCUboot leaves half of the flash to the application: these parts, outside the control path, are compiled for size
 COLD = ("App/telemetry/", "App/log/", "App/app/app_task.c", "App/app/log_task.c", "App/app/cfg_store.c", "App/control/cal",
-        "App/control/checks.c", "App/drivers/teseo/", "App/drivers/ublox/", "App/drivers/w25q/",
+        "App/control/checks.c", "App/control/fc_cmd.c", "App/control/fc_arm.c", "App/control/fc_home.c", "App/control/rth.c",
+        "App/drivers/teseo/", "App/drivers/ublox/", "App/drivers/w25q/",
         "App/third_party/st_usb/", "App/third_party/st_hal_usb_adc/", "Drivers/STM32WBxx_HAL_Driver/Src/stm32wbxx_hal_rcc")
 CPU = ["-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]
 

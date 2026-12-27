@@ -163,6 +163,7 @@ static void publish_home(void)
     float d[2];
     s_snap.gnss_ok = gnss(); s_snap.home_set = home_set(); s_snap.indoor = fci_area_indoor();
     s_snap.home_dist_m = 0xFFFFu; s_snap.home_bearing_cdeg = 0u;
+    s_snap.rth_eta_s = fci_rth_eta();
     if (!fci_home_vector(d)) return;
     const float m = sqrtf(d[0] * d[0] + d[1] * d[1]);
     s_snap.home_dist_m = (uint16_t)(m < 65534.0f ? m + 0.5f : 65534.0f);
@@ -184,7 +185,7 @@ static void publish(void)
     if (fc.test_motor) s_snap.motor_out_pct[fc.test_motor - 1u] = fc.test_pct;
     s_snap.test_motor = fc.test_motor;
     s_snap.landed = fc.landed;
-    s_snap.geofence = fc.geofence;
+    s_snap.geofence = (uint8_t)(fc.geofence || fc.fence.at);
     s_snap.batt_level = fc.batt_level;
     s_snap.batt_stale = (uint8_t)(g_fc_cfg.batt_monitor && fc.batt_stale);
     publish_height();
@@ -233,6 +234,8 @@ void fc_service(uint32_t now, uint8_t est_running, const fc_vert_t *v)
     fci_motor_watch(est_running, dt);
     fci_crash_service(est_running, dt);
 
+    fci_fence_service();
+    fci_rth_service(dt);
     fci_stick_cancel();
     fci_auto_disarm(now);
     if (fc.armed && fc.in_air) fc.flight_ms += dt;

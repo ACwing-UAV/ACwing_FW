@@ -17,6 +17,7 @@ import { appClock } from "./appClock";
 import { indoorRules } from "./indoorRules";
 import { landsAloneIndoors } from "./landsAlone";
 import { fwAtLeast } from "./fwVersion";
+import { goesHome } from "./goesHome";
 import { StreamParser } from "../protocol/frame";
 import { decodeFrame, quatToEuler, type AckMsg, type CapsMsg, type FlightMsg, type PowerMsg, type NavMsg, type MotorsMsg, type SystemMsg, type StatusMsg, type ChecksMsg, type CalibMsg, type EventMsg } from "../protocol/messages";
 import { Cmd, type RcInput } from "../protocol/commands";
@@ -213,6 +214,10 @@ export class Drone implements GuardedDrone {
   }
   get hasGps() {
     return this.has(SENSOR.GNSS);
+  }
+  /** the drone flies home and keeps the largest distance */
+  get goesHome() {
+    return goesHome(this.s.caps);
   }
   /** ACRO, hand launch and flip are refused by the drone now */
   get indoorRules() {

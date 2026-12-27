@@ -29,7 +29,8 @@ enum {
     FR_NO_STICKS = 9,           /**< the app sent no sticks any more, with the link up    */
     FR_ESC = 10,                /**< one ESC of two stopped                               */
     FR_MOTOR = 11,              /**< a motor lost, and too little left to go on          */
-    FR_GPS = 12                 /**< position of the GNSS lost, fsGpsLost = land         */
+    FR_GPS = 12,                /**< position of the GNSS lost, fsGpsLost = land         */
+    FR_FENCE = 13               /**< gfMaxDist reached, gfAction = RTH                   */
 };
 
 typedef struct {

@@ -125,12 +125,11 @@ static void cmd_rth(const fc_cmd_t *c)
 {
     if (!gnss())                 { reject(c, PV2_R_NO_GPS); return; }
     if (!home_set())             { reject(c, PV2_R_NO_HOME); return; }
-    if (!rth_ready())            { fci_result(c, PV2_ACK_UNSUPPORTED, PV2_R_NONE); return; }
+    if (!rth_ready())            { reject(c, PV2_R_SENSOR_MISSING); return; }     /* no height */
     if (!fc.armed || !fc.in_air) { reject(c, PV2_R_NOT_ARMED); return; }
     fc.autom = PV2_AUTO_RTH;
     fr_cause(&fc.rec, FR_COMMAND);
     ok(c);
-    fci_event(PV2_EV_INFO, PV2_E_RTH_STARTED, 0);
 }
 
 static void cmd_hold(const fc_cmd_t *c)

@@ -1,4 +1,3 @@
-import { RTH_FLOWN } from "../protocol/ids";
 import { useT } from "../i18n";
 import { drone } from "../link/drone";
 import { useDrone, useSettings, useViewport } from "../ui/hooks";
@@ -12,7 +11,6 @@ export function HelpScreen() {
   const vp = useViewport();
   const back = s.link !== "idle" ? "#/cockpit" : "#/settings/controls";
   const m1 = st.stickMode === 1;
-  const gps = drone.hasGps || !s.caps;
   const fx = (n: number, d = 1) => n.toFixed(d);
   const stick = (title: string, axes: string) => (
     <div className="card" style={{ alignItems: "center", gap: 10 }}>
@@ -45,7 +43,7 @@ export function HelpScreen() {
             [t("cockpit.armed"), t("help.arm")],
             [t("cockpit.autoTakeoff"), t("help.takeoff", { alt: fx(drone.param("takeoffAlt")) })],
             [t("cockpit.autoLand"), t("help.land", { v: fx(drone.param("landSpeed")), s: fx(drone.param("autoDisarm"), 0) })],
-            ...(RTH_FLOWN ? [[t("cockpit.rthLong"), gps ? t("help.rth", { alt: fx(drone.param("rthAlt"), 0) }) : t("help.indoorRth")]] : []),
+            ...(drone.goesHome ? [[t("cockpit.rthLong"), t("help.rth", { alt: fx(drone.param("rthAlt"), 0) })]] : []),
             [t("cockpit.pause"), t("help.hold")],
             [t("kill.label"), t("help.kill")],
           ].map(([k, v], i) => (

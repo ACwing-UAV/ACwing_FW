@@ -61,6 +61,12 @@ static int stick_moved(void)
     return fabsf((float)fc.rc.thr / 1000.0f - fc.hold_thr) > (float)FC_STICK_CANCEL / 1000.0f;
 }
 
+/* pitch or roll out of the centre */
+static int pushed(void)
+{
+    return fc.rc.pitch > FC_STICK_CANCEL || fc.rc.pitch < -FC_STICK_CANCEL || fc.rc.roll > FC_STICK_CANCEL || fc.rc.roll < -FC_STICK_CANCEL;
+}
+
 /* the pilot cancels HOLD (and RTH, if allowed) with the sticks */
 void fci_stick_cancel(void)
 {
@@ -69,9 +75,10 @@ void fci_stick_cancel(void)
     fc.hold_prev = (uint8_t)(fc.autom == PV2_AUTO_HOLD);
 
     if (!fc.armed || !fc.in_air || !fci_pilot_link_ok()) return;
+    if (fc.sticks_wait && !fc.rc_stale && !pushed()) fc.sticks_wait = 0u;
+    if (fc.sticks_wait) return;
     if (fc.autom == PV2_AUTO_HOLD && stick_moved()) fc.autom = PV2_AUTO_NONE;
     if (fc.autom == PV2_AUTO_RTH && PARAM(P_RTH_STICK_CANCEL) > 0.5f &&
-        !fc.rc_stale && (fc.rc.pitch > FC_STICK_CANCEL || fc.rc.pitch < -FC_STICK_CANCEL ||
-                        fc.rc.roll > FC_STICK_CANCEL || fc.rc.roll < -FC_STICK_CANCEL))
+        !fc.rc_stale && pushed())
         fc.autom = PV2_AUTO_NONE;
 }

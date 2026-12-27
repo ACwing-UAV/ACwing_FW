@@ -28,7 +28,7 @@ static uint8_t fs_action(int p_idx)
     return PV2_AUTO_HOLD;
 }
 
-/* a failsafe action begins; a landing that runs goes on */
+/* a failsafe action begins; a landing or a return that runs goes on */
 static void fs_start(uint8_t action)
 {
     const uint8_t next = ht_keep(fc.autom, action);

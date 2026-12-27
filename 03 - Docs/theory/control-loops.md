@@ -302,11 +302,34 @@ Gate, numbers and validation: [ADR 0012](../decisions/0012-autonomous-flip.md).
 ### LAND and RTH
 
 With an altitude estimate: descent at `landSpeed` (0.7 m/s), 0.3 m/s below 1 m when a ToF sees the floor;
-touchdown when $\lvert v_z\rvert$ < 0.12 m/s for 0.7 s near the floor (ToF), or when the ToF says "floor" and the collective is under 0.5 $\hat t_h$ for 0.7 s; without ToF for 1 s with the collective under 0.706 $\hat t_h$, after the drone has sunk (or 5 s of descent commanded), then disarm. Without GNSS and home, RTH
+touchdown when $\lvert v_z\rvert$ < 0.12 m/s for 0.7 s near the floor (ToF), or when the ToF says "floor" and the collective is under 0.5 $\hat t_h$ for 0.7 s; without ToF for 1 s with the collective under 0.706 $\hat t_h$, after the drone has sunk (or 5 s of descent commanded), then disarm. RTH: see below; without GNSS and home it
 lands in place. **Without** an altitude estimate: open-loop descent, the collective ramps in 1 s to 0.85 $\hat t_h$
 and stays there for 20 s, then LANDED and motors off. With the indoor rules it stays for 8 s, and $\hat t_h$ is replaced
 by the low-passed $T\cos\theta / f$, with $f$ the specific force in g, limited to 0.65 … 1 × $\hat t_h$
 ([numbers](../firmware/flight-core.md#manual-collective-acro--angle)).
+
+**The return** ([ADR 0027](../decisions/0027-return-to-home.md), `rth.c`) is a velocity over the ground for the position loop, with
+$d$ the distance from home:
+
+$$
+v = \min(5\ \mathrm{m/s},\ v_{max},\ 0.5\,d)
+$$
+
+**The largest distance** (`dist_fence.c`) cuts the velocity away from home, with $r$ = `gfMaxDist` $- d$ the room left:
+
+$$
+v_{out} \le \sqrt{2 \cdot 2\ \mathrm{m/s^2} \cdot r}\ \ (r > 0), \qquad v_{out} \le \max(0.5\,r,\ -1\ \mathrm{m/s})\ \ (r \le 0)
+$$
+
+`return_test`, **assumed** plant and receiver:
+
+| Case | Result |
+|---|---|
+| 60 m away, wind 0, +6, −8 m/s | on the ground 1.8 to 2.8 m from home, after 37 to 41 s (`rthEta` said 34 to 35) |
+| headwind as strong as 15° of tilt | landing after 23 s |
+| compass wrong by 60° to 135° on the way | position given up after 8 to 11 s (EVENT 24), landing |
+| compass wrong by 180° on the way | landing after 4 s, at 8 m/s: with the level descent it stops about 90 m from where the compass failed |
+| `gfMaxDist` 50 m, full stick, wind 0 and 8 m/s | 52.6 and 53.7 m at most |
 
 ### HOLD (pause)
 
@@ -343,6 +366,7 @@ stateDiagram-v2
 | battery | low / critical / emergency (BattTask) | warn / RTH or land / forced land, no override except KILL ([Battery and failsafes](../firmware/battery.md)) |
 | flow lost | quality < 30 for 0.5 s above 0.15 m | `fsFlowLost`: ALT_HOLD with a warning, or land |
 | geofence | ceiling or maximum height | climb limited, EVENT 23 |
+| largest distance | `gfMaxDist` from home, with a GNSS position | speed away from home limited, `gfAction`, EVENT 23 (arg 2) |
 | stall | rate loop silent 50 ms | motors 0 |
 
 Stale sticks (older than 0.25 s) are replaced by the neutral of the mode: level attitude, no yaw rate, height held in

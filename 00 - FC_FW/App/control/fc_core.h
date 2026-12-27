@@ -166,6 +166,7 @@ typedef struct {
     uint8_t  indoor;                 /**< the rules of the room apply              */
     uint16_t home_dist_m;            /**< 0xFFFF: no home or no position now       */
     uint16_t home_bearing_cdeg;      /**< from the drone, clockwise from the true north */
+    uint16_t rth_eta_s;              /**< to be on the ground at home; 0xFFFF: no return now */
 } fc_state_t;
 
 /** vertical state from the estimator (flight-control context) */
