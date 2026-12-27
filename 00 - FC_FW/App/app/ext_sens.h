@@ -55,6 +55,7 @@ typedef struct {
     /** Optional: called before each probe; frees the bus and says which devices answer, PV2_S_TOF | FLOW | GNSS | MAG_GPS,
      *  EXT_S_FLOW_ROM. The others are not probed: a missing ToF costs 100 ms, in which the other devices are not read. */
     uint16_t   (*find)(void);
+    void       (*service)(void);    /**< Optional: called at every step, for the supply of the ports                  */
 } ext_buses_t;
 
 /** latest GNSS solution */

@@ -24,7 +24,7 @@
 #include "proto_v2.h"
 
 #define APP_FW_MAJOR  0u
-#define APP_FW_MINOR  46u
+#define APP_FW_MINOR  47u
 #define APP_FW_PATCH  0u
 
 /** Firmware update (app/fw_update.h of 04 - FC_H7_FW). link: 0 = BLE, 1 = USB. All in the AppTask */

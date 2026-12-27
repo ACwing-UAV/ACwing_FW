@@ -42,9 +42,16 @@ void fault_init(fault_record_t *last)
     }
     *last = *REC;
     REC->reason = FAULT_NONE;
+    REC->armed = 0u;
     __DSB();
     SCB->CCR |= SCB_CCR_DIV_0_TRP_Msk;
     SCB->SHCSR |= SCB_SHCSR_USGFAULTENA_Msk | SCB_SHCSR_BUSFAULTENA_Msk | SCB_SHCSR_MEMFAULTENA_Msk;
+}
+
+void fault_note_armed(uint8_t armed)
+{
+    REC->armed = armed;
+    __DSB();
 }
 
 /* the exception frame can be anywhere after a stack overflow: read it only inside a RAM */

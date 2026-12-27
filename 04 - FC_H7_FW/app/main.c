@@ -7,7 +7,7 @@
  * With FLASH_TEST=1 it also exercises the configuration flash (flash_test.h) and erases what is saved there.
  *
  * Tasks: imu (the flight loop, imu_task.h), sens (barometer and compass, sens_task.h), ext (Qwiic ports, ext_sens.h), log (the flight
- * log on the microSD card, log_board.h, and the USB port, usb_board.h), link (the BLE bridge, link_task.h), app (the protocol, pilot.h), sup (feeds the watchdog when the others are alive), led (1 Hz: all good; 5 Hz: read g_boot), report
+ * log on the microSD card, log_board.h, and the USB port, usb_board.h), link (the BLE bridge, link_task.h), app (the protocol, pilot.h), rc (the radio receiver, rc_task.h), sup (feeds the watchdog when the others are alive), led (1 Hz: all good; 5 Hz: read g_boot), report
  * (figures of tick, stacks and heap once per second, in g_boot and on the console of the NUCLEO).
  */
 #include "batt_board.h"
@@ -28,6 +28,8 @@
 #include "pilot.h"
 #include "pins.h"
 #include "qwiic_board.h"
+#include "rc_report.h"
+#include "restart_why.h"
 #include "selftest.h"
 #include "sens_task.h"
 #include "usb_board.h"
@@ -46,6 +48,7 @@ typedef struct {
     uint32_t       clock;             /**< clock_source_t                       */
     uint32_t       reset_flags;       /**< RCC_RSR of this start                */
     fault_record_t last_fault;        /**< of the previous run                  */
+    uint32_t       restart;           /**< the same for the app (restart_why.h) */
     selftest_t     selftest;
     uint32_t       cfg_seq;           /**< saves of the configuration, 0 = none valid */
     uint32_t       cfg_cycles;        /**< time to read it at the start */
@@ -111,6 +114,7 @@ static void report_boot(void)
     console_kv("last_fault", g_boot.last_fault.reason);
     console_kv("faults", g_boot.last_fault.count);
     console_kx("pc", g_boot.last_fault.pc);
+    console_kx("restart", g_boot.restart);
     console_str("\r\n");
 }
 
@@ -160,6 +164,7 @@ static void report_task(void *arg)
 #if BATT_ENABLE && !FLASH_TEST
         batt_board_report();
 #endif
+        rc_report();
         link_report();
 #if MCUBOOT && !FLASH_TEST
         fw_board_report();
@@ -220,6 +225,7 @@ static void start_info(void)
     RCC->RSR |= RCC_RSR_RMVF;
     fault_init(&last);
     g_boot.last_fault = last;
+    g_boot.restart = restart_why(&last, g_boot.reset_flags);
 }
 
 int main(void)
@@ -257,7 +263,7 @@ int main(void)
     const osThreadAttr_t ft = { .name = "flash", .stack_size = 4096u, .priority = osPriorityBelowNormal };
     if (!osThreadNew(flash_test_task, NULL, &ft)) fault_stop(FAULT_HEAP);
 #else
-    pilot_start(mem_health);
+    pilot_start(mem_health, g_boot.restart);
 #endif
     nvm_on_wait(flash_wait);
     osKernelStart();

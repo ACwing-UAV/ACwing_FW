@@ -8,6 +8,8 @@
  *
  * Supply: on at the start. "Power good" low and no answer on that port = short circuit or no supply: off, and on again after
  * 5 s. With an answer the port stays on, whatever that signal says: it can be the broken part.
+ * Battery low on 2S (specification of the FC, section 4): a port where no device was ever found goes off, until the battery is
+ * good again. A port with a device never does, not even while that device does not answer: in flight it can be the ToF.
  */
 #ifndef QWIIC_H
 #define QWIIC_H
@@ -18,6 +20,7 @@
 #define QW_PORTS      2u
 #define QW_START_MS   10u          /**< supply on to the first call */
 #define QW_OFF_ROUNDS 5u           /**< searches with the supply off, after a fault */
+#define QW_LEARN_MS   5000u        /**< a port is on for this long before it can be called unused: a GNSS starts slowly */
 #define QW_NO_PORT    0xFFu
 
 typedef struct {
@@ -28,6 +31,7 @@ typedef struct {
     void    (*power)(uint8_t port, uint8_t on);
     uint8_t (*power_good)(uint8_t port);                        /**< always 1 without a switch */
     void    (*delay_ms)(uint32_t ms);
+    uint8_t (*supply_short)(void);                              /**< 1 = the battery is low and the input current high. NULL = never */
 } qw_hw_t;
 
 /* the order of the calls. The compass last: see Tests/renode/sensor.repl */
@@ -36,6 +40,7 @@ enum { QW_TOF = 0, QW_FLOW, QW_GNSS, QW_TESEO, QW_FLOW_ROM, QW_MAG, QW_DEVS };
 /** for the console and the debugger */
 typedef struct {
     uint8_t  on[QW_PORTS];
+    uint8_t  saving[QW_PORTS];     /**< off because of the battery */
     uint32_t faults[QW_PORTS];     /**< times that the supply was switched off */
     uint8_t  port[QW_DEVS];        /**< where it was last seen, QW_NO_PORT = never */
 } qw_info_t;

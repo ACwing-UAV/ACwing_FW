@@ -9,6 +9,7 @@
 #include "cmsis_os2.h"
 #include "dshot_tim.h"
 #include "esc_uart.h"
+#include "fault.h"
 #include "mem.h"
 #include "motor_out.h"
 #include "motor_select.h"
@@ -28,6 +29,12 @@ static uint8_t esc_amps(float amps[2], uint32_t *ms)
     return 1u;
 }
 #endif
+
+static void arm_outputs(uint8_t armed)
+{
+    motors_arm(armed);
+    fault_note_armed(armed);
+}
 
 static void test_hook(uint8_t m, float duty) { motors_test(ml_output(ml_now(), m), duty); }
 
@@ -59,7 +66,7 @@ void with_motors_init(uint8_t (*kill_take)(void), void (*on_event)(const fc_even
     memset(&c, 0, sizeof c);
     c.n_motors = ml_now()->layout->n;
     c.motors_built = 1u;
-    c.motors_arm = motors_arm;
+    c.motors_arm = arm_outputs;
     c.motor_test = test_hook;
     c.board_refusal = mout_refusal;
     c.kill_take = kill_take;

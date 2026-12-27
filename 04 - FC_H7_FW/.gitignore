@@ -6,6 +6,8 @@ Tests/imu_test_*
 Tests/motors_test
 Tests/dshot_tim_test
 Tests/esc_uart_test
+Tests/rc_uart_test
+Tests/restart_test
 Tests/batt_test
 Tests/sens_test
 Tests/qwiic_test
