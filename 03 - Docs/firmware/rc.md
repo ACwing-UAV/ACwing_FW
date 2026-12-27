@@ -12,12 +12,17 @@ the arbitration between the radio and the app and the radio failsafe (HANDOVER_F
 | `App/control/input_arb.c` | who flies: the app or the radio |
 | `App/control/radio_fs.c` | radio failsafe |
 | `App/control/rc_switches.c` | arm switch (AUX1), mode switch (AUX2) |
-| `App/bsp/rc_uart.c` | USART1, receive-to-idle in interrupt, lock-free ring |
+| `App/bsp/rc_uart.c` | STM32WB55: USART1, receive-to-idle in interrupt, lock-free ring |
+| `04 - FC_H7_FW/bsp/rc_uart.c` | STM32H743: UART4, DMA into a ring (firmware 0.47.0) |
 | `App/app/rc_task.c` | **RcTask**: the receiver and nothing else (2 ms) |
 
 ## Wiring
 
-**ACwing FC rev A:** USART1, PB6 TX / PB7 RX → connector **J5**. With the receiver on USART1 the PC telemetry no
+**ACwing FC rev B (STM32H743):** UART4, PD0 → connector **J5** (1 GND, 2 5 V, 3 output of the receiver, 4 not used).
+
+**NUCLEO-H753ZI bench:** the same pin, D67 ([wiring](https://github.com/ACwing-UAV/ACwing_FW/blob/main/04%20-%20FC_H7_FW/README.md#radio-receiver-on-the-nucleo)).
+
+**ACwing FC rev A (never built):** USART1, PB6 TX / PB7 RX → connector **J5**. With the receiver on USART1 the PC telemetry no
 longer goes out on the UART (`APP_TLM_UART` 0): the USB port carries it (`APP_USB_TLM`).
 
 **NUCLEO-WB55 bench:** USART1 is the ST-LINK virtual COM port. A receiver needs the ST-LINK VCP solder bridges
@@ -109,4 +114,5 @@ i-BUS checksum, DSMX 2048 and DSM2 1024 with the frame gap), the channel maps, t
 SBUS link quality, the restart after a pause. `host_test` feeds a CRSF receiver to the AppTask: CAPS, SYSTEM and
 CHECKS item 6, and runs the switches through the flight core (arm, disarm, kill, refusals as EVENT 9, mode maps).
 `power_test` runs the STICKS calibration through the CALIB protocol and the v2 → v3 image migration. The UART
-binding (`rc_uart.c`) has **not been run on hardware**.
+bindings (`rc_uart.c`) have **not been run on hardware**. The one of the STM32H743 has a test on a model of the registers:
+`rc_uart_test` in `04 - FC_H7_FW/Tests` (settings of the four protocols, ring, errors, one i-BUS frame up to the sticks).

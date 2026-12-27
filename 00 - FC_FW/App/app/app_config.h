@@ -203,10 +203,12 @@
  * parameter rcProtocol). USART1 then no longer carries the PC telemetry: the USB port does (APP_USB_TLM).
  * NUCLEO-WB55: USART1 is the ST-LINK virtual COM port (PC telemetry): no receiver unless the ST-LINK VCP solder
  * bridges are opened and APP_RC_UART is set to 1. */
+#ifndef APP_RC_UART                          /* the STM32H743 gives it in its Makefile: UART4, 04 - FC_H7_FW/bsp/rc_uart.c */
 #if APP_HW_REV == 'A'
 #define APP_RC_UART         1
 #else
 #define APP_RC_UART         0
+#endif
 #endif
 #define APP_TLM_UART        (!APP_RC_UART)   /**< PC telemetry on USART1 (ST-LINK VCP)        */
 

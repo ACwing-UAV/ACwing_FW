@@ -1,9 +1,10 @@
 /**
  * @file  esc_uart.c
- * @brief Telemetry wires of the ESCs (see esc_uart.h). Registers of RM0433, chapters 48 (USART), 15 (DMA) and 17 (DMAMUX).
+ * @brief Telemetry wires of the ESCs (see esc_uart.h). Registers of RM0433, chapter 48 (USART).
  */
 #include "esc_uart.h"
 #include "clock.h"
+#include "dma_ring.h"
 #include "esc_tlm.h"
 #include "mem.h"
 #include "pins.h"
@@ -12,44 +13,20 @@
 #define REQ_USART1_RX 41u                       /* DMAMUX1 request lines */
 #define REQ_UART5_RX  65u
 #define RING          64u                       /* 5.5 ms of a full wire; a turn of the loop takes 2 */
-/* TRBUFF: without it a DMA stream can stop for ever with a USART (errata ES0392) */
-#define DMA_RX        (DMA_SxCR_MINC | DMA_SxCR_CIRC | DMA_SxCR_TRBUFF)
 #define UART_ERRORS   (USART_ISR_FE | USART_ISR_NE)
 
-typedef struct {
-    USART_TypeDef          *u;
-    DMA_Stream_TypeDef     *s;                  /* DMAMUX1 channel = number of the stream */
-    DMAMUX_Channel_TypeDef *mux;
-    uint32_t req, flags;                        /* all the flags of the stream in HIFCR */
-    pin_t    pin;
-} port_t;
-static const port_t k_port[2] = {
-    { UART5,  DMA1_Stream5, DMAMUX1_Channel5, REQ_UART5_RX,  0x00000F40u, PIN_TLM_A },
-    { USART1, DMA1_Stream6, DMAMUX1_Channel6, REQ_USART1_RX, 0x003D0000u, PIN_TLM_B }
-};
+typedef struct { USART_TypeDef *u; dma_ring_t rx; pin_t pin; } port_t;
 
 static MEM_DMA_D2 uint8_t s_ring[2][RING];
+static const port_t k_port[2] = {
+    { UART5,  { DMA1_Stream5, DMAMUX1_Channel5, REQ_UART5_RX,  DMA1_S5_FLAGS, &UART5->RDR,  s_ring[0], RING }, PIN_TLM_A },
+    { USART1, { DMA1_Stream6, DMAMUX1_Channel6, REQ_USART1_RX, DMA1_S6_FLAGS, &USART1->RDR, s_ring[1], RING }, PIN_TLM_B }
+};
 static uint32_t s_pos[2];
 static uint8_t  s_up;
 volatile uint32_t g_esc_uart_errors;
 
 /* ------------------------------------------------------------ set-up */
-static void dma_start(uint8_t k)
-{
-    const port_t *p = &k_port[k];
-    p->s->CR &= ~DMA_SxCR_EN;
-    for (uint32_t i = 0; i < 10000u && (p->s->CR & DMA_SxCR_EN); ++i) { }
-    DMA1->HIFCR = p->flags;
-    p->mux->CCR = p->req;
-    p->s->FCR = 0u;                             /* direct mode, bytes */
-    p->s->PAR = (uint32_t)&p->u->RDR;
-    p->s->M0AR = (uint32_t)s_ring[k];
-    p->s->NDTR = RING;
-    s_pos[k] = 0u;
-    p->s->CR = DMA_RX;
-    p->s->CR |= DMA_SxCR_EN;
-}
-
 static void uart_start(const port_t *p)
 {
     p->u->CR1 = 0u;
@@ -71,7 +48,7 @@ int esc_uart_init(void)
     for (uint8_t k = 0; k < 2u; ++k) {
         pin_pull(k_port[k].pin, PIN_PULL_UP);
         pin_to_peripheral(k_port[k].pin);
-        dma_start(k);
+        dring_start(&k_port[k].rx, &s_pos[k]);
         uart_start(&k_port[k]);
     }
     s_up = 1u;
@@ -87,16 +64,10 @@ uint32_t esc_uart_read(uint8_t k, uint8_t *b, uint32_t cap)
         g_esc_uart_errors++;
         p->u->ICR = USART_ICR_FECF | USART_ICR_NECF;
     }
-    if (!(p->s->CR & DMA_SxCR_EN)) {            /* a transfer error switches the stream off */
+    if (!dring_running(&p->rx)) {               /* a transfer error switches the stream off */
         g_esc_uart_errors++;
-        dma_start(k);
+        dring_start(&p->rx, &s_pos[k]);
         return 0u;
     }
-    const uint32_t end = (RING - p->s->NDTR) % RING;
-    uint32_t n = 0u;
-    while (n < cap && s_pos[k] != end) {
-        b[n++] = s_ring[k][s_pos[k]];
-        s_pos[k] = (s_pos[k] + 1u) % RING;
-    }
-    return n;
+    return dring_read(&p->rx, &s_pos[k], b, cap);
 }

@@ -73,6 +73,7 @@ H743ZI2. The build for the H743 runs on it unchanged; do not use the cryptograph
 | `selftest` | 7 = CRC (1) + attitude filter (2) + DMA copy with the caches on (4) |
 | `cfg` | number of the last saved configuration; 0 on a new chip |
 | `last_fault` | 0. Otherwise `fault_reason_t` of `bsp/fault.h`, with the program counter in `pc` |
+| `restart` | 0. Otherwise what the app is told with EVENT 52: the first two digits are the reason (`App/app/restart.h`), the rest the address |
 
 On the flight board there is no console, because USART3 goes to the BLE bridge: read `g_boot` and `g_imu` with the debugger.
 
@@ -254,6 +255,31 @@ For telemetry, logs, parameters and calibrations from a PC ([what goes over it](
 - **Without the external clock there is no USB:** its 48 MHz come from there.
 - A PC that goes to sleep counts as no PC, and the drone can arm again.
 - It is not a way to load the firmware: the bootloader takes images from the flash only, for now.
+
+## Radio receiver on the NUCLEO
+
+Optional, and nothing else depends on it. **Disconnect the USB cable before wiring.** One signal wire: the drone only listens.
+
+| Signal | NUCLEO label | STM32 pin |
+|---|---|---|
+| output of the receiver (TX, SBUS, i-BUS, satellite data) | D67 | PD0 |
+| supply of the receiver | 5V, or 3V3 for a Spektrum satellite | – |
+| ground | GND | – |
+
+- The label comes from the pin table of ST's Arduino core: check it against UM2407 first. **Never more than 3.3 V on the pin**: measure the output of the receiver at rest
+  before connecting it, also when its supply is 5 V.
+- SBUS needs no external inverter. The protocol is chosen in the app, `rcProtocol`: the port follows within 0.2 s.
+- On the flight board it is connector J5, same pin.
+
+One line per second on the console:
+
+| Field | Good value |
+|---|---|
+| `radio` | the protocol, then `ok`. `none`: no good frame since the start. `LOST`: no frame for 0.25 s, or the receiver says that the transmitter is off |
+| `hz` | frames in the last second: 50 to 500 with CRSF, about 70 to 140 with SBUS |
+| `lq` | link quality in %, 255 = this protocol does not say it |
+| `thr`, `yaw`, `pitch`, `roll` | −1000 to 1000 |
+| `err` | does not grow: noise, wrong stop or parity bit |
 
 ## BLE bridge on the NUCLEO
 
@@ -444,6 +470,7 @@ acwing-tools fw flash build/nucleo_h743_boot/ACwing_FC_H7.signed.bin --port COM7
 | firmware update over USB, 240 KB with the simulated PC | received and checked; after the restart the bootloader exchanges the images, the new version runs on trial and confirms itself after 60 s. No reset, 2692 bytes of the stack free |
 | flight board image | the eight motor pins are outputs at 0 |
 | image with the motors on | starts, runs, no reset. The emulator has no conversions of the ADC (`battery NO SAMPLES`) and no DMA on the timers: every transfer is `stuck` and is started again, so the frames were **not** seen |
+| CPU sent to an address that does not exist | reset, and at the next start `last_fault=2`, `restart=0x1000000`: what the app gets with EVENT 52 |
 | nothing connected to the link | bridge reset every 3 s, no watchdog reset, everything else runs |
 
 The simulated sensors are in `Tests/renode/`. `log.resc` there is the run with the card, `imu2.resc` the one with two IMUs, `usb.resc` the one with the PC (`usb_check.py` reads its result), `boot.resc` and `boot_confirm.resc` the ones with the bootloader (trial and revert; confirmation), `fw_update.resc` and then `fw_update_start.resc` the update over USB (files from `fw_update_files.py`). The emulator does the SPI transfers in no time and does not model the wires, the SPI
@@ -451,10 +478,5 @@ mode, the chip select, the DMA memory rules or errors: the CPU load and `max_us`
 Of the USB block it does not model the 48 MHz, the wires, the size of the packet memories, a suspended bus and the data that the PC sends
 on endpoint 0 (the baud rate, which the firmware ignores). A task and the USB interrupt on the same register at the same moment was not seen either.
 
-**Not tested anywhere:** the telemetry of the ESCs with a real ESC, the serial port to the bridge (the emulator has no DMA on it), the IMU, barometer and compass drivers and the Qwiic ports with real sensors, the Teseo-LIV4F, a real microSD card, USB with a real PC, the regulators of the ports, an I2C line held low, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
+**Not tested anywhere:** the telemetry of the ESCs with a real ESC, the serial ports to the bridge and to the radio receiver (the emulator has no DMA on them), the IMU, barometer and compass drivers and the Qwiic ports with real sensors, the Teseo-LIV4F, a real microSD card, USB with a real PC, the regulators of the ports, an I2C line held low, the real clock and supply, the caches, the ECC and the times of the flash (the emulator has none), the time of the watchdog, the fault record after a real
 reset, the start on the internal clock.
-
-## Next
-
-What is left to write is in [ACwing_FW#196](https://github.com/ACwing-UAV/ACwing_FW/issues/196): Qwiic ports off at low battery, restart reasons
-to the app, radio receiver.

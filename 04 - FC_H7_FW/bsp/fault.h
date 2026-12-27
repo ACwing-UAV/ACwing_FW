@@ -24,10 +24,13 @@ typedef struct {
     uint32_t r0, r1, r2, r3, r12, lr, pc, psr;   /**< 0 if the stack was not readable; assert: pc = caller */
     uint32_t cfsr, hfsr, mmfar, bfar;
     uint32_t sp, exc;                        /**< stack pointer; number of the exception               */
+    uint32_t armed;                          /**< still armed at the reset                             */
 } fault_record_t;
 
 /** Backup SRAM on, the record of the previous run moved to *last (reason 0 = none), detailed faults on */
 void fault_init(fault_record_t *last);
+/** Armed or not, for a reset that leaves no other trace: supply dip, reset button. After fault_init() */
+void fault_note_armed(uint8_t armed);
 /** Same path for errors found by the software. Does not return. */
 void fault_stop(fault_reason_t reason) __attribute__((noreturn));
 

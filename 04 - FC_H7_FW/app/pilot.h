@@ -10,7 +10,7 @@
 
 /** Before the scheduler starts, before the flight loop: parameters, name and calibrations from the flash */
 void pilot_load(void);
-/** mem_health: as in app_task_cfg_t */
-void pilot_start(void (*mem_health)(uint16_t *heap, uint16_t *stack, char task[4]));
+/** mem_health and restart: as in app_task_cfg_t. Starts the task of the radio receiver too (rc_task.h) */
+void pilot_start(void (*mem_health)(uint16_t *heap, uint16_t *stack, char task[4]), uint32_t restart);
 
 #endif /* PILOT_H */

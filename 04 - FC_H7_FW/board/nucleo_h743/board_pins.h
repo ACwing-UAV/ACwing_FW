@@ -58,6 +58,7 @@
     X(SD_CMD,       D, 2,  SDMMC1_CMD,          12,    KEEP) \
     X(USB_DM,       A, 11, USB_OTG_FS_DM,       10,    KEEP) \
     X(USB_DP,       A, 12, USB_OTG_FS_DP,       10,    KEEP) \
+    X(RC_RX_MCU,    D, 0,  UART4_RX,            8,     KEEP) \
     X(CONSOLE_TX,   D, 8,  USART3_TX,           7,     KEEP) \
     X(BLE_TX,       D, 5,  USART2_TX,           7,     KEEP) \
     X(BLE_RX,       D, 6,  USART2_RX,           7,     KEEP) \
