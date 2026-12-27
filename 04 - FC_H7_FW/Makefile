@@ -62,6 +62,11 @@ SYS_SRC   = vendor/cmsis_device_h7/Source/system_stm32h7xx.c vendor/freertos_cm7
             vendor/fatfs/ff.c $(USB_SRC) $(if $(filter 1,$(MCUBOOT)),$(BOOTDIR)/port/flash_map.c $(BOOTDIR)/third_party/mcuboot/boot/bootutil/src/bootutil_public.c) \
             $(addprefix $(RTOS)/,tasks.c queue.c list.c timers.c event_groups.c stream_buffer.c \
               CMSIS_RTOS_V2/cmsis_os2.c portable/MemMang/heap_4.c)
+# the firmware of the flow board goes inside this one (app/flow_image.c)
+FLOW      = build/flow
+$(shell ln -sfn "../../01 - FLOW_FW" $(FLOW))
+FLOW_BIN  = $(FLOW)/build/ACwing_Flow_FW.bin
+FLOW_SRC  = $(wildcard $(FLOW)/Core/*/* $(FLOW)/*.ld $(FLOW)/Makefile)
 ASM       = vendor/cmsis_device_h7/Source/startup_stm32h743xx.s
 
 # rtos/ first: this FreeRTOSConfig.h and not the one of the STM32WB55. App/bsp last: only the interfaces (headers) that
@@ -83,7 +88,7 @@ SYS_OBJ = $(patsubst %.c,$(BUILD)/%.o,$(SYS_SRC:$(FC)/%=fc/%)) $(BUILD)/startup.
 # Not in the image, or the build fails: motor outputs. The refusal to arm is in app/no_arm.h, with its test. With
 # MOTORS_ENABLE=1 the other way round, and the fault handler must be able to stop the ESCs
 FORBIDDEN = $(if $(filter 1,$(MOTORS_ENABLE)),motor_pwm|no_arm|HAL_TIM,motor_pwm|dshot|mout_|HAL_TIM)
-REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut esc_uart_read mout_step mout_refusal,no_arm_ok) sens_take ext_step i2c_bus_read log_file_open sdmmc_write usb_cdc_pump $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read) $(if $(filter 1,$(MCUBOOT)),boot_slot_confirm)
+REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut esc_uart_read mout_step mout_refusal,no_arm_ok) sens_take ext_step i2c_bus_read log_file_open sdmmc_write usb_cdc_pump flow_image flow_load_step $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read) $(if $(filter 1,$(MCUBOOT)),boot_slot_confirm)
 
 # interrupts of the link and of the USB: a wrong name leaves the empty default handler, and nothing else would say so
 HANDLERS = DMA1_Stream1_IRQHandler DMA1_Stream2_IRQHandler OTG_FS_IRQHandler $(if $(filter fc_b,$(BOARD)),USART3_IRQHandler,USART2_IRQHandler)
@@ -93,6 +98,10 @@ all: $(ELF:.elf=.bin) $(if $(filter 1,$(MCUBOOT)),$(ELF:.elf=.signed.bin)) $(BUI
 $(BUILD)/fc/%.o: $(FC)/%.c Makefile
 	@mkdir -p $(@D)
 	@$(CC) $(CFLAGS) -c $< -o $@
+$(FLOW_BIN): $(FLOW_SRC)
+	@$(MAKE) -C $(FLOW) PREFIX=$(PREFIX)
+$(BUILD)/app/flow_image.o: CFLAGS += -DFLOW_BIN='"$(FLOW_BIN)"'
+$(BUILD)/app/flow_image.o: $(FLOW_BIN)
 $(OWN_OBJ): $(BUILD)/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	@$(CC) $(CFLAGS) $(OWN_FLAGS) -c $< -o $@

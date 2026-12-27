@@ -85,6 +85,8 @@ writes. Allowed **only while disarmed and on the ground**; ARM is refused during
 
 ### 3. The FC as gateway for the flow board
 
+> **Replaced by [ADR 0022](0022-flow-board-update.md):** the STM32H743 carries the image of the flow board inside its own firmware.
+
 The app sends the flow image to the FC (`target` FLOW) with the same commands. The FC stores it (≤ 16 KB: on the
 bench in slot 1, on the ACwing FC in the W25Q) and checks its signature. Then:
 

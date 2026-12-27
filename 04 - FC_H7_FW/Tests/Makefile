@@ -71,7 +71,7 @@ sens_test: test_sens.c ../app/sens_app.c ../app/sens_app.h $(wildcard $(APP)/dri
 	  test_sens.c ../app/sens_app.c $(APP)/drivers/lps22df/lps22df.c $(APP)/drivers/iis2mdc/iis2mdc.c -lm -o $@
 qwiic_test: test_qwiic.c $(wildcard $(FC)/Tests/host/teseo_model.*) ../app/qwiic.c ../app/qwiic.h $(APP)/app/ext_sens.c $(wildcard $(APP)/app/*.h $(APP)/drivers/*/*.h)
 	$(CC) $(CFLAGS) -DHOST_TEST -I../app -I$(FC)/Tests/host $(addprefix -I$(APP)/,app control telemetry drivers/common drivers/vl53l1x drivers/flow_bridge drivers/ublox drivers/teseo drivers/iis2mdc) \
-	  test_qwiic.c $(FC)/Tests/host/teseo_model.c ../app/qwiic.c $(addprefix $(APP)/,app/ext_sens.c drivers/vl53l1x/vl53l1x.c drivers/flow_bridge/flow_bridge.c drivers/ublox/m10.c drivers/ublox/ubx.c drivers/iis2mdc/iis2mdc.c \
+	  test_qwiic.c $(FC)/Tests/host/teseo_model.c ../app/qwiic.c $(addprefix $(APP)/,app/ext_sens.c drivers/vl53l1x/vl53l1x.c drivers/flow_bridge/flow_bridge.c drivers/flow_bridge/flow_load.c drivers/ublox/m10.c drivers/ublox/ubx.c drivers/iis2mdc/iis2mdc.c \
 	    app/gnss_rx.c drivers/teseo/teseo.c drivers/teseo/teseo_pvt.c drivers/teseo/nmea.c) -lm -o $@
 # FatFs is not ours: without our warnings
 log_card_test: test_log_card.c ../app/sd_card.c ../app/log_file.c $(wildcard ../app/*.h ../vendor/fatfs/*) $(wildcard $(APP)/log/*) $(APP)/app/log_task.c $(APP)/app/log_task.h

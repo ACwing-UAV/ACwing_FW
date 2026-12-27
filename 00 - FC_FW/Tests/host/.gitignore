@@ -1,5 +1,6 @@
 host_test
 ext_test
+flow_load_test
 gnss_test
 teseo_test
 frames.bin

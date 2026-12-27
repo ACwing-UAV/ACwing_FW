@@ -23,7 +23,7 @@
 #include "esc_tlm.h"
 
 #define APP_FW_MAJOR  0u
-#define APP_FW_MINOR  43u
+#define APP_FW_MINOR  44u
 #define APP_FW_PATCH  0u
 
 typedef struct {

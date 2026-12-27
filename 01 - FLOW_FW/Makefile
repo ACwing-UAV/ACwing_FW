@@ -9,7 +9,7 @@ CC      = $(PREFIX)gcc
 OBJCOPY = $(PREFIX)objcopy
 SIZE    = $(PREFIX)size
 
-SRC = Core/Src/main.c Core/Src/bridge.c Core/Src/pmw3901.c Core/Src/system_stm32c0xx.c
+SRC = Core/Src/main.c Core/Src/bridge.c Core/Src/pmw3901.c Core/Src/rom_boot.c Core/Src/system_stm32c0xx.c
 ASM = Core/Startup/startup_stm32c011xx.s
 INC = -ICore/Inc -IDrivers/CMSIS/Include -IDrivers/CMSIS/Device/ST/STM32C0xx/Include
 

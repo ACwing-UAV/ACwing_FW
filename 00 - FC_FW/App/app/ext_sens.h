@@ -10,7 +10,8 @@
  * errors or without samples, and every new sample is handed to the flight-control context
  * through a lock-free SPSC queue (ext_take). The GNSS solution is a
  * latest-value slot instead (seqlock, ext_gnss_read): 5 Hz, only the newest
- * fix matters. A device whose bus has no read function is not fitted. The
+ * fix matters. A device whose bus has no read function is not fitted.
+ * The firmware of the flow bridge is loaded from here too, one bus transaction for each cycle (flow_load.h). The
  * bus bindings are in bsp/ext_i2c.h, one for each board; the RTOS task shell is at the end of ext_sens.c.
  */
 #ifndef EXT_SENS_H
@@ -18,6 +19,7 @@
 
 #include <stdint.h>
 #include "vl53l1x.h"
+#include "flow_load.h"
 #include "sensor_bus.h"
 #include "gnss_pvt.h"
 
@@ -27,6 +29,7 @@
 #define EXT_ERR_LIMIT   50u      /**< consecutive errors: device lost, probe again */
 #define EXT_SILENT_MS   500u     /**< ToF or compass that answers and does not measure (supply lost for a moment): lost, probe again */
 #define EXT_GNSS_SILENT_MS 2000u /**< no solution for this long: GNSS lost, probe again */
+#define EXT_S_FLOW_ROM  (1u << 15) /**< only in ext_buses_t.find */
 enum { EXT_TOF = 1, EXT_FLOW = 2, EXT_MAG = 3 };
 
 typedef struct {
@@ -46,8 +49,11 @@ typedef struct {
     sensor_bus_t gnss;        /**< M10 DDC (8-bit registers)                        */
     sensor_bus_t teseo;       /**< Teseo-LIV4F of the GPS rev C: write and recv     */
     sensor_bus_t mag;         /**< IIS2MDC of the GPS board                         */
-    /** Optional: called before each probe; frees the bus and says which devices answer, PV2_S_TOF | FLOW | GNSS | MAG_GPS.
-     *  The others are not probed: a missing ToF costs 100 ms, in which the other devices are not read. */
+    sensor_bus_t flow_rom;    /**< the bridge in its ROM bootloader, 0x64: write and recv. Optional, with flow_img */
+    const flow_image_t *flow_img;   /**< firmware of the bridge that goes with this one (flow_load.h)                 */
+    uint8_t    (*still)(void);      /**< motors off and staying off: only then the bridge is loaded. NULL = never      */
+    /** Optional: called before each probe; frees the bus and says which devices answer, PV2_S_TOF | FLOW | GNSS | MAG_GPS,
+     *  EXT_S_FLOW_ROM. The others are not probed: a missing ToF costs 100 ms, in which the other devices are not read. */
     uint16_t   (*find)(void);
 } ext_buses_t;
 
