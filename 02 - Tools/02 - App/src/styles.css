@@ -551,3 +551,41 @@ details.acc > div { padding: 12px 0; }
 .link-badge.weak { padding: 0 9px; border-radius: 6px; border: 1.5px solid var(--warn); background: var(--warn-bg); color: var(--warn); }
 .link-badge.bad { padding: 0 9px; border-radius: 6px; background: var(--crit); color: var(--crit-ink); }
 .link-frame { position: fixed; inset: 0; z-index: 4; border: 5px solid var(--crit); pointer-events: none; }
+
+/* ---------- map (src/map) ---------- */
+/* behind the cockpit, as the horizon. "off" keeps its size: the map loads the ground around the drone before the take-off */
+.ck-map { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.ck-map.park { position: fixed; }
+.ck-map.off { visibility: hidden; }
+.ck-map-host { width: 100%; height: 100%; }
+.ck-map-btn { position: absolute; left: 262px; top: 84px; z-index: 2; background: color-mix(in srgb, var(--surface) 92%, transparent); }
+.ck-map-btn[aria-pressed="true"] { background: var(--select); border-color: var(--select); color: var(--select-ink); }
+.cockpit.compact .ck-map-btn { left: 50%; top: 52px; transform: translateX(-50%); }
+/* the read-outs without a ground of their own get one over the map */
+.on-map .ck-mini > div { padding: 2px 10px; border-radius: 8px; background: color-mix(in srgb, var(--surface) 88%, transparent); }
+.on-map .tape { border-radius: 8px; background: color-mix(in srgb, var(--surface) 85%, transparent); }
+/* the scale: away from the sticks */
+.ck-map .maplibregl-ctrl-bottom-left { left: 252px; top: 132px; bottom: auto; }
+.cockpit.compact .ck-map .maplibregl-ctrl-bottom-left { left: 50%; top: 94px; transform: translateX(-50%); }
+.cockpit.compact .ck-map .map-credits { font-size: 9px; }
+.map-mark { width: 36px; height: 36px; }
+.map-mark.drone { z-index: 1; }
+.map-mark path { fill: var(--accent); stroke: var(--bg); stroke-width: 2; stroke-linejoin: round; }
+.map-mark.home path { fill: none; stroke: var(--text); stroke-width: 4; }
+.map-mark.old path { fill: var(--muted); }
+.map-credits { z-index: 1; position: absolute; right: 0; bottom: 0; padding: 1px 6px; font-size: 11px; color: var(--text-2); background: color-mix(in srgb, var(--surface) 80%, transparent); }
+.map-credits a { color: inherit; }
+.maplibregl-map { font-family: var(--font); }
+.maplibregl-ctrl-scale { background: color-mix(in srgb, var(--surface) 80%, transparent) !important; color: var(--text) !important; border-color: var(--text) !important; }
+.map-page { height: 100%; }
+.map-main { flex: 1; min-height: 0; display: flex; }
+.map-box { position: relative; flex: 1; min-width: 0; min-height: 0; background: var(--surface-2); }
+.map-host { position: absolute !important; inset: 0; }
+.map-note { position: absolute; left: 16px; right: 16px; top: 16px; }
+.map-side { width: 340px; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.map-row { flex-wrap: wrap; padding: 8px 0; gap: 4px 12px; }
+.map-area { flex: 1 1 100%; min-width: 0; padding: 4px 0; border: 0; flex-direction: column; align-items: flex-start; gap: 2px; }
+@media (max-width: 699px) {
+  .map-main { flex-direction: column; }
+  .map-side { width: auto; max-height: 45%; }
+}

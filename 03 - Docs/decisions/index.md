@@ -34,6 +34,7 @@ record replaces the old one, and the old one is marked *Superseded*.
 | [0025](0025-release-keys.md) | Two release keys, one in GitHub and one in reserve | Accepted |
 | [0026](0026-position-from-the-gnss.md) | Position from the GNSS: a small filter of its own, and a check of the compass | Accepted |
 | [0027](0027-return-to-home.md) | Return to home and largest distance | Accepted |
+| [0028](0028-app-map.md) | Map in the app | Accepted |
 
 **New record.** Copy the template below to `NNNN-short-title.md`, add it to
 this table and to `nav` in `mkdocs.yml`.

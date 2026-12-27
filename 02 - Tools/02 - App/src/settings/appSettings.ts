@@ -23,6 +23,8 @@ export interface AppSettings {
   warn: Record<"battLow" | "link" | "gps" | "flow" | "fence" | "compass" | "vibration" | "hot", boolean>;
   telemetryRate: 5 | 10 | 20 | 50;
   recordLog: boolean;
+  /** ground map in the cockpit; its tiles come from the network where no area is saved */
+  map: boolean;
   killConfirm: boolean;
   lastLink: "ble" | "sim-outdoor" | "sim-indoor" | null;
 }
@@ -45,6 +47,7 @@ export const DEFAULTS: AppSettings = {
   warn: { battLow: true, link: true, gps: true, flow: true, fence: true, compass: true, vibration: false, hot: true },
   telemetryRate: 20,
   recordLog: true,
+  map: true,
   killConfirm: true,
   lastLink: null,
 };

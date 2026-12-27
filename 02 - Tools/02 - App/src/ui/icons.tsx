@@ -7,6 +7,7 @@ const P: Record<string, string> = {
   up: "M12 19V5M5 12l7-7 7 7",
   lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
   land: "M12 5v14M5 12l7 7 7-7",
+  map: "M9 4L3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20",
   home: "M3 11l9-7 9 7M5 10v10h14V10",
   pause: "M7 5h3v14H7zM14 5h3v14h-3z",
   power: "M12 3v9M6.3 7.3a8 8 0 1 0 11.4 0",
