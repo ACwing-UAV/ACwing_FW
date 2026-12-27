@@ -8,6 +8,7 @@
 #   make BOARD=nucleo_h743 BATT_ENABLE=1  battery monitor on the NUCLEO: only with the divider wired (README.md)
 #   make BOARD=... MCUBOOT=1    the image for the bootloader, signed (needs imgtool): ACwing_FC_H7.signed.bin
 #   make boot BOARD=...         the bootloader (boot/, ADR 0021)
+#   make release                the files of a release for the flight board, with the release keys, still to be signed (release/, ADR 0025)
 #   make flash BOARD=...        STM32CubeProgrammer CLI over SWD. With MCUBOOT=1: bootloader and signed image
 BOARD  ?= fc_b
 PREFIX ?= arm-none-eabi-
@@ -16,10 +17,11 @@ IMU_ODR ?= 960
 FLASH_TEST ?= 0
 MOTORS_ENABLE ?= 0
 MCUBOOT ?= 0
+RELEASE ?= 0
 # battery monitor: always on the flight board; on the NUCLEO only with a divider wired, or it reads open pins
 BATT_ENABLE ?= $(if $(filter fc_b,$(BOARD)),1,0)
 comma = ,
-BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)$(if $(filter 1,$(MOTORS_ENABLE)),_motors)$(if $(filter nucleo_h7431,$(BOARD)$(BATT_ENABLE)),_batt)$(if $(filter 1,$(MCUBOOT)),_boot)
+BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)$(if $(filter 1,$(MOTORS_ENABLE)),_motors)$(if $(filter nucleo_h7431,$(BOARD)$(BATT_ENABLE)),_batt)$(if $(filter 1,$(MCUBOOT)),_boot)$(if $(filter 1,$(RELEASE)),_release)
 ELF     = $(BUILD)/ACwing_FC_H7.elf
 
 # The shared code. The folder names have spaces, which make cannot handle: a link without spaces inside build/
@@ -64,7 +66,8 @@ BOOT_CHECK = $(addprefix $(MCB)/boot/bootutil/src/,bootutil_public.c bootutil_mi
             $(addprefix $(MCB)/ext/tinycrypt/lib/source/,ecc.c ecc_dsa.c sha256.c utils.c ecc_platform_specific.c) \
             $(addprefix $(MCB)/ext/mbedtls-asn1/src/,asn1parse.c platform_util.c)
 # the public key, the same one of the bootloader: make KEY=/path/pub.c for both
-KEY      ?= $(abspath $(BOOTDIR))/keys/dev_pubkey.c
+KEY      ?= $(abspath $(BOOTDIR))/keys/$(if $(filter 1,$(RELEASE)),release_pubkeys.c,dev_pubkey.c)
+KEY_RELEASE ?= $(abspath $(BOOTDIR))/keys/release_pubkeys.c
 BOOT_KEY ?= $(BOOTDIR)/keys/dev-ecdsa-p256.pem
 SYS_SRC   = vendor/cmsis_device_h7/Source/system_stm32h7xx.c vendor/freertos_cm7/port.c \
             vendor/fatfs/ff.c $(USB_SRC) $(if $(filter 1,$(MCUBOOT)),$(BOOTDIR)/port/flash_map.c $(BOOT_CHECK)) \
@@ -127,6 +130,10 @@ $(OWN_OBJ): $(BUILD)/%.o: %.c Makefile
 $(BUILD)/vendor/%.o: vendor/%.c Makefile
 	@mkdir -p $(@D)
 	@$(CC) $(CFLAGS) -c $< -o $@
+# another key file: built again, the object of the other one must not stay
+$(BUILD)/key.txt: FORCE
+	@mkdir -p $(@D); echo '$(KEY)' | cmp -s - $@ || echo '$(KEY)' > $@
+$(BUILD)/boot/boot_board.o: $(BUILD)/key.txt
 $(BUILD)/startup.o: $(ASM) Makefile
 	@mkdir -p $(@D)
 	@$(CC) $(MCU) -c $< -o $@
@@ -143,8 +150,7 @@ $(ELF): $(OWN_OBJ) $(SYS_OBJ) $(BUILD)/libapp.a STM32H743xI.ld
 # signed with the name of the board: the bootloader of another one refuses it (boot/boot_board.c)
 VERSION = $(shell sed -n 's/^\#define *APP_FW_M[AI][JN]OR *\([0-9]*\)u.*/\1./p; s/^\#define *APP_FW_PATCH *\([0-9]*\)u.*/\1/p' $(APP)/app/app_task.h | tr -d '\n')
 %.signed.bin: %.bin
-	imgtool sign -k $(BOOT_KEY) --header-size 0x400 --pad-header --align 32 --max-align 32 --slot-size 0xC0000 --max-sectors 8 \
-	  --vid acwing --cid h7-$(BOARD) --version $(VERSION) $< $@
+	python3 release/sign.py --key $(BOOT_KEY) --board $(BOARD) --version $(VERSION) $< $@
 	@s=$$(stat -c %s $@); echo "signed image $(VERSION): $$s B of 655360"; test $$s -le 655360 || { rm $@; exit 1; }
 
 # The shared code as a whole: size, and the functions that still miss an STM32H7 binding (list in unbound.txt)
@@ -180,9 +186,19 @@ check: pins host
 	$(MAKE) BOARD=nucleo_h743 MCUBOOT=1
 	$(MAKE) BOARD=fc_b MCUBOOT=1
 	python3 Tests/check_boot_images.py
+	python3 Tests/check_release.py
+
+# unsigned: the key is not here. release/sign_release.py signs it and refuses a build with the wrong keys
+release:
+	$(MAKE) boot BOARD=$(BOARD) RELEASE=1 KEY="$(KEY_RELEASE)"
+	$(MAKE) BOARD=$(BOARD) MCUBOOT=1 RELEASE=1 KEY="$(KEY_RELEASE)" build/$(BOARD)_boot_release/ACwing_FC_H7.bin build/$(BOARD)_boot_release/unbound.txt build/$(BOARD)_boot_release/no_motors.txt
+	mkdir -p build/release
+	cp boot/build/$(BOARD)_release/ACwing_boot_H7.bin build/release/ACwing_boot_H7.bin
+	cp build/$(BOARD)_boot_release/ACwing_FC_H7.bin build/release/ACwing_FC_H7.bin
+	printf 'board=%s\nversion=%s\nmotors=%s\n' $(BOARD) $(VERSION) $(MOTORS_ENABLE) > build/release/release.txt
 
 boot:
-	$(MAKE) -C boot BOARD=$(BOARD)
+	$(MAKE) -C boot BOARD=$(BOARD) RELEASE=$(RELEASE) KEY="$(KEY)"
 ifeq ($(MCUBOOT),1)
 flash: $(ELF:.elf=.signed.bin) boot
 	STM32_Programmer_CLI -c port=SWD mode=UR -w boot/build/$(BOARD)/ACwing_boot_H7.bin 0x08000000 -v -w $< 0x08020000 -v -rst
@@ -196,4 +212,4 @@ clean:
 	$(MAKE) -C Tests clean
 
 -include $(OWN_OBJ:.o=.d) $(APP_OBJ:.o=.d) $(SYS_OBJ:.o=.d)
-.PHONY: all boot pins host check flash clean
+.PHONY: all boot release pins host check flash clean

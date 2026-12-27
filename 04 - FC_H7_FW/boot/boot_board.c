@@ -7,12 +7,8 @@
  */
 #include "bootutil/fault_injection_hardening.h"
 #include "bootutil/mcuboot_uuid.h"
-#include "bootutil/sign_key.h"
 #include "bootutil_priv.h"
-#include KEY_C
-
-const struct bootutil_key bootutil_keys[] = { { ecdsa_pub_key, &ecdsa_pub_key_len } };
-const int bootutil_key_cnt = 1;
+#include "key_table.h"
 
 static const struct image_uuid s_board = { { BOARD_CID } };
 

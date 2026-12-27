@@ -18,7 +18,7 @@ static int s_fail, s_pass;
 #define CHECK(c, ...) do { if (c) s_pass++; else { s_fail++; printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 typedef struct { uint8_t d[MAP_IMAGE_MAX]; uint32_t n; } img_t;
-static img_t v1, v2, v3, big, nucleo, noboard, badkey, im;
+static img_t v1, v2, v3, big, nucleo, noboard, badkey, reserve, im;
 
 static void load(img_t *i, const char *name)
 {
@@ -298,13 +298,14 @@ static void test_info(void)
 
 int main(void)
 {
-    load(&v1, "v1"); load(&v2, "v2"); load(&v3, "v3"); load(&big, "big"); load(&nucleo, "nucleo"); load(&noboard, "noboard"); load(&badkey, "badkey");
+    load(&v1, "v1"); load(&v2, "v2"); load(&v3, "v3"); load(&big, "big"); load(&nucleo, "nucleo"); load(&noboard, "noboard"); load(&badkey, "badkey"); load(&reserve, "reserve");
     srand(1);
     test_info();
     test_good(&v2, FWU_USB, 0u, "USB");
     test_good(&v2, FWU_BLE, 0u, "BLE");
     test_good(&v3, FWU_BLE, 15u, "BLE with losses");
     test_good(&big, FWU_USB, 2u, "the largest");
+    test_good(&reserve, FWU_USB, 0u, "signed with the reserve key");
     test_resume();
     test_refused();
     test_images();

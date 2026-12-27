@@ -1,0 +1,76 @@
+# Release of the flight controller firmware (ADR 0025, how-to: 03 - Docs/guides/release.md).
+# A tag vX.Y.Z on main: build without the key, then a job that signs and does nothing else. The key is a secret of the environment
+# "release", which waits for the approval of the owner and accepts only tags v*. The result is a DRAFT release.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The commit is on main
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::this tag is not on main"; exit 1; }
+      - name: Install the ARM toolchain
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Bootloader and firmware with the release keys, not signed
+        working-directory: "04 - FC_H7_FW"
+        run: |
+          make release
+          grep -qx "version=${GITHUB_REF_NAME#v}" build/release/release.txt || { echo "::error::the tag is not the version in app_task.h"; cat build/release/release.txt; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unsigned
+          path: "04 - FC_H7_FW/build/release"
+          if-no-files-found: error
+          retention-days: 7
+
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    # the actions by commit and the packages by hash: whatever runs here can read the key
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - run: |
+          pip install --require-hashes --only-binary :all: -r "04 - FC_H7_FW/release/requirements.txt"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: unsigned
+          path: unsigned
+      - name: Sign
+        env:
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          test -n "$RELEASE_KEY" && test -n "$RELEASE_KEY_PASSWORD" || { echo "::error::the two secrets of the environment release are missing"; exit 1; }
+          printf '%s\n' "$RELEASE_KEY" > "$RUNNER_TEMP/key.pem"
+          python3 "04 - FC_H7_FW/release/sign_release.py" --key "$RUNNER_TEMP/key.pem" --build unsigned --out signed
+          rm "$RUNNER_TEMP/key.pem"
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" signed/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Firmware ${GITHUB_REF_NAME#v}" --generate-notes

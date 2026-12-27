@@ -25,7 +25,7 @@ static int s_fail, s_pass;
 #define CHECK(c, ...) do { if (c) s_pass++; else { s_fail++; printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 typedef struct { uint8_t d[MAP_IMAGE_MAX]; uint32_t n; } img_t;
-static img_t v1, v2, v3, big, nucleo, noboard, badkey;
+static img_t v1, v2, v3, big, nucleo, noboard, badkey, reserve;
 
 static void load(img_t *im, const char *name)
 {
@@ -75,7 +75,7 @@ static const img_t *boot(void)
     FIH_CALL(boot_go, rc, &rsp);
     if (FIH_NOT_EQ(rc, FIH_SUCCESS)) return NULL;
     if (rsp.br_image_off != ACW_SLOT0_OFF || rsp.br_hdr->ih_hdr_size != MAP_IMAGE_HEADER) return NULL;
-    const img_t *const all[] = { &v1, &v2, &v3, &big, &nucleo, &noboard, &badkey };
+    const img_t *const all[] = { &v1, &v2, &v3, &big, &nucleo, &noboard, &badkey, &reserve };
     for (unsigned i = 0; i < sizeof all / sizeof all[0]; ++i)
         if (memcmp(fm.byte[ACW_SLOT0_OFF / FLASH_WORD_BYTES], all[i]->d, all[i]->n) == 0) return all[i];
     return NULL;
@@ -114,6 +114,13 @@ static void refused(const img_t *im, const char *why)
     CHECK(boot_set_pending(0) == 0 && boot() == &v1 && boot() == &v1, "%s: refused, v1 stays", why);
     factory(im);
     CHECK(boot() == NULL, "%s in slot 0: does not start", why);
+}
+
+static void test_reserve_key(void)
+{
+    factory(&v1);
+    receive(&reserve);
+    CHECK(boot_set_pending(0) == 0 && boot() == &reserve, "signed with the reserve key: started");
 }
 
 static void test_refused(void)
@@ -262,10 +269,11 @@ int main(int argc, char **argv)
 {
     s_all = argc > 1 && strcmp(argv[1], "all") == 0;
     load(&v1, "v1"); load(&v2, "v2"); load(&v3, "v3"); load(&big, "big");
-    load(&nucleo, "nucleo"); load(&noboard, "noboard"); load(&badkey, "badkey");
+    load(&nucleo, "nucleo"); load(&noboard, "noboard"); load(&badkey, "badkey"); load(&reserve, "reserve");
     acw_flash_set_ops(&g_slot_flash);
     test_update();
     test_refused();
+    test_reserve_key();
     test_confirm_cut();
     test_request_cut();
     for (unsigned i = 0; i < sizeof s_scene / sizeof s_scene[0]; ++i) test_cuts(&s_scene[i]);

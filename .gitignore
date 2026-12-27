@@ -6,3 +6,7 @@ site/
 03 - Docs/api/fc/
 03 - Docs/api/flow/
 03 - Docs/api/doxygen-*-warnings.log
+
+# release keys (ADR 0025): never here
+acwing-release*.pem
+acwing-reserve*.pem

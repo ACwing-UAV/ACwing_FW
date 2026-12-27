@@ -6,9 +6,9 @@ image, the previous one comes back at the next reset.
 
 | Folder | Content |
 |---|---|
-| `port/` | the ACwing port: `acwing_flash_layout.h` (the flash map, the single source of the addresses), `flash_map.c` (MCUboot flash-area API, portable), `mcuboot_config/`, `sysflash/` |
+| `port/` | the ACwing port: `acwing_flash_layout.h` (the flash map, the single source of the addresses), `flash_map.c` (MCUboot flash-area API, portable), `key_table.h` (the accepted keys), `mcuboot_config/`, `sysflash/` |
 | `src/` | `main.c` (64 MHz, `boot_go`, jump), `wb_flash.c` (register-level flash driver, the CPU2 is not running yet), `startup.c`, `boot.ld`, `keys.c` |
-| `keys/` | the **development** key pair. Its private half is **not a secret**: it signs local and CI builds. Release images use the production key, a GitHub Actions secret, and a bootloader built with `KEY=` its public half |
+| `keys/` | the **development** key pair. Its private half is **not a secret**: it signs local and CI builds. `release_pubkeys.c`, the public halves of the two release keys, comes from `04 - FC_H7_FW/release/keys.py` ([ADR 0025](../../03%20-%20Docs/decisions/0025-release-keys.md)) |
 | `third_party/mcuboot/` | the MCUboot sources used (bootutil, tinycrypt, the mbedtls ASN.1 parser), Apache-2.0, commit in `MCUBOOT_COMMIT` |
 
 ```bash

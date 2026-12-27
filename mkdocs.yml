@@ -81,6 +81,7 @@ nav:
       - Magnetometer calibration: tools/mag-calibration.md
       - Validation against the reference: tools/validation.md
   - Guides:
+      - Release of the firmware: guides/release.md
       - Troubleshooting: guides/troubleshooting.md
   - Decisions:
       - decisions/index.md
@@ -108,6 +109,7 @@ nav:
       - decisions/0022-flow-board-update.md
       - decisions/0023-ble-bridge-update.md
       - decisions/0024-firmware-transfer.md
+      - decisions/0025-release-keys.md
   - Project:
       - Lessons learned: project/lessons-learned.md
       - Roadmap: project/roadmap.md

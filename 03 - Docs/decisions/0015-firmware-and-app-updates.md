@@ -33,6 +33,7 @@ Constraints found in the project:
 
 **MCUboot** (open source, bare-metal port for the STM32WB55) runs first at reset and starts the application.
 
+- **Replaced by [ADR 0025](0025-release-keys.md)** for the release keys: two instead of one, and how the secret is protected.
 - **Signature:** ECDSA P-256, made by `imgtool` in the CI. The private key is a GitHub Actions secret. The public key
   is compiled into MCUboot. A **development key** (in the repository, marked as such) signs local builds for the
   bench; a board with the production MCUboot refuses them.

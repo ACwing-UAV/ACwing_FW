@@ -76,8 +76,8 @@ written again before an erase. MCUboot knows only "written" and "blank". `boot/p
 - An exchange moves whole sectors of 128 KB. With the image of today, estimated 10 to 30 s: the app will have to say so.
 - One case ends with the old image though nothing is wrong with the new one: power lost at the very last write before the trial run. It
   is asked again.
-- The development key is public: **whoever has the repository can sign an image**. The releases need their own key (ADR 0015 §4),
-  and a bootloader built with it, before any drone leaves the bench.
+- The development key is public: **whoever has the repository can sign an image**. The releases have their own keys and
+  a bootloader built with them ([ADR 0025](0025-release-keys.md)), before any drone leaves the bench.
 - The bootloader of the STM32WB55 does not look at the board. If that chip ever flies again, it needs the same check.
 
 ## Validation
