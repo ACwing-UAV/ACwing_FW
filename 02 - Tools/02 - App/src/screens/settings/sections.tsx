@@ -59,6 +59,7 @@ export function General() {
           <Row label={t("general.theme")}>
             <Seg label={t("general.theme")} value={st.theme} onChange={(v) => appSettings.set({ theme: v })} options={[{ v: "dark", label: t("general.dark") }, { v: "day", label: t("general.daylight") }]} />
           </Row>
+          <Row label={t("map.inCockpit")} hint={<>{t("map.inCockpitHint")} <a href="#/map">{t("map.offline")}</a></>}><Switch label={t("map.inCockpit")} checked={st.map} onChange={(v) => appSettings.set({ map: v })} /></Row>
           {s.caps && (
             <Row label={<label htmlFor="dname">{t("general.droneName")}</label>}>
               <input id="dname" className="input" style={{ width: 180 }} maxLength={16} defaultValue={s.caps.name} key={s.caps.name}

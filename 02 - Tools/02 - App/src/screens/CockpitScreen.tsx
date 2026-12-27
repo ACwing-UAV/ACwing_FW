@@ -15,6 +15,7 @@ import { fmt } from "../ui/format";
 import { geometry, stickSize as stickSizeOf, upright } from "../ui/cockpitGeometry";
 import { pausedOf, PausedActions, PausedBanner } from "../ui/ResumePanel";
 import { ValueTape } from "../ui/tape";
+import { CockpitMapLayer, useCockpitMap } from "../map/CockpitMapLayer";
 
 type XY = { x: number; y: number };
 
@@ -32,12 +33,16 @@ export function CockpitScreen() {
   const [atRest, setAtRest] = useState(true);
   const [touchL, setTouchL] = useState(false);
   const [touchR, setTouchR] = useState(false);
+  const [mapOn, setMapOn] = useState(false);
+  const mapReady = useCockpitMap() === "ready" && st.map;
 
   const f = s.flight;
   const caps = s.caps;
   const gps = !!(caps && caps.sensors & SENSOR.GNSS);
   const flow = !!(caps && caps.sensors & SENSOR.FLOW);
   const armed = f?.arm === ArmState.ARMED;
+  /** the map in the place of the horizon */
+  const map = gps && mapOn && mapReady;
   const inAir = !!f && !!(f.flags & 1);
   const holdMode = !f || f.mode === FlightMode.ALT_HOLD || f.mode === FlightMode.POS_HOLD;
   const radio = f?.input === InputSource.ELRS;
@@ -272,7 +277,7 @@ export function CockpitScreen() {
   );
 
   return (
-    <div className={`cockpit${compact ? " compact" : ""}`} style={geometry(vp)}>
+    <div className={`cockpit${compact ? " compact" : ""}${map ? " on-map" : ""}`} style={geometry(vp)}>
       <header className="ck-top">
         {!compact ? <a href="#/connect" aria-label={t("common.back")} style={{ display: "flex" }}><Mark /></a>
           : !armed && <a className="btn icon" href="#/connect" aria-label={t("common.back")}><Icon name="back" /></a>}
@@ -351,10 +356,14 @@ export function CockpitScreen() {
       )}
 
       {indoor && armed && !radio && <LinkFrame />}
-      <div className={`hud horizon${stale}`}><HorizonBackdrop rollRight={att.rollRight} pitchUp={att.pitchUp} width={hudW} /></div>
+      {gps && <CockpitMapLayer visible={map} />}
+      {gps && mapReady && (
+        <button className="btn icon ck-map-btn" aria-pressed={map} aria-label={t("map.title")} title={t("map.title")} onClick={() => setMapOn((v) => !v)}><Icon name="map" /></button>
+      )}
+      {!map && <div className={`hud horizon${stale}`}><HorizonBackdrop rollRight={att.rollRight} pitchUp={att.pitchUp} width={hudW} /></div>}
       {!compact && <div className="tape"><HeadingTape heading={heading} width={hudW} /></div>}
-      <div className={`hud${stale}`}><Hud rollRight={att.rollRight} pitchUp={att.pitchUp} width={hudW} /></div>
-      {(!compact || gps) && (
+      {!map && <div className={`hud${stale}`}><Hud rollRight={att.rollRight} pitchUp={att.pitchUp} width={hudW} /></div>}
+      {(!compact || gps) && !map && (
         <div className="ck-compass" style={cmpPos}>
           <MiniCompass heading={heading} homeBearing={homeBearing} magBad={magBad} size={cmpSize}
             labels={{ n: t("cockpit.dir.n"), e: t("cockpit.dir.e"), s: t("cockpit.dir.s"), w: t("cockpit.dir.w"), mag: t("cockpit.mag") }} />

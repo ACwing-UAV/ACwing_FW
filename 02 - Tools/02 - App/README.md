@@ -36,6 +36,7 @@ UI languages: English (default), Italiano, Français, Deutsch, Español
 | `#/calib/<1…8>` | Calibration wizards: accelerometer, level trim, gyroscope, compass, optical flow + ToF, battery, motors, ELRS sticks |
 | `#/help` | Flight controls reference |
 | `#/logs`, `#/logs/view/<key>` | Flight logs: last flight over Bluetooth, all logs over USB, logs on this device, viewer (charts, events), export `.bin` / CSV |
+| `#/map` | Map, on the ground: last known position of the drone, areas saved for flights without a network |
 | `#/firmware` | Firmware update over Bluetooth or USB: take a published version or choose a signed file, send it, follow the restart and the confirmation |
 
 Every screen has a phone layout and a tablet/PC layout. Inputs: touch sticks,
@@ -144,6 +145,12 @@ Indoor models (no GPS) are detected from the drone's CAPS frame: every
 GPS-only item (home, GPS failsafe, GPS compass)
 disappears. "Return to home" and the largest distance need
 firmware 0.49 and the GPS board (`src/link/goesHome.ts`).
+
+**Map** (`src/map/`, [ADR 0028](../../03%20-%20Docs/decisions/0028-app-map.md)). With a GPS drone, a button of the cockpit puts the map in the
+place of the horizon: drone, track, home and the circle of `gfMaxDist`. It is built **on the ground**, as soon as the drone has a
+position: loading it in flight could stop the page for longer than 200 ms, and then no RC goes out. Without a network the ground is
+missing, not the rest: save the area before you leave, from `#/map`. Only `mapView.ts` may import `maplibre-gl` (a test checks it).
+Settings › General › "Map in the cockpit" switches it off, together with its requests to the map server.
 
 ## Run
 
@@ -296,7 +303,8 @@ provisioning profile for `com.acwing.pilot`; and to create the app once in App S
 ## Look and feel
 
 Two themes on the same layout, chosen in Settings › General (night is the default). All colours are tokens in
-`src/styles.css` (`:root` for night, `:root[data-theme="day"]` for day); a screen never writes a hex value.
+`src/styles.css` (`:root` for night, `:root[data-theme="day"]` for day); a screen never writes a hex value. The ground map is
+drawn by WebGL, which does not read them: its colours are in `src/map/mapStyle.ts`.
 
 | Token | Role | Night | Day |
 |---|---|---|---|
@@ -328,12 +336,14 @@ src/
   log/        the drone's flight log: format.ts (decoder, encoder, CSV as the Python tools),
               client.ts (LOG_LIST/READ/ERASE), ports.ts (BLE, USB), store.ts (IndexedDB),
               session.ts (Flight logs screen state), share.ts (export); testdata/ (firmware test vector)
+  map/        geo.ts (geometry), track.ts (track, home, last position), provider.ts (OpenFreeMap), tiles.ts and tileStore.ts
+              (saved areas), mapStyle.ts, mapView.ts (the only file that loads MapLibre), cockpitMap.ts, CockpitMapLayer.tsx
   fwupdate/   image.ts (the signed file), client.ts (sends it, port of `acwing-tools fw flash`), links.ts (BLE, USB),
               releases.ts (published versions, copy kept on the device),
               session.ts (transfer, restart, confirmation; goes on without the screen)
   sim/        simDrone.ts (reference drone, flight log included), simFirmware.ts (its firmware update), simTransport.ts (BLE), simUsbTransport.ts (USB)
   preflight/  indoor pre-flight page, arm lock, screen on, phone battery, watch in flight
-  screens/    Connect, Cockpit, Telemetry, Help, Logs, Firmware, settings/*
+  screens/    Connect, Cockpit, Telemetry, Map, Help, Logs, Firmware, settings/*
   calib/      Wizard.tsx (shared shell), wizards.tsx (8 calibrations)
   alerts/     events → toast, voice (speechSynthesis, app language), vibration; callouts
   input/      sticks/keyboard/gamepad mapping, haptics
