@@ -8,6 +8,7 @@ import { CockpitScreen } from "./screens/CockpitScreen";
 import { TelemetryScreen } from "./screens/TelemetryScreen";
 import { SettingsScreen } from "./screens/settings/SettingsScreen";
 import { HelpScreen } from "./screens/HelpScreen";
+import { FirmwareScreen } from "./screens/FirmwareScreen";
 import { LogsScreen } from "./screens/LogsScreen";
 import { CalibRoute } from "./calib/wizards";
 import { KillOverlay } from "./ui/KillOverlay";
@@ -53,6 +54,7 @@ export function App() {
     case "calib": screen = <CalibRoute key={arg} type={Number(arg)} />; break;
     case "help": screen = <HelpScreen />; break;
     case "logs": screen = <LogsScreen sub={arg} arg={arg2} />; break;
+    case "firmware": screen = <FirmwareScreen />; break;
     default: screen = <ConnectScreen />;
   }
   return (

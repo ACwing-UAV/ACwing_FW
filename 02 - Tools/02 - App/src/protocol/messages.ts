@@ -531,6 +531,44 @@ export interface LogDataMsg {
 }
 export const LOG_DATA_MAX = 240;
 
+/** 0x12 FW – 39 B: how far a firmware update is. */
+export interface FwMsg {
+  phase: number;
+  /** 1 flash, 2 image damaged or not for this drone, 3 no data for 2 minutes */
+  error: number;
+  /** the running firmware stays; false = on trial, a restart brings the previous one back */
+  confirmed: boolean;
+  /** % of the erase */
+  progress: number;
+  /** bytes of image in one FW_DATA, on this link */
+  chunk: number;
+  /** bytes the drone takes after `next`: never send further */
+  room: number;
+  /** offset it expects; everything before has arrived */
+  next: number;
+  size: number;
+  max: number;
+  /** start of the board number in the image, hex */
+  board: string;
+  /** start of the hash: of the image being received, and of the one that runs, hex */
+  id: string;
+  run: string;
+}
+export const FW_LEN = 39;
+export const hex = (b: ArrayLike<number>) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+const unhex = (s: string) => Array.from({ length: s.length / 2 }, (_, i) => parseInt(s.slice(2 * i, 2 * i + 2), 16));
+
+export function decodeFw(p: Uint8Array): FwMsg {
+  const r = new Reader(p);
+  return {
+    phase: r.u8_(), error: r.u8_(), confirmed: !!(r.u8_() & 1), progress: r.u8_(), chunk: r.u8_(), room: r.u16(),
+    next: r.u32(), size: r.u32(), max: r.u32(), board: hex(r.bytes(4)), id: hex(r.bytes(8)), run: hex(r.bytes(8)),
+  };
+}
+export const encodeFw = (m: FwMsg) =>
+  new Writer().u8(m.phase).u8(m.error).u8(m.confirmed ? 1 : 0).u8(m.progress).u8(m.chunk).u16(m.room).u32(m.next).u32(m.size).u32(m.max)
+    .raw(unhex(m.board)).raw(unhex(m.id)).raw(unhex(m.run)).done();
+
 export function decodeLogData(p: Uint8Array): LogDataMsg {
   const r = new Reader(p);
   const id = r.u16(), offset = r.u32();
@@ -557,7 +595,8 @@ export type Decoded =
   | { type: typeof FT.ACK; msg: AckMsg }
   | { type: typeof FT.CHECKS; msg: ChecksMsg }
   | { type: typeof FT.LOG_ENTRY; msg: LogEntryMsg }
-  | { type: typeof FT.LOG_DATA; msg: LogDataMsg };
+  | { type: typeof FT.LOG_DATA; msg: LogDataMsg }
+  | { type: typeof FT.FW; msg: FwMsg };
 
 /** Decodes a frame; unknown types (and REPLAY) return null and are ignored. */
 export function decodeFrame(type: number, p: Uint8Array): Decoded | null {
@@ -578,6 +617,7 @@ export function decodeFrame(type: number, p: Uint8Array): Decoded | null {
     case FT.CHECKS: return { type, msg: decodeChecks(p) };
     case FT.LOG_ENTRY: return { type, msg: decodeLogEntry(p) };
     case FT.LOG_DATA: return { type, msg: decodeLogData(p) };
+    case FT.FW: return p.length >= FW_LEN ? { type, msg: decodeFw(p) } : null;
     default: return null;
   }
 }

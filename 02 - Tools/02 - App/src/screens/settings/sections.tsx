@@ -475,6 +475,7 @@ export function About() {
             <div><dt>Protocol</dt><dd>{c ? `v${c.proto}` : "–"}</dd></div>
           </dl>
           <span className="small muted">{t("about.updateHint")}</span>
+          <div className="btn-row"><a className="btn" href="#/firmware"><Icon name="chip" size={18} />{t("about.update")}</a></div>
         </section>
         <section className="card tight">
           <div className="row first" style={{ minHeight: 48 }}><h2>{t("about.logs")}</h2></div>

@@ -106,4 +106,5 @@ export class ScreenKeeper {
   }
 }
 
-export const screenKeeper = new ScreenKeeper(() => nativeBackend() ?? webBackend());
+export const screenBackend = () => nativeBackend() ?? webBackend();
+export const screenKeeper = new ScreenKeeper(screenBackend);

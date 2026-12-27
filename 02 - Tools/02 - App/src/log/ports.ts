@@ -25,7 +25,7 @@ const cmdBytes = (op: number, seq: number, args: Uint8Array) => {
 export class BleLogPort implements LogPort {
   readonly kind = "ble" as const;
 
-  constructor(private d: Drone = drone) {}
+  constructor(protected d: Drone = drone) {}
 
   send(op: number, args: Uint8Array) {
     return this.d.sendRaw((seq) => cmdBytes(op, seq, args));
