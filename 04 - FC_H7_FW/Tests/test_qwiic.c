@@ -97,15 +97,18 @@ static void run(uint32_t ms)
         s_ms += EXT_PERIOD_MS;
     }
 }
+static uint8_t s_low;
+static uint8_t battery_low(void) { return s_low; }
 static void set_up(int tof, int flow, int mag)
 {
-    static const qw_hw_t hw = { rd, wr, ping, reset, power, good, delay };
+    static const qw_hw_t hw = { rd, wr, ping, reset, power, good, delay, battery_low };
     static const uint8_t a[QW_DEVS] = { [QW_TOF] = 0x29, [QW_FLOW] = 0x3B, [QW_GNSS] = 0x42, [QW_TESEO] = 0x3A, [QW_MAG] = 0x1E, [QW_FLOW_ROM] = 0x64 };
     const int port[QW_DEVS] = { [QW_TOF] = tof, [QW_FLOW] = flow, [QW_GNSS] = -1, [QW_TESEO] = -1, [QW_MAG] = mag, [QW_FLOW_ROM] = -1 };
     ext_buses_t b = { 0 };
     memset(s_p, 0, sizeof s_p);
     for (unsigned i = 0; i < QW_DEVS; ++i) { s_m[i].addr = a[i]; s_m[i].port = port[i]; defaults(i); }
     s_ms = 1000u;
+    s_low = 0u;
     qw_init(&hw, &b);
     ext_init(&b);
 }
@@ -227,7 +230,7 @@ static void test_flow_rom(void)
 {
     static uint8_t img[1024];
     static const flow_image_t fi = { img, sizeof img };
-    static const qw_hw_t hw = { rd, wr, ping, reset, power, good, delay };
+    static const qw_hw_t hw = { rd, wr, ping, reset, power, good, delay, NULL };
     ext_buses_t b = { 0 };
     memcpy(img + FLOW_IMAGE_ID, "ACWF\1\1", 6);
     set_up(0, -1, 0);
@@ -242,6 +245,71 @@ static void test_flow_rom(void)
     CHECK(s_n[EXT_TOF] >= 22u && s_n[EXT_MAG] >= 40u, "%u %u", (unsigned)s_n[EXT_TOF], (unsigned)s_n[EXT_MAG]);
 }
 
+/* battery low: only a port where nothing was ever found goes off */
+static void test_battery_low(void)
+{
+    set_up(0, 0, -1);
+    run(20000u);
+    CHECK(info().on[0] && info().on[1], "battery good: both on");
+    s_low = 1u;
+    run(1000u);
+    qw_info_t i = info();
+    CHECK(i.on[0] && !i.on[1] && i.saving[1] && !s_p[1].on, "the empty port is off");
+    CHECK(s_n[EXT_FLOW] >= 95u && (ext_sensors() & PV2_S_TOF), "the devices go on: %u", (unsigned)s_n[EXT_FLOW]);
+    s_p[1].calls_off = 0u;
+    s_m[QW_TOF].port = s_m[QW_FLOW].port = -1;                          /* the cable moves in flight */
+    run(10000u);
+    i = info();
+    CHECK(i.on[0] && !i.saving[0] && ext_sensors() == 0u, "a port that had a device stays on while it is silent");
+    CHECK(s_p[1].calls_off == 0u && i.faults[0] == 0u && i.faults[1] == 0u, "nothing is called on the port that is off; not a fault");
+    s_m[QW_TOF].port = s_m[QW_FLOW].port = 0; defaults(QW_TOF);
+    run(1300u);
+    CHECK((ext_sensors() & PV2_S_TOF) && (ext_sensors() & PV2_S_FLOW), "and it comes back");
+    s_low = 0u;
+    run(1500u);
+    CHECK(info().on[1] && !info().saving[1], "battery good again: on");
+}
+
+/* everything on one port: no more searches, and the empty one goes off all the same */
+static void test_battery_low_all_found(void)
+{
+    set_up(0, 0, 0);
+    s_m[QW_TESEO].port = 0;
+    tm_factory();
+    run(10000u);
+    CHECK(ext_sensors() == (PV2_S_TOF | PV2_S_FLOW | PV2_S_MAG_GPS | PV2_S_GNSS), "%04x", ext_sensors());
+    s_low = 1u;
+    run(100u);
+    CHECK(info().on[0] && !info().on[1], "off");
+    s_low = 0u;
+    run(100u);
+    CHECK(info().on[1], "on");
+}
+
+/* low already at the start: a device that starts slowly is still found */
+static void test_battery_low_at_start(void)
+{
+    set_up(0, -1, -1);
+    s_low = 1u;
+    run(3000u);
+    CHECK(info().on[1], "still learning");
+    s_m[QW_MAG].port = 1; defaults(QW_MAG);
+    run(10000u);
+    CHECK(info().on[1] && (ext_sensors() & PV2_S_MAG_GPS), "found after 3 s, and it stays");
+}
+
+/* a port in short circuit, then the battery low: its faults do not switch it on again */
+static void test_battery_low_shorted(void)
+{
+    set_up(0, 0, -1);
+    s_p[1].shorted = 1;
+    run(12000u);
+    s_low = 1u;
+    run(20000u);
+    CHECK(s_n[EXT_FLOW] > 1950u && (ext_sensors() & PV2_S_TOF), "the other port works");
+    CHECK(info().faults[0] == 0u, "no fault there");
+}
+
 int main(void)
 {
     test_any_port();
@@ -253,6 +321,10 @@ int main(void)
     test_power_good_broken();
     test_teseo();
     test_flow_rom();
+    test_battery_low();
+    test_battery_low_all_found();
+    test_battery_low_at_start();
+    test_battery_low_shorted();
     printf("qwiic: %d checks, %d failed\n", s_checks, s_fail);
     return s_fail != 0;
 }

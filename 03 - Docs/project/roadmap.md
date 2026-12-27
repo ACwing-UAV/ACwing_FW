@@ -104,7 +104,8 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
   ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)); to be run on the NUCLEO-H753ZI.
 - The time of the app in RC and HEARTBEAT is done (ADR 0016 §5, firmware 0.26.0): old frames held in the phone or in the
   radio are found. Acceptance test 10 is still to be run on the boards.
-- The H7 records its faults (`bsp/fault.c`) and says them on the console only: EVENT 52 is still to be connected.
+- The H7 tells the app why it restarted (EVENT 52), switches off the unused Qwiic ports at low battery on 2S and reads the radio
+  receiver (firmware 0.47.0): host tests only, the restart also in the emulator. All the drivers of the flight board are written.
 - The H7 loads the firmware of the BLE bridge ([ADR 0023](../decisions/0023-ble-bridge-update.md)): tests on the PC only.
 - The bootloader of the H7 is written ([ADR 0021](../decisions/0021-h7-bootloader.md)): host tests and emulator only.
 - The firmware arrives over USB or Bluetooth ([ADR 0024](../decisions/0024-firmware-transfer.md), firmware 0.46.0), sent by

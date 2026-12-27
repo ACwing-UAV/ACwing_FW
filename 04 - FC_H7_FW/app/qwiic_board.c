@@ -2,6 +2,7 @@
  * @file  qwiic_board.c
  */
 #include "qwiic_board.h"
+#include "battery.h"
 #include "compass_sel.h"
 #include "console.h"
 #include "ext_i2c.h"
@@ -39,6 +40,19 @@ static void    power(uint8_t p, uint8_t on) { (void)p; (void)on; }
 static uint8_t power_good(uint8_t p)        { (void)p; return 1u; }
 #endif
 
+/* 1S and 2S: the lower the voltage, the more current for the same load, through one contact of the ESC connector */
+#if BOARD_QW_SWITCH
+static uint8_t supply_short(void)
+{
+    batt_state_t b;
+    memset(&b, 0, sizeof b);
+    batt_read(&b);
+    return (uint8_t)(b.present && b.cells && b.cells <= 2u && b.level != PV2_BATT_OK);
+}
+#else
+#define supply_short NULL
+#endif
+
 static uint8_t motors_still(void)
 {
     fc_state_t f;
@@ -49,7 +63,7 @@ static uint8_t motors_still(void)
 
 void ext_i2c_buses(ext_buses_t *b)
 {
-    static const qw_hw_t hw = { rd, wr, ping, reset, power, power_good, delay_ms };
+    static const qw_hw_t hw = { rd, wr, ping, reset, power, power_good, delay_ms, supply_short };
     qw_init(&hw, b);
     b->flow_img = flow_image();
     b->still = motors_still;
@@ -62,6 +76,13 @@ static void report_device(const char *name, uint16_t bit, uint8_t port)
     if (port == QW_NO_PORT) { console_str(" -"); return; }
     console_str(port ? " B" : " A");
     console_str(ext_sensors() & bit ? " ok" : " LOST");
+}
+
+static void report_off(const char *text, uint8_t on, uint8_t saving)
+{
+    if (on) return;
+    console_str(text);
+    if (saving) console_str(" (battery low)");
 }
 
 static void report_flow_load(void)
@@ -98,8 +119,8 @@ void qwiic_report(void)
     qw_info(&i);
     fsh_est_read(&e);
     console_str("qwiic");
-    if (!i.on[0]) console_str(" A OFF");
-    if (!i.on[1]) console_str(" B OFF");
+    report_off(" A OFF", i.on[0], i.saving[0]);
+    report_off(" B OFF", i.on[1], i.saving[1]);
     report_device(" tof", PV2_S_TOF, i.port[QW_TOF]);
     report_device("; flow", PV2_S_FLOW, i.port[QW_FLOW]);
     report_flow_load();

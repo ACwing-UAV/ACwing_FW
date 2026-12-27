@@ -135,6 +135,7 @@ static void probe(uint32_t now)
 
 void ext_step(uint32_t now)
 {
+    if (s_bus.service) s_bus.service();
     /* a search sets up the bus again: not while the bridge is being loaded. Armed, the loading waits */
     const uint8_t loading = (uint8_t)(LOADS_FLOW && flow_load_busy() && still());
     if (LOADS_FLOW && loading) flow_load_step(now);
