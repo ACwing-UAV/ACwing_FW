@@ -44,7 +44,9 @@
 #define CFG_BLE_MAX_ATT_MTU 23
 #endif
 #define TLM_CHAR_MAX_LEN  (CFG_BLE_MAX_ATT_MTU - 3)   /* one notification          */
-#define CMD_CHAR_MAX_LEN  20
+#ifndef CMD_CHAR_MAX_LEN
+#define CMD_CHAR_MAX_LEN  20                          /* the bridge takes longer ones: FW_DATA (its Makefile) */
+#endif
 
 #define FLAG_KICK   0x0001u    /* pool available / subscription changed / connected */
 

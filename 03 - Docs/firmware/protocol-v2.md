@@ -250,6 +250,10 @@ described in
 | PARAM | 120 motorPoles | magnets of the rotor, for the rpm of MOTORS (0.40.0); listed with CAPS ESC_TLM |
 | CAPS | bit 7 ESC_TLM | from the first answer of an ESC: MOTORS has speed and temperature (0.40.0, STM32H743) |
 | CAPS | `frame` 3 Y6, 4 X8 | the layout in use; `nMotors` follows it |
+| Command | 0x60 FW_INFO, 0x61 FW_BEGIN, 0x62 FW_DATA, 0x63 FW_APPLY, 0x64 FW_ABORT | firmware update, both links (0.46.0, STM32H743 with the bootloader; otherwise `UNSUPPORTED`). [ADR 0024](../decisions/0024-firmware-transfer.md) |
+| Frame | 0x12 FW, 39 bytes | phase, error, flags (bit 0 confirmed), progress, block u8; room u16; next, size, max, board u32; hash of the image that arrives and of the one that runs, 8 bytes each. Never sent unless asked for |
+| ACK reason | 28 FW_UPDATE | an update is running: only its commands, KILL, DISARM and the reads |
+| ACK reason | 29 FW_UNCONFIRMED | FW_BEGIN: the running firmware is still on trial |
 | ACK reason | 27 MOTOR_LAYOUT | layout or outputs not possible on this board, or changed and not restarted |
 | ACK reason | 26 NO_FRAME | no frame profile, or the number of cells not set or wrong |
 | PARAM | 70 logMode (0 off, 1 armed, 2 always) | flight log, listed with CAPS FLASH_LOG |

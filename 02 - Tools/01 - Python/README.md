@@ -119,6 +119,8 @@ argument is taken as an option.
 | `cmd send NAME [ARGS] --port P \| --ble [NAME] [--seq N] [--repeat K]` | Sends one protocol v2 command from the PC and prints its ACK (result, reason) and the answers (PARAM, EVENT, CALIB). Names: `arm`, `disarm`, `takeoff 1.5`, `kill`, `mode 2`, `param-get logMode`, `param-set logMode 2`, `cal-start gyro`, `cal-abort`, `motor-test 1 10 500`, `request caps`, `stream-rates 2 0 0 0 0`, `rc T Y P R`… or `raw OP HEX…` for any bytes. `--seq` fixes the sequence number, `--repeat` sends it K times with the same seq. |
 | `cmd listen --port P \| --ble [NAME] [--seconds 10] [--checks]` | Prints the ACK, EVENT, PARAM and CALIB frames as they arrive, for example while the app works on the other link. |
 | `cmd test_suite repeat\|bad\|rates\|usb --port P \| --ble [NAME]` | Ready-made bench checks, PASS/FAIL per step: `repeat` (same seq twice → one effect, two identical ACKs), `bad` (every op with an empty payload → INVALID, unknown op → UNSUPPORTED), `rates` (STREAM_RATES FLIGHT 2 Hz, then back to 10 Hz after reconnecting), `usb` (ground-link rules of ADR 0009: parameters and calibrations allowed, ARM/KILL/MOTOR_TEST/TAKEOFF refused with NOT_OVER_USB). Over BLE disconnect the app first: the board takes one central. |
+| `fw info --port P \| --ble [NAME]` | Firmware that runs on the flight board (start of its hash), confirmed or on trial, state of an update |
+| `fw flash FILE.signed.bin --port P \| --ble [NAME] [--no-start] [--force]` | Sends a signed firmware, starts it and waits until it is confirmed (about 2 minutes). Refuses a file for another board. Interrupted, the same command goes on from there. `--no-start` stops after the check |
 
 ## Typical workflows
 
@@ -185,6 +187,7 @@ acwing-tools cmd test_suite usb --port COM7          # the USB ground-link rules
 acwing-tools cmd send param-set logMode 2 --port COM7
 acwing-tools cmd send arm --ble --repeat 2 --seq 9   # one arm, two identical ACKs
 acwing-tools cmd test_suite bad --ble                # app disconnected first
+acwing-tools fw flash ACwing_FC_H7.signed.bin --port COM7
 ```
 
 ## Python API

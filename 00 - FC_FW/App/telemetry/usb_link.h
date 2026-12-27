@@ -28,7 +28,12 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#define USBL_RX_SIZE   1024u
+#ifndef USBL_RX_SIZE
+#define USBL_RX_SIZE   1024u    /**< power of 2. A firmware update needs more: Makefile of 04 - FC_H7_FW */
+#endif
+#ifndef USBL_RX_WHERE
+#define USBL_RX_WHERE           /**< memory of the ring, an attribute */
+#endif
 #define USBL_TX_SIZE   4096u    /**< per producer */
 #define USBL_CMD_MAX   32u
 #define USBL_OPEN_MS   3000u    /**< without DTR, the link stays open this long after a command */
@@ -53,6 +58,8 @@ uint8_t  usbl_open(uint32_t now_ms);
 /* ---- LogTask (RX consumer) ---- */
 /** next CMD frame payload; returns its length (>= 2), 0 if none. Records the arrival time. */
 uint32_t usbl_poll(uint8_t *cmd, uint32_t cap, uint32_t now_ms);
+/** FW_DATA (firmware update) is longer than USBL_CMD_MAX: usbl_poll() gives it here. NULL = dropped */
+void     usbl_on_bulk(void (*sink)(const uint8_t *cmd, uint16_t len));
 uint32_t usbl_rx_errors(void);                       /**< frames with a bad CRC */
 
 /* ---- producers (one task per source) ---- */

@@ -47,13 +47,14 @@ USART3, 2 Mbaud, 8N1, CTS and RTS: 5 µs per byte.
 | `02` APP | to flight | any other app write, ≤ 20 B (RC: 11) | 20 for RC, ≤ 29 | 100 µs, ≤ 145 µs |
 | `03` STATUS | to flight | BLE state, reset cause, MTU, RSSI, version, window | 21 | 105 µs |
 | `04` CREDIT | to flight | window: `rx_end` u16, `limit` u16 | 13 | 65 µs |
+| `05` BULK | to flight | one FW_DATA of the app, up to 244 bytes, whole. Sent after everything else; 4 wait at most, the others are dropped (the app sends them again) | 9 + n | 1.3 ms |
 | `10` DATA | to bridge | stream offset u16, up to 244 B | ≤ 255 | ≤ 1.28 ms |
 | `11` KILL_ACK | to bridge | generation u16 | 11 | 55 µs |
 
 ## Uplink
 
 The bridge sends in this order: **KILL**, the newest **RC**, the **command** queue (8), the app's **HEARTBEAT**, then
-its own STATUS and CREDIT. It never creates or repeats an RC or a HEARTBEAT.
+its own STATUS and CREDIT, last the blocks of a firmware update (BULK). It never creates or repeats an RC or a HEARTBEAT.
 
 **KILL.** Sent at once, then every 5 ms until the flight MCU acknowledges it, however long it takes. It is never
 dropped for its age and does not depend on the queue or on the window. On the flight MCU the receive interrupt sets a

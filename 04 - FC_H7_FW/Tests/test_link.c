@@ -12,6 +12,9 @@
 #include "cfg_store.h"
 #include "ext_sens.h"
 #include "fc_core.h"
+#include "fw_update.h"
+#include "log_task.h"
+#include "usb_link.h"
 #include "no_arm.h"
 #include "rom_model.h"
 #include "params.h"
@@ -63,6 +66,7 @@ static void p_reset(uint8_t low)
 }
 
 static uint8_t s_app_runs = 1u;
+static const app_fw_t *s_fw;                /* the firmware update; NULL: a firmware without it */
 static uint32_t s_est;
 
 static void tick(void)
@@ -85,6 +89,7 @@ static void tick(void)
         }
     ba_step(T);
     if (s_app_runs && T % 5u == 0u) app_step(T);
+    if (s_fw) { log_task_step(T); for (int i = 0; i < 6 && fwu_work(); ++i) { } }
     if (T % 4u == 0u) {
         static fc_vert_t v;
         v.valid = v.tof_valid = v.tof_ground = 1u; v.cos_tilt = v.f_g = 1.0f; v.v_cell = 4.1f;
@@ -146,7 +151,7 @@ static void set_up(void)
 {
     const ba_port_t port = { p_start, p_stop, p_reset, s_can_load ? p_rom : NULL, still, s_can_load ? &k_img : NULL };
     static const float none[3];
-    static const app_task_cfg_t a = { .hw_rev = 'B', .n_motors = 4u };
+    const app_task_cfg_t a = { .hw_rev = 'B', .n_motors = 4u, .fw = s_fw };
     memset(s_page, 0xFF, sizeof s_page);
     T = 1000u;
     s_tx = NULL; s_low = 0u; s_pulses = s_stops = 0u; s_in_n = 0u; s_beat = 0u;
@@ -356,6 +361,145 @@ static void test_firmware(void)
     s_can_load = 0u;
 }
 
+/* ================================================================ firmware update, over the whole path */
+static uint8_t  s_slot[MAP_SLOT1_BYTES], s_new[60001], s_ring[FWU_RING];
+static uint32_t s_restart;
+static int  f_erase(uint32_t off) { memset(&s_slot[off], 0xFF, FLASH_SECTOR_BYTES); return 0; }
+static int  f_program(uint32_t off, const uint32_t w[8]) { memcpy(&s_slot[off], w, 32u); return 0; }
+static int  f_ok(void) { return 0; }
+static uint8_t f_yes(void) { return 1u; }
+static uint8_t f_max(uint8_t link) { return link == FWU_USB ? 246u : (uint8_t)(tlm_ble_mtu() - 3u); }
+static void f_restart(void) { s_restart++; }
+
+static void write_usb(uint8_t type, const void *p, uint8_t n)
+{
+    uint8_t f[4u + 255u + 2u];
+    const size_t k = pv2_frame(type, p, n, f, sizeof f);
+    usbl_rx_isr(f, (uint32_t)k);
+}
+static void send_block(uint8_t link, uint32_t off, uint32_t n)
+{
+    uint8_t c[250] = { PV2_OP_FW_DATA, 0u };
+    memcpy(&c[2], &off, 4u);
+    memcpy(&c[6], &s_new[off], n);
+    if (link == FWU_USB) write_usb(PV2_FT_CMD, c, (uint8_t)(n + 6u));
+    else bwb_on_write(&B, c, (uint16_t)(n + 6u), T);
+}
+static void to(uint8_t link, uint8_t op, uint8_t seq, const void *p, uint8_t n)
+{
+    uint8_t c[BL_CMD_MAX] = { op, seq };
+    if (n) memcpy(&c[2], p, n);
+    if (link == FWU_USB) write_usb(PV2_FT_CMD, c, (uint8_t)(n + 2u));
+    else bwb_on_write(&B, c, (uint16_t)(n + 2u), T);
+}
+/* what the PC reads goes in s_in too: only one of the two links listens */
+static void pass(uint8_t link, uint32_t ms)
+{
+    if (link == FWU_BLE) { run(ms); return; }
+    while (ms--) {
+        uint8_t d[512];
+        uint32_t n;
+        tick();
+        while ((n = usbl_tx_peek(d, sizeof d)) != 0u) { if (s_in_n + n <= sizeof s_in) { memcpy(&s_in[s_in_n], d, n); s_in_n += n; } usbl_tx_consume(n); }
+    }
+}
+static const pv2_fw_t *last_fw(void)
+{
+    const uint8_t *p, *l = NULL;
+    for (unsigned k = 0; (p = frame(PV2_FT_FW, k, NULL)) != NULL; ++k) l = p;
+    return (const pv2_fw_t *)l;
+}
+
+static void start_update(uint8_t link)
+{
+    const fwu_port_t p = { .erase = f_erase, .program = f_program, .check = f_ok, .request = f_ok, .confirmed = f_yes, .still = f_yes,
+                           .cmd_max = f_max, .restart = f_restart, .ring = s_ring };
+    const log_task_cfg_t l = { .hw_rev = 'B' };
+    uint8_t b[12] = { 0 };
+    const uint32_t size = sizeof s_new;
+    for (uint32_t i = 0; i < size; ++i) s_new[i] = (uint8_t)(i * 7u + (i >> 8));
+    memset(s_slot, 0, sizeof s_slot);
+    s_restart = 0u;
+    s_fw = NULL;
+    fwu_init(&p);
+    s_fw = &g_fwu;
+    set_up();
+    log_task_init(&l);
+    appl_on_bulk(fwu_data_ble);
+    usbl_on_bulk(fwu_data_usb);
+    run(200u);
+    if (link == FWU_USB) { usbl_set_configured(1u); usbl_set_dtr(1u); } else connect_phone();
+    pass(link, 400u);
+    s_in_n = 0u;
+    memcpy(b, &size, 4u); b[4] = 0x77u;
+    to(link, PV2_OP_FW_BEGIN, 1u, b, 12u);
+    pass(link, 100u);
+    const pv2_ack_t *k = ack_of(PV2_OP_FW_BEGIN, 1u);
+    const pv2_fw_t *m = last_fw();
+    CHECK(k && k->result == PV2_ACK_OK, "begin: %d/%d", k ? k->result : -1, k ? k->reason : -1);
+    CHECK(m && m->phase == PV2_FW_RECEIVING && m->room == FWU_ROOM_MAX && m->chunk == (link == FWU_USB ? 240u : 238u), "ready for the data, chunk %u", m ? m->chunk : 0u);
+}
+
+static uint32_t transfer(uint8_t link, uint32_t until)
+{
+    const pv2_fw_t *m = last_fw();
+    const uint32_t t0 = T;
+    uint32_t at = m->next;
+    while (m->next < until && T - t0 < 20000u) {
+        for (int i = 0; i < 3 && at < m->next + m->room && at < until; ++i) {
+            const uint32_t n = until - at < m->chunk ? until - at : m->chunk;
+            if (at + n > m->next + m->room) break;
+            send_block(link, at, n);
+            at += n;
+        }
+        pass(link, 2u);
+        if (s_in_n > sizeof s_in / 2u) { memmove(s_in, &s_in[s_in_n - 8192u], 8192u); s_in_n = 8192u; }
+        const pv2_fw_t *k = last_fw();
+        if (k) m = k;
+    }
+    return T - t0;
+}
+
+static void test_update(uint8_t link)
+{
+    start_update(link);
+    uint32_t ms = transfer(link, 30000u);
+    /* in the middle: no arming, no saving; a KILL is answered as always */
+    s_in_n = 0u;
+    to(link, PV2_OP_PARAM_SAVE, 2u, NULL, 0u);
+    to(link, PV2_OP_REQUEST, 3u, "\x05", 1u);
+    if (link == FWU_BLE) { to(link, PV2_OP_ARM, 4u, MAGIC, 2u); pass(link, 50u); to(link, PV2_OP_KILL, 5u, "KILL", 4u); }
+    pass(link, 300u);
+    const pv2_ack_t *k = ack_of(PV2_OP_PARAM_SAVE, 2u);
+    CHECK(k && k->result == PV2_ACK_REJECTED && k->reason == PV2_R_FW_UPDATE, "PARAM_SAVE: %d/%d", k ? k->result : -1, k ? k->reason : -1);
+    k = ack_of(PV2_OP_REQUEST, 3u);
+    CHECK(k && k->result == PV2_ACK_OK, "the reads go on");
+    if (link == FWU_BLE) {
+        k = ack_of(PV2_OP_ARM, 4u);  CHECK(k && k->result == PV2_ACK_REJECTED && k->reason == PV2_R_FW_UPDATE, "ARM refused: %d", k ? k->reason : -1);
+        k = ack_of(PV2_OP_KILL, 5u); CHECK(k && k->result == PV2_ACK_OK, "KILL");
+    }
+    ms += transfer(link, sizeof s_new);
+    pass(link, 100u);
+    const pv2_fw_t *m = last_fw();
+    CHECK(m && m->phase == PV2_FW_READY && memcmp(s_slot, s_new, sizeof s_new) == 0, "received, phase %u next %u", m ? m->phase : 99u, m ? (unsigned)m->next : 0u);
+    CHECK(ms < 1000u && B.bulk_full == 0u, "in %u ms, %u blocks lost in the bridge", (unsigned)ms, (unsigned)B.bulk_full);
+    to(link, PV2_OP_FW_APPLY, 6u, NULL, 0u);
+    pass(link, 200u);
+    k = ack_of(PV2_OP_FW_APPLY, 6u);
+    CHECK(k && k->result == PV2_ACK_OK && !s_restart, "apply: the answer before the restart");
+    pass(link, 600u);
+    CHECK(s_restart > 0u, "restart");
+}
+
+static void test_no_update(void)
+{
+    s_fw = NULL;
+    set_up(); run(200u); connect_phone(); run(300u); s_in_n = 0u;
+    write_cmd(PV2_OP_FW_INFO, 1u, NULL, 0u); run(100u);
+    const pv2_ack_t *k = ack_of(PV2_OP_FW_INFO, 1u);
+    CHECK(k && k->result == PV2_ACK_UNSUPPORTED, "a firmware without the bootloader: UNSUPPORTED");
+}
+
 int main(void)
 {
     test_start();
@@ -364,6 +508,9 @@ int main(void)
     test_kill();
     test_blocked();
     test_firmware();
+    test_update(FWU_BLE);
+    test_update(FWU_USB);
+    test_no_update();
     printf("link: %d checks, %d failed\n", s_checks, s_fail);
     return s_fail ? 1 : 0;
 }

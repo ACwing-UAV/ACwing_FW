@@ -3,6 +3,7 @@
  * @brief The flight-MCU end of the serial link (see bridge_fc.h).
  */
 #include "bridge_fc.h"
+#include "proto_v2.h"
 #include <string.h>
 
 void bfc_init(bfc_t *h, const bfc_cfg_t *cfg)
@@ -57,6 +58,13 @@ static void on_app(bfc_t *h, const bl_frame_t *f, uint32_t now)
     to_sink(h, f->payload, f->len, f->age_ms, now);
 }
 
+/* FW_DATA: long, no age */
+static void on_bulk(bfc_t *h, const bl_frame_t *f, uint32_t now)
+{
+    if (f->len == 0u || f->payload[0] != PV2_OP_FW_DATA) { h->bad_len++; return; }
+    to_sink(h, f->payload, f->len, f->age_ms, now);
+}
+
 static void set_window(bfc_t *h, uint16_t rx_end, uint16_t limit, uint32_t now)
 {
     h->win = ((uint32_t)rx_end << 16) | limit;
@@ -93,6 +101,7 @@ void bfc_rx(bfc_t *h, const uint8_t *data, uint32_t n, uint32_t now)
         switch (f.type) {
         case BL_T_KILL:   on_kill(h, &f, now);   break;
         case BL_T_APP:    on_app(h, &f, now);    break;
+        case BL_T_BULK:   on_bulk(h, &f, now);   break;
         case BL_T_STATUS: on_status(h, &f, now); break;
         case BL_T_CREDIT: on_credit(h, &f, now); break;
         default:          break;                 /* a newer bridge: ignored */

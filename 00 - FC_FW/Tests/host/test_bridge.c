@@ -677,6 +677,35 @@ static void test_supervision(void)
     CHECK(!blive_ok(&L, 10u), "not healthy before the radio core has answered");
 }
 
+/* ------------------------------------------------------------------ FW_DATA */
+static void test_bulk(void)
+{
+    uint8_t p[BL_CHUNK_MAX + 1u];
+    const uint8_t arm[4] = { PV2_OP_ARM, 1u, PV2_ARM_MAGIC0, PV2_ARM_MAGIC1 };
+    memset(p, 0x11, sizeof p);
+    p[0] = PV2_OP_FW_DATA;
+    reset_all();
+    for (uint32_t i = 0; i < BWB_BULKQ + 2u; ++i) app(p, BL_CHUNK_MAX);
+    CHECK(B.bulk_full == 2u && B.cmd_full == 0u, "queue full: dropped and counted %u", (unsigned)B.bulk_full);
+    app(p, BL_CHUNK_MAX + 1u);
+    CHECK(B.bulk_full == 3u, "longer than a frame: dropped, not cut");
+    app(arm, 4u);
+    app(KILL, 6u);
+    (void)up_once(&ST);
+    CHECK(s_op_count[PV2_OP_KILL] == 1u && s_op_count[PV2_OP_FW_DATA] == 0u, "a KILL goes before all of them");
+    app_rc(100); app(arm, 4u);
+    while (s_op_count[PV2_OP_ARM] == 0u && up_once(&ST)) { }
+    CHECK(s_op_count[PV2_OP_RC] == 1u && s_op_count[PV2_OP_ARM] == 1u && s_op_count[PV2_OP_FW_DATA] == 0u, "RC and commands too");
+    run(5u, &ST);
+    CHECK(s_op_count[PV2_OP_FW_DATA] == BWB_BULKQ && s_last_len == BL_CHUNK_MAX, "then all, whole: %u, %u B", (unsigned)s_op_count[PV2_OP_FW_DATA], s_last_len);
+    /* the long frame carries nothing else: no command around the queue of the bridge */
+    uint8_t f[BL_WIRE_MAX];
+    const uint32_t bad = H.bad_len;
+    const uint16_t n = bl_encode(BL_T_BULK, 0u, 0u, KILL, 6u, f, sizeof f);
+    bfc_rx(&H, f, n, now_h());
+    CHECK(H.bad_len == bad + 1u && s_op_count[PV2_OP_KILL] == 1u, "another command in a long frame: refused");
+}
+
 int main(void)
 {
     s_rng = 2463534242u;
@@ -692,6 +721,7 @@ int main(void)
     test_hold();
     test_downlink();
     test_supervision();
+    test_bulk();
     printf("bridge link: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

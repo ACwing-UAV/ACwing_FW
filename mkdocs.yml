@@ -107,6 +107,7 @@ nav:
       - decisions/0021-h7-bootloader.md
       - decisions/0022-flow-board-update.md
       - decisions/0023-ble-bridge-update.md
+      - decisions/0024-firmware-transfer.md
   - Project:
       - Lessons learned: project/lessons-learned.md
       - Roadmap: project/roadmap.md

@@ -18,6 +18,7 @@
 #include "fault.h"
 #include "fc_core.h"
 #include "flash_test.h"
+#include "fw_board.h"
 #include "imu_task.h"
 #include "iwdg.h"
 #include "link_task.h"
@@ -160,6 +161,9 @@ static void report_task(void *arg)
         batt_board_report();
 #endif
         link_report();
+#if MCUBOOT && !FLASH_TEST
+        fw_board_report();
+#endif
         watch_report(&s_watch, s_id_report, osKernelGetTickCount());
         osDelay(1000u);
         g_boot.uptime_s++;

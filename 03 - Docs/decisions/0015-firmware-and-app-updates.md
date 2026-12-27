@@ -65,6 +65,8 @@ Constraints found in the project:
 
 ### 2. Transfer protocol: protocol v2 over USB and BLE
 
+> **Replaced by [ADR 0024](0024-firmware-transfer.md):** same idea, fewer commands, one image for the whole drone.
+
 The same commands on both links, handled by the AppTask and by a new low-priority **FwTask** that owns the flash
 writes. Allowed **only while disarmed and on the ground**; ARM is refused during a transfer.
 

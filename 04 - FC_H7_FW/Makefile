@@ -51,15 +51,23 @@ APP_SRC  := $(filter-out %/app_main.c %/tlm_uart.c %/control_hooks.c $(if $(filt
 USB_SRC   = $(addprefix $(APP)/,bsp/usb_cdc.c bsp/usb/usbd_desc.c bsp/usb/usbd_glue.c third_party/st_usb/Core/Src/usbd_core.c \
               third_party/st_usb/Core/Src/usbd_ctlreq.c third_party/st_usb/Core/Src/usbd_ioreq.c third_party/st_usb/Class/CDC/Src/usbd_cdc.c) \
             $(addprefix vendor/st_hal_pcd/Src/,stm32h7xx_hal_pcd.c stm32h7xx_hal_pcd_ex.c stm32h7xx_ll_usb.c)
-OWN_SRC   = $(filter-out $(if $(filter 1,$(MOTORS_ENABLE)),app/no_arm.c,app/motor_out.c app/with_motors.c) $(if $(filter 1,$(MCUBOOT)),,bsp/boot_slot.c),$(wildcard app/*.c bsp/*.c)) \
-            $(if $(filter 1,$(MCUBOOT)),boot/port/slot_flash.c)
+OWN_SRC   = $(filter-out $(if $(filter 1,$(MOTORS_ENABLE)),app/no_arm.c,app/motor_out.c app/with_motors.c) $(if $(filter 1,$(MCUBOOT)),,bsp/boot_slot.c app/fw_board.c),$(wildcard app/*.c bsp/*.c)) \
+            $(if $(filter 1,$(MCUBOOT)),boot/port/slot_flash.c boot/boot_board.c)
 # the image for the bootloader: linked after it and after the header of MCUboot, which writes the confirmation (boot_slot.c)
 BOOTDIR   = $(FC)/Boot
 BOOT_FLAGS = -DUSER_VECT_TAB_ADDRESS -DVECT_TAB_OFFSET=0x20400 -DACW_LAYOUT_FILE='"boot_layout.h"' -Iboot/port -I$(BOOTDIR)/port \
-            -I$(BOOTDIR)/third_party/mcuboot/boot/bootutil/include -I$(BOOTDIR)/third_party/mcuboot/boot/bootutil/src
+            -I$(MCB)/boot/bootutil/include -I$(MCB)/boot/bootutil/src -I$(MCB)/ext/tinycrypt/lib/include -I$(MCB)/ext/mbedtls-asn1/include \
+            -DMBEDTLS_CONFIG_FILE='"mbedtls/mbedtls_config.h"' -DKEY_C='"$(KEY)"' -DBOARD_CID='$(shell python3 boot/board_id.py $(BOARD))'
+# what checks the signature of a received image: the files of the bootloader
+MCB       = $(BOOTDIR)/third_party/mcuboot
+BOOT_CHECK = $(addprefix $(MCB)/boot/bootutil/src/,bootutil_public.c bootutil_misc.c bootutil_area.c image_validate.c image_ecdsa.c bootutil_find_key.c bootutil_img_hash.c tlv.c fault_injection_hardening.c) \
+            $(addprefix $(MCB)/ext/tinycrypt/lib/source/,ecc.c ecc_dsa.c sha256.c utils.c ecc_platform_specific.c) \
+            $(addprefix $(MCB)/ext/mbedtls-asn1/src/,asn1parse.c platform_util.c)
+# the public key, the same one of the bootloader: make KEY=/path/pub.c for both
+KEY      ?= $(abspath $(BOOTDIR))/keys/dev_pubkey.c
 BOOT_KEY ?= $(BOOTDIR)/keys/dev-ecdsa-p256.pem
 SYS_SRC   = vendor/cmsis_device_h7/Source/system_stm32h7xx.c vendor/freertos_cm7/port.c \
-            vendor/fatfs/ff.c $(USB_SRC) $(if $(filter 1,$(MCUBOOT)),$(BOOTDIR)/port/flash_map.c $(BOOTDIR)/third_party/mcuboot/boot/bootutil/src/bootutil_public.c) \
+            vendor/fatfs/ff.c $(USB_SRC) $(if $(filter 1,$(MCUBOOT)),$(BOOTDIR)/port/flash_map.c $(BOOT_CHECK)) \
             $(addprefix $(RTOS)/,tasks.c queue.c list.c timers.c event_groups.c stream_buffer.c \
               CMSIS_RTOS_V2/cmsis_os2.c portable/MemMang/heap_4.c)
 # the firmware of the flow board goes inside this one (app/flow_image.c)
@@ -81,7 +89,7 @@ INC  = -Irtos -Iapp -Ibsp -Iboard/$(BOARD) -Ivendor/cmsis_device_h7/Include -Ive
        -Ibsp/usb -Ivendor/st_hal_pcd/Inc -I$(APP)/bsp/usb -I$(APP)/third_party/st_usb/Core/Inc -I$(APP)/third_party/st_usb/Class/CDC/Inc
 MCU  = -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard
 CFLAGS  = $(MCU) -std=gnu11 -O2 -g3 -Wall -ffunction-sections -fdata-sections -MMD -MP \
-          -DSTM32H743xx -DMOTORS_ENABLE=$(MOTORS_ENABLE) -DMOTORS_N=8 -DBATT_ENABLE=$(BATT_ENABLE) -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) -DMCUBOOT=$(MCUBOOT) $(INC) $(if $(filter 1,$(MCUBOOT)),$(BOOT_FLAGS))
+          -DSTM32H743xx -DMOTORS_ENABLE=$(MOTORS_ENABLE) -DMOTORS_N=8 -DBATT_ENABLE=$(BATT_ENABLE) -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) -DMCUBOOT=$(MCUBOOT) -DUSBL_RX_SIZE=8192u -DUSBL_RX_WHERE='__attribute__((section(".dma_axi")))' $(INC) $(if $(filter 1,$(MCUBOOT)),$(BOOT_FLAGS))
 OWN_FLAGS = -Wextra -Wno-unused-parameter -Werror
 LDFLAGS = $(MCU) -TSTM32H743xI.ld $(if $(filter 1,$(MCUBOOT)),-Wl$(comma)--defsym=_flash_start=0x08020400) --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections -Wl,-Map=$(ELF:.elf=.map) \
           -Wl,--print-memory-usage -Wl,--no-warn-rwx-segments
@@ -93,7 +101,7 @@ SYS_OBJ = $(patsubst %.c,$(BUILD)/%.o,$(SYS_SRC:$(FC)/%=fc/%)) $(BUILD)/startup.
 # Not in the image, or the build fails: motor outputs. The refusal to arm is in app/no_arm.h, with its test. With
 # MOTORS_ENABLE=1 the other way round, and the fault handler must be able to stop the ESCs
 FORBIDDEN = $(if $(filter 1,$(MOTORS_ENABLE)),motor_pwm|no_arm|HAL_TIM,motor_pwm|dshot|mout_|HAL_TIM)
-REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut esc_uart_read mout_step mout_refusal,no_arm_ok) sens_take ext_step i2c_bus_read log_file_open sdmmc_write usb_cdc_pump bridge_image brl_step flow_image flow_load_step $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read) $(if $(filter 1,$(MCUBOOT)),boot_slot_confirm)
+REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut esc_uart_read mout_step mout_refusal,no_arm_ok) sens_take ext_step i2c_bus_read log_file_open sdmmc_write usb_cdc_pump bridge_image brl_step flow_image flow_load_step $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read) $(if $(filter 1,$(MCUBOOT)),boot_slot_confirm boot_slot_check fwu_work)
 
 # interrupts of the link and of the USB: a wrong name leaves the empty default handler, and nothing else would say so
 HANDLERS = DMA1_Stream1_IRQHandler DMA1_Stream2_IRQHandler OTG_FS_IRQHandler $(if $(filter fc_b,$(BOARD)),USART3_IRQHandler,USART2_IRQHandler)

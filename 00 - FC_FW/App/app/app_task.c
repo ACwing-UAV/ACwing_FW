@@ -539,8 +539,12 @@ static cfg_image_t s_next;
 
 static cfg_image_t *image_begin(void) { s_next = s_img; return &s_next; }
 
+/* a firmware update writes the same flash bank */
+static uint8_t fw_busy(void) { return (uint8_t)(s_cfg.fw && s_cfg.fw->busy()); }
+
 static int image_commit(void)
 {
+    if (fw_busy()) return -1;
     if (fc_flash_begin() != 0) return -1;                 /* armed since the command was checked */
     const int rc = cfg_save(&s_next);
     fc_flash_end();
@@ -795,6 +799,49 @@ static void local_cmd(uint8_t op, uint8_t seq, const uint8_t *p, uint8_t plen, u
     }
 }
 
+/* ------------------------------------------------------------------ firmware update (ADR 0024) */
+static uint8_t is_fw_op(uint8_t op) { return (uint8_t)(op >= PV2_OP_FW_INFO && op <= PV2_OP_FW_ABORT); }
+
+/* during an update: only its commands, what stops the drone, and the reads */
+static uint8_t fw_blocks(uint8_t op)
+{
+    if (!fw_busy() || is_fw_op(op)) return 0u;
+    switch (op) {
+    case PV2_OP_KILL: case PV2_OP_DISARM: case PV2_OP_CAL_ABORT: case PV2_OP_PARAM_GET: case PV2_OP_PARAM_LIST:
+    case PV2_OP_REQUEST: case PV2_OP_STREAM_RATES: case PV2_OP_SET_TIME:
+        return 0u;
+    default:
+        return 1u;
+    }
+}
+
+static void send_fw(uint8_t link, const pv2_fw_t *m)
+{
+    const uint8_t d = s_dest;
+    s_dest = link;
+    tx(s_frame, pv2_frame(PV2_FT_FW, m, sizeof *m, s_frame, sizeof s_frame));
+    s_dest = d;
+}
+
+static void fw_cmd(uint8_t op, uint8_t seq, const uint8_t *p, uint8_t plen, uint32_t now)
+{
+    uint8_t why = PV2_R_NONE, res = PV2_ACK_OK;
+    if (!s_cfg.fw || op == PV2_OP_FW_DATA) { ack(op, seq, PV2_ACK_UNSUPPORTED, PV2_R_NONE); return; }
+    if (op == PV2_OP_FW_BEGIN && cal_running()) { ack(op, seq, PV2_ACK_REJECTED, PV2_R_CALIBRATING); return; }
+    if (op != PV2_OP_FW_INFO) res = s_cfg.fw->cmd(s_link, op, p, plen, now, &why);
+    pv2_fw_t m;
+    s_cfg.fw->info(s_link, &m);
+    send_fw(s_link, &m);                                 /* before the ACK, as every answer with data */
+    ack(op, seq, res, why);
+}
+
+static void fw_step(uint32_t now)
+{
+    pv2_fw_t m;
+    uint8_t link;
+    if (s_cfg.fw && s_cfg.fw->step(now, &link, &m)) send_fw(link, &m);
+}
+
 /* commands the USB link may carry (ground link, ADR 0009) */
 static int usb_allowed(uint8_t op)
 {
@@ -804,6 +851,7 @@ static int usb_allowed(uint8_t op)
     case PV2_OP_CAL_START: case PV2_OP_CAL_CAPTURE: case PV2_OP_CAL_ABORT: case PV2_OP_CAL_SAVE:
     case PV2_OP_CAL_RESTORE: case PV2_OP_CAL_SET_REF:
     case PV2_OP_STREAM_RATES: case PV2_OP_REQUEST: case PV2_OP_SET_NAME:
+    case PV2_OP_FW_INFO: case PV2_OP_FW_BEGIN: case PV2_OP_FW_APPLY: case PV2_OP_FW_ABORT:
         return 1;
     default:
         return 0;
@@ -818,7 +866,7 @@ static int config_op(uint8_t op)
     case PV2_OP_CAL_START: case PV2_OP_CAL_CAPTURE: case PV2_OP_CAL_SAVE:
     case PV2_OP_CAL_RESTORE: case PV2_OP_CAL_SET_REF:
     case PV2_OP_STREAM_RATES: case PV2_OP_SET_NAME:
-    case PV2_OP_MOTOR_REVERSE: case PV2_OP_MOTOR_REMAP:
+    case PV2_OP_MOTOR_REVERSE: case PV2_OP_MOTOR_REMAP: case PV2_OP_FW_BEGIN: case PV2_OP_FW_APPLY:
         return 1;
     default:                     /* CAL_ABORT from any link: stopping is always allowed */
         return 0;
@@ -844,8 +892,10 @@ static void usb_commands(uint32_t now)
             continue;
         }
         if (config_op(op) && other_link(LINK_USB)) { ack_link(LINK_USB, op, seq, PV2_ACK_REJECTED, PV2_R_OTHER_LINK); continue; }
+        if (fw_blocks(op)) { ack_link(LINK_USB, op, seq, PV2_ACK_REJECTED, PV2_R_FW_UPDATE); continue; }
         s_link = LINK_USB;
-        local_cmd(op, seq, &c.b[2], plen, now);
+        if (is_fw_op(op)) fw_cmd(op, seq, &c.b[2], plen, now);
+        else local_cmd(op, seq, &c.b[2], plen, now);
         s_link = LINK_BLE;
     }
 }
@@ -880,6 +930,7 @@ static void commands(uint32_t now)
             if (log_task_ble_cmd(&lc) != 0) ack(op, seq, PV2_ACK_BUSY, PV2_R_NONE);
             continue;
         }
+        if (fw_blocks(op)) { ack(op, seq, PV2_ACK_REJECTED, PV2_R_FW_UPDATE); continue; }
         if (config_op(op) && other_link(LINK_BLE)) { ack(op, seq, PV2_ACK_REJECTED, PV2_R_OTHER_LINK); continue; }
         if (fc_is_core_op(op)) {
             fc_cmd_t fc;
@@ -893,7 +944,8 @@ static void commands(uint32_t now)
             /* any other command stops a running motor test (§10.7) */
             const fc_cmd_t stop = { FC_OP_MOTOR_STOP, 0u, 0u, { 0 } };
             (void)fc_post(&stop);
-            local_cmd(op, seq, &c.b[2], plen, now);
+            if (is_fw_op(op)) fw_cmd(op, seq, &c.b[2], plen, now);
+            else local_cmd(op, seq, &c.b[2], plen, now);
         }
     }
 }
@@ -1040,7 +1092,7 @@ static void boot_confirm_step(uint32_t now)
     memset(&e, 0, sizeof e);
     fsh_est_read(&e);
     const bc_in_t in = { e.imu_ok, e.running, armed_now() };
-    if (!bc_step(&s_bc, &in, now) || fc_flash_begin() != 0) return;
+    if (!bc_step(&s_bc, &in, now) || fw_busy() || fc_flash_begin() != 0) return;
     bc_result(&s_bc, s_cfg.boot_confirm(), now);
     fc_flash_end();
 }
@@ -1114,6 +1166,7 @@ void app_step(uint32_t now)
     events(now);
     repeats(now);
     calibration(now);
+    fw_step(now);
 
     /* ground information for ARM (10 Hz) */
     if (due(now, &s_t_ground, 100u)) {

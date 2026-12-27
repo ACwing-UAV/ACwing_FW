@@ -8,6 +8,7 @@
 
 #define RMASK (BWB_RING - 1u)
 _Static_assert((BWB_RING & RMASK) == 0u && BWB_RING <= 16384u, "BWB_RING: power of 2, within the 16-bit window");
+_Static_assert((BWB_BULKQ & (BWB_BULKQ - 1u)) == 0u, "BWB_BULKQ: power of 2");
 _Static_assert((BWB_CMDQ & (BWB_CMDQ - 1u)) == 0u, "BWB_CMDQ: power of 2");
 #define KILL_VALID 0x10000u
 
@@ -17,6 +18,9 @@ void bwb_init(bwb_t *b)
     b->cmdq.mask = BWB_CMDQ - 1u;
     b->cmdq.item = sizeof(bwb_cmd_t);
     b->cmdq.buf = b->cmdq_buf;
+    b->bulkq.mask = BWB_BULKQ - 1u;
+    b->bulkq.item = sizeof(bwb_bulk_t);
+    b->bulkq.buf = b->bulkq_buf;
     b->limit_sent = BWB_RING;
     bl_rx_init(&b->rx);
 }
@@ -57,9 +61,20 @@ static int slot_take(bwb_slot_t *s, bwb_cmd_t *c)
 static uint32_t kill_count(const bwb_t *b) { return (b->kill.seq + 1u) >> 1; }
 
 /* ------------------------------------------------------------ writer */
+static void bulk_write(bwb_t *b, const uint8_t *d, uint16_t len)
+{
+    bwb_bulk_t w;
+    if (len > sizeof w.b) { b->bulk_full++; return; }
+    memset(&w, 0, sizeof w);
+    w.len = (uint8_t)len;
+    memcpy(w.b, d, len);
+    if (spsc_push(&b->bulkq, &w) != 0) b->bulk_full++;
+}
+
 void bwb_on_write(bwb_t *b, const uint8_t *cmd, uint16_t len, uint32_t t_arrival_ms)
 {
     if (!cmd || len == 0u) return;
+    if (cmd[0] == PV2_OP_FW_DATA) { bulk_write(b, cmd, len); return; }
     bwb_cmd_t c;
     memset(&c, 0, sizeof c);
     c.t_ms = t_arrival_ms;
@@ -134,6 +149,12 @@ static uint16_t send_cmd(bwb_t *b, uint32_t now, uint8_t *out, uint16_t cap)
     return 0u;
 }
 
+static uint16_t send_bulk(bwb_t *b, uint8_t *out, uint16_t cap)
+{
+    bwb_bulk_t w;
+    return spsc_pop(&b->bulkq, &w) ? send(b, BL_T_BULK, 0u, w.b, w.len, out, cap) : 0u;
+}
+
 /* the window: rx_end first, then the fill level. A DATA arriving in between makes the limit smaller, never larger */
 static void window(const bwb_t *b, uint16_t *rx_end, uint16_t *limit)
 {
@@ -175,6 +196,7 @@ uint16_t bwb_next(bwb_t *b, uint32_t now, const bl_status_t *st, uint8_t *out, u
     if (!n) n = send_slot(b, &b->hb, now, out, cap);
     if (!n) n = send_status(b, now, st, out, cap);
     if (!n) n = send_credit(b, out, cap);
+    if (!n) n = send_bulk(b, out, cap);
     return n;
 }
 

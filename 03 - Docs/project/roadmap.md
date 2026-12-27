@@ -106,8 +106,9 @@ The WB55 NUCLEO stays as the bench until the H7 flies.
   radio are found. Acceptance test 10 is still to be run on the boards.
 - The H7 records its faults (`bsp/fault.c`) and says them on the console only: EVENT 52 is still to be connected.
 - The H7 loads the firmware of the BLE bridge ([ADR 0023](../decisions/0023-ble-bridge-update.md)): tests on the PC only.
-- The bootloader of the H7 is written ([ADR 0021](../decisions/0021-h7-bootloader.md)): host tests and emulator only. Next, in this order:
-  the transfer over USB and Bluetooth (ADR 0015 §2), the update screen of the app.
+- The bootloader of the H7 is written ([ADR 0021](../decisions/0021-h7-bootloader.md)): host tests and emulator only.
+- The firmware arrives over USB or Bluetooth ([ADR 0024](../decisions/0024-firmware-transfer.md), firmware 0.46.0), sent by
+  `acwing-tools fw flash`: host tests and emulator only. Next, in this order: the update screen of the app, the key and the files of the releases (ADR 0015 §4).
 
 ## Phase 3: control
 

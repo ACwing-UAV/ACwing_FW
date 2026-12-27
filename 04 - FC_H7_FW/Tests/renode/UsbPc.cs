@@ -35,6 +35,12 @@ namespace Antmicro.Renode.Peripherals.USB
             link = device.ConnectUSB();
         }
 
+        // the flash as it is now, for the second run, fw_update_start.resc
+        public void SaveFlash(string file)
+        {
+            File.WriteAllBytes(file, machine.SystemBus.ReadBytes(0x08000000, 0x200000));
+        }
+
         // descriptors, address, configuration, as an operating system does. Some ms after the reset
         public void Enumerate()
         {
@@ -87,6 +93,74 @@ namespace Antmicro.Renode.Peripherals.USB
         public void Send(string hex)
         {
             output.Write(Bytes(hex));
+        }
+
+        // A firmware update (fw_update.resc): frames with 240 bytes of image each, sent as far as the drone allows (its FW frames)
+        public void Update(string file, int size)
+        {
+            image = File.ReadAllBytes(file);
+            imageSize = size;
+            imageAt = imageSent = 0;
+        }
+
+        private void Follow(byte[] d)
+        {
+            seen.AddRange(d);
+            for(var i = 0; i + 45 <= seen.Count; ++i)
+            {
+                if(seen[i] != 0xA5 || seen[i + 1] != 0x5A || seen[i + 2] != 0x12 || seen[i + 3] != 39)
+                {
+                    continue;
+                }
+                var p = seen.GetRange(i + 4, 39).ToArray();
+                if(p[0] != phase)
+                {
+                    phase = p[0];
+                    Note("update", machine.ElapsedVirtualTime.TimeElapsed.TotalMilliseconds.ToString("F0") + " phase " + phase + " error " + p[1]);
+                }
+                limit = Math.Min(imageSize, (int)BitConverter.ToUInt32(p, 7) + BitConverter.ToUInt16(p, 5));
+                Push();
+                i += 44;
+            }
+            if(seen.Count > 300)
+            {
+                seen.RemoveRange(0, seen.Count - 44);
+            }
+        }
+
+        private void Push()
+        {
+            if(pushing || image == null || phase != 2 || imageAt >= image.Length)
+            {
+                return;
+            }
+            var bytesOfImage = image[imageAt + 3] - 6;
+            if(imageSent + bytesOfImage > limit)
+            {
+                return;
+            }
+            pushing = true;
+            Packets(image.Skip(imageAt).Take(image[imageAt + 3] + 6).ToArray(), () =>
+            {
+                pushing = false;
+                Push();
+            });
+            imageAt += image[imageAt + 3] + 6;
+            imageSent += bytesOfImage;
+        }
+
+        private void Packets(byte[] d, Action done)
+        {
+            output.Write(d.Take(64).ToArray());
+            Later(() =>
+            {
+                if(d.Length > 64)
+                {
+                    Packets(d.Skip(64).ToArray(), done);
+                    return;
+                }
+                done();
+            });
         }
 
         public void Reset() { }
@@ -148,6 +222,10 @@ namespace Antmicro.Renode.Peripherals.USB
         {
             bytes.Write(d, 0, d.Length);
             bytes.Flush();
+            if(image != null)
+            {
+                Follow(d);
+            }
             input.ReadPacket(Received);
         }
 
@@ -159,6 +237,11 @@ namespace Antmicro.Renode.Peripherals.USB
             return Enumerable.Range(0, hex.Length / 2).Select(i => Convert.ToByte(hex.Substring(2 * i, 2), 16)).ToArray();
         }
 
+        private byte[] image;
+        private int imageSize, imageAt, imageSent, limit;
+        private int phase = -1;
+        private bool pushing;
+        private readonly List<byte> seen = new List<byte>();
         private readonly IMachine machine;
         private readonly IUSBDevice device;
         private IUSBConnection link;

@@ -21,10 +21,23 @@
 #include <stddef.h>
 #include "calib_mgr.h"
 #include "esc_tlm.h"
+#include "proto_v2.h"
 
 #define APP_FW_MAJOR  0u
-#define APP_FW_MINOR  45u
+#define APP_FW_MINOR  46u
 #define APP_FW_PATCH  0u
+
+/** Firmware update (app/fw_update.h of 04 - FC_H7_FW). link: 0 = BLE, 1 = USB. All in the AppTask */
+typedef struct {
+    /** FW_BEGIN, FW_APPLY, FW_ABORT. Returns the result of the ACK, *why its reason */
+    uint8_t (*cmd)(uint8_t link, uint8_t op, const uint8_t *p, uint8_t len, uint32_t now_ms, uint8_t *why);
+    /** the flash belongs to the update: no arming, no saving */
+    uint8_t (*busy)(void);
+    /** at every step: 1 = send *m on *link */
+    uint8_t (*step)(uint32_t now_ms, uint8_t *link, pv2_fw_t *m);
+    /** the state now, for that link */
+    void    (*info)(uint8_t link, pv2_fw_t *m);
+} app_fw_t;
 
 typedef struct {
     char     hw_rev;              /**< CAPS hwRev: 'N' Nucleo bench, 'A' ACwing FC rev A */
@@ -45,6 +58,7 @@ typedef struct {
     void    (*mem_health)(uint16_t *heap_min_free, uint16_t *stack_min_free, char task[4]);
     /** MCUboot build: confirm the running image (bsp/boot_slot.c, ADR 0015); NULL = no bootloader, nothing to do */
     int     (*boot_confirm)(void);
+    const app_fw_t *fw;           /**< NULL = this firmware cannot update itself: UNSUPPORTED */
     uint32_t restart;             /**< how the previous run ended (restart.h), 0 = well: EVENT 52 */
 } app_task_cfg_t;
 

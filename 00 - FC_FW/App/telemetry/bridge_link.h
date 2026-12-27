@@ -39,6 +39,7 @@
 #define BL_T_APP        0x02u   /**< CMD bytes of any other app write (RC and HEARTBEAT too)                 */
 #define BL_T_STATUS     0x03u   /**< bl_status_t, 10 Hz: the bridge's own heartbeat. NOT a sign of the phone */
 #define BL_T_CREDIT     0x04u   /**< rx_end u16, limit u16: downlink window                                  */
+#define BL_T_BULK       0x05u   /**< an FW_DATA write, up to BL_CHUNK_MAX bytes: the last in the order       */
 /* flight MCU -> bridge */
 #define BL_T_DATA       0x10u   /**< stream offset u16, bytes of one notification                            */
 #define BL_T_KILL_ACK   0x11u   /**< gen u16                                                                 */

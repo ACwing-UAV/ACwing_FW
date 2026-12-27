@@ -376,7 +376,7 @@ was removed before the first save: the test erases everything when it starts.
 
 ### Bootloader
 
-`make flash BOARD=nucleo_h743 MCUBOOT=1`, then the console as with the image for the debugger. To ask for an update by hand, until the app can:
+`make flash BOARD=nucleo_h743 MCUBOOT=1`, then the console as with the image for the debugger. To ask for an update by hand, with the debugger:
 
 ```bash
 imgtool sign -k "../00 - FC_FW/Boot/keys/dev-ecdsa-p256.pem" --header-size 0x400 --pad-header --align 32 --max-align 32 --slot-size 0xC0000 --max-sectors 8 --vid acwing --cid h7-nucleo_h743 --version 9.9.9 --pad build/nucleo_h743_boot/ACwing_FC_H7.bin new.bin
@@ -397,6 +397,25 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w new.bin 0x08100000 -v -rst
 | image signed with `--cid h7-fc_b` | not started: the old one goes on |
 
 `make flash` without `MCUBOOT=1` erases the bootloader.
+
+### Update over USB and Bluetooth
+
+With the bootloader and a firmware from 0.46.0 on the board. Build again with another version in `app_task.h`, then:
+
+```bash
+acwing-tools fw flash build/nucleo_h743_boot/ACwing_FC_H7.signed.bin --port COM7
+```
+
+| What | Good value |
+|---|---|
+| seconds to erase and receive, over USB and with `--ble` | write them down. The estimate is 5 s and 10 to 40 s |
+| end | `runs and is confirmed`, about 60 s after the restart |
+| cable out half way, in again, same command | goes on from there |
+| `cmd send arm` over Bluetooth during the transfer | `REJECTED FW_UPDATE` |
+| file of the flight board on the NUCLEO | `the file is for another board` |
+| power removed during the transfer | the old firmware starts, nothing asked to the bootloader |
+| power removed in the 60 s after the restart | the old firmware comes back |
+| line `fw`, `stack` | more than 1000 bytes free, after a complete update |
 
 ## What was seen in the emulator
 
@@ -420,11 +439,12 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w new.bin 0x08100000 -v -rst
 | 70 saves of the configuration, three sector erases | all read back, the other tasks run |
 | reset in the middle of the saves | last configuration read; with one word of it damaged, the one before |
 | USB, with a simulated PC | found and configured, telemetry without gaps, 200 control requests while the data flow, ARM refused, a command cut in two packets, port closed and opened, configuration removed and given again |
+| firmware update over USB, 240 KB with the simulated PC | received and checked; after the restart the bootloader exchanges the images, the new version runs on trial and confirms itself after 60 s. No reset, 2692 bytes of the stack free |
 | flight board image | the eight motor pins are outputs at 0 |
 | image with the motors on | starts, runs, no reset. The emulator has no conversions of the ADC (`battery NO SAMPLES`) and no DMA on the timers: every transfer is `stuck` and is started again, so the frames were **not** seen |
 | nothing connected to the link | bridge reset every 3 s, no watchdog reset, everything else runs |
 
-The simulated sensors are in `Tests/renode/`. `log.resc` there is the run with the card, `imu2.resc` the one with two IMUs, `usb.resc` the one with the PC (`usb_check.py` reads its result), `boot.resc` and `boot_confirm.resc` the ones with the bootloader (trial and revert; confirmation). The emulator does the SPI transfers in no time and does not model the wires, the SPI
+The simulated sensors are in `Tests/renode/`. `log.resc` there is the run with the card, `imu2.resc` the one with two IMUs, `usb.resc` the one with the PC (`usb_check.py` reads its result), `boot.resc` and `boot_confirm.resc` the ones with the bootloader (trial and revert; confirmation), `fw_update.resc` and then `fw_update_start.resc` the update over USB (files from `fw_update_files.py`). The emulator does the SPI transfers in no time and does not model the wires, the SPI
 mode, the chip select, the DMA memory rules or errors: the CPU load and `max_us` seen there mean nothing.
 Of the USB block it does not model the 48 MHz, the wires, the size of the packet memories, a suspended bus and the data that the PC sends
 on endpoint 0 (the baud rate, which the firmware ignores). A task and the USB interrupt on the same register at the same moment was not seen either.
@@ -434,4 +454,4 @@ reset, the start on the internal clock.
 
 ## Next
 
-1. Updates: transfer over USB and Bluetooth, loaders for the bridge and the flow board.
+1. Update from the app; key and files of the releases.
