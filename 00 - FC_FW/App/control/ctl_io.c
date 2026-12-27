@@ -108,6 +108,11 @@ float   ctl_get_vz(void)                 { return s_veh.vz; }
 float   ctl_get_accel_up(void)           { return s_veh.a_up; }
 uint8_t ctl_vel_valid(void)              { return s_veh.vel_valid; }
 void    ctl_get_vel_body(float v[2])     { v[0] = s_veh.vel_b[0]; v[1] = s_veh.vel_b[1]; }
+uint8_t ctl_get_position(float p[2], uint8_t *epoch)
+{
+    p[0] = s_veh.pos[0]; p[1] = s_veh.pos[1]; *epoch = s_veh.pos_epoch;
+    return s_veh.pos_valid;
+}
 float   ctl_get_hover_thrust(void)       { return s_hover; }
 float   ctl_get_thrust_share(void)       { return s_share; }
 float   ctl_get_cell_voltage(void)       { return s_vcell; }

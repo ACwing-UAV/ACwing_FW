@@ -22,6 +22,14 @@ it("event COMPASS: one text per case, in every language", () => {
   expect(eventText({ code: EventCode.COMPASS, text: "raw", arg: 9 }, "en")).toBe("Compass in use changed");
 });
 
+it("event GPS_LOST: a wrong heading has its own text (firmware >= 0.48)", () => {
+  for (const l of LANG_CODES) {
+    const [fix, heading] = [0, 1].map((arg) => eventText({ code: EventCode.GPS_LOST, text: "raw", arg }, l));
+    expect(heading).not.toBe(fix);
+    expect([fix, heading].some((x) => x === "raw" || x.startsWith("alerts."))).toBe(false);
+  }
+});
+
 it("CHECKS: interference in the low byte, the reason above it", () => {
   const t = (k: string, v?: Record<string, string | number>) => (v ? `${k}:${v.i}` : k);
   const c = (value: number) => checkValue({ id: CheckId.COMPASS, state: CheckState.WARN, value }, t, 1);

@@ -134,6 +134,7 @@ static void horizontal(const ctl_ref_t *r, float dt)
     pc_in_t in;
     ctl_get_vel_body(in.vel_b);
     in.yaw = ctl_get_yaw();
+    in.have_pos = ctl_get_position(in.pos, &in.epoch);
     in.v_max = r->v_max;
     in.stick_fwd = (r->v_max > 0.0f) ? r->vel_sp[0] / r->v_max : 0.0f;    /* pos_ctrl works in stick fractions */
     in.stick_left = (r->v_max > 0.0f) ? r->vel_sp[1] / r->v_max : 0.0f;

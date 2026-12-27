@@ -8,7 +8,7 @@ setpoints for the control loops of phase 3 (`fc_setpoint()`) and a state
 snapshot for the AppTask. The module has no HAL and no RTOS, and is
 host-tested against a vertical plant ([Testing](testing.md)).
 
-The code is in eight files with one state, `fc` (`fc_int.h`, only for these files):
+The code is in nine files with one state, `fc` (`fc_int.h`, only for these files):
 
 | File | Content |
 |---|---|
@@ -17,6 +17,7 @@ The code is in eight files with one state, `fc` (`fc_int.h`, only for these file
 | `fc_arm.c` | conditions to arm, arming, disarming, motor test |
 | `fc_sticks.c` | who flies and with which sticks, HOLD cancelled by them |
 | `fc_failsafe.c` | app link, sticks, radio, battery, ToF, flow |
+| `fc_gnss.c` | home, loss of the GNSS position |
 | `fc_air.c` | lift-off, touchdown, aborted take-off, when the hover thrust can be learned |
 | `fc_ref.c` | geofence and reference of the control law |
 | `fc_manoeuvre.c` | hand launch, flip, crash detection |
@@ -308,7 +309,7 @@ silence exceeds 1 s.
 |---|---|
 | 0–15 | longest silence of the phone, ms (saturates at 65535) |
 | 16–23 | number of silences above 0.25 s |
-| 24–27 | why the last landing began: 0 none, 1 put down with the stick, 2 LAND or RTH ordered, 3 app silent, 4 radio failsafe, 5 battery, 6 optical flow lost, 7 launch or flip not recovered, 8 ToF lost indoors, 9 no sticks from the app, 10 ESC lost, 11 motor lost |
+| 24–27 | why the last landing began: 0 none, 1 put down with the stick, 2 LAND or RTH ordered, 3 app silent, 4 radio failsafe, 5 battery, 6 optical flow lost, 7 launch or flip not recovered, 8 ToF lost indoors, 9 no sticks from the app, 10 ESC lost, 11 motor lost, 12 GPS lost |
 | 28–30 | resets of the Bluetooth bridge in this flight (always 0 on the WB55, which has none) |
 
 - The first cause counts: a LAND ordered by the pilot stays "ordered" when the phone falls silent after it.
@@ -457,7 +458,7 @@ detection and the mixer are in [Control](control.md#loss-of-one-esc). It does no
 - **ALT_HOLD / POS_HOLD**: the stick commands the climb rate (`maxClimb`), and
   the centre holds the height. In POS_HOLD, and in the automatic actions, the
   horizontal position loop (`pos_ctrl.c`, firmware 0.8) gives roll and pitch
-  while the optical flow is usable: the roll/pitch sticks command a velocity,
+  while the optical flow or, outdoors, the GNSS position is usable: the roll/pitch sticks command a velocity,
   centred they hold the point where the drone stopped
   ([Control loops](../theory/control-loops.md#pos_hold)).
 - **Setpoints** (`fc_setpoint()`): thrust, roll and pitch angles, rates and

@@ -33,6 +33,7 @@ static double   s_fed_us, s_gap_us;            /* longest time without a report 
 /* no expansion board, as on the H7 today */
 uint16_t ext_sensors(void) { return 0u; }
 int      ext_take(ext_sample_t *s) { (void)s; return 0; }
+int      ext_gnss_read(ext_gnss_t *g) { (void)g; return 0; }
 
 static uint32_t now_ms(void) { return (uint32_t)(g_m.us / 1000.0); }
 static uint32_t cycles(void) { return (uint32_t)(uint64_t)(g_m.us * 400.0); }

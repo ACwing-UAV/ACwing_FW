@@ -10,6 +10,7 @@
 #include "log_flash_ram.h"
 #include "log_queue.h"
 #include "log_feed.h"
+#include "log_nav.h"
 #include "log_task.h"
 #include "usb_link.h"
 #include "proto_v2.h"
@@ -733,6 +734,51 @@ static void test_motors(void)
     CHECK(same, "motorlog_sample.bin of the decoders is not what the firmware writes: copy motor_sample.bin there");
 }
 
+/* LR_NAV: 30 s at 10 Hz, 2 m/s to the north; the receiver is lost at 20 s. Test vector of the three decoders. */
+#define NAV_VECTOR "../../../02 - Tools/01 - Python/tests/data/navlog_sample.bin"
+static void nav_at(uint32_t k, gnss_pos_t *g, fc_vert_t *v)
+{
+    memset(g, 0, sizeof *g); memset(v, 0, sizeof *v);
+    g->e.running = 1u; g->e.lat0 = 419000123; g->e.lon0 = -1234567890; g->e.decl = 0.07f;
+    g->e.p[0] = 0.2f * (float)k; g->e.p[1] = -12.34f; g->e.v[0] = 2.0f; g->e.v[1] = -0.5f;
+    g->e.z[0] = 0.2f * (float)k - 0.25f; g->e.z[1] = -12.0f; g->e.zv[0] = 1.9f; g->e.zv[1] = -0.4f;
+    g->e.refused = (uint16_t)(k / 100u); g->e.good = (uint8_t)(k < 200u); g->heading_ok = 1u; g->w.bad = (uint8_t)(k >= 250u);
+    v->gnss_ok = (uint8_t)(k < 215u); v->pos_sd = 0.8f;
+}
+static void test_nav(void)
+{
+    static uint8_t img[4u * 4096u], ref[sizeof img + 1u];
+    uint8_t ty = 0u;
+    log_nav_t x;
+    gnss_pos_t g; fc_vert_t v;
+    CHECK(log_erase_all() == 0 && log_open(5000u) == 0, "log for the position");
+    const log_info_t info = { { 0, 48, 0 }, 'B', LOG_FORMAT, 5000u, PV2_S_IMU | PV2_S_GNSS, "Position" };
+    (void)log_append(LR_INFO, &info, sizeof info);
+    nav_at(0u, &g, &v);
+    log_q_set_active(0u); logf_nav(1u, &g, &v);
+    log_q_set_active(1u); g.e.running = 0u; logf_nav(1u, &g, &v);
+    CHECK(log_q_get(LOG_SRC_IMU, &ty, &x, sizeof x) == 0, "no log, or no position yet: no record");
+    for (uint32_t k = 0; k < 300u; ++k) {
+        nav_at(k, &g, &v); logf_nav(5000u + 100u * k, &g, &v);
+        const uint32_t len = log_q_get(LOG_SRC_IMU, &ty, &x, sizeof x);
+        CHECK(len == sizeof x + 1u && ty == LR_NAV && x.p_cm[0] == (int32_t)(20u * k) && x.sd_cm == 80u && x.decl_cdeg == 401, "record %u", (unsigned)k);
+        CHECK(x.flags == ((k < 215u ? 1u : 0u) | 2u | (k >= 250u ? 4u : 0u) | (k < 200u ? 8u : 0u)), "record %u: flags %u", (unsigned)k, x.flags);
+        (void)log_append(ty, &x, sizeof x);
+    }
+    g.e.p[0] = 1e9f; g.e.v[0] = -1e6f; logf_nav(1u, &g, &v); (void)log_q_get(LOG_SRC_IMU, &ty, &x, sizeof x);
+    CHECK(x.p_cm[0] == 2000000000 && x.v_cms[0] == -32768, "limits");
+    log_q_set_active(0u);
+    const uint16_t id = log_entry((uint8_t)(log_count() - 1u))->id;
+    const uint32_t n = log_close() == 0 ? log_size(id) : 0u;
+    CHECK(n == sizeof img, "%u bytes", (unsigned)n);
+    (void)log_read(id, 0u, img, sizeof img);
+    FILE *f = fopen("nav_sample.bin", "wb"); if (f) { fwrite(img, 1, sizeof img, f); fclose(f); }
+    f = fopen(NAV_VECTOR, "rb"); const size_t nr = f ? fread(ref, 1, sizeof ref, f) : 0u; if (f) fclose(f);
+    uint8_t same = (uint8_t)(nr == sizeof img);
+    for (uint32_t s = 0; same && s < sizeof img; s += 4096u) same = (uint8_t)!memcmp(&img[s + LOG_HDR_SIZE], &ref[s + LOG_HDR_SIZE], 4096u - LOG_HDR_SIZE);
+    CHECK(same, "navlog_sample.bin of the decoders is not what the firmware writes: copy nav_sample.bin there");
+}
+
 int main(void)
 {
     test_rate();
@@ -741,6 +787,7 @@ int main(void)
     test_task();
     test_ble();
     test_motors();
+    test_nav();
     printf("log: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

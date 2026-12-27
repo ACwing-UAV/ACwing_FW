@@ -75,14 +75,17 @@ typedef struct {
 void    ctl_get_ref(ctl_ref_t *ref);
 void    ctl_get_attitude(float q[4]);       /**< body -> world, [w x y z]                                       */
 void    ctl_get_rates(float w[3]);          /**< rad/s, body, gyro bias removed (latest rate step)              */
-float   ctl_get_yaw(void);                  /**< rad, NWU, + counter-clockwise                                  */
+float   ctl_get_yaw(void);                  /**< rad, + counter-clockwise from the north: the true one once the GNSS gave the place */
 float   ctl_get_cos_tilt(void);             /**< R33                                                            */
 uint8_t ctl_height_valid(void);             /**< an altitude estimate is running                               */
 float   ctl_get_height(void);               /**< m, + up                                                        */
 float   ctl_get_vz(void);                   /**< m/s, + up                                                      */
 float   ctl_get_accel_up(void);             /**< m/s^2, world vertical, gravity and bias removed (10 Hz LPF)    */
-uint8_t ctl_vel_valid(void);                /**< the horizontal velocity is measured (optical flow usable)      */
+uint8_t ctl_vel_valid(void);                /**< the horizontal velocity is measured (GNSS or optical flow)    */
 void    ctl_get_vel_body(float v[2]);       /**< m/s, body x forward, y left                                    */
+/** position from the GNSS: m from an origin that does not move in flight, true north and west. 0 = none now.
+ *  epoch changes when the position jumps (the estimate started again): move a held point by the same step */
+uint8_t ctl_get_position(float p[2], uint8_t *epoch);
 float   ctl_get_hover_thrust(void);         /**< normalised collective that holds a hover (estimate, ADR 0010)  */
 float   ctl_get_cell_voltage(void);         /**< V per cell under load, 0 = unknown                             */
 float   ctl_get_thrust_share(void);         /**< 1; less when some motors are lost: the highest collective is that much lower */

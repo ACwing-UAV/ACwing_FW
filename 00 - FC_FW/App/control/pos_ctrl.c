@@ -32,6 +32,7 @@ void pc_reset(pos_ctrl_t *c)
     c->v_sp[0] = c->v_sp[1] = 0.0f;
     c->brake_s = 0.0f;
     c->state = PC_BRAKE;
+    c->had_pos = 0u;
 }
 
 /* world (NW) <-> heading frame (x forward, y left) */
@@ -80,13 +81,25 @@ static void velocity_sp(pos_ctrl_t *c, const pc_in_t *in, float v_sp[2])
     if (n > vmax && n > 1e-6f) { v_sp[0] *= vmax / n; v_sp[1] *= vmax / n; }
 }
 
+/* the measured position; on another origin, or after a jump, the held point goes with it */
+static void take_position(pos_ctrl_t *c, const pc_in_t *in)
+{
+    const uint8_t moved = (uint8_t)(!c->had_pos || in->epoch != c->epoch);
+    for (int k = 0; k < 2; ++k) {
+        if (moved) c->p_sp[k] += in->pos[k] - c->p[k];
+        c->p[k] = in->pos[k];
+    }
+}
+
 void pc_step(pos_ctrl_t *c, const pc_in_t *in, float *roll, float *pitch)
 {
     const float dt = (in->dt > 0.0f && in->dt < 0.1f) ? in->dt : 0.0f;
-    /* dead reckoning in the world plane */
+    /* in the world plane: dead reckoning, then the measured position */
     float vw[2];
     to_world(in->yaw, in->vel_b, vw);
     c->p[0] += vw[0] * dt; c->p[1] += vw[1] * dt;
+    if (in->have_pos) take_position(c, in);
+    c->had_pos = in->have_pos; c->epoch = in->epoch;
 
     float v_sp[2];
     velocity_sp(c, in, v_sp);

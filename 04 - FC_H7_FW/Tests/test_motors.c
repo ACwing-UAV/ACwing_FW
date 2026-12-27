@@ -28,6 +28,7 @@ static int s_checks, s_fail;
 
 uint16_t ext_sensors(void) { return 0u; }
 int      ext_take(ext_sample_t *s) { (void)s; return 0; }
+int      ext_gnss_read(ext_gnss_t *g) { (void)g; return 0; }
 
 /* ================================================================ wires and ESCs */
 typedef struct { uint8_t armed; int value; double zero_us, last_us; uint32_t frames, asked; uint8_t blocked, mute; } esc_t;

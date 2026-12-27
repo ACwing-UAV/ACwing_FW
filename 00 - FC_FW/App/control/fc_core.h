@@ -66,6 +66,8 @@
 #define FC_FLOW_LOST_Q       30u     /**< flow quality below this ...              */
 #define FC_FLOW_BACK_Q       40u
 #define FC_FLOW_LOST_MS      500u
+/** touchdown seen for this long: a position hold on the GNSS stops, before the motors stop */
+#define FC_GNSS_TOUCH_MS     100u
 #define FC_FLOW_CHECK_H      0.15f   /* m: FLOW_LOST is judged only above this height,
                                         never on the ground, in TAKEOFF or LAND */
 
@@ -159,6 +161,11 @@ typedef struct {
     uint8_t  air_by_thrust;          /**< in air detected from the collective (no altitude estimate) */
     float    hover;                  /**< learned hover collective 0..1            */
     float    stick[4];               /**< setpoint inputs -1..1: thr, yaw, pitch, roll */
+    uint8_t  gnss_ok;                /**< the drone can hold a position with the GNSS */
+    uint8_t  home_set;
+    uint8_t  indoor;                 /**< the rules of the room apply              */
+    uint16_t home_dist_m;            /**< 0xFFFF: no home or no position now       */
+    uint16_t home_bearing_cdeg;      /**< from the drone, clockwise from the true north */
 } fc_state_t;
 
 /** vertical state from the estimator (flight-control context) */
@@ -173,7 +180,7 @@ typedef struct {
                                         height (80 mm; landed it is ~11 mm)      */
     float   a_up;                    /**< m/s^2, + up, gravity and accelerometer bias removed, ~10 Hz low-pass */
     float   vel_b[2];                /**< m/s, horizontal velocity from the flow, body x forward, y left (valid with flow_usable) */
-    float   yaw;                     /**< rad, heading of the attitude (NWU, + counter-clockwise) */
+    float   yaw;                     /**< rad, heading of the attitude (NWU, + counter-clockwise, from the magnetic north) */
     /* hand launch (ADR 0011) */
     float   f_g;                     /**< specific force magnitude of the last acc window, g      */
     float   a_w[3];                  /**< world acceleration, gravity removed, m/s^2 (NWU)        */
@@ -181,6 +188,14 @@ typedef struct {
     uint8_t gyro_sat;                /**< a gyro axis saturated since the last call               */
     float   v_cell;                  /**< sagged cell voltage, V (0 = unknown)                    */
     float   w_b[3];                  /**< body rates, rad/s, bias removed (flip, ADR 0012)        */
+    /* position from the GNSS and the IMU (gnss_pos.h) */
+    uint8_t gnss_ok;                 /**< the four values below can be used        */
+    uint8_t heading_bad;             /**< the motion says that the heading is wrong: gnss_ok is 0 until the disarm */
+    uint8_t pos_epoch;               /**< changes when pos jumps                   */
+    float   pos[2];                  /**< m from an origin, true north and west    */
+    float   vel_h[2];                /**< m/s, horizontal velocity, x forward, y left */
+    float   pos_sd;                  /**< m, 1 sigma                               */
+    float   decl;                    /**< rad, magnetic declination, + east; 0 = unknown */
 } fc_vert_t;
 
 /** setpoints for the attitude / rate loops (phase 3) and the motor mixer */
@@ -196,7 +211,7 @@ typedef struct {
     uint8_t motors_off;              /**< armed with the motors stopped (hand launch, ADR 0011): duty 0 */
     uint8_t pos_hold;                /* 1: roll / pitch from the horizontal position loop (pos_ctrl.c):
                                         POS_HOLD, or an automatic action (TAKEOFF, LAND, RTH, HOLD,
-                                        failsafe), with a usable flow and the altitude loop on
+                                        failsafe), with the GNSS position or a usable flow and the altitude loop on
                                         (pos_hold implies alt_ctrl). 0: roll / pitch from the sticks
                                         (centred = level), e.g. near the floor below the flow range */
 } fc_setpoint_t;

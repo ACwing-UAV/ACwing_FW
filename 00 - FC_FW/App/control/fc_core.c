@@ -158,6 +158,18 @@ static void publish_height(void)
     }
 }
 
+static void publish_home(void)
+{
+    float d[2];
+    s_snap.gnss_ok = gnss(); s_snap.home_set = home_set(); s_snap.indoor = fci_area_indoor();
+    s_snap.home_dist_m = 0xFFFFu; s_snap.home_bearing_cdeg = 0u;
+    if (!fci_home_vector(d)) return;
+    const float m = sqrtf(d[0] * d[0] + d[1] * d[1]);
+    s_snap.home_dist_m = (uint16_t)(m < 65534.0f ? m + 0.5f : 65534.0f);
+    const float b = atan2f(-d[1], d[0]) / DEG2RAD;                      /* west is + */
+    s_snap.home_bearing_cdeg = (uint16_t)((uint32_t)((b < 0.0f ? b + 360.0f : b) * 100.0f + 0.5f) % 36000u);
+}
+
 static void publish(void)
 {
     s_snap_seq++;
@@ -176,6 +188,7 @@ static void publish(void)
     s_snap.batt_level = fc.batt_level;
     s_snap.batt_stale = (uint8_t)(g_fc_cfg.batt_monitor && fc.batt_stale);
     publish_height();
+    publish_home();
     s_snap.silence_ms = fc.silence;
     s_snap.land_idle = fc.land_idle;
     s_snap.air_by_thrust = fc.air_thr;
@@ -212,6 +225,8 @@ void fc_service(uint32_t now, uint8_t est_running, const fc_vert_t *v)
     fci_no_sticks_failsafe(dt);
     fci_radio_failsafe();
     fci_tof_failsafe(dt);
+    fci_home_service();
+    fci_gps_failsafe();
     fci_flow_failsafe(dt);
     fci_battery(now);
     fci_esc_failsafe(est_running, dt);

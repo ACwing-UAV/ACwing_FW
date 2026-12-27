@@ -55,6 +55,20 @@ def test_decode_motors(tmp_path):
     assert len(rows) == 401 and rows[0].startswith("t_s,motors,poles,suspect,lost,missing0,missing1,pct0") and rows[0].endswith("temp7")
 
 
+def test_decode_nav(tmp_path):
+    """LR_NAV, written by logf_nav() of the firmware: 2 m/s to the north, receiver lost at 20 s, heading wrong at 25 s."""
+    L = fl.decode_log(open(os.path.join(os.path.dirname(DATA), "navlog_sample.bin"), "rb").read())
+    N = L.nav
+    assert L.bad == 0 and L.unknown == 0 and N.n == 300 and np.allclose(np.diff(N.t), 0.1)
+    assert np.allclose(N.origin[:, 0], [41.9000123, -123.456789], atol=1e-9)
+    assert np.allclose(np.diff(N.p[0]), 0.2) and np.allclose(N.p[1], -12.34) and np.allclose(N.v[:, 0], [2.0, -0.5])
+    assert np.allclose(N.gnss_p[:, 0], [-0.25, -12.0]) and np.allclose(N.gnss_v[:, 0], [1.9, -0.4]) and np.allclose(N.sd, 0.8)
+    assert np.allclose(N.decl, 4.01) and N.refused[-1] == 2 and np.all(N.heading_err == 0) and np.all(N.heading_known)
+    assert N.accurate.sum() == 200 and N.usable.sum() == 215 and N.heading_wrong.sum() == 50
+    rows = open([f for f in fl.save_csv(L, str(tmp_path), "n") if f.endswith("n_nav.csv")][0]).read().splitlines()
+    assert len(rows) == 301 and rows[1].startswith("5,41.9000123,-123.456789,0,-12.34,2,-0.5,")
+
+
 def test_decode_damaged():
     d = bytearray(open(DATA, "rb").read())
     d[fl.SECTOR + 100] ^= 0x55                       # a record in sector 1

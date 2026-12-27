@@ -6,12 +6,12 @@ APP    = $(FC)/App
 $(shell mkdir -p build && ln -sfn "../../../00 - FC_FW" $(FC))
 
 # the flight loop and all that it calls, as in the image, with a simulated IMU
-IMU_DIR = app control filters filters/iekf filters/altitude_kf filters/hover_est telemetry log bsp drivers/common \
+IMU_DIR = app control filters filters/iekf filters/altitude_kf filters/hover_est filters/pos_est filters/declination filters/heading_watch telemetry log bsp drivers/common \
           drivers/imu_lsm6dsv16x drivers/rc drivers/vl53l1x drivers/flow_bridge drivers/ublox drivers/teseo drivers/iis2mdc third_party/st_lsm6dsv16x
 IMU_APP = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c compass_sel.c sample_clock.c est_pipeline.c est_config.c imu_watch.c imu_spare.c \
-            ctrl_loop.c params.c fc_shared.c batt_task.c) \
+            ctrl_loop.c params.c fc_shared.c batt_task.c gnss_pos.c) \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
-          $(wildcard $(APP)/filters/*/*.c $(APP)/drivers/rc/*.c) $(APP)/log/log_queue.c $(APP)/log/log_feed.c \
+          $(wildcard $(APP)/filters/*/*.c $(APP)/drivers/rc/*.c) $(APP)/log/log_queue.c $(APP)/log/log_feed.c $(APP)/log/log_nav.c \
           $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/telemetry/usb_link.c \
           $(APP)/drivers/imu_lsm6dsv16x/imu_lsm6dsv16x.c $(APP)/third_party/st_lsm6dsv16x/lsm6dsv16x_reg.c
 IMU     = test_imu.c imu_model.c ../app/imu_spi.c ../app/imu_app.c ../app/no_arm.c ../app/drone_tlm.c $(APP)/app/tlm_build.c $(APP)/telemetry/tlm_ble.c $(IMU_APP)
@@ -29,7 +29,7 @@ LINK    = test_link.c rom_model.c ../app/bridge_app.c ../app/bridge_load.c ../ap
             app_link.c app_time.c ack_cache.c usb_link.c) \
           $(addprefix $(APP)/app/,app_task.c params.c cfg_store.c fc_shared.c batt_task.c ctrl_loop.c imu_watch.c gnss_nav.c boot_confirm.c log_task.c) \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
-          $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
+          $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/heading_watch/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 
 run: watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test batt_test sens_test qwiic_test log_card_test boot_test fw_update_test
 	./watch_test

@@ -1,4 +1,5 @@
 host_test
+gnss_pos_test
 ext_test
 flow_load_test
 gnss_test
@@ -9,6 +10,7 @@ log_test
 power_frames.bin
 log_sample.bin
 motor_sample.bin
+nav_sample.bin
 iekf_test
 cov_test
 i2c_test

@@ -21,6 +21,8 @@ typedef struct {
     float   cos_tilt, yaw;
     uint8_t vel_valid;
     float   vel_b[2];
+    uint8_t pos_valid, pos_epoch;
+    float   pos[2];
 } ctl_vehicle_t;
 
 /** the command of one rate step */

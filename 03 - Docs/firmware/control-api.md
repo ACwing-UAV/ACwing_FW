@@ -41,7 +41,8 @@ They all run in the ImuTask, one after the other: a law needs no lock. They must
 | `ctl_get_yaw()`, `ctl_get_cos_tilt()` | heading (rad, + CCW), cosine of the tilt |
 | `ctl_height_valid()`, `ctl_get_height()`, `ctl_get_vz()` | altitude estimate (m, m/s, + up) |
 | `ctl_get_accel_up()` | world vertical acceleration, gravity and bias removed, 10 Hz low-pass |
-| `ctl_vel_valid()`, `ctl_get_vel_body(v)` | horizontal velocity from the optical flow, body x forward, y left |
+| `ctl_vel_valid()`, `ctl_get_vel_body(v)` | horizontal velocity from the GNSS or the optical flow, body x forward, y left |
+| `ctl_get_position(p, &epoch)` | outdoors, position from the GNSS: m to the true north and west of an origin, 0 = not available. When `epoch` changes, the numbers have jumped: move a held point by the same step (`pos_ctrl.c`) |
 | `ctl_get_hover_thrust()` | normalised collective of the hover (ADR 0010 estimate) |
 | `ctl_get_cell_voltage()` | V per cell under load (0 = unknown) |
 | `ctl_get_thrust_share()` | 1; 0.5 after the loss of one ESC of two: the highest collective is that much lower |

@@ -256,11 +256,12 @@ static void send_caps(void)
     tx(s_frame, pv2_frame(PV2_FT_CAPS, &c, sizeof c, s_frame, sizeof s_frame));
 }
 
-static float yaw_heading_deg(const float q[4])
+/* clockwise from the north: the true one with the declination of the place, else the magnetic one */
+static float yaw_heading_deg(const float q[4], float decl)
 {
     const float w = q[0], x = q[1], y = q[2], z = q[3];
     const float yaw = atan2f(2.0f * (w*z + x*y), 1.0f - 2.0f * (y*y + z*z));   /* NWU, CCW + */
-    float h = -yaw * 57.29578f;                                                  /* compass, CW + */
+    float h = (decl - yaw) * 57.29578f;                                          /* compass, CW + */
     while (h < 0.0f) h += 360.0f;
     while (h >= 360.0f) h -= 360.0f;
     return h;
@@ -282,19 +283,20 @@ static void send_flight(void)
     if (f.landed) fl |= PV2_FF_LANDED;
     if (s_sensors & (PV2_S_BARO | PV2_S_TOF | PV2_S_GNSS)) fl |= PV2_FF_GEOFENCE_ON;
     if (PARAM(P_BEGINNER) > 0.5f) fl |= PV2_FF_BEGINNER;
+    if (f.home_set) fl |= PV2_FF_HOME_SET;
     if (!f.armed && !s_ready) fl |= PV2_FF_ARM_BLOCKED;
     m.flags = fl;
     m.input = f.input;
     m.flight_time_s = f.flight_time_s;
     m.alt_rel_cm = f.alt_rel_cm;
     m.vz_cms = f.vz_cms;
-    if (e.flow_usable) {
-        const float gs = sqrtf(e.vel_body[0]*e.vel_body[0] + e.vel_body[1]*e.vel_body[1]) * 100.0f;
+    if (f.gnss_ok || e.flow_usable) {
+        const float gs = (f.gnss_ok ? e.gnss_speed : sqrtf(e.vel_body[0]*e.vel_body[0] + e.vel_body[1]*e.vel_body[1])) * 100.0f;
         m.ground_speed_cms = (uint16_t)(gs > 65535.0f ? 65535.0f : gs);
     }
-    m.heading_cdeg = (uint16_t)(yaw_heading_deg(e.q) * 100.0f + 0.5f) % 36000u;
-    m.home_dist_m = 0xFFFFu;
-    m.home_bearing_cdeg = 0u;
+    m.heading_cdeg = (uint16_t)(yaw_heading_deg(e.q, e.decl) * 100.0f + 0.5f) % 36000u;
+    m.home_dist_m = f.home_dist_m;
+    m.home_bearing_cdeg = f.home_bearing_cdeg;
     m.rth_eta_s = 0xFFFFu;
     tx(s_frame, pv2_frame(PV2_FT_FLIGHT, &m, sizeof m, s_frame, sizeof s_frame));
 }
@@ -315,7 +317,7 @@ static void send_nav(void)
         n.baro_pa = e.baro_pa;
     }
     {
-        const float psi = -yaw_heading_deg(e.q) * 0.01745329f;      /* NWU yaw */
+        const float psi = -yaw_heading_deg(e.q, e.decl) * 0.01745329f;      /* NWU yaw */
         float vn = 0.0f, ve = 0.0f;
         if (e.flow_usable) {
             const float vx = e.vel_body[0], vy = e.vel_body[1];       /* body x fwd, y left */
@@ -445,6 +447,8 @@ static void build_checks(pv2_check_t *it, uint8_t *n)
     }
     in.hold_mode = (uint8_t)(f.mode == PV2_MODE_ALT_HOLD || f.mode == PV2_MODE_POS_HOLD);
     in.gf_max_alt = PARAM(P_GF_MAX_ALT);
+    in.gnss_nav = (uint8_t)!f.indoor;
+    in.home_set = (uint8_t)(f.home_set || f.gnss_ok); in.home_sd = e.pos_sd;
     in.gf_max_dist = PARAM(P_GF_MAX_DIST);
     in.alt_valid = e.alt_valid;
     in.flow_q = e.flow_q;

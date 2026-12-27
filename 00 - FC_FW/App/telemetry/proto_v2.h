@@ -169,7 +169,7 @@ enum {
     PV2_E_FLIP_DONE = 13,           /**< firmware 0.13 (INFO): arg = height lost, cm                          */
     PV2_E_FLIP_ABORTED = 14,        /**< firmware 0.13 (WARN): arg = phase << 8 | flip.h FL_AB_* reason       */
     PV2_E_FAILSAFE_APP_LINK = 20, PV2_E_FAILSAFE_RADIO = 21, PV2_E_FAILSAFE_BATTERY = 22,
-    PV2_E_GEOFENCE_BREACH = 23, PV2_E_GPS_LOST = 24, PV2_E_FLOW_LOST = 25,
+    PV2_E_GEOFENCE_BREACH = 23, PV2_E_GPS_LOST = 24 /* arg: PV2_GPS_LOST_* */, PV2_E_FLOW_LOST = 25,
     PV2_E_BATTERY_LOW = 30, PV2_E_BATTERY_CRITICAL = 31, PV2_E_BATTERY_EMERGENCY = 32,
     PV2_E_BATTERY_MONITOR_LOST = 33, /**< firmware extension (ERROR): BattTask silent, battery unknown */
     PV2_E_MAG_INTERFERENCE = 40, PV2_E_HIGH_VIBRATION = 41, PV2_E_MOTOR_HOT = 42,
@@ -206,6 +206,9 @@ enum {
     PV2_DISARM_CONTROL    = 9,  /**< firmware 0.27: the control gave a number that is not one         */
     PV2_DISARM_MOTOR      = 10  /**< firmware 0.41: a motor does not turn, on the ground              */
 };
+
+/** EVENT GPS_LOST arg (firmware 0.48) */
+enum { PV2_GPS_LOST_FIX = 0, PV2_GPS_LOST_HEADING = 1 /* the motion says that the compass is wrong */ };
 
 /** EVENT COMPASS arg */
 enum {

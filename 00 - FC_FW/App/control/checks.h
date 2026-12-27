@@ -46,9 +46,9 @@ typedef struct {
     /* GNSS (items 4, 5) */
     uint8_t  gnss_fix;         /**< NAV fix code 0 / 2 / 3 of a fresh solution (0 if stale) */
     uint8_t  gnss_sats;
-    uint8_t  home_set;         /**< home recorded (none before the position estimator)     */
-    uint8_t  gnss_nav;         /**< the GNSS is a navigation source (0 until the position
-                                    estimator fuses it): only then an uncalibrated compass is a FAIL */
+    uint8_t  home_set;         /**< home recorded, or a position that arming would record  */
+    float    home_sd;          /**< m, 1 sigma of it                                       */
+    uint8_t  gnss_nav;         /**< outdoors: the GNSS holds the position, and an uncalibrated compass is a FAIL */
 } checks_in_t;
 
 /** item 4: WARN below this many satellites */

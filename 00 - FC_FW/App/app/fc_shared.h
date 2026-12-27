@@ -36,6 +36,10 @@ typedef struct {
     uint8_t  flow_usable;        /**< above the PMW3901 minimum height (80 mm) */
     float    vel_body[2];        /**< m/s from flow x height (x fwd, y left); 0 when not usable */
     uint32_t baro_pa;            /**< 0 n/a                                   */
+    float    decl;               /**< rad, + east; 0 before the first position of the GNSS */
+    uint8_t  gnss_usable;        /**< a position could be held now (gnss_pos.h) */
+    float    pos_sd;             /**< m, 1 sigma                              */
+    float    gnss_speed;       /**< m/s over the ground, from the position estimator */
     uint16_t sensors;            /**< IMU / MAG_FC / BARO found by the IMU init */
 } fsh_est_t;
 

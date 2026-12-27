@@ -91,6 +91,11 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
     const c = `alerts.compass.${e.arg}`, v = translate(lang, c);
     if (v !== c) return v;
   }
+  if (e.code === EventCode.GPS_LOST && e.arg === 1) {
+    // firmware >= 0.48: the drone does not move the way the compass says
+    const v = translate(lang, "alerts.gpsHeading");
+    if (v !== "alerts.gpsHeading") return v;
+  }
   if (e.code === EventCode.NO_STICKS && e.arg === AutoAction.LAND) return translate(lang, "alerts.noSticksLand");
   if (e.code === EventCode.FLIP_DONE && e.arg !== undefined) {
     const v = translate(lang, k, { cm: e.arg });

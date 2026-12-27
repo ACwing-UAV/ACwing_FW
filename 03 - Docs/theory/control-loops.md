@@ -258,9 +258,21 @@ flowchart LR
 `host_test` (`test_pos_hold_flags`) checks the flags through the flight core: TAKEOFF and LAND hold the position,
 POS_HOLD follows the stick and brakes a drift, ANGLE and ALT_HOLD leave it off, a lost flow falls back to level.
 
-**Outdoor (GNSS)** is not a position source yet. The M10 is read from firmware 0.15 (ADR 0014), but its solution is
-not fused: with a GPS board and no flow POS_HOLD is refused (`SENSOR_MISSING`) and the takeoff ends in ALT_HOLD,
-rather than a POS_HOLD that would not hold the position. It comes with the horizontal estimator (GNSS step 2).
+**Outdoors (GNSS)**, firmware 0.48.0: the same loop with the position and the velocity of the horizontal estimator
+([ADR 0026](../decisions/0026-position-from-the-gnss.md)). The estimator gives a position, not only a velocity, so the held point does not
+drift. `gnss_pos_test`, **assumed** plant and receiver (1 m of slow wandering, 0.12 s late):
+
+| Case | Result |
+|---|---|
+| hover of 40 s, wind 0, 5, 9 m/s | within 2.4 m; 3°, 11°, 19° of tilt |
+| take-off, wind 9 m/s | 2.9 m away before the hold works (the drone is level until the lift-off) |
+| released at 4.8 m/s | stops in 3.4 m |
+| solutions 20 to 400 ms late | stable, within 1.1 m in 12 s |
+| position of the receiver jumps by 40 m | the drone moves less than 5 m, the held point goes with the jump |
+| compass wrong by 25° | held within 2.5 m |
+| compass wrong by 45° or more | found, POS_HOLD ends: ALT_HOLD, the drone goes with the wind |
+
+On the ground, and when a landing touches, the angles stay level: there a tilt would only push the drone over.
 
 ### TAKEOFF (automatic)
 
@@ -338,7 +350,7 @@ the hold modes, the last collective in the air in ACRO/ANGLE, idle on the ground
 
 ## Limits of the present design
 
-- Horizontal position only from the optical flow (indoor); the GNSS is read but not fused yet (ADR 0014). No heading hold.
+- Horizontal position from the optical flow or, outdoors, from the GNSS. No heading hold.
 - The flow position is dead reckoning: it drifts with the flow scale error (FLOW_TOF calibration) over long holds.
 - Gains from assumed numbers: to be tuned on a tether and from the logs; a calibration / auto-calibration procedure
   is planned (issue #42).
