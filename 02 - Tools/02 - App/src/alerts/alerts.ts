@@ -83,6 +83,10 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
     const c = `alerts.motorOut.${what}`, v = translate(lang, c, { n });
     if (v !== c) return v;
   }
+  if (e.code === EventCode.IMU_SPARE && e.arg) {
+    const c = `alerts.imuSpare.${e.arg}`, v = translate(lang, c);
+    if (v !== c) return v;
+  }
   if (e.code === EventCode.COMPASS && e.arg !== undefined) {
     const c = `alerts.compass.${e.arg}`, v = translate(lang, c);
     if (v !== c) return v;

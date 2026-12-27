@@ -1,0 +1,6 @@
+// The second IMU, an LSM6DSV32X on SPI4. SPI4 is in the platform file of Renode
+imu2: Sensors.LSM6DSV16X @ spi4
+    AccX: 0.17365
+    AccZ: 0.98481
+    MgPerLsb: 0.976
+    Interrupt1 -> gpioPortC@13

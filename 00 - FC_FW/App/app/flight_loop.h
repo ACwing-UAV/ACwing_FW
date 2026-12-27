@@ -23,6 +23,7 @@
 #include <stdint.h>
 #include "est_pipeline.h"
 #include "imu_lsm6dsv16x.h"
+#include "imu_spare.h"
 
 /** Rate of the accelerometer windows (attitude loop, altitude prediction). The low-pass gains of the loop and the
  *  parameter refresh of ctrl_loop.c assume it: a board with another gyro step rate keeps it with est->steps_per_acc
@@ -49,12 +50,23 @@ typedef struct {
     size_t   (*more_events)(imu_event_t *ev, size_t cap);
 } floop_board_t;
 
+/** a second IMU of the board (imu_spare.h). Its functions as in floop_board_t, on its own bus and interrupt */
+typedef struct {
+    imu_t       *imu;                         /**< initialised by the board, if it answered                      */
+    const float *imu_map;                     /**< its axes -> body FLU                                           */
+    uint8_t      up;                          /**< it answered at the start                                       */
+    uint8_t  (*wait_samples)(uint32_t timeout_ms, uint32_t *edge_cyc);      /**< used only while it flies              */
+    int32_t  (*fifo_read)(uint8_t *raw, uint16_t len);
+    int32_t  (*imu_restart)(void);            /**< called only disarmed                                           */
+} floop_spare_t;
+
 typedef struct {
     imu_t              *imu;                  /**< initialised by the board                                  */
     const est_config_t *est;                  /**< copied; the compass calibration replaces its mag offsets. no_mag:
                                                    the board has no compass of its own (compass_sel.h)          */
     const float        *imu_map;              /**< 3x3 by rows, IMU axes -> body FLU (est->mag_map is the one of the compass).
                                                    Kept by reference; NULL: the IMU is mounted along the body axes */
+    const floop_spare_t *spare;               /**< kept by reference; NULL: a board with one IMU                  */
     uint32_t            step_hz;              /**< gyro steps per s: propagation and rate loop               */
     uint32_t            watermark_words;      /**< FIFO words per interrupt, half gyro and half accelerometer */
     uint32_t            cycles_hz;            /**< rate of floop_board_t.cycles, at most 2^32 / 2 s             */
@@ -70,6 +82,7 @@ typedef struct {
     uint32_t words_max;
     uint32_t proc_cyc_last, proc_cyc_max;     /**< cycles of est_process, control and motors included        */
     uint32_t n_gyro, n_acc, n_mag, n_mag_dup, n_sh_nack;   /**< FIFO words by type                           */
+    uint32_t n_spare, spare_err;              /**< second IMU: gyro samples, failed reads                         */
     float    odr_hz;                          /**< IMU sample rate measured against the MCU clock            */
 } floop_diag_t;
 
@@ -88,5 +101,7 @@ const est_t *floop_est(void);                    /**< any task, single fields on
 /** bench (debugger, Live Expressions): 1 = switch the IMU off by register (accel and gyro ODR off), as a sensor that
  *  lost its configuration; the IMU watch must notice it and configure the sensor again (#106). Cleared when done. */
 extern volatile uint8_t g_dbg_imu_off;
+
+const isp_t *floop_spare(void);                  /**< any task, single fields only                              */
 
 #endif /* FLIGHT_LOOP_H */

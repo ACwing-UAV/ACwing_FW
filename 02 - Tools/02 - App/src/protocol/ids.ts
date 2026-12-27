@@ -299,6 +299,7 @@ export enum EventCode {
   ESC_LOST = 55, // firmware 0.33 (CRITICAL): one ESC of two stopped (X8, octo X), landing at once on the other; arg 0 = A, 1 = B
   COMPASS = 56, // firmware 0.38: in flight the heading changed compass; arg 1 = the other one (WARN), 2 = none, gyro only (ERROR), 3 = back (INFO)
   MOTOR_STOPPED = 57, // firmware 0.40 (CRITICAL): armed, this motor does not turn although it is asked to; arg = motor 1..n
+  IMU_SPARE = 59, // firmware 0.43 (CRITICAL, ERROR, WARN, INFO): second IMU; arg 1 = flying on it, 2 = it does not measure, 3 = the two disagree, 4 = good again
   MOTOR_OUT = 58, // firmware 0.41 (CRITICAL): flying on without this motor; arg = motor 1..n, + 256 heading not controlled, + 512 landing at once; motor 0: turns too fast, landing
   CALIB_DONE = 50,
   CALIB_FAILED = 51,

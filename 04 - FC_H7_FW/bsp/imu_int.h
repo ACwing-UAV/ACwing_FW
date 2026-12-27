@@ -12,4 +12,9 @@ void     imu_int_init(void (*edge_isr)(void));
 uint32_t imu_int_cycles(void);                /**< DWT->CYCCNT at the last edge */
 uint32_t imu_int_count(void);                 /**< edges since the start; it stands still if INT1 is not wired */
 
+/** the same for the second IMU. Its interrupts are counted from the start, so that a missing wire is seen before it is needed */
+void     imu_int2_init(void (*edge_isr)(void));
+uint32_t imu_int2_cycles(void);
+uint32_t imu_int2_count(void);
+
 #endif /* IMU_INT_H */

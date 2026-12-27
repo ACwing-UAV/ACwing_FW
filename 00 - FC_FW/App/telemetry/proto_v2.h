@@ -176,6 +176,7 @@ enum {
     PV2_E_ESC_LOST = 55,             /**< firmware 0.33 (CRITICAL): one ESC of two stopped, landing at once on the other; arg 0 = A, 1 = B */
     PV2_E_MOTOR_STOPPED = 57,        /**< firmware 0.40 (CRITICAL): armed, this motor does not turn although it is asked to, or its ESC is silent; arg = motor */
     PV2_E_MOTOR_OUT = 58,            /**< firmware 0.41 (CRITICAL): the drone flies on without this motor; arg = motor, + 256: the heading is not controlled, + 512: landing at once. Motor 0: it turns too fast, landing */
+    PV2_E_IMU_SPARE = 59,            /**< firmware 0.43: the second IMU; arg PV2_IMU2_*, level CRITICAL, ERROR, WARN, INFO */
     PV2_E_COMPASS = 56,              /**< firmware 0.38: the compass in use stopped in flight; arg PV2_COMPASS_*, level WARN, ERROR, INFO */
     PV2_E_CALIB_DONE = 50, PV2_E_CALIB_FAILED = 51,
     PV2_E_PARAMS_SAVED = 60, PV2_E_MOTOR_KILLED = 70
@@ -201,6 +202,14 @@ enum {
     PV2_COMPASS_OTHER = 1,      /**< the heading now comes from the other compass */
     PV2_COMPASS_NONE  = 2,      /**< from the gyro alone: it drifts slowly        */
     PV2_COMPASS_BACK  = 3       /**< the compass measures again                   */
+};
+
+/** EVENT IMU_SPARE arg */
+enum {
+    PV2_IMU2_FLYING  = 1,       /**< the first IMU stopped in flight: flying on the second, there is no other one   */
+    PV2_IMU2_STOPPED = 2,       /**< the second does not measure: no spare                                         */
+    PV2_IMU2_DIFFER  = 3,       /**< the two do not agree: one of them is wrong, and nobody can say which          */
+    PV2_IMU2_GOOD    = 4        /**< the second measures, or they agree, again                                     */
 };
 
 /** CHECKS item COMPASS: bits 0-7 of the value = interference %, above them why it is a warning (firmware 0.38) */

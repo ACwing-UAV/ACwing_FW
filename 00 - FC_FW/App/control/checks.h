@@ -14,6 +14,7 @@
 typedef struct {
     uint16_t sensors;          /**< CAPS bits                                     */
     uint8_t  imu_ok;           /**< IMU initialised                               */
+    uint8_t  imu_note;         /**< second IMU: ISP_NOTE_*, the value of item 2   */
     uint8_t  est_running;      /**< attitude estimate converged and running        */
     float    att_unc_deg;      /**< 1 sigma                                       */
     float    mag_interf_pct;

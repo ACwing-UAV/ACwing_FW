@@ -1,6 +1,6 @@
 /**
  * @file  spi_imu.h
- * @brief IMU1 on SPI1: one transaction (command byte, then data) at 6.25 MHz, mode 3.
+ * @brief IMU1 on SPI1 (the second IMU: spi_imu2.h): one transaction (command byte, then data) at 6.25 MHz, mode 3.
  *
  * Up to 15 data bytes fit the FIFO of the SPI and are polled: at most 21 us, less than a task switch would be worth.
  * Longer ones (the FIFO of the IMU) use DMA2 streams 0 and 1 through buffers in the D2 memory, which is not cached and

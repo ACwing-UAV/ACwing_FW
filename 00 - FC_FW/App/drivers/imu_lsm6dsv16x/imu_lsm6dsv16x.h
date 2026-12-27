@@ -34,6 +34,8 @@ typedef struct {
     uint8_t   gy_lpf1_bw;       /**< lsm6dsv16x_filt_gy_lp1_bandwidth_t                */
     uint8_t   xl_lpf2_enable;
     uint8_t   xl_lpf2_bw;       /**< lsm6dsv16x_filt_xl_lp2_bandwidth_t                */
+    uint8_t   xl_32g;           /**< 1: the part is the LSM6DSV32X, +-32 g. It has the same WHO_AM_I and the same
+                                     registers, but every full-scale code of the accelerometer means twice as much */
     uint8_t   mag_enable;       /**< LIS2MDL via sensor hub (requires IKS4A1 Mode 3)   */
     uint8_t   mag_fast;         /**< 0: LIS2MDL 50 Hz / hub 60 Hz; 1: 100 Hz / 120 Hz   */
     uint8_t   baro_enable;      /* LPS22DF/LPS22HB via sensor hub, optional: a missing
@@ -57,6 +59,10 @@ typedef enum { IMU_EV_NONE = 0, IMU_EV_GYRO = 1, IMU_EV_ACC = 2, IMU_EV_MAG = 3,
 #define IMU_GYRO_MDPS_LSB   140.0f
 #define IMU_GYRO_SAT_RADS   (0.98f * IMU_GYRO_FS_DPS * 0.0174532925f)
 
+/** accelerometer: full scale 16 g, 32 g on the LSM6DSV32X; near it a sample is saturated */
+#define IMU_ACC_SAT_G       15.9f
+#define IMU_ACC_SAT_32G     31.8f
+
 typedef struct {
     uint8_t type;      /**< imu_ev_type_t                               */
     float   v[3];      /* gyro rad/s, acc g, mag uT (sensor frame);
@@ -74,6 +80,7 @@ typedef struct {
     float        odr_hz;            /**< nominal ODR trimmed by INTERNAL_FREQ_FINE (imu_odr_trimmed) */
     float        odr_nom_hz;        /**< nominal ODR (960 / 1920 Hz)                                 */
     int8_t       odr_fine;          /**< INTERNAL_FREQ_FINE read at start-up (0 if the read failed)   */
+    float        g_per_lsb;         /**< accelerometer                                               */
     uint8_t      mag_enabled;
     uint8_t      last_mag_raw[6];   /**< to discard sensor-hub duplicates       */
     uint8_t      have_mag;

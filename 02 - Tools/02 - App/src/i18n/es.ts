@@ -157,6 +157,7 @@ const es: Translation = {
     battMonitorLost: "Monitor de batería detenido: nivel de batería desconocido y armado bloqueado. Reinicia el dron.",
   },
   checks: {
+    imuUsed: "la IMU principal se paró en vuelo; reinicia el dron", imuDiffer: "las dos IMU no coinciden", imuNoSpare: "la segunda IMU no da datos, sin reserva",
     compassDiffer: "las dos brújulas no coinciden", compassLost: "sin datos", noBattery: "Sin batería (alimentación USB)", battMonitor: "Monitor de batería detenido", thrustNeeded: "{p} % del empuje para el vuelo estacionario", noFrame: "Elige el chasis y comprueba las celdas de la batería", layoutBad: "Salidas de los motores: faltan, están repetidas o no existen en esta placa", layoutRestart: "Disposición de los motores cambiada: guarda y reinicia el dron", layoutEsc: "Un ESC se paró en vuelo: revisa el ESC y su cableado y desconecta la batería", layoutMotor: "Un motor se paró en vuelo: revisa el motor, el ESC y el cableado y desconecta la batería",
     1: "Batería", 2: "IMU y nivel", 3: "Brújula", 4: "GNSS", 5: "Home fijado", 6: "Radio ELRS", 7: "Estado EKF",
     8: "Altitud máx.", 9: "Flujo óptico", 10: "Acelerador al mínimo", 11: "Calibración", 12: "USB desconectado", 13: "Margen de empuje",
@@ -218,7 +219,7 @@ const es: Translation = {
     20: "Enlace de la app perdido: failsafe", 21: "Enlace de radio perdido: failsafe", 22: "Failsafe de batería", 23: "Geovalla alcanzada",
     24: "GPS perdido", 25: "Flujo óptico perdido", 30: "Batería baja", 31: "Batería crítica", 32: "Batería agotada: aterrizando",
     40: "Interferencia de brújula", 41: "Vibración alta", 42: "Motor o ESC caliente", 43: "La radio ELRS tiene el control", 44: "Empuje de estacionario anómalo", 45: "IMU perdida: reiniciando el sensor", 46: "IMU de nuevo activa", 47: "Choque o agarre detectado: motores parados", 48: "Vuelo: silencio más largo de la app {s} s, {n} de más de 0,25 s. {why}", 49: "Módulo Bluetooth del dron reiniciado ({n})",
-    53: "Sin mandos desde la app: vuelo estacionario", 54: "Sensor de altura perdido: aterrizando", 55: "Un ESC se ha parado: aterrizaje inmediato con el otro", 56: "Brújula en uso cambiada", 57: "Un motor se ha parado", "57n": "El motor {n} no gira", 58: "Vuelo sin un motor", "42n": "ESC del motor {n} caliente",
+    53: "Sin mandos desde la app: vuelo estacionario", 54: "Sensor de altura perdido: aterrizando", 55: "Un ESC se ha parado: aterrizaje inmediato con el otro", 56: "Brújula en uso cambiada", 57: "Un motor se ha parado", "57n": "El motor {n} no gira", 59: "Segunda IMU", 58: "Vuelo sin un motor", "42n": "ESC del motor {n} caliente",
     50: "Calibración guardada", 51: "Calibración fallida", 52: "El controlador de vuelo se ha reiniciado: {why}", 60: "Ajustes guardados", 70: "Motores parados",
   },
   reasons: {
@@ -396,6 +397,7 @@ const es: Translation = {
     },
     say: { alt: "Altitud {v} metros", batt: "Batería {v} por ciento", timer: "{v} minutos" },
     radioOp: { arm: "armado", disarm: "desarmado", mode: "cambio de modo", kill: "parada" },
+    imuSpare: { 1: "La IMU principal se ha parado: vuela con la segunda. Aterriza en cuanto puedas", 2: "Segunda IMU parada: sin reserva", 3: "Las dos IMU no coinciden: aterriza en cuanto puedas", 4: "Segunda IMU de nuevo correcta" },
     motorOut: { on: "Motor {n} perdido: vuela con los demás. Aterriza en cuanto puedas", noHeading: "Motor {n} perdido: el dron puede girar solo, pero adelante sigue siendo la dirección de antes. Aterriza en cuanto puedas", land: "Motor {n} perdido: aterrizaje inmediato", turning: "El dron gira demasiado rápido: aterrizando" },
     landReason: { 0: "Sin aterrizaje", 1: "Posado con el stick", 2: "Aterrizaje ordenado", 3: "Aterrizaje: enlace con la app perdido", 4: "Aterrizaje: radio perdida", 5: "Aterrizaje: batería", 6: "Aterrizaje: flujo óptico perdido", 7: "Aterrizaje: lanzamiento o flip no recuperado", 8: "Aterrizaje: sensor de altura perdido", 9: "Aterrizaje: sin mandos desde la app", 10: "Aterrizaje: ESC perdido", 11: "Aterrizaje: motor perdido" },
     noSticksLand: "Sin mandos desde la app: aterrizando",

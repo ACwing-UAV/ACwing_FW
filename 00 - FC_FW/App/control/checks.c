@@ -3,6 +3,7 @@
  * @brief CHECKS items (see checks.h). Reference: checks() in simDrone.ts.
  */
 #include "checks.h"
+#include "imu_spare.h"
 #include <string.h>
 
 static void put(pv2_check_t *it, uint8_t id, uint8_t st, int32_t v)
@@ -31,9 +32,13 @@ uint8_t checks_build(const checks_in_t *in, pv2_check_t *it, uint8_t *ready, uin
         put(&it[n++], PV2_CHK_BATTERY, st, (int32_t)(c * 1000.0f + 0.5f));
     }
 
-    /* 2 IMU & level: FAIL if the IMU is missing or the accelerometer was never calibrated */
-    put(&it[n++], PV2_CHK_IMU,
-        (!in->imu_ok || !(done & (1u << (PV2_CAL_ACCEL - 1u)))) ? PV2_CK_FAIL : PV2_CK_OK, 0);
+    /* 2 IMU & level: FAIL if the IMU is missing, the accelerometer was never calibrated, the two IMUs do not agree or the
+     * first one stopped in flight. Without the spare it flies as a board with one IMU: WARN */
+    {
+        uint8_t st = in->imu_note ? PV2_CK_WARN : PV2_CK_OK;
+        if (!in->imu_ok || !(done & (1u << (PV2_CAL_ACCEL - 1u))) || (in->imu_note & (ISP_NOTE_DIFFER | ISP_NOTE_USED))) st = PV2_CK_FAIL;
+        put(&it[n++], PV2_CHK_IMU, st, in->imu_note);
+    }
 
     /* 3 compass: WARN above 15 % interference, without a calibration, when it does not measure or the two do not agree */
     if (!(S & (PV2_S_MAG_FC | PV2_S_MAG_GPS))) put(&it[n++], PV2_CHK_COMPASS, PV2_CK_NA, 0);
