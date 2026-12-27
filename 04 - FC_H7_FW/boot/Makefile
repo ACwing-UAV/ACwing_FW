@@ -1,16 +1,20 @@
 # Bootloader of the STM32H743: MCUboot, shared with the STM32WB55 (../../00 - FC_FW/Boot), on the flash of this chip (ADR 0021)
 #   make BOARD=fc_b                 build/fc_b/ACwing_boot_H7.elf .bin with the development key
-#   make BOARD=... KEY=path/pub.c   another public key (absolute path). Releases: the production key
+#   make BOARD=... RELEASE=1        build/<board>_release/ with the release keys (ADR 0025)
+#   make BOARD=... KEY=path/pub.c   another file of public keys (absolute path)
 BOARD  ?= fc_b
 PREFIX ?= arm-none-eabi-
 CC      = $(PREFIX)gcc
-BUILD   = build/$(BOARD)
+RELEASE ?= 0
+BUILD   = build/$(BOARD)$(if $(filter 1,$(RELEASE)),_release)
 ELF     = $(BUILD)/ACwing_boot_H7.elf
 FC      = build/fc
 $(shell mkdir -p build && ln -sfn "../../../00 - FC_FW" $(FC))
 MCB     = $(FC)/Boot/third_party/mcuboot
-KEY    ?= $(abspath $(FC))/Boot/keys/dev_pubkey.c
+KEY    ?= $(abspath $(FC))/Boot/keys/$(if $(filter 1,$(RELEASE)),release_pubkeys.c,dev_pubkey.c)
 CID    := $(shell python3 board_id.py $(BOARD))
+empty  :=
+space  := $(empty) $(empty)
 LIMIT   = 65536          # of its 128 KB: a warning long before the end
 
 ifeq ($(wildcard ../board/$(BOARD)/board_pins.h),)
@@ -36,7 +40,16 @@ CFLAGS = $(MCU) -std=gnu11 -Os -g3 -Wall -ffunction-sections -fdata-sections -MM
 LDFLAGS = $(MCU) -T../STM32H743xI.ld -Wl,--defsym=_flash_start=0x08000000,--defsym=_flash_size=128K,--defsym=_main_stack=16K \
           --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections -Wl,-Map=$(ELF:.elf=.map) -Wl,--print-memory-usage -Wl,--no-warn-rwx-segments
 
+ifeq ($(wildcard $(subst $(space),\ ,$(KEY))),)
+$(error no file $(KEY). The release keys are made once: 04 - FC_H7_FW/release/keys.py)
+endif
+
 all: $(ELF:.elf=.bin)
+# another key file: built again, the object of the other one must not stay
+$(BUILD)/key.txt: FORCE
+	@mkdir -p $(@D); echo '$(KEY)' | cmp -s - $@ || echo '$(KEY)' > $@
+FORCE:
+$(BUILD)/own/boot_board.o: $(BUILD)/key.txt
 $(BUILD)/fc/%.o: $(FC)/%.c Makefile
 	@mkdir -p $(@D)
 	@$(CC) $(CFLAGS) -Wno-unused-function -c $< -o $@

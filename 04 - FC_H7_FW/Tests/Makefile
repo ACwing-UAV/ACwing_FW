@@ -88,14 +88,14 @@ MCB      = $(FC)/Boot/third_party/mcuboot
 BOOT_INC = -I. -I../boot/port -I../app -I../bsp $(addprefix -I$(FC)/Boot/,port) -I$(MCB)/boot/bootutil/include -I$(MCB)/boot/bootutil/src \
            -I$(MCB)/ext/tinycrypt/lib/include -I$(MCB)/ext/mbedtls-asn1/include
 BOOT_DEF = -std=gnu11 -DFM_SECTORS=16 -DACW_LAYOUT_FILE='"boot_layout.h"' -DMBEDTLS_CONFIG_FILE='"mbedtls/mbedtls_config.h"' \
-           -DKEY_C='"$(abspath $(FC))/Boot/keys/dev_pubkey.c"' -DBOARD_CID='$(shell python3 ../boot/board_id.py fc_b)'
+           -DKEY_C='"$(CURDIR)/build/boot_img/keys.c"' -DBOARD_CID='$(shell python3 ../boot/board_id.py fc_b)'
 BOOT_MCB = $(addprefix $(MCB)/boot/bootutil/src/,boot_record.c bootutil_area.c bootutil_find_key.c bootutil_img_hash.c bootutil_img_security_cnt.c \
              bootutil_loader.c bootutil_misc.c bootutil_public.c caps.c fault_injection_hardening.c image_ecdsa.c image_validate.c loader.c \
              swap_misc.c swap_move.c tlv.c) \
            $(addprefix $(MCB)/ext/tinycrypt/lib/source/,ecc.c ecc_dsa.c sha256.c utils.c ecc_platform_specific.c) \
            $(addprefix $(MCB)/ext/mbedtls-asn1/src/,asn1parse.c platform_util.c)
 BOOT_OWN = test_boot.c flash_model.c ../boot/port/slot_flash.c ../boot/boot_board.c $(FC)/Boot/port/flash_map.c
-boot_test: $(BOOT_OWN) $(wildcard *.h ../app/flash_map.h ../bsp/flash_h7.h ../boot/port/*.h ../boot/port/*/*.h) make_boot_images.sh ../boot/board_id.py
+boot_test: $(BOOT_OWN) $(wildcard *.h ../app/flash_map.h ../bsp/flash_h7.h ../boot/port/*.h ../boot/port/*/*.h) make_boot_images.sh ../boot/board_id.py ../release/key_table.py $(FC)/Boot/port/key_table.h
 	@mkdir -p build/mcb
 	./make_boot_images.sh
 	cd build/mcb && $(CC) -O2 -w -ffunction-sections $(BOOT_DEF) $(patsubst -I%,-I../../%,$(BOOT_INC)) -c $(addprefix ../../,$(BOOT_MCB))

@@ -14,3 +14,4 @@ Tests/build
 Tests/journal_test
 Tests/boot_test
 Tests/fw_update_test
+release/__pycache__/

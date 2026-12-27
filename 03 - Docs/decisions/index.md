@@ -31,6 +31,7 @@ record replaces the old one, and the old one is marked *Superseded*.
 | [0022](0022-flow-board-update.md) | The flight controller carries the firmware of the flow board and loads it | Proposed |
 | [0023](0023-ble-bridge-update.md) | The flight controller carries the firmware of the BLE bridge and loads it | Proposed |
 | [0024](0024-firmware-transfer.md) | Firmware transfer to the STM32H743 over USB and Bluetooth | Proposed |
+| [0025](0025-release-keys.md) | Two release keys, one in GitHub and one in reserve | Accepted |
 
 **New record.** Copy the template below to `NNNN-short-title.md`, add it to
 this table and to `nav` in `mkdocs.yml`.

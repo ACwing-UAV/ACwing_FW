@@ -398,6 +398,8 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w new.bin 0x08100000 -v -rst
 
 `make flash` without `MCUBOOT=1` erases the bootloader.
 
+The files for a drone that leaves the bench have other keys: [how to make a release](../03%20-%20Docs/guides/release.md).
+
 ### Update over USB and Bluetooth
 
 With the bootloader and a firmware from 0.46.0 on the board. Build again with another version in `app_task.h`, then:
@@ -454,4 +456,4 @@ reset, the start on the internal clock.
 
 ## Next
 
-1. Update from the app; key and files of the releases.
+1. The list of the releases, and the notice in the app.
