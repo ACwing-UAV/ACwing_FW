@@ -13,6 +13,7 @@
 #include "ext_sens.h"
 #include "fc_core.h"
 #include "no_arm.h"
+#include "rom_model.h"
 #include "params.h"
 #include "proto_v2.h"
 #include "telemetry.h"
@@ -40,13 +41,25 @@ static uint32_t s_pulses, s_pulse_t[16], s_stops;
 static const uint8_t *s_tx;
 static uint16_t s_tx_n;
 
+/* its chip: the ROM bootloader when the boot pin was high at the reset. The firmware tells the version at the end of the flash image */
+#define IMG_LEN 9000u
+static uint8_t s_img[IMG_LEN], s_can_load, s_is_armed, s_no_radio;
+static const brl_image_t k_img = { s_img, IMG_LEN, { 0u, 1u, 2u } };
+void rm_out(const uint8_t *d, uint32_t n) { ba_rx(d, n, T); }
+static void p_rom(uint8_t on) { g_rm.boot0 = on; g_rm.fast = (uint8_t)!on; }
+static uint8_t still(void) { return (uint8_t)!s_is_armed; }
+
 static void p_start(const uint8_t *d, uint16_t n) { CHECK(!s_tx, "one frame at a time"); s_tx = d; s_tx_n = n; }
 static void p_stop(void) { s_tx = NULL; s_stops++; }
 static void p_reset(uint8_t low)
 {
     if (low && !s_low && s_pulses < 16u) s_pulse_t[s_pulses++] = T;
     s_low = low;
-    if (low) { bwb_init(&B); memset(&ST, 0, sizeof ST); ST.ble_state = TLM_BLE_READY; ST.mtu = 23u; }     /* it starts again */
+    if (s_can_load) {
+        rm_reset(low);
+        s_alive = (uint8_t)(!low && !s_no_radio && !g_rm.in_rom && g_rm.flash[0] != 0xFFu);
+    }
+    if (low) { bwb_init(&B); memset(&ST, 0, sizeof ST); ST.ble_state = TLM_BLE_READY; ST.mtu = 23u; memcpy(ST.fw, &g_rm.flash[IMG_LEN - 3u], 3u); }     /* it starts again */
 }
 
 static uint8_t s_app_runs = 1u;
@@ -59,7 +72,10 @@ static void tick(void)
     if (s_tx && s_reads) {
         const uint8_t *d = s_tx;
         s_tx = NULL;
-        if (s_alive && !s_low) bwb_rx(&B, d, s_tx_n);
+        const uint16_t n = s_tx_n;
+        if (s_alive && !s_low) bwb_rx(&B, d, n);
+        const uint8_t rom = (uint8_t)(s_can_load && g_rm.in_rom && !s_low);
+        if (rom) { uint8_t c[BRL_FRAME_MAX]; memcpy(c, d, n); ba_tx_done(); rm_in(c, n); ba_step(T); return; }
         ba_tx_done();
     }
     if (s_alive && !s_low)
@@ -128,7 +144,7 @@ static uint8_t refusal(uint8_t op) { (void)op; return ba_healthy() ? 0u : PV2_R_
 
 static void set_up(void)
 {
-    static const ba_port_t port = { p_start, p_stop, p_reset };
+    const ba_port_t port = { p_start, p_stop, p_reset, s_can_load ? p_rom : NULL, still, s_can_load ? &k_img : NULL };
     static const float none[3];
     static const app_task_cfg_t a = { .hw_rev = 'B', .n_motors = 4u };
     memset(s_page, 0xFF, sizeof s_page);
@@ -296,6 +312,50 @@ static void test_blocked(void)
     run(300u); CHECK(ba_healthy(), "healthy after it");
 }
 
+/* the bridge with another firmware, without one, and with the right one that does not work */
+static void with_firmware(const uint8_t *fw)
+{
+    for (uint32_t i = 0; i < IMG_LEN; ++i) s_img[i] = (uint8_t)(i * 3u + 1u);
+    memcpy(&s_img[IMG_LEN - 3u], k_img.fw, 3u);
+    rm_blank();
+    if (fw) { memcpy(g_rm.flash, s_img, IMG_LEN); memcpy(&g_rm.flash[IMG_LEN - 3u], fw, 3u); }
+    rm_power();
+    s_can_load = 1u;
+    s_is_armed = 0u;
+    set_up();
+}
+static void test_firmware(void)
+{
+    static const uint8_t old[3] = { 0u, 1u, 1u };
+    with_firmware(old); s_is_armed = 1u; run(3000u);
+    CHECK(ba_healthy() && !g_rm.writes && brl_state() == BRL_NONE, "armed: the bridge is not touched");
+    s_is_armed = 0u; run(150u);
+    CHECK(!ba_healthy() && brl_busy() && tlm_ble_state() == TLM_BLE_OFF, "disarmed: loading, and no arming meanwhile");
+    run(10000u);
+    CHECK(brl_state() == BRL_DONE && ba_healthy() && !memcmp(g_rm.flash, s_img, IMG_LEN) && !g_rm.bad, "loaded and healthy, state %d", brl_state());
+    const uint32_t w = g_rm.writes;
+    run(20000u);
+    CHECK(g_rm.writes == w && ba_healthy(), "and no more");
+    ST.mtu = 247u; ST.ble_state = TLM_BLE_STREAMING; run(1000u);
+    CHECK(tlm_ble_state() == TLM_BLE_STREAMING, "the phone connects");
+
+    with_firmware(NULL); run(30000u);
+    ba_info_t e; ba_info(&e);
+    CHECK(brl_state() == BRL_DONE && ba_healthy(), "an empty chip, state %d", brl_state());
+    CHECK(e.resets == BA_DEAD_RESETS, "the count of the resets does not start again: %u", (unsigned)e.resets);
+
+    with_firmware(k_img.fw); run(5000u);
+    CHECK(ba_healthy() && brl_state() == BRL_NONE, "the right one: nothing to do");
+    s_no_radio = 1u; s_alive = 0u; run(20000u);
+    CHECK(brl_state() == BRL_SAME && !g_rm.erased, "right but dead (radio stack): not written, state %d", brl_state());
+    s_no_radio = 0u;
+
+    with_firmware(old); g_rm.mute = 1u; run(30000u);
+    ba_info_t i; ba_info(&i);
+    CHECK(brl_state() == BRL_FAILED && ba_healthy(), "no wire on the boot pin: two attempts, then the link works as before");
+    s_can_load = 0u;
+}
+
 int main(void)
 {
     test_start();
@@ -303,6 +363,7 @@ int main(void)
     test_dead_bridge();
     test_kill();
     test_blocked();
+    test_firmware();
     printf("link: %d checks, %d failed\n", s_checks, s_fail);
     return s_fail ? 1 : 0;
 }

@@ -67,6 +67,11 @@ FLOW      = build/flow
 $(shell ln -sfn "../../01 - FLOW_FW" $(FLOW))
 FLOW_BIN  = $(FLOW)/build/ACwing_Flow_FW.bin
 FLOW_SRC  = $(wildcard $(FLOW)/Core/*/* $(FLOW)/*.ld $(FLOW)/Makefile)
+# the firmware of the BLE bridge goes inside this one (app/bridge_image.c): the one of the module, or of the NUCLEO-WB55
+BRIDGE     = build/bridge
+$(shell ln -sfn "../../05 - BRIDGE_FW" $(BRIDGE))
+BRIDGE_FOR = $(if $(filter fc_b,$(BOARD)),module,nucleo_wb55)
+BRIDGE_BIN = $(BRIDGE)/build/$(BRIDGE_FOR)/ACwing_BRIDGE.bin
 ASM       = vendor/cmsis_device_h7/Source/startup_stm32h743xx.s
 
 # rtos/ first: this FreeRTOSConfig.h and not the one of the STM32WB55. App/bsp last: only the interfaces (headers) that
@@ -88,7 +93,7 @@ SYS_OBJ = $(patsubst %.c,$(BUILD)/%.o,$(SYS_SRC:$(FC)/%=fc/%)) $(BUILD)/startup.
 # Not in the image, or the build fails: motor outputs. The refusal to arm is in app/no_arm.h, with its test. With
 # MOTORS_ENABLE=1 the other way round, and the fault handler must be able to stop the ESCs
 FORBIDDEN = $(if $(filter 1,$(MOTORS_ENABLE)),motor_pwm|no_arm|HAL_TIM,motor_pwm|dshot|mout_|HAL_TIM)
-REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut esc_uart_read mout_step mout_refusal,no_arm_ok) sens_take ext_step i2c_bus_read log_file_open sdmmc_write usb_cdc_pump flow_image flow_load_step $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read) $(if $(filter 1,$(MCUBOOT)),boot_slot_confirm)
+REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut esc_uart_read mout_step mout_refusal,no_arm_ok) sens_take ext_step i2c_bus_read log_file_open sdmmc_write usb_cdc_pump bridge_image brl_step flow_image flow_load_step $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read) $(if $(filter 1,$(MCUBOOT)),boot_slot_confirm)
 
 # interrupts of the link and of the USB: a wrong name leaves the empty default handler, and nothing else would say so
 HANDLERS = DMA1_Stream1_IRQHandler DMA1_Stream2_IRQHandler OTG_FS_IRQHandler $(if $(filter fc_b,$(BOARD)),USART3_IRQHandler,USART2_IRQHandler)
@@ -102,6 +107,12 @@ $(FLOW_BIN): $(FLOW_SRC)
 	@$(MAKE) -C $(FLOW) PREFIX=$(PREFIX)
 $(BUILD)/app/flow_image.o: CFLAGS += -DFLOW_BIN='"$(FLOW_BIN)"'
 $(BUILD)/app/flow_image.o: $(FLOW_BIN)
+# always asked: the other Makefile knows its sources. The file changes only when they do
+$(BRIDGE_BIN): FORCE
+	@$(MAKE) --no-print-directory -s -C $(BRIDGE) BOARD=$(BRIDGE_FOR) PREFIX=$(PREFIX)
+FORCE:
+$(BUILD)/app/bridge_image.o: CFLAGS += -DBRIDGE_BIN='"$(BRIDGE_BIN)"' -I$(BRIDGE)/app
+$(BUILD)/app/bridge_image.o: $(BRIDGE_BIN)
 $(OWN_OBJ): $(BUILD)/%.o: %.c Makefile
 	@mkdir -p $(@D)
 	@$(CC) $(CFLAGS) $(OWN_FLAGS) -c $< -o $@

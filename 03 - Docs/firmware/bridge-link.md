@@ -118,6 +118,25 @@ KILL_ACK does not need the window.
 
 If the BLE thread or the radio core is blocked, the reset comes at most 0.86 s after the block (checked on the PC).
 
+## Update of the bridge
+
+The firmware of the STM32H743 contains the one of the bridge, and loads it when the version in STATUS is another one or the bridge does not
+answer: about 10 s, motors off, no arming meanwhile. Reasons and steps: [ADR 0023](../decisions/0023-ble-bridge-update.md).
+
+| File | Content |
+|---|---|
+| `04 - FC_H7_FW/app/bridge_load` | the protocol of ST's ROM bootloader (AN3155) |
+| `04 - FC_H7_FW/app/bridge_app` | when to load: `load_if_needed()` |
+| `04 - FC_H7_FW/app/bridge_image` | the image, taken from the build of `05 - BRIDGE_FW` |
+| `05 - BRIDGE_FW/app/bridge_version.h` | **the version: raise it with every change of the bridge** |
+
+| Console, line `bridge` | Meaning |
+|---|---|
+| `UPDATING`, `percent` | loading |
+| `updated` | done, read back |
+| `FIRMWARE GOOD: radio stack?` | the bridge does not answer but its flash is right: look at ST's radio stack |
+| `UPDATE FAILED` | two attempts failed: boot pin, serial port or chip |
+
 ## Time budgets
 
 [C] calculated, [E] estimated, to be measured on the board.

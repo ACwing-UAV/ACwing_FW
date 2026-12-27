@@ -64,6 +64,7 @@
     X(BLE_CTS,      D, 3,  USART2_CTS,          7,     KEEP) \
     X(BLE_RTS,      D, 4,  USART2_RTS,          7,     KEEP) \
     X(WB_NRST,      E, 4,  GPIO,                NO_AF, OPEN) \
+    X(WB_BOOT0,     E, 10, GPIO,                NO_AF, LOW) \
     X(IMU1_MOSI,    D, 7,  SPI1_MOSI,           5,     KEEP) \
     X(IMU1_SCK,     B, 3,  SPI1_SCK,            5,     KEEP) \
     X(IMU1_MISO,    B, 4,  SPI1_MISO,           5,     KEEP) \

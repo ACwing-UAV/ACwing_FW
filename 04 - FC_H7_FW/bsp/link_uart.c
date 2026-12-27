@@ -78,15 +78,19 @@ static void rx_start(void)
     RX->CR |= DMA_SxCR_EN;
 }
 
-static void uart_setup(void)
+static void uart_setup(uint8_t rom)
 {
+    const uint32_t clock = SystemCoreClock == CLOCK_CPU_HZ ? CLOCK_APB_HZ : SystemCoreClock;
     RCC->APB1LENR |= U_CLOCK;
     (void)RCC->APB1LENR;
+    U->CR1 &= ~USART_CR1_UE;                    /* alone: M0 and PCE may change only with the UART already off */
     U->CR1 = 0u;
-    U->BRR = (SystemCoreClock == CLOCK_CPU_HZ ? CLOCK_APB_HZ : SystemCoreClock) / LINK_BAUD;
+    U->BRR = clock / (rom ? LINK_ROM_BAUD : LINK_BAUD);
     U->CR2 = 0u;                                /* the character to match is 00: end of a frame */
-    U->CR3 = USART_CR3_CTSE | USART_CR3_RTSE | USART_CR3_DMAR | USART_CR3_DMAT | USART_CR3_EIE;
-    U->CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_UE;
+    U->CR3 = (rom ? 0u : USART_CR3_CTSE | USART_CR3_RTSE) | USART_CR3_DMAR | USART_CR3_DMAT | USART_CR3_EIE;
+    /* M0 with PCE: 8 bits of data and the parity, which the DMA does not store */
+    U->CR1 = rom ? USART_CR1_M0 | USART_CR1_PCE : 0u;       /* before UE */
+    U->CR1 |= USART_CR1_TE | USART_CR1_RE | USART_CR1_UE;
     U->ICR = 0xFFFFFFFFu;
     /* the pause too: the character match can come before the DMA has stored that byte */
     U->CR1 |= USART_CR1_CMIE | USART_CR1_IDLEIE;
@@ -103,6 +107,15 @@ static void pins_setup(void)
     pin_to_peripheral(PIN_BLE_RTS);
 }
 
+/* CTS and RTS are also the USB pins of the bridge, where its bootloader looks for a PC: nobody drives them meanwhile */
+void link_uart_rom(uint8_t on)
+{
+    if (on) { pin_input(PIN_BLE_RTS); pin_input(PIN_BLE_CTS); }
+    pin_write(PIN_WB_BOOT0, on);
+    uart_setup(on);
+    if (!on) { pin_to_peripheral(PIN_BLE_CTS); pin_to_peripheral(PIN_BLE_RTS); }
+}
+
 static void irq(IRQn_Type n)
 {
     NVIC_SetPriority(n, IRQ_PRIO);
@@ -113,7 +126,7 @@ void link_uart_init(void)
 {
     dma_setup();
     rx_start();
-    uart_setup();
+    uart_setup(0u);
     pins_setup();
     irq(DMA1_Stream1_IRQn);
     irq(DMA1_Stream2_IRQn);

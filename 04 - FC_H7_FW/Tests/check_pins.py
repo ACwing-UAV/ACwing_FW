@@ -87,6 +87,8 @@ def check_safe(fc, nucleo, err):
             err.append(f"fc_b: {net} must be {s} in the safe state")
     if nucleo.get("WB_NRST", (0, 0, 0, "missing"))[3] != "OPEN":
         err.append("nucleo_h743: WB_NRST must be OPEN: the other board drives its reset too")
+    if nucleo.get("WB_BOOT0", (0, 0, 0, "missing"))[3] != "LOW":
+        err.append("nucleo_h743: WB_BOOT0 must be LOW: the bridge would stay in its bootloader")
     for i in range(1, 9):
         if nucleo.get(f"M{i}_MCU", (0, 0, 0, "missing"))[3] != "PULLDOWN":
             err.append(f"nucleo_h743: M{i}_MCU must be PULLDOWN")
