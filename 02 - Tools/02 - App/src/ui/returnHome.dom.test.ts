@@ -90,6 +90,7 @@ describe("firmware 0.49, GPS", () => {
     expect(host.textContent).toMatch(/Flight limits.*Max distance from home.*At the max distance.*RTH altitude/);
     const chosen = [...host.querySelectorAll("select")].map((e) => e.selectedOptions[0]?.textContent);
     expect(chosen.filter((n) => n === "Return to home").length).toBe(2);
+    expect(host.querySelector<HTMLSelectElement>("#p-battCritAct")?.selectedOptions[0]?.textContent).toBe("Land");
   });
   it.each([[1280, 800], [844, 390]])("cockpit in flight, %i x %i: a button, and the H key", async (w, h) => {
     size(w, h);
