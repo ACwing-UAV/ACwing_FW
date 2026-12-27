@@ -957,7 +957,7 @@ export class SimDrone {
       if (this.battLevel >= BattWarn.CRITICAL && !(this.failsafe & FS.BATTERY)) {
         this.failsafe |= FS.BATTERY;
         if (this.auto !== AutoAction.LAND && this.auto !== AutoAction.RTH)
-          this.auto = this.canRth() ? AutoAction.RTH : AutoAction.LAND;
+          this.auto = this.p("battCritAct") === 2 && this.canRth() ? AutoAction.RTH : AutoAction.LAND;
         this.event(EventLevel.ERROR, EventCode.FAILSAFE_BATTERY, "Battery failsafe", this.auto);
       }
       if (this.battLevel >= BattWarn.EMERGENCY) {

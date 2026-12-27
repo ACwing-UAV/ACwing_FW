@@ -18,7 +18,7 @@ at the limit. So the question is not only how to fly home, but also when to give
     - 5 m/s at most, less with a smaller `maxHSpeed`; the speed falls with the distance in the last 10 m.
     - Above home at 1.5 m/s down to 10 m, then a normal LAND: 30 m at `landSpeed` alone would take 43 s of battery.
     - Closer than 5 m it lands where it is: the error of the GNSS is almost as large.
-    - The heading stays as it is, and the pilot can turn it: the sticks keep the meaning they had when he cancels the return.
+    - The heading stays as it is, and the pilot can turn it: the sticks keep the meaning they had when the pilot cancels the return.
 2. **It stops, with a LAND on the spot, when it cannot go on** (EVENT 61 says why):
 
     | arg | Reason |
@@ -40,15 +40,17 @@ at the limit. So the question is not only how to fly home, but also when to give
 6. **The modes without a position go to POS_HOLD near the limit** (ALT_HOLD, ANGLE, ACRO), when they are too fast for the room left.
    They cannot stop at a point. The app sees the change of mode, as after a take-off.
 7. `gfAction` adds to the stop: 0 nothing, 1 HOLD, 2 RTH.
+8. **The critical battery lands on the spot from the factory** (`battCritAct` = 1); 2 returns. Nobody knows yet whether the charge is
+   enough for the way: a landing where the drone is, with some charge left, is better than one forced on the way. A return that runs
+   when the battery becomes critical goes on, and the pilot can still order one.
 
 ## Consequences
 
 - Without a home or a position there is no limit and no return: every RTH is a LAND, as before.
-- **The factory values now do something:** `fsAppLong` and `fsRadio` are RTH, and so is the critical battery. A drone that lost the app
+- **The factory values now do something:** `fsAppLong` and `fsRadio` are RTH. A drone that lost the app
   5 m from the pilot landed there; farther away it now climbs to `rthAlt`, 30 m from the factory, and comes back. Obstacles between the
   drone and home are not seen: `rthAlt` must be higher than all of them.
-- The critical battery starts the return without knowing whether the charge is enough. When it is not, the empty battery lands the
-  drone on the way. A comparison with `rthEta` needs a measured consumption, which does not exist yet.
+- With `battCritAct` = 2 the empty battery can land the drone on the way. A comparison with `rthEta` needs a measured consumption, which does not exist yet.
 - A limit on the position is as good as the position: with 1 m of error of the receiver the drone was 3.7 m beyond a limit of 50 m, in
   8 m/s of wind.
 - On the revision A of the board the commands, the arming and the return are compiled for size: 89.7 % of the slot, limit 90 %.

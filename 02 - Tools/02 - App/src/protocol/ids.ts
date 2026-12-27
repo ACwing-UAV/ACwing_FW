@@ -402,6 +402,7 @@ export const PARAMS: ParamDef[] = [
   { id: 21, key: "battCrit", def: 3.5, min: 3.2, max: 3.8, step: 0.05, unit: "V" },
   { id: 22, key: "battEmerg", def: 3.3, min: 3.0, max: 3.6, step: 0.05, unit: "V" },
   // firmware extensions (0.5.0): 0 = unknown capacity / cells detected automatically
+  { id: 25, key: "battCritAct", def: 1, min: 1, max: 2, step: 1, options: [1, 2], needs: SENSOR.GNSS },   // firmware 0.49
   { id: 23, key: "battCapacity", def: 0, min: 0, max: 20000, step: 10, unit: "mAh", needs: SENSOR.CURRENT },
   { id: 24, key: "battCells", def: 0, min: 0, max: 6, step: 1, unit: "S", options: [0, 1, 2, 3, 4, 5, 6] },
   { id: 30, key: "gfMaxAlt", def: 30, min: 5, max: 120, step: 1, unit: "m" },
@@ -467,6 +468,7 @@ export const ACTION = {
   fsAppShort: { 0: "hover", 1: "land" },
   fsAppLong: { 0: "hover", 1: "land", 2: "rth" },
   fsRadio: { 0: "hover", 1: "land", 2: "rth" },
+  battCritAct: { 1: "land", 2: "rth" },
   fsGpsLost: { 0: "useFlow", 1: "altHold", 2: "land" },
   fsFlowLost: { 0: "altHoldWarn", 1: "land" },
   flightArea: { 0: "areaAuto", 1: "areaIndoor", 2: "areaOutdoor" },

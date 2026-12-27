@@ -637,7 +637,7 @@ available) — firmware 0.6.1, simulator alike:
 | trigger | action | event |
 |---|---|---|
 | ELRS lost (receiver fitted and was linked) | **fsRadio** (`0` hover, then land after fsHoverTime, `1` land, `2` RTH) | 21 ERROR |
-| battery < battCrit per cell (sagged, filtered ≥ 2 s) | RTH if GNSS+home (firmware 0.49.0; the margin is not computed), else land | 31 ERROR, then 22 |
+| battery < battCrit per cell (sagged, filtered ≥ 2 s) | **battCritAct** (`1` land, `2` RTH if GNSS+home; firmware 0.49.0; the margin is not computed). A return that runs goes on | 31 ERROR, then 22 |
 | battery < battEmerg | land now, no override except KILL | 32 CRITICAL |
 | geofence: alt > gfMaxAlt, ToF height > gfCeiling (indoor), dist > gfMaxDist (GNSS position and home, firmware 0.49.0) | climb, or flight away from home, stopped at the limit. Distance only: ACRO, ANGLE and ALT_HOLD go to POS_HOLD (EVENT 5), then **gfAction** (`0` stop and move back inside, `1` hover, `2` RTH) | 23 WARN |
 | ToF without a reading for 2 s, indoors (firmware 0.28.0) | land; gfCeiling from the floor seen last | 54 ERROR |
@@ -787,6 +787,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 21 | battCrit | 3.5 | 3.2 | 3.8 | V/cell | |
 | 22 | battEmerg | 3.3 | 3.0 | 3.6 | V/cell | |
 | 23 | battCapacity | 0 | 0 | 20000 | mAh | 0 = unknown: no remaining time, `pct` from voltage only (CURRENT models) — firmware 0.5.0 |
+| 25 | battCritAct | 1 | 1 | 2 | enum | at battCrit in the air: 1 land, 2 RTH (else land). GNSS models — firmware 0.49.0 |
 | 24 | battCells | 0 | 0 | 6 | cells | 0 = detected when the pack is connected — firmware 0.5.0; from 0.30.0 the drone does not arm with 0 |
 | 30 | gfMaxAlt | 30 | 5 | 120 | m | all models (baro) |
 | 31 | gfCeiling | 2.0 (2.5 before firmware 0.24.1; a saved value stays) | 1 | 4 | m | ToF models, indoors only (`flightArea`, firmware 0.20.0). Without a ToF reading it counts from the floor seen last (firmware 0.28.0; before, only gfMaxAlt was left) |

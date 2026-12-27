@@ -399,7 +399,7 @@ throttle moved 30 % from where it was when HOLD began.
 ## Battery failsafe
 
 The BattTask signals every change of the battery level; the core decides.
-CRITICAL in the air → LAND (RTH with GNSS and home), FLIGHT.failsafe bit 2,
+CRITICAL in the air → LAND (RTH with `battCritAct` = 2, GNSS and home), FLIGHT.failsafe bit 2,
 EVENT 31 then 22, the pilot can take over; EMERGENCY → LAND locked until
 disarm, only KILL overrides; a silent BattTask → EVENT 33 and no arming. While
 the battery failsafe lands the drone, an app-link loss is only flagged. The

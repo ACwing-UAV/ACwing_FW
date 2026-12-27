@@ -110,7 +110,10 @@ static void test_failsafes(void)
     /* ordered, then the app disappears: no hover on the way, and no landing on the spot with fsAppLong = land */
     at(50.0f, 0.0f); set(11, 1.0f); (void)ask(PV2_OP_RTH); go(1000); S.app_gone = 1u; until_down(120000); CHECK(home_m() < 4.0f, "ordered, then alone: %.1f m", (double)home_m());
     /* battery */
-    s_batt = 1u; at(50.0f, 0.0f); batt(PV2_BATT_CRITICAL); go(20); CHECK(state().autom == PV2_AUTO_RTH && (state().failsafe & PV2_FS_BATTERY), "critical battery: home");
+    s_batt = 1u; at(50.0f, 0.0f); set(2, 1.5f); set(3, 1.0f); batt(PV2_BATT_CRITICAL); go(20); CHECK(state().autom == PV2_AUTO_LAND && (state().failsafe & PV2_FS_BATTERY), "critical battery, from the factory: here");
+    CHECK(ask(PV2_OP_RTH) >> 4 != PV2_ACK_REJECTED && state().autom == PV2_AUTO_RTH, "the pilot can still send it home");
+    at(50.0f, 0.0f); (void)ask(PV2_OP_RTH); go(1000); batt(PV2_BATT_CRITICAL); go(20); CHECK(state().autom == PV2_AUTO_RTH, "a return that runs goes on");
+    at(50.0f, 0.0f); set(3, 1.0f); set(25, 2.0f); batt(PV2_BATT_CRITICAL); go(20); CHECK(state().autom == PV2_AUTO_RTH && (state().failsafe & PV2_FS_BATTERY), "critical battery: home");
     go(8000); batt(PV2_BATT_EMERGENCY); go(20); CHECK(state().autom == PV2_AUTO_LAND && ask(PV2_OP_RTH) >> 4 == PV2_ACK_REJECTED, "empty battery: here"); s_batt = 0u;
 }
 

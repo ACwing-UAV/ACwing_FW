@@ -189,7 +189,8 @@ export function Safety() {
           <section className="card tight">
             <div className="row first" style={{ minHeight: 48, justifyContent: "space-between" }}><h2>{t("safety.battery")}</h2>{cells > 0 && <span className="small muted">{t("safety.cellsDetected", { n: cells })}</span>}</div>
             <ParamNumber k="battWarn" hint={t("safety.alert")} suffix={t("safety.perCell")} />
-            <ParamNumber k="battCrit" hint={drone.goesHome ? t("safety.rthOrLand") : t("actions.land")} suffix={t("safety.perCell")} />
+            <ParamNumber k="battCrit" hint={drone.goesHome ? undefined : t("actions.land")} suffix={t("safety.perCell")} />
+            {drone.goesHome && <ParamSelect k="battCritAct" hint={t("safety.critActHint")} />}
             <ParamNumber k="battEmerg" hint={t("safety.landNow")} suffix={t("safety.perCell")} />
             <ParamNumber k="battCapacity" hint={t("safety.capacityHint")} suffix="mAh" />
             <ParamSelect k="battCells" hint={t("safety.cellsHint")} />
