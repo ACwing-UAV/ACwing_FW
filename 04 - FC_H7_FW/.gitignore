@@ -11,3 +11,4 @@ Tests/qwiic_test
 Tests/log_card_test
 Tests/build
 Tests/journal_test
+Tests/boot_test

@@ -1,6 +1,6 @@
 # 0015. Firmware and app updates: MCUboot on the FC, the FC as gateway for the flow board, a release manifest on GitHub Pages
 
-- **Status:** Accepted (2026-11-16). Phase 1 (MCUboot on the bench) implemented in firmware 0.16.0, results below
+- **Status:** Accepted (2026-11-16). Phase 1 (MCUboot on the bench) implemented in firmware 0.16.0, results below. The flight board with the STM32H743: [ADR 0021](0021-h7-bootloader.md)
 - **Date:** 2026-11-16
 
 ## Context

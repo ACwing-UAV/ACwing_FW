@@ -22,6 +22,9 @@ make BOARD=nucleo_h743 MOTORS_ENABLE=1 # DShot outputs on, IT CAN ARM: bench onl
 make BOARD=nucleo_h743 BATT_ENABLE=1 # battery monitor, only with the pins wired (below); always on for the flight board
 make IMU_ODR=1920 ...      # IMU samples at 1920 Hz, for a trial (see below)
 make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
+make boot BOARD=...        # the bootloader (boot/)
+make BOARD=... MCUBOOT=1   # the image for the bootloader, signed (pip install imgtool==2.5.0)
+make flash BOARD=... MCUBOOT=1   # both of them on the board
 ```
 
 | Folder | Content |
@@ -225,7 +228,7 @@ For telemetry, logs, parameters and calibrations from a PC ([what goes over it](
 
 - **Without the external clock there is no USB:** its 48 MHz come from there.
 - A PC that goes to sleep counts as no PC, and the drone can arm again.
-- It is not a way to load the firmware: that needs the bootloader, not written yet.
+- It is not a way to load the firmware: the bootloader takes images from the flash only, for now.
 
 ## BLE bridge on the NUCLEO
 
@@ -343,6 +346,30 @@ Build with `FLASH_TEST=1` (folder `build/nucleo_h743_flashtest`) and flash it. I
 Then remove the power many times, at different moments of the test. At each start `cfg` must not be 0, except when the power
 was removed before the first save: the test erases everything when it starts.
 
+### Bootloader
+
+`make flash BOARD=nucleo_h743 MCUBOOT=1`, then the console as with the image for the debugger. To ask for an update by hand, until the app can:
+
+```bash
+imgtool sign -k "../00 - FC_FW/Boot/keys/dev-ecdsa-p256.pem" --header-size 0x400 --pad-header --align 32 --max-align 32 --slot-size 0xC0000 --max-sectors 8 --vid acwing --cid h7-nucleo_h743 --version 9.9.9 --pad build/nucleo_h743_boot/ACwing_FC_H7.bin new.bin
+```
+
+```bash
+STM32_Programmer_CLI -c port=SWD mode=UR -w new.bin 0x08100000 -v -rst
+```
+
+| What | Good value |
+|---|---|
+| reset, then the first line of the console | below 1 s more than without the bootloader: write it down |
+| LED during the exchange | flickers. Write down for how long |
+| word at `0x08020014` with the debugger | `0x00090909` = version 9.9.9 |
+| reset within 60 s | another exchange, then the old version |
+| left alone for 70 s, then reset | the new one stays, no exchange |
+| **power removed** during the exchange, 20 times at different moments | it goes on at the next start, and ends with a version that runs |
+| image signed with `--cid h7-fc_b` | not started: the old one goes on |
+
+`make flash` without `MCUBOOT=1` erases the bootloader.
+
 ## What was seen in the emulator
 
 | Test | Result |
@@ -368,7 +395,7 @@ was removed before the first save: the test erases everything when it starts.
 | image with the motors on | starts, runs, no reset. The emulator has no conversions of the ADC (`battery NO SAMPLES`) and no DMA on the timers: every transfer is `stuck` and is started again, so the frames were **not** seen |
 | nothing connected to the link | bridge reset every 3 s, no watchdog reset, everything else runs |
 
-The simulated sensors are in `Tests/renode/`. `log.resc` there is the run with the card, `usb.resc` the one with the PC (`usb_check.py` reads its result). The emulator does the SPI transfers in no time and does not model the wires, the SPI
+The simulated sensors are in `Tests/renode/`. `log.resc` there is the run with the card, `usb.resc` the one with the PC (`usb_check.py` reads its result), `boot.resc` and `boot_confirm.resc` the ones with the bootloader (trial and revert; confirmation). The emulator does the SPI transfers in no time and does not model the wires, the SPI
 mode, the chip select, the DMA memory rules or errors: the CPU load and `max_us` seen there mean nothing.
 Of the USB block it does not model the 48 MHz, the wires, the size of the packet memories, a suspended bus and the data that the PC sends
 on endpoint 0 (the baud rate, which the firmware ignores). A task and the USB interrupt on the same register at the same moment was not seen either.
@@ -378,4 +405,4 @@ reset, the start on the internal clock.
 
 ## Next
 
-1. Drivers: second IMU, bootloader.
+1. Drivers: second IMU. Updates: transfer over USB and Bluetooth, loaders for the bridge and the flow board.

@@ -31,7 +31,7 @@ LINK    = test_link.c ../app/bridge_app.c ../app/no_arm.c \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 
-run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test batt_test sens_test qwiic_test log_card_test
+run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test batt_test sens_test qwiic_test log_card_test boot_test
 	./watch_test
 	./journal_test
 	./link_test
@@ -44,6 +44,7 @@ run: watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test ds
 	./sens_test
 	./qwiic_test
 	./log_card_test
+	./boot_test
 watch_test: test_watch.c ../app/watch.c ../app/watch.h
 	$(CC) $(CFLAGS) -I../app test_watch.c ../app/watch.c -o $@
 journal_test: $(JRN) flash_model.h $(wildcard ../app/*.h $(APP)/*/*.h)
@@ -78,7 +79,24 @@ log_card_test: test_log_card.c ../app/sd_card.c ../app/log_file.c $(wildcard ../
 	$(CC) -std=c11 -O1 -g -fsanitize=address,undefined -DFF_USE_MKFS=1 -Ddisk_ioctl=pc_ioctl -I../app -I../vendor/fatfs -c ../vendor/fatfs/ff.c -o build/ff.o
 	$(CC) $(CFLAGS) -O2 -DHOST_TEST -DFF_USE_MKFS=1 -I../app -I../vendor/fatfs -I$(FC)/Tests/host/stubs $(addprefix -I$(APP)/,$(IMU_DIR)) test_log_card.c ../app/sd_card.c ../app/log_file.c build/ff.o \
 	  $(addprefix $(APP)/,log/log_store.c log/log_queue.c log/log_feed.c app/log_task.c app/params.c telemetry/usb_link.c telemetry/telemetry.c telemetry/proto_v2.c) -lm -o $@
+# MCUboot is not ours: without our warnings. The signature is checked thousands of times, hence -O2 and no sanitizer there
+MCB      = $(FC)/Boot/third_party/mcuboot
+BOOT_INC = -I. -I../boot/port -I../app -I../bsp $(addprefix -I$(FC)/Boot/,port) -I$(MCB)/boot/bootutil/include -I$(MCB)/boot/bootutil/src \
+           -I$(MCB)/ext/tinycrypt/lib/include -I$(MCB)/ext/mbedtls-asn1/include
+BOOT_DEF = -std=gnu11 -DFM_SECTORS=16 -DACW_LAYOUT_FILE='"boot_layout.h"' -DMBEDTLS_CONFIG_FILE='"mbedtls/mbedtls_config.h"' \
+           -DKEY_C='"$(abspath $(FC))/Boot/keys/dev_pubkey.c"' -DBOARD_CID='$(shell python3 ../boot/board_id.py fc_b)'
+BOOT_MCB = $(addprefix $(MCB)/boot/bootutil/src/,boot_record.c bootutil_area.c bootutil_find_key.c bootutil_img_hash.c bootutil_img_security_cnt.c \
+             bootutil_loader.c bootutil_misc.c bootutil_public.c caps.c fault_injection_hardening.c image_ecdsa.c image_validate.c loader.c \
+             swap_misc.c swap_move.c tlv.c) \
+           $(addprefix $(MCB)/ext/tinycrypt/lib/source/,ecc.c ecc_dsa.c sha256.c utils.c ecc_platform_specific.c) \
+           $(addprefix $(MCB)/ext/mbedtls-asn1/src/,asn1parse.c platform_util.c)
+BOOT_OWN = test_boot.c flash_model.c ../boot/port/slot_flash.c ../boot/boot_board.c $(FC)/Boot/port/flash_map.c
+boot_test: $(BOOT_OWN) $(wildcard *.h ../app/flash_map.h ../bsp/flash_h7.h ../boot/port/*.h ../boot/port/*/*.h) make_boot_images.sh ../boot/board_id.py
+	@mkdir -p build/mcb
+	./make_boot_images.sh
+	cd build/mcb && $(CC) -O2 -w -ffunction-sections $(BOOT_DEF) $(patsubst -I%,-I../../%,$(BOOT_INC)) -c $(addprefix ../../,$(BOOT_MCB))
+	$(CC) -O2 -g -Wall -Wextra -Werror -Wno-clobbered $(BOOT_DEF) $(BOOT_INC) $(BOOT_OWN) build/mcb/*.o -Wl,--gc-sections -o $@
 clean:
 	rm -rf build
-	rm -f watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test batt_test sens_test qwiic_test log_card_test
+	rm -f watch_test journal_test link_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test batt_test sens_test qwiic_test log_card_test boot_test
 .PHONY: run clean
