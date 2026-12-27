@@ -34,6 +34,13 @@ describe("return to home, as control/rth.c", () => {
     const far = flying(60); fly(far.d, 0.2, 600); rth(far.d); fly(far.d, 0.5, 600); expect(far.p.auto).toBe(AutoAction.RTH);   // pushed before
     fly(far.d, 0.2); fly(far.d, 0.2, 600); expect(far.p.auto).toBe(AutoAction.NONE);
   });
+  it.each([[1, AutoAction.LAND], [2, AutoAction.RTH]])("critical battery, battCritAct %i", (a, auto) => {
+    const { d, p } = flying(60, { battCritAct: a });
+    const batt = d as unknown as { vbat(): number; cells: number };
+    batt.vbat = () => 3.4 * batt.cells;
+    for (let i = 0; i < 60 && p.auto === AutoAction.NONE; i++) fly(d, 0.1);
+    expect(p.auto).toBe(auto);
+  });
   it("the time to be home", () => {
     expect(homeEta({ n: 50, e: 0, alt: 3, rthAlt: 15, maxAlt: 60, vMax: 8, climb: 2 }, 0.5)).toBeCloseTo(6 + 10 + 5 / 1.5 + 20, 1);
   });
