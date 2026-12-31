@@ -65,7 +65,7 @@ Each line is one issue with its steps. Nothing of the current firmware has run o
 - Verify the magnetometer latency $\bar\tau$ on the bench, with a constant-rate
   rotation about the vertical. The internal filter delay of the compass is not
   modelled.
-- 1920 Hz sampling (`IMU_ODR=1920`): choose the filters inside the sensor again first.
+- 1920 Hz sampling of the flight board: confirm on the spectra of both IMUs that no line in 0–90 Hz moves with the speed of the motors.
 - The comparison with the reference filter on the STM32H743 ([procedure](../tools/validation.md), `REPLAY=1` and `2`)
 
 ## Flight controller and Bluetooth bridge

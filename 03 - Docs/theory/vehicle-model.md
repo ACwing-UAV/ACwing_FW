@@ -244,7 +244,7 @@ the magnetometer when the field is disturbed.
 
 | Loop / signal | Rate | Why |
 |---|---|---|
-| Gyro + acc sampling (LSM6DSV16X ODR) | 960 Hz | ~10× the bandwidth of a micro-quad rate loop; gyro integrated without aliasing the vibrations |
+| Gyro + acc sampling (LSM6DSV16X ODR) | 1920 Hz (960 Hz on the NUCLEO) | ~20× the bandwidth of a micro-quad rate loop; at 960 Hz a vibration near 960 Hz would fold onto the band of the loops |
 | Propagation ([Propagation (discrete, step $h$)](iekf.md#propagation-discrete-step-h)) and rate loop (phase 3) | 960 Hz | the rate loop needs the freshest bias-corrected gyro |
 | Accelerometer update and attitude loop (phase 3) | 240 Hz | mean of 4 samples rotated into a common frame ([Rotation-compensated accelerometer mean (`accwin`)](iekf-embedded.md#rotation-compensated-accelerometer-mean-accwin)): less vibration noise, 4× less CPU |
 | Magnetometer update | 50 Hz, on new data only | yaw is slow; the sample age is compensated ([Magnetometer latency compensation](iekf-embedded.md#magnetometer-latency-compensation)) |

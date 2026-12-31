@@ -20,7 +20,7 @@ make check                 # pin table, flash map, host tests, both boards
 make BOARD=nucleo_h743 FLASH_TEST=1    # with the test of the configuration flash: IT ERASES THE CONFIGURATION
 make BOARD=nucleo_h743 MOTORS_ENABLE=1 # DShot outputs on, IT CAN ARM: bench only, PROPELLERS OFF
 make BOARD=nucleo_h743 BATT_ENABLE=1 # battery monitor, only with the pins wired (below); always on for the flight board
-make IMU_ODR=1920 ...      # IMU samples at 1920 Hz, for a trial (see below)
+make IMU_ODR=960 ...       # IMU samples at 960 or 1920 Hz (see below)
 make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 make boot BOARD=...        # the bootloader (boot/)
 make BOARD=... REPLAY=1    # every call of the attitude filter to the PC over USB, for the comparison with MATLAB (2: original filter)
@@ -105,8 +105,8 @@ Every second the console gives one line:
 | Field | Good value |
 |---|---|
 | `imu` | `ok`. `keep still`: the board must not move for 2 s. `NOT FOUND`: `id` 0xff = nothing connected, 0x70 = right sensor, other = wrong sensor. `LOST`: it stopped, restart in progress |
-| `gyro` | samples in the last second: about 960, the sensor is allowed several % |
-| `irq` | about half of `gyro`. 0 = INT1 not wired: the loop still works, but slower to react |
+| `gyro` | samples in the last second: about 960 (1920 on the flight board), the sensor is allowed several % |
+| `irq` | about 480. 0 = INT1 not wired: the loop still works, but slower to react |
 | `odr`, `jitter_us` | sample rate measured; variation of the interrupt period |
 | `loop_hz` | about 240. `nan` for one second after a restart of the IMU |
 | `cpu` | %, all tasks and interrupts; also in the SYSTEM frame |
@@ -137,7 +137,7 @@ twice the gravity: `DISAGREES`.
 | Field of `imu2` | Good value |
 |---|---|
 | state | `ok`. `NOT FOUND`: no samples, tried again every 5 s while disarmed. `DISAGREES`: ARM refused. `IN USE`: the first one stopped while armed. `USED`: both stopped after that; restart the board |
-| `gyro`, `irq` | about 960, and half of it. `irq` 0 = INT1 not wired |
+| `gyro`, `irq` | about `IMU_ODR`, and `irq` about 480. `irq` 0 = INT1 not wired |
 | `bus_err` | 0; it grows while the sensor is missing after a good start |
 | `gyro_dps`, `acc_mg` | difference learnt between the two, worst axis: less than 5 and 150 |
 
@@ -145,9 +145,18 @@ twice the gravity: `DISAGREES`.
 for the NUCLEO only, when no compass answers at the start. The flight board waits for a compass, its own or the one of the GPS
 board: no attitude, so no arming. A GPS board plugged in later gives the heading after 1 s; the estimator starts again.
 
-**1920 Hz.** `IMU_ODR=1920` reads twice the samples; the loops stay at 960 and 240 Hz, so no filter gain changes. Before
-using it for flight, the low-pass filters inside the sensor must be chosen again, because their cut-off depends on the
-sample rate. A rate loop at 1920 Hz is another step: its gains and filters assume 960 Hz.
+**1920 Hz.** The flight board reads the IMUs at 1920 Hz, the NUCLEO at 960; `IMU_ODR` changes it. The loops stay at 960 and 240 Hz, so no
+gain changes. Reason: sampled at 960 Hz, a vibration between 870 and 1050 Hz folds onto 0–90 Hz, where the loops work. At 1920 Hz it stays where
+it is, and the mean of the two samples of a step takes away at least 16 dB of it.
+
+| | 960 Hz | 1920 Hz |
+|---|---|---|
+| Gyroscope LPF1, code 2 | 149 Hz | 155 Hz |
+| Delay near 20 Hz, mean of two samples included | 2.9 ms | 2.8 ms |
+| Accelerometer LPF2 | ODR / 100 = 9.6 Hz | ODR / 200 = 9.6 Hz |
+
+From the data sheet of the LSM6DSV16X, not measured. The same codes are used for the LSM6DSV32X. A rate loop at 1920 Hz is another step: its gains
+and filters assume 960 Hz.
 
 ## Barometer and compass on the NUCLEO
 

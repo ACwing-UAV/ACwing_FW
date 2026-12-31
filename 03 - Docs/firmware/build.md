@@ -49,7 +49,7 @@ The first load goes through the debug pads, the H7 before the Bluetooth module:
 | `MCUBOOT=1` | image for the bootloader, signed with the development key (`pip install imgtool==2.5.0`) |
 | `MOTORS_ENABLE=1` | DShot outputs on, **it can arm**: bench only, propellers off ([DShot](dshot.md)) |
 | `BATT_ENABLE=1` | battery monitor on the NUCLEO, only with the divider wired. Always on for the flight board |
-| `IMU_ODR=1920` | IMU samples at 1920 Hz, for a trial |
+| `IMU_ODR=960` or `1920` | IMU sample rate. Default: 1920 on the flight board, 960 on the NUCLEO |
 | `FLASH_TEST=1` | test of the configuration flash: **it erases the configuration** |
 | `REPLAY=1`, `REPLAY=2` | every call of the attitude filter goes to the PC, for the [comparison with MATLAB](../tools/validation.md). 2: without our extensions of the filter |
 
