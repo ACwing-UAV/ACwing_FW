@@ -3,7 +3,7 @@
  * @brief Crash and grab detection (HANDOVER_INDOOR F5): the drone does not follow the control any more, stop the motors.
  *
  * A false trigger in the air makes the drone fall, so a rule needs a condition that no recoverable flight meets,
- * held without a break:
+ * held without a break (near the floor also the three together, see below):
  *
  *   CD_TILT     tilt above CD_TILT_DEG. ANGLE-type flight asks at most 45 deg.
  *   CD_BLOCKED  the attitude loop pushes (torque above CD_TORQUE) towards the wanted attitude, and the attitude stays
@@ -21,6 +21,9 @@
  * Indoors the times are short: the drone is low, and the danger is the propellers. Outdoors they are long: aggressive
  * flight at the limits of the parameters with a low battery keeps a tilt above 70 deg for up to 0.9 s and recovers
  * (test_crash.c), and a stop high up is a fall. Near the floor (floor_near.h) the short times hold outdoors too.
+ *
+ * Near the floor, after a flight, one more count: 0.5 s of any of the three, whichever holds now; a break counts back. A drone
+ * that bounces with a propeller blocked goes from one condition to the other, and none lasts (test_crash.c, Mech B1).
  *
  * Exempt: ACRO, flip, hand launch (the attitude is free). The times start from zero after them.
  *
@@ -66,6 +69,7 @@ typedef struct {
     float    torque_lp[2];
     uint8_t  been_up;                        /**< in flight, it has been off the floor     */
     uint32_t tilt_ms, blocked_ms, spin_ms;   /**< the condition has held for                      */
+    uint32_t near_ms;                        /**< near the floor: any of the three, breaks count back */
     float    tilt_deg, err_deg, yaw_rate;    /**< last values                                     */
 } cd_t;
 

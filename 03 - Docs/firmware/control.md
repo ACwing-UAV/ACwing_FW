@@ -248,15 +248,15 @@ flowchart LR
 
 ## Frame profile
 
-`App/control/frame.c`, firmware 0.30.0. Four numbers belong to the airframe and no sensor finds them. The parameter `frame` (110)
+`App/control/frame.c`, firmware 0.30.0. These numbers belong to the airframe and no sensor finds them. The parameter `frame` (110)
 writes them together:
 
-| `frame` | hoverThr | thrCurve | motorMax | battCells |
-|---|---|---|---|---|
-| 0 not chosen (default) | – | – | – | – |
-| 1 Mech B1 (brushless, 4S) | 0.17 | 0.35 | 0.80 | 4 |
-| 2 bench (brushed, 1S, T400) | 0.51 | 1.0 | 1.0 | 1 |
-| 3 custom | kept | kept | kept | kept |
+| `frame` | hoverThr | thrCurve | motorMax | battCells | fsAppLong, fsRadio |
+|---|---|---|---|---|---|
+| 0 not chosen (default) | – | – | – | – | – |
+| 1 Mech B1 (brushless, 4S) | 0.17 | 0.35 | 0.80 | 4 | 1, land (0.50.0) |
+| 2 bench (brushed, 1S, T400) | 0.51 | 1.0 | 1.0 | 1 | kept |
+| 3 custom | kept | kept | kept | kept | kept |
 
 - **Without a profile, or with `battCells` 0, the drone does not arm**: reason `26` NO_FRAME, CHECKS item 13 FAIL with value 0. It
   does not depend on `armRequireChecks`. The same above 4.5 V per cell, which means that the number of cells is too low.
@@ -264,6 +264,8 @@ writes them together:
 - The frame is not changed while armed (`REJECTED / ARMED`).
 - Why: with the values of the bench a Mech B1 starts from three times its hover thrust. With the cells counted from the voltage, a
   4S at 3.20 V per cell is a full 3S at 4.27 V, and the battery warnings never come.
+- **Mech B1 lands when the link is lost.** The factory value is a return home, which first climbs to `rthAlt`, 30 m: not for a drone
+  that has never flown. After the first flights set `fsAppLong` and `fsRadio` to 2 again. A return ordered from the app still climbs.
 - The values of Mech B1 come from the maker's table and the calculated mass. Nothing is measured yet.
 - Not found by the firmware: too many cells set for the pack. It reads as an empty battery, and the arming is refused for that.
 

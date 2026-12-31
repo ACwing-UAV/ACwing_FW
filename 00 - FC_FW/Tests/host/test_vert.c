@@ -55,7 +55,7 @@ static void test_silence(void)
         one("all heights die", h, h * 1.2f, BARO | TOF, BARO | TOF);
     }
     one("baro only, seed 0.51", 0.195f, 0.51f, BARO, 0u);        /* the parameter never set on the new frame */
-    { char n[] = "B1 mass, ToF + baro"; one(n, PLANT_B1_MASS * G0 / (4.0f * 2.88f), 0.20f, BARO | TOF, 0u); }
+    { char n[] = "B1 mass, ToF + baro"; one(n, PLANT_B1_MASS * G0 / (4.0f * 3.43f), 0.17f, BARO | TOF, 0u); }
 }
 
 /* the height dies while the automatic LAND is descending, and comes back in another run */

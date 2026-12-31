@@ -116,6 +116,7 @@ describe("link closed, outdoors, firmware 0.22", () => {
     await fly("outdoor");
     sim().fw = [0, minor, 0];
     sim().posN = 40;
+    await send(drone.setParam("fsAppLong", 2), 200);          // Mech B1 lands from the factory
     await send(drone.setParam("fsHoverTime", 4), 200);
     expect(drone.hoverTimeS).toBe(4);
     await outage(60_000, 3500);

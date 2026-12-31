@@ -155,8 +155,11 @@ break the core stops the motors, disarms (cause 8) and sends EVENT 47 `CRASH_STO
   the long times are back.
 - **On the floor, pushing** (firmware 0.31.0): a drone that fell with a propeller blocked may lie level, with the attitude
   asked for, and push for ever. Judged only after it has left the floor, so that a take-off with a `hoverThr` set too low
-  is not stopped. In simulation, from 1.5 m, all motors are off 1.2 to 1.35 s after the propeller stops, 0.7 s of them
-  falling; before, up to 3.7 s for Mech B1, and never for the bench vehicle.
+  is not stopped.
+- **Bouncing near the floor** (firmware 0.50.0): a drone with a propeller blocked goes from tilted to pushing to spinning, and no
+  condition lasts. After a flight, within 0.5 m of the floor, 0.5 s of any of the three is enough; a break counts back instead of
+  starting again. In simulation, from 1.5 m, all motors are off 1.1 to 1.25 s after the propeller stops, 0.7 s of them falling.
+  Without it 1.9 s for Mech B1 with its 3.5 inch propellers.
 - **Why longer outdoors:** a stop high up is a fall. In simulation, stick reversals at the limits of `maxTilt` and
   `maxYawRate`, with 25 % more weight and 3.4 V per cell, keep the tilt above 70° for up to 0.9 s and recover.
 - **Indoors the sticks ask at most 30° and 120°/s**, whatever `maxTilt` and `maxYawRate` say (`indr_limit()`). At 45° the
