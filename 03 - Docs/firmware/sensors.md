@@ -5,7 +5,7 @@
 | Barometer | LPS22DF at 0x5D on I2C2, 50 Hz | `lps22df.c`. Optional: if it is missing, the IMU starts without it | ACwing FC, NUCLEO with an X-NUCLEO-IKS4A1 |
 | ToF height | VL53L1X at 0x29 on the Qwiic bus (ACwing Flow), long mode, 33 ms (30 Hz) | `vl53l1x.c` (from ST's ULD, BSD-3) | ACwing Flow |
 | Optical flow | PMW3901 behind the STM32C011 bridge at 0x3B, 100 Hz motion burst | `flow_bridge.c` on the FC; bridge firmware in [`01 - FLOW_FW`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/01%20-%20FLOW_FW/README.md), same register map (checked by its host test). An unprogrammed bridge leaves FLOW at 0 in CAPS | ACwing Flow |
-| Gyroscope, accelerometer | LSM6DSV16X on SPI1, FIFO at 960 Hz nominal: the real rate (its RC oscillator; 916 Hz on the only sensor measured so far) is seeded from `INTERNAL_FREQ_FINE` at start-up, then measured against the MCU clock | `imu_lsm6dsv16x.c` | ACwing FC, NUCLEO with a breakout |
+| Gyroscope, accelerometer | LSM6DSV16X on SPI1, FIFO at 1920 Hz nominal on the flight board, 960 on the NUCLEO: the real rate (its RC oscillator; 916 Hz on the only sensor measured so far) is seeded from `INTERNAL_FREQ_FINE` at start-up, then measured against the MCU clock | `imu_lsm6dsv16x.c` | ACwing FC, NUCLEO with a breakout |
 | Second IMU | LSM6DSV32X on SPI4 of the flight board, same rates, accelerometer ±32 g | `imu_lsm6dsv16x.c` with `xl_32g`; [rule](#two-imus) | ACwing FC |
 | Compass | IIS2MDC (FC) or LIS2MDL (X-NUCLEO-IKS4A1) at 0x1E on I2C2, 50 Hz | `iis2mdc.c` | ACwing FC, NUCLEO |
 | GNSS | u-blox M10 at 0x42 on the Qwiic bus (DDC), UBX only, NAV-PVT at 5 Hz, airborne < 4 g | `drivers/ublox/ubx.c` (parser, builders), `m10.c` (DDC, configuration) | u-blox M10 board |

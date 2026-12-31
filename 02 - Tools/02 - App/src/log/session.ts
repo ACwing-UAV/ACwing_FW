@@ -10,7 +10,7 @@ import { ArmState } from "../protocol/ids";
 import type { LogEntryMsg } from "../protocol/messages";
 import { SimUsbTransport } from "../sim/simUsbTransport";
 import { LogClient, logErrorKey } from "./client";
-import { BleLogPort, UsbLogPort } from "./ports";
+import { BleLogPort, UsbLogPort, UsbSessionLogPort } from "./ports";
 import { logStore, type StoredLogMeta } from "./store";
 
 export interface Job {
@@ -43,7 +43,7 @@ const set = (patch: Partial<LogsState>) => {
   s = { ...s, ...patch };
   listeners.forEach((l) => l());
 };
-let usbPort: UsbLogPort | null = null;
+let usbPort: UsbLogPort | UsbSessionLogPort | null = null;
 let abort: AbortController | null = null;
 
 export const logsSession = {
@@ -100,18 +100,19 @@ export const logsSession = {
 
   usbSupported: usbAvailable,
 
-  /** Opens the USB link: an FC port granted earlier, else the browser's picker; `sim` = simulated FC. */
+  /** Opens the USB link: the session of the app if it goes over the cable, an FC port granted earlier, else the browser's picker; `sim` = simulated FC. */
   async connectUsb(opts: { sim?: boolean; silent?: boolean } = {}) {
     if (s.usb.open) return;
+    const shared = drone.getSnapshot().transport === "usb";
     let t: Transport | null = null;
     try {
-      t = opts.sim ? new SimUsbTransport() : (await grantedFcPort()) ?? (opts.silent ? null : await pickFcPort());
+      if (!shared) t = opts.sim ? new SimUsbTransport() : (await grantedFcPort()) ?? (opts.silent ? null : await pickFcPort());
     } catch (e) {
       if (!opts.silent) set({ usb: { ...s.usb, error: (e as { code?: string }).code === "notFound" ? "logs.err.noPort" : "logs.err.usbOpen" } });
       return;
     }
-    if (!t) return;
-    const port = new UsbLogPort(t);
+    if (!t && !shared) return;
+    const port = t ? new UsbLogPort(t) : new UsbSessionLogPort();
     try {
       await port.open(() => {
         usbPort = null;
@@ -123,7 +124,7 @@ export const logsSession = {
       return;
     }
     usbPort = port;
-    set({ usb: { open: true, name: t.deviceName, sim: !!opts.sim, entries: [], busy: false, erasing: false } });
+    set({ usb: { open: true, name: port.name, sim: !!opts.sim, entries: [], busy: false, erasing: false } });
     await logsSession.listUsb();
   },
 
@@ -215,5 +216,5 @@ export const storedAs = (metas: StoredLogMeta[], e: LogEntryMsg) => metas.find((
 /** The drone can serve the last flight over BLE now. */
 export const bleReady = () => {
   const d = drone.getSnapshot();
-  return d.link === "connected" && !!d.caps && d.flight?.arm !== ArmState.ARMED;
+  return d.link === "connected" && d.transport !== "usb" && !!d.caps && d.flight?.arm !== ArmState.ARMED;
 };

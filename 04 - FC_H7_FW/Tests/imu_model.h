@@ -30,6 +30,7 @@ typedef struct {
 extern imu_model_t g_m, g_m2;           /* the time is the one of g_m */
 
 void    imu_model_power_on(void);                    /**< registers and FIFO as after a power-on */
+uint8_t  imu_model_ctrl8(void);                                    /**< register of the first IMU: filter and full scale */
 void    imu_model_run(double us);                    /**< time passes                            */
 int32_t imu_model_xfer(uint8_t cmd, const uint8_t *wr, uint8_t *rd, uint16_t len);
 uint8_t imu_model_reg(uint8_t reg);

@@ -1,3 +1,4 @@
+import { homePage } from "../link/groundLink";
 import { useState } from "react";
 import { useT } from "../i18n";
 import { eventText } from "../alerts/alerts";
@@ -160,7 +161,7 @@ export function TelemetryScreen() {
   return (
     <div className="page">
       <header className="topbar">
-        <a className="btn icon" href="#/cockpit" aria-label={t("common.back")}><Icon name="back" /></a>
+        <a className="btn icon" href={homePage(s)} aria-label={t("common.back")}><Icon name="back" /></a>
         <h1>{t("telemetry.title")}</h1>
         {armed && <span className="chip armed">{t("cockpit.armed")}</span>}
         <span className="small muted">{caps?.name ?? s.deviceName}{f ? ` · ${t(`modes.${f.mode}`)} · ${fmt.mmss(f.flightTimeS)}` : ""}</span>

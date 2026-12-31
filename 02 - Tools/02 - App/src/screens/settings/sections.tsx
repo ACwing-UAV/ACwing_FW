@@ -1,3 +1,5 @@
+import { onTheGround } from "../../link/groundLink";
+import { linkName } from "../../ui/linkName";
 import { ROOM_LIMIT } from "../../link/indoorRules";
 import { landsAloneIndoors } from "../../link/landsAlone";
 import { useState } from "react";
@@ -241,7 +243,7 @@ export function calibStatus(s: ReturnType<typeof drone.getSnapshot>, type: numbe
 export function calibTypes(s: ReturnType<typeof drone.getSnapshot>) {
   const has = (b: number) => !s.caps || !!(s.caps.sensors & b);
   return [CalType.ACCEL, CalType.LEVEL, CalType.GYRO, CalType.COMPASS, CalType.FLOW_TOF, CalType.BATTERY, CalType.MOTORS, CalType.STICKS].filter((ct) =>
-    ct === CalType.COMPASS ? has(SENSOR.MAG_FC) || has(SENSOR.MAG_GPS) : ct === CalType.FLOW_TOF ? has(SENSOR.FLOW) : ct === CalType.STICKS ? has(SENSOR.ELRS) : true,
+    ct === CalType.COMPASS ? has(SENSOR.MAG_FC) || has(SENSOR.MAG_GPS) : ct === CalType.FLOW_TOF ? has(SENSOR.FLOW) : ct === CalType.STICKS ? has(SENSOR.ELRS) : ct === CalType.MOTORS ? !onTheGround(s) : true,
   );
 }
 
@@ -283,6 +285,7 @@ export function Calibration() {
         })}
       </section>
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        {onTheGround(s) && <div className="banner">{t("ground.noMotors")}</div>}
         <section className="card">
           <h2>{t("calib.beforeStart")}</h2>
           <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 8, color: "var(--text-2)", fontSize: 13, lineHeight: 1.45 }}>
@@ -314,18 +317,19 @@ export function Connection() {
   const s = useDrone();
   const st = useSettings();
   const y = s.system;
+  const ground = onTheGround(s);
   return (
     <div className="grid two" style={{ alignItems: "start" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         <section className="card" aria-labelledby="ln-h">
           <h2 id="ln-h">{t("connection.link")}</h2>
           <div role="radiogroup" aria-labelledby="ln-h" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <label className="choice sel"><input type="radio" name="link" defaultChecked />
+            <label className={`choice${ground ? "" : " sel"}`}><input type="radio" name="link" checked={!ground} readOnly />
               <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}><b>{t("connection.ble")}</b><span className="small muted">{t("connection.bleHint")}</span></span>
               {s.rssi !== null && <span className="small" style={{ color: "var(--ok)" }}>{s.rssi} dBm</span>}
             </label>
-            <label className="choice" style={{ opacity: 0.6 }}><input type="radio" name="link" disabled />
-              <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}><b>{t("connection.usb")}</b><span className="small muted">{t("connect.usbSoon")}</span></span>
+            <label className={`choice${ground ? " sel" : ""}`}><input type="radio" name="link" checked={ground} readOnly />
+              <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}><b>{t("connection.usb")}</b><span className="small muted">{t("connection.usbHint")}</span></span>
             </label>
             <label className="choice" style={{ opacity: 0.6 }}><input type="radio" name="link" disabled />
               <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}><b>{t("connection.wifi")}</b><span className="small muted">{t("connect.wifiSoon")}</span></span>
@@ -344,7 +348,7 @@ export function Connection() {
             </select>
           </Row>
           <Row label={t("connection.record")} hint={t("connection.recordHint")}><Switch label={t("connection.record")} checked={st.recordLog} onChange={(v) => appSettings.set({ recordLog: v })} /></Row>
-          <Row label={t("connection.current")}><span className="value">{s.transport === "sim" ? t("connect.simulator") : s.transport === "ble" ? "Bluetooth" : t("link.notConnected")}{s.mtu ? ` · ${t("connection.mtu")} ${s.mtu}` : ""}</span></Row>
+          <Row label={t("connection.current")}><span className="value">{linkName(s.transport, t)}{s.mtu ? ` · ${t("connection.mtu")} ${s.mtu}` : ""}</span></Row>
         </section>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>

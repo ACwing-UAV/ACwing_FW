@@ -28,7 +28,7 @@ UI languages: English (default), Italiano, Français, Deutsch, Español
 
 | Route | Section |
 |---|---|
-| `#/connect` | Connect (Bluetooth, simulator), pre-flight checks, slide to arm |
+| `#/connect` | Connect (Bluetooth, USB cable for the setup, simulator), pre-flight checks, slide to arm |
 | `#/preflight` | Indoor drones: phone, screen, failsafe, link test, then slide to arm |
 | `#/cockpit` | Flight: HUD, virtual sticks (Mode 1/2), flight modes, arm, auto takeoff (1 m default), auto land, pause, motor kill |
 | `#/telemetry` | All telemetry, charts, messages, CSV export of the flight log |
@@ -335,6 +335,7 @@ src/
   protocol/   ids.ts (numbers), frame.ts (framing, CRC), messages.ts (frame layouts),
               commands.ts (command layouts), protocol.test.ts
   link/       transport.ts, bleTransport.ts (BLE on web/iOS/Android), serialTransport.ts (USB, Web Serial),
+              groundLink.ts (the session over the cable: what it carries, which pages it has), connectUsb.ts,
               drone.ts (session store, ACK + retries), flightLog.ts (CSV of the telemetry seen by the app)
   log/        the drone's flight log: format.ts (decoder, encoder, CSV as the Python tools),
               client.ts (LOG_LIST/READ/ERASE), ports.ts (BLE, USB), store.ts (IndexedDB),

@@ -143,13 +143,22 @@ const fr: Translation = {
     weakDo: "Liaison faible : trou de {s} s. Approchez.",
     badDo: "Liaison critique : trou de {s} s. Atterrissez.",
   },
+  /** the session over the USB cable */
+  ground: {
+    hint: "Pour la préparation seulement : télémétrie, réglages, calibrations, journaux de vol et firmware. Pour voler, utilisez le Bluetooth.",
+    noUsb: "L'USB fonctionne dans Chrome ou Edge sur un ordinateur. Sur cet appareil, utilisez le Bluetooth.",
+    noFlight: "Relié par le câble : le drone ne peut pas être armé d'ici. Pour voler, débranchez-le et connectez-vous en Bluetooth.",
+    noMotors: "L'essai des moteurs n'est pas possible par USB : débranchez le câble et utilisez le Bluetooth.",
+    armedTitle: "Les moteurs sont armés",
+    armedBody: "Le câble ne peut pas les arrêter. Utilisez l'application en Bluetooth, ou la radiocommande.",
+  },
   connect: {
     title: "Connectez votre drone", type: "Type de connexion", bluetooth: "Bluetooth", usb: "USB", wifi: "Wi‑Fi",
     search: "Rechercher des drones", searching: "Recherche…", simulator: "Simulateur", simOutdoor: "Drone extérieur (GPS)",
     simIndoor: "Drone intérieur (sans GPS)", nearby: "Drones à proximité", connectBtn: "Connecter",
     bleHint: "Le Bluetooth fonctionne sur PC, Mac, tablettes et téléphones. L'USB sert à la configuration et aux mises à jour du firmware.",
     noWebBluetooth: "Ce navigateur ne peut pas utiliser le Bluetooth. Utilisez Chrome ou Edge sur PC, Mac ou Android, ou l'app ACwing Pilot sur iPhone et iPad.",
-    usbSoon: "Aujourd'hui, l'USB sert à télécharger les journaux de vol du drone ; le pilotage par USB viendra plus tard.", wifiSoon: "Le pont Wi‑Fi au sol est un module optionnel, pas encore disponible.",
+    wifiSoon: "Le pont Wi‑Fi au sol est un module optionnel, pas encore disponible.",
     failed: "Échec de la connexion. Réessayez.", noReply: "{name} ne répond pas. Vérifiez qu’il est allumé, puis réessayez.", cancelled: "Aucun drone sélectionné",
     preflight: "Vérifications avant vol", okCount: "{ok} / {total} OK", slideToArm: "Glisser pour armer", slideToArmAria: "Glisser pour armer les moteurs",
     armHint: "S'arme uniquement si tous les contrôles sont verts et les gaz au minimum.", openCockpit: "Ouvrir le cockpit",

@@ -1,3 +1,5 @@
+import { homePage, onTheGround } from "../../link/groundLink";
+import { linkName } from "../../ui/linkName";
 import { LANGS, useT } from "../../i18n";
 import { drone } from "../../link/drone";
 import { Model } from "../../protocol/ids";
@@ -25,7 +27,7 @@ export function SettingsScreen({ section }: { section?: string }) {
   const vp = useViewport();
   const cur = SECTIONS.find((x) => x.id === section);
   const calWarn = calibTypes(s).filter((ct) => calibStatus(s, ct) !== "ok").length;
-  const back = s.link !== "idle" ? "#/cockpit" : "#/connect";
+  const back = homePage(s);
 
   const deviceLine = s.caps
     ? `${s.caps.name} · ${s.caps.model === Model.OUTDOOR ? t("about.outdoor") + " (GPS)" : t("about.indoor")} · ${s.link === "lost" ? t("link.lost") : s.link === "reconnecting" ? t("link.reconnectingShort") : t("link.connected")}`
@@ -36,7 +38,7 @@ export function SettingsScreen({ section }: { section?: string }) {
     controls: t("settings.controlsSummary", { mode: st.stickMode, alt: drone.param("takeoffAlt").toFixed(1) }),
     safety: t("settings.safetySummary"),
     calibration: calWarn ? t("settings.calibrationSummaryWarn", { n: calWarn }) : t("settings.calibrationSummaryOk"),
-    connection: s.transport === "sim" ? t("connect.simulator") : s.transport === "ble" ? "Bluetooth" : t("link.notConnected"),
+    connection: linkName(s.transport, t),
     alerts: t("settings.alertsSummary", { v: st.voice ? t("common.on") : t("common.off") }),
     about: s.caps ? t("settings.aboutSummary", { fw: s.caps.fw.join(".") }) : "–",
   };
@@ -47,7 +49,7 @@ export function SettingsScreen({ section }: { section?: string }) {
       return (
         <div className="page">
           <header className="topbar">
-            <a className="btn icon" href={back} aria-label={t("settings.backToFlight")}><Icon name="back" /></a>
+            <a className="btn icon" href={back} aria-label={t(onTheGround(s) ? "common.back" : "settings.backToFlight")}><Icon name="back" /></a>
             <h1 style={{ flex: 1 }}>{t("settings.title")}</h1>
             <Mark />
           </header>
@@ -89,7 +91,7 @@ export function SettingsScreen({ section }: { section?: string }) {
   return (
     <div className="page">
       <header className="topbar">
-        <a className="btn" href={back}><Icon name="back" />{t("settings.backToFlight")}</a>
+        <a className="btn" href={back}><Icon name="back" />{t(onTheGround(s) ? "common.back" : "settings.backToFlight")}</a>
         <Mark />
         <h1>{t("settings.title")}</h1>
         <span className="spacer" />
