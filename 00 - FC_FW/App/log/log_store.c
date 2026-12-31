@@ -12,6 +12,7 @@ static uint16_t  s_wp;            /* next sector to write                 */
 static uint32_t  s_serial;        /* last serial written                  */
 static uint16_t  s_last_id;
 static uint8_t   s_used[4096 / 8];   /* bit per sector holding a header (16 MB max) */
+static uint16_t  s_nused;         /* bits set in s_used                   */
 
 static log_entry_t s_list[LOG_LIST_MAX];
 static uint8_t     s_n;
@@ -49,11 +50,13 @@ uint16_t log_crc16(const uint8_t *p, uint32_t n)
 /* ------------------------------------------------------------------ helpers */
 static uint32_t addr(uint16_t sect) { return (uint32_t)sect * LOG_SECTOR; }
 static uint16_t next(uint16_t s)    { return (uint16_t)((s + 1u) % s_nsect); }
+static uint8_t  is_used(uint16_t s) { return (uint8_t)((s_used[s >> 3] >> (s & 7u)) & 1u); }
 static void     set_used(uint16_t s, uint8_t on)
 {
-    if (on) s_used[s >> 3] |= (uint8_t)(1u << (s & 7u)); else s_used[s >> 3] &= (uint8_t)~(1u << (s & 7u));
+    if (is_used(s) == on) return;
+    s_used[s >> 3] ^= (uint8_t)(1u << (s & 7u));
+    s_nused = (uint16_t)(on ? s_nused + 1u : s_nused - 1u);
 }
-static uint8_t  is_used(uint16_t s) { return (uint8_t)((s_used[s >> 3] >> (s & 7u)) & 1u); }
 
 /* every access goes through these three */
 static int seen(int r) { if (r != 0) s_failed = 1u; return r; }
@@ -95,6 +98,7 @@ int log_mount(const log_flash_t *f)
     s_nsect = (uint16_t)(f->size / LOG_SECTOR);
     if (s_nsect == 0u || s_nsect > sizeof s_used * 8u) return -1;
     memset(s_used, 0, sizeof s_used);
+    s_nused = 0;
     s_n = 0; s_open = 0; s_serial = 0; s_last_id = 0; s_wp = 0;
 
     /* newest sector = highest serial */
@@ -143,9 +147,7 @@ const log_entry_t *log_find(uint16_t id)
 uint8_t log_used_pct(void)
 {
     if (!s_nsect) return 0;
-    uint32_t n = 0;
-    for (uint16_t s = 0; s < s_nsect; ++s) n += is_used(s);
-    return (uint8_t)((n * 100u + s_nsect / 2u) / s_nsect);
+    return (uint8_t)((s_nused * 100u + s_nsect / 2u) / s_nsect);
 }
 
 /* ------------------------------------------------------------------ writer */

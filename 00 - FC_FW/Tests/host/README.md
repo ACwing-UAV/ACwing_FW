@@ -56,8 +56,8 @@ and a telemetry wire that fails must take no motor away. `./motor_out_test -v` p
 
 `power_test` covers the battery chain: estimator (`control/battery.c`),
 BattTask signals and heartbeat, battery failsafes in the flight core, the
-BATTERY calibration, CHECKS item 1, the POWER frame and the migration of the
-flash image from version 1. Its frames go to `power_frames.bin` for the same
+BATTERY calibration, CHECKS item 1, the POWER frame and the
+configuration image. Its frames go to `power_frames.bin` for the same
 cross-check.
 
 `log_test` covers the flight log: on a simulated NOR memory,

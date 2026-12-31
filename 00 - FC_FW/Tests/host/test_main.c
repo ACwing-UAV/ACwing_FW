@@ -2200,6 +2200,13 @@ static void test_app(void)
     {
         pv2_caps_t c; for (int i = f0; i < s_nf; ++i) if (s_f[i].type == PV2_FT_CAPS) memcpy(&c, s_f[i].p, sizeof c);
         CHECK(!strcmp(c.name, "Banco"), "name %s", c.name);
+        /* 16 bytes: 15 are kept, and a character of two bytes is not cut in half */
+        cmd(PV2_OP_SET_NAME, 30, "ABCDEFGHIJKLMNOP", 16); app_run(40, &v, 1);
+        for (int i = f0; i < s_nf; ++i) if (s_f[i].type == PV2_FT_CAPS) memcpy(&c, s_f[i].p, sizeof c);
+        CHECK(!memcmp(c.name, "ABCDEFGHIJKLMNO", 16), "name of 15 bytes");
+        cmd(PV2_OP_SET_NAME, 31, "ABCDEFGHIJKLMN\xC3\xA8", 16); app_run(40, &v, 1);
+        for (int i = f0; i < s_nf; ++i) if (s_f[i].type == PV2_FT_CAPS) memcpy(&c, s_f[i].p, sizeof c);
+        CHECK(!strcmp(c.name, "ABCDEFGHIJKLMN") && c.name[15] == 0, "whole characters");
     }
     /* the Flow board plugged in while disarmed: CAPS with TOF|FLOW, TAKEOFF ends in POS_HOLD */
     g_ext_sensors = PV2_S_TOF | PV2_S_FLOW;

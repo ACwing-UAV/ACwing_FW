@@ -32,21 +32,26 @@ int app_image_commit(void)
     return 0;
 }
 
-const cal_set_t *app_task_boot(const float mag_hi_default[3])
+static void image_defaults(const float mag_hi_default[3])
 {
     memset(&app.img, 0, sizeof app.img);
     cal_set_defaults(&app.img.cal, mag_hi_default);
     cal_set_defaults(&app.img.bak, mag_hi_default);
-    params_defaults();
     memcpy(app.img.name, "ACwing #1", 9);
     app.img.batt_used_scale_i = 1.0f;
-    /* straight into app.img: the image (~1.4 KB) is not put on the boot stack, which the interrupts use later;
-     * cfg_load() leaves it untouched (the defaults above) when no valid image is found */
+}
+
+const cal_set_t *app_task_boot(const float mag_hi_default[3])
+{
+    params_defaults();
+    /* straight into app.img: the image (~1.4 KB) is not put on the boot stack, which the interrupts use later */
     if (cfg_load(&app.img) == 0) {
         float v[PARAM_COUNT];
         cfg_params_get(&app.img, v);
         params_load(v, PARAM_COUNT);
         app.img.name[15] = '\0';
+    } else {
+        image_defaults(mag_hi_default);
     }
     params_mark_saved();
     app.cal = app.img.cal;

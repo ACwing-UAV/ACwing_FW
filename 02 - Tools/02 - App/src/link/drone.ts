@@ -24,7 +24,7 @@ import { Cmd, type RcInput } from "../protocol/commands";
 import { FT, OP, AckResult, SENSOR, PARAM_BY_ID, PARAM_BY_KEY, EventCode, Reason, ArmState, AutoAction, FF, InputSource } from "../protocol/ids";
 import type { Transport } from "./transport";
 import { neutral, RcGate } from "./rcGate";
-import type { GuardedDrone } from "./flightGuard";
+import { REPEATS, REPEAT_MS, type GuardedDrone } from "./flightGuard";
 import { WriteLane } from "./writeLane";
 import { ControlLease, type LeaseState } from "./controlLease";
 import { KillSwitch, type KillEnd, type KillState } from "./killSwitch";
@@ -258,7 +258,8 @@ export class Drone implements GuardedDrone {
       }
       throw e;
     }
-    await this.startSession(t);
+    if (this.transport !== t) throw new CommandError("offline", 0);     // disconnected meanwhile
+    this.startSession(t);
   }
 
   /** "Reconnect" after a dropped link: the same drone, no device picker. If the drone is not back yet, the
@@ -293,14 +294,16 @@ export class Drone implements GuardedDrone {
     this.killSwitch.linkDown();
   }
 
-  /** link open: the session starts (or starts again after a reconnection) */
-  private async startSession(t: Transport) {
+  /** link open: the session starts (or starts again after a reconnection). Never waits: a link that closed meanwhile
+   *  would come out "connected", with its timers beside those of the next one. */
+  private startSession(t: Transport) {
     if (!this.lane) this.writable(t);
     this.parser = new StreamParser();
     if (this.lostAt === null) this.sessionAt = Date.now();
     this.lease.newLink(this.lostAt === null ? null : Date.now() - this.lostAt);
     this.lostAt = null;
-    this.set({ link: "connected", lastRx: Date.now(), mtu: await t.mtu() });
+    this.set({ link: "connected", lastRx: Date.now() });
+    void t.mtu().then((mtu) => { if (this.transport === t) this.set({ mtu }); }, () => undefined);
     // ask for everything the screens need, then keep the link alive
     this.fire(Cmd.request(this.nextSeq(), FT.CAPS));
     this.fire(Cmd.request(this.nextSeq(), FT.CHECKS));
@@ -354,7 +357,7 @@ export class Drone implements GuardedDrone {
       try {
         await withDeadline(this.openLink(t), deadline);
         if (this.transport !== t) return;                      // the user disconnected meanwhile
-        await this.startSession(t);
+        this.startSession(t);
         return;
       } catch {
         if (this.transport !== t) return;
@@ -419,7 +422,7 @@ export class Drone implements GuardedDrone {
           const e: EventEntry = { ...d.msg, at: now, id: ++this.eventId };
           if (e.code === EventCode.BATTERY_MONITOR_LOST) patch.battMonitorLostAt = now;
           // the firmware repeats important events 3 times: keep one
-          const dup = this.s.events.find((x) => x.code === e.code && x.arg === e.arg && now - x.at < 600);
+          const dup = (patch.events ?? this.s.events).find((x) => x.code === e.code && x.arg === e.arg && now - x.at < 600);
           if (!dup) {
             patch.events = [e, ...(patch.events ?? this.s.events)].slice(0, 100);
             this.eventListeners.forEach((l) => l(e));
@@ -453,7 +456,8 @@ export class Drone implements GuardedDrone {
     }
     this.set(p);
     if (this.killSwitch.active) return;            // the plugin does one thing at a time: leave it to the KILL
-    this.transport?.rssi().then((r) => r !== null && this.set({ rssi: r }));
+    const t = this.transport;
+    t?.rssi().then((r) => { if (r !== null && this.transport === t) this.set({ rssi: r }); }, () => undefined);
   }
 
   /* ---- send ---- */
@@ -530,11 +534,26 @@ export class Drone implements GuardedDrone {
     this.gate?.read(rc, neutralThr);
   }
 
+  /** the app has control and the drone flies by the sticks */
+  private byHand() {
+    const f = this.s.flight;
+    return this.lease.mayRc && this.online() && !!f && f.arm === ArmState.ARMED && !!(f.flags & FF.IN_AIR) && f.auto === AutoAction.NONE && f.input !== InputSource.ELRS;
+  }
+
+  /** The gamepad that was flying has gone: hover, until the pilot moves the touch sticks. False: it was not flying.
+   *  Several new orders, as in flightGuard.ts: one that overtakes the neutral RC is cancelled by the drone. */
+  gamepadLost(): boolean {
+    if (!this.byHand()) return false;
+    this.fire(Cmd.rc(appClock.byte(), neutral(0)));
+    this.holdOnce();
+    for (let i = 1; i < REPEATS; i++) setTimeout(() => { if (this.byHand()) this.holdOnce(); }, i * REPEAT_MS);
+    return true;
+  }
+
   /** Cockpit closed. In the air the drone keeps the last collective until it notices: neutral at once. From firmware
    *  0.28.0 it then hovers and, after fsHoverTime, lands by itself; an older one gets a HOLD. */
   closeSticks() {
-    const f = this.s.flight;
-    if (this.rc && this.lease.mayRc && this.online() && f && f.arm === ArmState.ARMED && f.flags & FF.IN_AIR && f.auto === AutoAction.NONE && f.input !== InputSource.ELRS) {
+    if (this.rc && this.byHand()) {
       this.fire(Cmd.rc(appClock.byte(), neutral(0)));
       if (!fwAtLeast(this.s.caps?.fw, [0, 28, 0])) this.holdOnce();
     }

@@ -5,6 +5,7 @@ import { bleAvailable, pickBleDrone } from "../link/bleTransport";
 import { LinkError } from "../link/transport";
 import { SimTransport } from "../sim/simTransport";
 import { appSettings } from "../settings/appSettings";
+import { APP_VERSION } from "../settings/version";
 import { CheckId, CheckState, ArmState, Model, SENSOR } from "../protocol/ids";
 import type { CheckItem } from "../protocol/messages";
 import { go, useDrone, useViewport } from "../ui/hooks";
@@ -27,7 +28,7 @@ export function checkValue(c: CheckItem, t: (k: string, v?: Record<string, strin
       const i = t("calib.compass.interference", { i: c.value & 0xff });
       return c.value & 0x100 ? `${i} · ${t("checks.compassDiffer")}` : i;
     }
-    case CheckId.GNSS: return c.state === CheckState.NA ? t("common.na") : `3D · ${c.value} sat`;
+    case CheckId.GNSS: return c.state === CheckState.NA ? t("common.na") : c.state === CheckState.OK ? `3D · ${c.value} sat` : `${c.value} sat`;
     case CheckId.HOME: return c.state === CheckState.NA ? t("common.na") : `± ${(c.value / 10).toFixed(1)} m`;
     case CheckId.RADIO: return c.state === CheckState.NA ? t("common.na") : `LQ ${c.value}%`;
     case CheckId.FLOW: return c.state === CheckState.NA ? t("common.na") : t("telemetry.quality", { q: c.value });
@@ -78,9 +79,12 @@ export function ConnectScreen() {
   };
   const connectSim = async (m: "outdoor" | "indoor") => {
     setBusy(true);
-    await drone.connect(new SimTransport(m));
-    appSettings.set({ lastLink: m === "outdoor" ? "sim-outdoor" : "sim-indoor" });
-    setBusy(false);
+    try {
+      await drone.connect(new SimTransport(m));
+      appSettings.set({ lastLink: m === "outdoor" ? "sim-outdoor" : "sim-indoor" });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const items = (s.checks?.items ?? []).filter((c) => c.state !== CheckState.NA || c.id === CheckId.GNSS);
@@ -185,7 +189,7 @@ export function ConnectScreen() {
         <Logo />
         <span className="display" style={{ fontWeight: 600, fontSize: 18 }}>Pilot</span>
         <span className="spacer" />
-        <span className="small muted">v0.1.0</span>
+        <span className="small muted">v{APP_VERSION}</span>
         <a className="btn icon" href="#/map" aria-label={t("map.title")}><Icon name="map" /></a>
         <a className="btn icon" href="#/settings" aria-label={t("common.settings")}><Icon name="gear" /></a>
       </header>
