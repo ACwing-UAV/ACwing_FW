@@ -53,6 +53,19 @@ describe("throttle arbitration (issue #32)", () => {
     expect(a.step(-0.5, null, 0, false, dt)).toBe(-0.5); // gamepad unplugged
   });
 
+  it("gamepad gone while it drives: said before the touch stick, still at the bottom since the ground, takes over", () => {
+    const a = new ThrottleArbiter();
+    a.reset(-1);
+    a.step(-1, 0, 0, false, dt);
+    expect(a.padGone(null)).toBe(false);              // plugged in, never moved: the touch stick drives
+    a.step(-1, 0.3, 0, false, dt);
+    expect(a.padGone(0.3)).toBe(false);
+    expect(a.padGone(null)).toBe(true);
+    a.reset(0);
+    expect(a.padGone(null)).toBe(false);
+    expect(a.step(0, null, 0, false, dt)).toBe(0);
+  });
+
   it("mode change in the air (ALT_HOLD -> ANGLE): every source starts from the centre", () => {
     const a = new ThrottleArbiter();
     a.reset(0);

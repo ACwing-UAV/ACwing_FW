@@ -122,6 +122,6 @@ kill, mode maps), each parser on frames built as the receivers send them (CRSF C
 i-BUS checksum, DSMX 2048 and DSM2 1024 with the frame gap), the channel maps, the scales, failsafe, staleness,
 SBUS link quality, the restart after a pause. `host_test` feeds a CRSF receiver to the AppTask: CAPS, SYSTEM and
 CHECKS item 6, and runs the switches through the flight core (arm, disarm, kill, KILL switch with the app flying, refusals as EVENT 9, mode maps).
-`power_test` runs the STICKS calibration through the CALIB protocol and the v2 → v3 image migration. The UART
+`power_test` runs the STICKS calibration through the CALIB protocol and saves it. The UART
 binding (`rc_uart.c` of the STM32H743) has **not been run on hardware**. It has a test on a model of the registers:
 `rc_uart_test` in `04 - FC_H7_FW/Tests` (settings of the four protocols, ring, errors, one i-BUS frame up to the sticks).

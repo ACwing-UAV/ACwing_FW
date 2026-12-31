@@ -10,8 +10,8 @@ the tests that run without a board, and what each one proves.
 | ExtTask, end to end | same `make` (`ext_test`) | 12 | Qwiic probing and polling, with the real bridge logic of `01 - FLOW_FW` |
 | GNSS input | same `make` (`gnss_test`) | 58 | UBX parser and builders, NAV-PVT, the M10 on a simulated DDC, the IIS2MDC, the ExtTask with the GPS board, NAV and CHECKS items 3–5 (ADR 0014) |
 | GNSS receiver Teseo-LIV4F | same `make` (`teseo_test`) | about 32,000 | text, solutions from the sentences in any order or with parts missing, on a model of the module with flash and restart: configuration, refusals, no more than two saves, no restart after the first solution, cable pulled out ([page](sensors.md#teseo-liv4f-gps-board-rev-c)) |
-| Battery | same `make` (`power_test`) | 157 | estimator, BattTask signals, battery failsafes, BATTERY calibration, CHECKS item 1, POWER, flash image v1 → v2 |
-| Flight log | same `make` (`log_test`) | 2279 | on a simulated NOR memory: sector ring (wrap, re-mount, power loss), queues, LogTask policy, USB download protocol, BLE last-flight download through the AppTask, SET_TIME and LR_TIME |
+| Battery | same `make` (`power_test`) | 177 | estimator, BattTask signals, battery failsafes, BATTERY calibration, CHECKS item 1, POWER, configuration image |
+| Flight log | same `make` (`log_test`) | 2280 | on a simulated NOR memory: sector ring (wrap, re-mount, power loss), queues, LogTask policy, USB download protocol, BLE last-flight download through the AppTask, SET_TIME and LR_TIME |
 | USB ground link | same `make` (`link_test`) | 42 | flight commands refused over USB, ARM / TAKEOFF / MOTOR_TEST refused with a USB host (CHECKS item 12), the first link has control of the settings, ACKs to their own link, three producers on one endpoint without cut frames, calibration aborted when USB closes |
 | Time of the app | same `make` (`app_time_test`) | 261 | delay of a frame from the time of the app: every delay up to 2.4 s, bursts, silences, drift of 100 ppm for an hour, jumps of the clock, a new connection, old apps; sticks and silence through `app_link` ([rule](flight-core.md#time-of-the-app)) |
 | Link to the BLE bridge | same `make` (`bridge_test`) | 136 | both ends of the H7 ↔ WB5MMG link ([page](bridge-link.md)) on a wire that loses, corrupts and cuts frames: KILL with the queue full and no window, age limits with two clocks, frames held for 1 s, telemetry window, reset limit of the supervision |
@@ -56,7 +56,7 @@ the tests that run without a board, and what each one proves.
 | STM32H743 Qwiic ports | same `make check` (`qwiic_test`) | 47 453 | the drivers of `App/` on two simulated ports: every device on either port, cable pulled or moved, hung bus, supply lost for a moment, short circuit, broken power good, battery low ([Qwiic ports](h7.md#qwiic-ports)) |
 | STM32H743 flight log on the microSD card | same `make check` (`log_card_test`) | 3.7 million, almost all on the single transfers | the LogTask, FatFs and the SD protocol on a simulated card: FAT32, FAT16, no format, full card, file in pieces; supply lost at the writes that make the file and at 60 writes of a flight, card pulled out, stuck or with one wrong read; the files of the user never change ([microSD card](logging.md#microsd-card-stm32h743)) |
 | STM32H743 USB | same `make check` (`imu_test`, `motors_test`); the driver in the emulator by hand, `Tests/renode/usb.resc` | in the rows above | telemetry to the PC only with the port open, 240 Hz without gaps; ARM and motor test refused with a PC connected; in the emulator, a simulated PC finds, configures and uses the device ([USB](h7.md#usb)) |
-| STM32H743 configuration in flash | same `make check` (`journal_test`) | 36 935 | journal and `cfg_store.c` on a simulated flash with the rules of the chip: power loss at every write and erase, twice in a row, ECC errors, bad words ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)) |
+| STM32H743 configuration in flash | same `make check` (`journal_test`) | 36 934 | journal and `cfg_store.c` on a simulated flash with the rules of the chip: power loss at every write and erase, twice in a row, ECC errors, bad words ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)) |
 
 The C suites build with **AddressSanitizer and UBSan**, so an out-of-bounds
 access or an undefined shift fails the test, not only a wrong value.
@@ -68,7 +68,7 @@ flowchart LR
   T["test_main.c"] --> FC["fc_core"]
   T --> AT["app_task (HOST_TEST)"]
   AT --> FC
-  AT --> P["params · cfg_store (RAM pages)"]
+  AT --> P["params · cfg_store (RAM record)"]
   AT --> CAL["calib_mgr · checks"]
   T --> ALT["alt_est · alt_ctrl"]
   T --> DRV["vl53l1x · flow_bridge"]

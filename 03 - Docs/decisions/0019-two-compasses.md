@@ -54,7 +54,7 @@ FC compass shows it: the two do not agree, and the pre-flight check gives a warn
 - When the two do not agree on the ground, it is a warning and does not block the arming: no function uses the heading for
   navigation yet. This must be decided again with the position hold outdoors.
 - About 4 KB of RAM more, for the second fit.
-- An older firmware does not read the image of version 5: it goes back to the last image of version 4, if still there.
+- An older firmware does not read the image of version 5: it goes back to the last image of its own version, if still there.
 
 ## Not done
 

@@ -15,7 +15,7 @@ ACwing_FW/
 │   │   │                           flight_loop (the loop of the ImuTask, no HAL and no RTOS; with flow_tof, sample_clock),
 │   │   │                           est_pipeline (multi-rate attitude estimation), tlm_build (telemetry frames),
 │   │   │                           app_task (protocol v2: commands, params, flash, v2 frames), params,
-│   │   │                           cfg_store (A/B flash image), fc_shared (ImuTask <-> AppTask data),
+│   │   │                           cfg_store (configuration image), fc_shared (ImuTask <-> AppTask data),
 │   │   │                           ext_sens (ExtTask: probe/poll the Qwiic ToF and flow, host-tested),
 │   │   │                           batt_task (BattTask: battery monitor, signals the flight core),
 │   │   │                           log_task (LogTask: flight log, USB log commands)
