@@ -64,11 +64,11 @@ uint8_t checks_build(const checks_in_t *in, pv2_check_t *it, uint8_t *ready, uin
         put(&it[n++], PV2_CHK_HOME, in->home_set ? PV2_CK_OK : PV2_CK_WARN,
             in->home_set ? (int32_t)(in->home_sd * 10.0f + 0.5f) : 0);
     }
-    /* 6 RC receiver: N/A until one has been seen; WARN with the link lost or LQ < 70 % */
+    /* 6 RC receiver: N/A until one has been seen; WARN with the link lost, LQ < 70 % or without a KILL switch */
     if (!in->rc_ever) put(&it[n++], PV2_CHK_RADIO, PV2_CK_NA, 0);
     else {
         const uint8_t lq = in->rc_valid ? (in->rc_lq == 0xFFu ? 100u : in->rc_lq) : 0u;
-        put(&it[n++], PV2_CHK_RADIO, lq < 70u ? PV2_CK_WARN : PV2_CK_OK, lq);
+        put(&it[n++], PV2_CHK_RADIO, (lq < 70u || !in->rc_kill) ? PV2_CK_WARN : PV2_CK_OK, lq | (in->rc_kill ? 0 : PV2_CHKV_RADIO_NO_KILL));
     }
 
     /* 7 EKF */
