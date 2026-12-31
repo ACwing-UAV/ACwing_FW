@@ -75,7 +75,7 @@ USB_ALLOWED = {OP[k] for k in ("param-get", "param-set", "param-save", "param-de
 #: ops whose payload may be empty (an empty payload is valid, not INVALID)
 EMPTY_OK = {OP[k] for k in ("disarm", "takeoff", "land", "rth", "hold", "param-save", "param-defaults", "param-list",
                             "cal-capture", "cal-abort", "cal-save", "log-list", "fw-info", "fw-apply", "fw-abort")}
-#: refused because of the drone's state before the payload is looked at (fc_core.c / app_task.c): also fine in
+#: refused because of the drone's state before the payload is looked at (fc_core.c / app_cmd.c): also fine in
 #: the "bad" suite. MOTOR_TEST on a build without motor outputs, MOTOR_REVERSE/REMAP refused in this firmware.
 REFUSED_FIRST = {OP["motor-test"]: {(4, 21)}, OP["motor-reverse"]: {(4, 0), (4, 22), (1, 22)},
                  OP["motor-remap"]: {(4, 0)}, OP["fw-begin"]: {(4, 0)}}
