@@ -54,7 +54,7 @@
 #pragma pack(push, 1)
 typedef struct {
     uint16_t seq;        /**< filter sample index (0 = initial state R0)         */
-    uint32_t t_us;       /**< filter time: sum of the dt actually used          */
+    uint32_t t_us;       /**< filter time: sum of the dt used; from 0 again after 71 min */
     float    q[4];       /**< body->world, [w x y z]                             */
     float    bias[3];    /**< rad/s                                              */
     float    acc[3];     /**< g,    body frame                                   */

@@ -7,7 +7,7 @@
 #include "gnss_rx.h"
 #include "iis2mdc.h"
 #include "proto_v2.h"
-#include "spsc.h"
+#include "latest.h"
 
 #define EXT_TOF_BUDGET_MS 33u
 
@@ -21,9 +21,8 @@ static uint8_t           s_gnss_ok;
 static uint32_t          s_tof_last, s_mag_last;   /* last sample, or the probe time */
 static uint32_t          s_gnss_last;          /* last solution, or the probe time */
 static uint32_t          s_next_probe, s_tof_err, s_flow_err, s_gnss_err, s_mag_err;
-/* GNSS latest-value slot (seqlock, one writer: ExtTask) */
-static volatile uint32_t s_gseq;
-static ext_gnss_t        s_gfix;
+static ext_gnss_t        s_gfix;               /* being filled */
+LATEST_DEFINE(s_gnss, ext_gnss_t);
 static uint8_t           s_probed;
 static volatile uint16_t s_sens;
 static volatile uint32_t s_err;
@@ -33,7 +32,7 @@ void ext_init(const ext_buses_t *b)
     s_bus = *b;
     s_tof.ok = 0; s_flow.ok = 0; s_gnss_ok = 0; s_mag.ok = 0;
     s_tof_err = s_flow_err = s_gnss_err = s_mag_err = 0; s_err = 0;
-    s_gseq = 0; s_gfix.count = 0;
+    s_gfix.count = 0; latest_reset(&s_gnss);
     gnss_rx_reset();
     flow_load_init(&b->flow_rom, b->flow_img);
     s_probed = 0; s_sens = 0;
@@ -56,13 +55,10 @@ static uint8_t missing(void)
 
 static void gnss_store(const gnss_pvt_t *p, uint32_t now)
 {
-    s_gseq++;
-    SPSC_BARRIER();
     s_gfix.pvt = *p;
     s_gfix.t_ms = now;
     s_gfix.count++;
-    SPSC_BARRIER();
-    s_gseq++;
+    latest_put(&s_gnss, &s_gfix);
 }
 
 static uint32_t probe_ms(void) { return s_bus.find ? EXT_FIND_MS : EXT_PROBE_MS; }
@@ -183,22 +179,7 @@ int      ext_take(ext_sample_t *s) { return spsc_pop(&s_q, s); }
 uint16_t ext_sensors(void)         { return s_sens; }
 uint32_t ext_errors(void)          { return s_err; }
 
-int ext_gnss_read(ext_gnss_t *out)
-{
-    for (int tries = 0; tries < 8; ++tries) {
-        const uint32_t s0 = s_gseq;
-        if (s0 & 1u) continue;
-        SPSC_BARRIER();
-        const ext_gnss_t v = s_gfix;
-        SPSC_BARRIER();
-        if (s_gseq == s0) {
-            if (!v.count) return 0;
-            *out = v;
-            return 1;
-        }
-    }
-    return 0;
-}
+int ext_gnss_read(ext_gnss_t *out) { return latest_get(&s_gnss, out) != 0u; }
 
 /* ------------------------------------------------------------------ RTOS shell */
 #ifndef HOST_TEST

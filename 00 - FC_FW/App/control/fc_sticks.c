@@ -16,17 +16,14 @@ static void read_app_rc(void)
 /* who flies (input_arb.c) and with which sticks */
 static void arbitrate(uint32_t now)
 {
-    rc_state_t radio;
-    memset(&radio, 0, sizeof radio);
-    const uint8_t have_radio = rc_input_read(&radio);
+    const uint8_t have_radio = rc_input_read(&fc.radio);
     ia_out_t o;
-    ia_step(now, fc.armed, &fc.app, &radio, &o);
+    ia_step(now, fc.armed, &fc.app, &fc.radio, &o);
     if (o.took_control) fci_event(PV2_EV_WARN, PV2_E_RADIO_OVERRIDE, 0);
     fc.radio_ctrl = o.radio;
-    fc.radio = radio;
     fc.radio_took = o.took_control;
     fc.rc = o.sticks;
-    fc.radio_sil = have_radio ? age_ms(now, radio.t_ms) : UINT32_MAX;
+    fc.radio_sil = have_radio ? age_ms(now, fc.radio.t_ms) : UINT32_MAX;
 }
 
 void fci_update_sticks(uint32_t now)

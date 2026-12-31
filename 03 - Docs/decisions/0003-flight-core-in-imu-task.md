@@ -17,10 +17,10 @@ the time, and the check runs in the control loop.
   **ImuTask**, at about 250 Hz, next to the estimators.
 - The BLE write callback (`app_link.c`) only:
   - stores the arrival time (one atomic store);
-  - stores the RC values under a seqlock;
+  - stores the RC values as a latest value (`telemetry/latest.h`, a seqlock until FW 0.50.3);
   - queues the other commands.
 - Every exchange with the AppTask goes through **lock-free SPSC queues**
-  (commands, results, events, calibration samples) or **seqlock snapshots**
+  (commands, results, events, calibration samples) or **latest values**
   (flight state, estimator state).
 - The **IWDG** (0.5 s) is fed only by the ImuTask.
 

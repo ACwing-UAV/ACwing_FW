@@ -13,6 +13,7 @@
 #include "cal_sticks.h"
 #include "rc_switches.h"
 #include "proto_v2.h"
+#include "latest.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -381,8 +382,29 @@ static void test_switches(void)
     CHECK(sw(1, 1, 1, 1000, 1000, 0, 0, 1, 2).mode == PV2_MODE_ACRO, "map 2 low: ACRO");
 }
 
+/* the flight core reads in the middle of a write: it interrupted the writer, which goes on only afterwards */
+static void test_latest(void)
+{
+    typedef struct { uint32_t a[9]; } value_t;
+    LATEST_DEFINE(slot, value_t);
+    value_t v, r;
+    memset(&r, 0xFF, sizeof r);
+    CHECK(latest_get(&slot, &r) == 0u && r.a[0] == 0u && r.a[8] == 0u, "never written: zero");
+    uint32_t bad = 0u;
+    for (uint32_t k = 1u; k <= 5u; ++k) {
+        for (unsigned i = 0; i < 9u; ++i) v.a[i] = k;
+        latest_put(&slot, &v);
+        memset(&slot.buf[((slot.n + 1u) & 1u) * slot.size], 0xEE, slot.size / 2u);       /* the next one, half written */
+        if (latest_get(&slot, &r) != k || memcmp(&r, &v, sizeof r) != 0) bad++;
+    }
+    CHECK(bad == 0u, "a read during a write gives the value before, whole (%u bad)", (unsigned)bad);
+    latest_reset(&slot);
+    CHECK(latest_get(&slot, &r) == 0u && r.a[4] == 0u, "reset");
+}
+
 int main(void)
 {
+    test_latest();
     test_crsf();
     test_sbus();
     test_ibus();

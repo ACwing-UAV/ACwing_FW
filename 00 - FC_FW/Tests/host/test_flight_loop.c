@@ -764,7 +764,7 @@ static void check_rates(uint32_t step_hz)
     CHECK(fabs(RATE(alt_pred) - 0.98 * FLOOP_ACC_HZ) < 1.0, "%u: altitude %.1f Hz", (unsigned)step_hz, RATE(alt_pred));
     CHECK(RATE(fc) > 190.0 && RATE(fc) < 251.0, "%u: flight core %.1f Hz", (unsigned)step_hz, RATE(fc));
     CHECK(s_b_feeds > feeds, "%u: watchdog fed", (unsigned)step_hz);
-    CHECK(fabs((double)s_alt_dt - 1.0 / FLOOP_ACC_HZ) < 1e-7, "%u: altitude step %g s", (unsigned)step_hz, (double)s_alt_dt);
+    CHECK(fabs((double)s_alt_dt * 0.98 * FLOOP_ACC_HZ - 1.0) < 1e-3, "%u: altitude step %g s", (unsigned)step_hz, (double)s_alt_dt);
     CHECK(fabs((double)s_rate_dt * s_odr - 1.0) < 1e-3, "%u: rate step %g s", (unsigned)step_hz, (double)s_rate_dt);
     CHECK(floop_est()->running && fabsf(floop_diag()->odr_hz - (float)s_odr) < 1.0f, "%u: ODR measured %.1f", (unsigned)step_hz,
           (double)floop_diag()->odr_hz);

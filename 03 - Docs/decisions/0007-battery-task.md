@@ -16,7 +16,7 @@ idea was to read the ADC in the ImuTask loop next to the flight core.
 
 - A **BattTask** (`osPriorityNormal`, 50 Hz) owns the ADC and the estimator
   (`control/battery.c`, plain C, host-tested). It publishes its state through
-  a seqlock for the AppTask (POWER, CHECKS, CALIB) and the log.
+  a latest-value slot for the AppTask (POWER, CHECKS, CALIB) and the log.
 - It **signals** the flight core through an SPSC queue, only when the warning
   level or the presence changes, and refreshes a heartbeat time stamp every
   step.

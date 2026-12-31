@@ -6,7 +6,7 @@
  * appl_on_cmd_write() and NOTHING else happens in that context:
  *   - the arrival time is stored from a monotonic hardware tick (one aligned
  *     32-bit store: atomic on Cortex-M, no lock);
- *   - RC (0x11) values are stored behind a sequence counter (seqlock):
+ *   - RC (0x11) values are stored as the latest value (latest.h):
  *     the reader in the flight core never waits, it retries or keeps the
  *     previous values;
  *   - HEARTBEAT (0x10) only refreshes the time;

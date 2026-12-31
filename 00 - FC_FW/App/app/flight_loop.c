@@ -58,7 +58,6 @@ static struct {
     uint32_t wait_ms;                        /* next wait for the interrupt, 0 = read again at once */
     uint32_t svc_ms;                         /* last flight_service */
     uint32_t gyro_ms;                        /* last FIFO read with gyro samples */
-    float    acc_win_s;                      /* s per accelerometer window */
     uint8_t  feed;                           /* the watchdog may be fed (imw_feed_wdg) */
     uint8_t  imu_up, imu_ok;                 /* imu_init done; imw_ok() */
     uint16_t sensors;                        /* PV2_S_*: the IMU, and what more_events has given */
@@ -152,13 +151,13 @@ static void on_state(const est_t *e, void *user)
     float q[4];
     iekf_get_quat(&e->f, q);
     const float a_up = alt_est_accel_up(q, e->acc_mean, e->f.nom_acc);
-    alt_est_predict(&s_alt, a_up, s.acc_win_s);
+    alt_est_predict(&s_alt, a_up, e->win_s);
     if (s.acc_sat) { s.acc_sat--; alt_est_saturated(&s_alt, a_up); }
     s.a_up_lp += 0.207f * (a_up - s.a_up_lp);     /* 240 Hz, fc ~ 10 Hz: alpha = dt / (1/(2 pi 10) + dt) */
     const float nom = (e->f.nom_acc > 0.5f ? e->f.nom_acc : 1.0f);
     vibration(e->acc_mean, nom);
     world_accel(q, e->acc_mean, nom);             /* specific force and world acceleration (hand launch) */
-    gp_predict(&s_gp, s.a_w, s.acc_win_s);
+    gp_predict(&s_gp, s.a_w, e->win_s);
     cal_sample(e, q);
     if (s_board.on_state) s_board.on_state(e);
 }
@@ -501,7 +500,6 @@ static void log_records(uint32_t now, const float q[4], const fc_vert_t *v, cons
 static float cell_voltage(void)                  /* sagged, V; 0 = unknown */
 {
     batt_state_t b;
-    memset(&b, 0, sizeof b);
     batt_read(&b);
     return (b.present && b.cells) ? b.cell_v : 0.0f;
 }
@@ -776,7 +774,6 @@ void floop_init(const floop_board_t *board, const floop_cfg_t *cfg)
     s.wait_ms = WAIT_MS;
     s.feed = 1u; s.imu_up = 1u; s.imu_ok = 1u;
     s.f_g = 1.0f;
-    s.acc_win_s = (float)s_ec.steps_per_acc / (float)cfg->step_hz;
     s.sensors = PV2_S_IMU;
     alt_restart();
     ftof_init(&s_ft);

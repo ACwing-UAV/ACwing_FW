@@ -7,7 +7,7 @@ the arbitration between the radio and the app and the radio failsafe (HANDOVER_F
 | Module | What |
 |---|---|
 | `App/drivers/rc/rc_crsf.c`, `rc_sbus.c`, `rc_ibus.c`, `rc_dsm.c` | one parser per protocol, byte by byte |
-| `App/control/rc_input.c` | protocol selection, channel map, normalisation (with the STICKS calibration), failsafe, staleness, link statistics; published with a sequence counter |
+| `App/control/rc_input.c` | protocol selection, channel map, normalisation (with the STICKS calibration), failsafe, staleness, link statistics; published as a latest value (`latest.h`) |
 | `App/control/cal_sticks.c` | STICKS calibration procedure (centres, ranges, AUX positions), driven by `calib_mgr.c` |
 | `App/control/input_arb.c` | who flies: the app or the radio |
 | `App/control/radio_fs.c` | radio failsafe |

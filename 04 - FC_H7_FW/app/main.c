@@ -64,7 +64,7 @@ typedef struct {
 
 volatile boot_info_t g_boot;
 
-static watch_t s_watch;
+static watch_t s_flying, s_still;                   /* judged always; only disarmed: a reset stops the motors */
 static int s_id_led, s_id_report, s_id_imu, s_id_link;
 static osThreadId_t s_task[T_APP];                  /* the app task measures itself (mem_health) */
 
@@ -75,26 +75,31 @@ static uint8_t healthy(void)
 }
 
 /* ------------------------------------------------------------ tasks */
+/* without the IMU task nobody flies. A late LED, console or link does not stop the motors: a lost link has its failsafe */
+static uint8_t alive(uint32_t now)
+{
+    return (uint8_t)(watch_ok(&s_flying, now) && (fc_armed() || watch_ok(&s_still, now)) && !fc_app_stuck(now));
+}
+
 static void sup_task(void *arg)
 {
     (void)arg;
     for (;;) {
-        const uint32_t now = osKernelGetTickCount();
-        if (watch_ok(&s_watch, now) && !fc_app_stuck(now)) iwdg_feed();
+        if (alive(osKernelGetTickCount())) iwdg_feed();
         osDelay(10u);
     }
 }
 
 static void alarm_read(alarm_in_t *in)
 {
-    static fsh_est_t e;                             /* a read during a write leaves the last one */
+    fsh_est_t e;
     fsh_est_read(&e);
     const int8_t m = ml_state();
     *in = (alarm_in_t){ .motor_lost = (uint8_t)(m == ML_ESC_LOST || m == ML_MOTOR_LOST), .est_running = e.running,
                         .board_bad = (uint8_t)(g_boot.clock != CLOCK_HSE || g_boot.selftest.passed != SELFTEST_ALL),
                         .fault_restart = (uint8_t)(g_boot.last_fault.reason != FAULT_NONE) };
 #if BATT_ENABLE && !FLASH_TEST
-    static batt_state_t b;
+    batt_state_t b;
     batt_read(&b);
     if (b.present) in->batt_level = b.level;
 #endif
@@ -115,13 +120,13 @@ static void led_task(void *arg)
 #if BOARD_BUZZER
         pin_write(PIN_BUZZER, o.buzzer);
 #endif
-        watch_report(&s_watch, s_id_led, osKernelGetTickCount());
+        watch_report(&s_still, s_id_led, osKernelGetTickCount());
         osDelay(ALARM_SLOT_MS);
     }
 }
 
-static void imu_alive(void)  { watch_report(&s_watch, s_id_imu, osKernelGetTickCount()); }
-static void link_alive(void) { watch_report(&s_watch, s_id_link, osKernelGetTickCount()); }
+static void imu_alive(void)  { watch_report(&s_flying, s_id_imu, osKernelGetTickCount()); }
+static void link_alive(void) { watch_report(&s_still, s_id_link, osKernelGetTickCount()); }
 
 #if MOTORS_ENABLE
 #define MOTORS_NOTE "; MOTOR OUTPUTS ON: PROPELLERS OFF"
@@ -197,7 +202,7 @@ static void report_task(void *arg)
 #if MCUBOOT && !FLASH_TEST
         fw_board_report();
 #endif
-        watch_report(&s_watch, s_id_report, osKernelGetTickCount());
+        watch_report(&s_still, s_id_report, osKernelGetTickCount());
         osDelay(1000u);
         g_boot.uptime_s++;
     }
@@ -273,11 +278,12 @@ int main(void)
     iwdg_feed();
 
     osKernelInitialize();
-    watch_init(&s_watch);
-    s_id_led = watch_add(&s_watch, 700u, 0u);
-    s_id_report = watch_add(&s_watch, 1500u, 0u);
-    s_id_imu = watch_add(&s_watch, IMU_TASK_LIMIT, 0u);
-    s_id_link = watch_add(&s_watch, LINK_TASK_LIMIT, 0u);
+    watch_init(&s_flying);
+    watch_init(&s_still);
+    s_id_led = watch_add(&s_still, 700u, 0u);
+    s_id_report = watch_add(&s_still, 1500u, 0u);
+    s_id_imu = watch_add(&s_flying, IMU_TASK_LIMIT, 0u);
+    s_id_link = watch_add(&s_still, LINK_TASK_LIMIT, 0u);
     start_task(T_SUP, sup_task, "sup", 512u, osPriorityHigh);
     start_task(T_LED, led_task, "led", 512u, osPriorityNormal);
     start_task(T_REPORT, report_task, "report", 1024u, osPriorityLow);
