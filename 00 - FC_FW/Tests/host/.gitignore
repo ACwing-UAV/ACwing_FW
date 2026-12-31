@@ -22,6 +22,7 @@ rc_test
 pos_test
 launch_test
 flip_test
+rate_dt_test
 bridge_test
 vert_test
 dshot_test

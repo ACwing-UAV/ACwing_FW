@@ -108,7 +108,7 @@ static void sim_run(sim_t *s, const att_sp_t *sp, float sec, void (*probe)(sim_t
         if (k % 4 == 0) att_ctrl_attitude(&s->c, s->p.q, sp);
         float gyro[3], tq[3];
         for (int i = 0; i < 3; ++i) gyro[i] = s->p.w[i] + s->p.noise * frand();
-        att_ctrl_rate(&s->c, gyro, s->integrate, tq);
+        att_ctrl_rate(&s->c, gyro, 1.0f / 960.0f, s->integrate, tq);
         mixer_run(s->collective, tq, s->p.v_cell, &s->m, &s->mo);
         memcpy(s->duty, s->mo.duty, sizeof s->duty);
         for (int j = 0; j < 4; ++j) plant_step(&s->p, s->duty, 1.0f / 3840.0f);

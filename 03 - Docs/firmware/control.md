@@ -60,6 +60,10 @@ Per axis: gyro → notch (`gyroNotch`, off by default) → 2nd-order Butterworth
 - P and I on the error, **D on the measurement** (no kick on setpoint steps), D low-passed (`dtermLpf`).
 - The integrator runs only in the air, is clamped to ±0.15, and stops when the output is saturated in the direction
   of the error.
+- I and D use the **measured** time between two samples (firmware 0.50.1), limited to 0.5 … 2 nominal steps: the sensor has its own
+  oscillator, 916 Hz instead of 960 on the only one measured. Before, I and D were 5 % off on it. In the simulation of the Mech B1 the
+  roll differs from the design by at most 0.1° on a 20° step, so the gains stay as they are (`rate_dt_test -v`).
+- Samples read late are not a problem: they wait in the FIFO, evenly spaced. The filters are still computed for 960 Hz.
 - Output: torque in **normalised thrust per motor**, clamped to ±0.5.
 
 On the ground at idle (collective ≤ idle + 2 %) the torques are zero and the loops are reset: a drone armed on a

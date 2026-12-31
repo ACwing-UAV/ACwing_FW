@@ -155,9 +155,16 @@ void att_ctrl_attitude(att_ctrl_t *c, const float q[4], const att_sp_t *sp)
 }
 
 /* ------------------------------------------------------------------ rate (960 Hz) */
-void att_ctrl_rate(att_ctrl_t *c, const float gyro[3], uint8_t integrate, float torque[3])
+/* the time since the last step, measured. Outside 0.5 .. 2 nominal steps it is not a time between two samples */
+static float step_time(const att_ctrl_t *c, float dt)
 {
-    const float dt = 1.0f / c->g.rate_hz;
+    const float nom = 1.0f / c->g.rate_hz;
+    return dt > 0.0f ? clampf(dt, 0.5f * nom, 2.0f * nom) : nom;
+}
+
+void att_ctrl_rate(att_ctrl_t *c, const float gyro[3], float dt, uint8_t integrate, float torque[3])
+{
+    dt = step_time(c, dt);
     for (int i = 0; i < 3; ++i) {
         const float g = biquad_step(&c->gyro_lpf[i], biquad_step(&c->gyro_notch[i], gyro[i]));
         c->gyro_f[i] = g;

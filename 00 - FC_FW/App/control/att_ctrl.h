@@ -73,7 +73,8 @@ void att_ctrl_reset(att_ctrl_t *c);
 
 /** 240 Hz: q body->world, setpoint -> c->rate_sp (ACRO: the setpoint rates as they are) */
 void att_ctrl_attitude(att_ctrl_t *c, const float q[4], const att_sp_t *sp);
-/** 960 Hz: gyro rad/s (bias removed) -> torque[3]; integrate = 0 freezes the integrators (on the ground) */
-void att_ctrl_rate(att_ctrl_t *c, const float gyro[3], uint8_t integrate, float torque[3]);
+/** 960 Hz: gyro rad/s (bias removed) -> torque[3]; dt: s since the last step, measured (0 = the nominal one);
+ *  integrate = 0 freezes the integrators (on the ground) */
+void att_ctrl_rate(att_ctrl_t *c, const float gyro[3], float dt, uint8_t integrate, float torque[3]);
 
 #endif /* ATT_CTRL_H */
