@@ -358,9 +358,11 @@ static void test_frame_profile(void)
     fc_setup(PV2_S_IMU | PV2_S_BARO);
     params_defaults(); now += 1000; heartbeat();
     CHECK(post(PV2_OP_ARM, 1, arm, 2, &v).reason == PV2_R_NO_FRAME && PARAM(P_MOTOR_MAX) == 0.80f, "after a reset of the settings: no arming, motors limited");
-    CHECK(!frame_values(FRAME_NONE) && !frame_values(FRAME_CUSTOM) && !frame_values(200), "nothing written for the others");
-    for (uint8_t f = FRAME_B1; f <= FRAME_BENCH; ++f) for (unsigned i = 0; i < FRAME_N_PARAMS; ++i) {
-        const frame_param_t *p = &frame_values(f)[i];
+    uint8_t n;
+    static const uint8_t none[] = { FRAME_NONE, FRAME_CUSTOM, 200 };
+    for (unsigned i = 0; i < sizeof none; ++i) CHECK(!frame_values(none[i], &n) && n == 0u, "nothing written for the others");
+    for (uint8_t f = FRAME_B1; f <= FRAME_BENCH; ++f) for (unsigned i = 0; frame_values(f, &n) && i < n; ++i) {
+        const frame_param_t *p = &frame_values(f, &n)[i];
         CHECK(params_set(g_param_def[p->param].id, p->value, &why) == PV2_ACK_OK, "profile %u, value %u accepted", f, i);
     }
     params_defaults();
@@ -2109,8 +2111,9 @@ static void test_app(void)
     memcpy(p, &idfr, 2); memcpy(p + 2, &b1, 4);
     f0 = s_nf;
     cmd(PV2_OP_PARAM_SET, 31, p, 6); app_run(200, &v, 1);
-    CHECK(count_type(f0, PV2_FT_PARAM) == 5, "the frame and its four values sent (%d)", count_type(f0, PV2_FT_PARAM));
+    CHECK(count_type(f0, PV2_FT_PARAM) == 7, "the frame and its six values sent (%d)", count_type(f0, PV2_FT_PARAM));
     CHECK(PARAM(P_HOVER_THR) == 0.17f && PARAM(P_THR_CURVE) == 0.35f && PARAM(P_MOTOR_MAX) == 0.80f && PARAM(P_BATT_CELLS) == 4.0f, "Mech B1 values");
+    CHECK(PARAM(P_FS_APP_LONG) == 1.0f && PARAM(P_FS_RADIO) == 1.0f, "Mech B1: without a link it lands, no climb to rthAlt");
     memcpy(p + 2, &bench, 4);
     cmd(PV2_OP_PARAM_SET, 32, p, 6); app_run(200, &v, 1);
     CHECK(PARAM(P_HOVER_THR) == 0.51f && PARAM(P_THR_CURVE) == 1.0f && PARAM(P_MOTOR_MAX) == 1.0f && PARAM(P_BATT_CELLS) == 1.0f, "bench values");

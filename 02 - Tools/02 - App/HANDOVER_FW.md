@@ -827,7 +827,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 106 | flipRate | 1400 | 600 | 2000 | °/s | flip rotation rate (§7.8) — firmware 0.13 |
 | 107 | flipMinH | 2.0 | 1.0 | 5.0 | m | least height above the floor (ToF) or the take-off point |
 | 108 | flipMinTw | 1.6 | 1.3 | 2.5 | – | least thrust-to-weight available now |
-| 110 | frame | 0 | 0 | 3 | enum | frame profile: 0 not chosen (no ARM: `NO_FRAME`), 1 Mech B1, 2 bench, 3 custom. A SET writes hoverThr, thrCurve, motorMax and battCells (1 and 2), and the drone sends a PARAM for each; refused while armed — firmware 0.30.0 |
+| 110 | frame | 0 | 0 | 3 | enum | frame profile: 0 not chosen (no ARM: `NO_FRAME`), 1 Mech B1, 2 bench, 3 custom. A SET writes hoverThr, thrCurve, motorMax and battCells (1 and 2; 1 also fsAppLong and fsRadio = land, firmware 0.50.0), and the drone sends a PARAM for each; refused while armed — firmware 0.30.0 |
 | 111 | motorLayout | 0 | 0 | 4 | enum | 0 quad X, 1 hexa X, 2 octo X, 3 Y6, 4 X8 (as `CAPS.frame`). Read at start-up: save, then restart. Refused while armed — firmware 0.30.0 |
 | 112–119 | motorOut1 … motorOut8 | 0 | 0 | 8 | – | output of M1 … M8: 1–4 ESC A, 5–8 ESC B. All 0 = default of the layout. Read at start-up — firmware 0.30.0 |
 | 120 | motorPoles | 14 | 2 | 40 | – | magnets of the rotor: rpm shown = electrical speed / (motorPoles / 2); listed with CAPS ESC_TLM — firmware 0.40.0 |

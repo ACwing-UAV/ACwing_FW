@@ -20,6 +20,10 @@ async function connect(model: "outdoor" | "indoor", fw: [number, number, number]
   await act(async () => { await drone.connect(link); });
   await run(800);
 }
+/** Mech B1, the frame of the outdoor model, lands when the link is lost: set it to return */
+async function toReturn() {
+  for (const k of ["fsRadio", "fsAppLong"]) { await act(async () => { void drone.setParam(k, 2); }); await run(300); }
+}
 beforeEach(async () => {
   vi.useFakeTimers();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -71,6 +75,7 @@ it.each([[1280, 800], [844, 390], [390, 844]])("cockpit in flight, %i x %i: land
   expect(names()).not.toMatch(RTH);
 });
 it("a failsafe set to RTH in the drone shows what it does: land", async () => {
+  await toReturn();
   expect(drone.param("fsRadio")).toBe(2);
   expect(drone.param("fsAppLong")).toBe(2);
   await open("#/settings/safety");
@@ -93,6 +98,7 @@ it("0.49.0 has no choice for the critical battery", async () => {
 describe("firmware 0.49, GPS", () => {
   beforeEach(() => connect("outdoor", [0, 49, 1]));
   it("Settings: distance, action, height of the return, and RTH as a failsafe", async () => {
+    await toReturn();
     await open("#/settings/safety");
     expect(host.textContent).toMatch(/Flight limits.*Max distance from home.*At the max distance.*RTH altitude/);
     const chosen = [...host.querySelectorAll("select")].map((e) => e.selectedOptions[0]?.textContent);

@@ -53,7 +53,7 @@ typedef struct {
     fn_t     fn; 
     cd_t     cd;                      /* a second detector on the same inputs: how close to its limits */
     uint32_t tilt_peak, blocked_peak, spin_peak; /* ms */
-    uint32_t tilt_pc, blocked_pc, spin_pc;       /* % of the limit in force: shorter near the floor */
+    uint32_t tilt_pc, blocked_pc, spin_pc, near_pc;       /* % of the limit in force: shorter near the floor */
     float    err_peak, push_peak, h_peak, hov;
     uint32_t t_stop; int stops, arg, disarmed, cause;
 } sim_t;
@@ -89,7 +89,7 @@ static void sim_init(sim_t *s, int frame)
 {
     memset(s, 0, sizeof *s);
     s->vcell = 4.0f;
-    if (frame == B1) { plant_init_b1(&s->pl, PLANT_B1_MASS, 4.2f); s->foot = 0.055f; }
+    if (frame == B1) { plant_init_b1(&s->pl, PLANT_B1_MASS, 4.2f); s->foot = 0.0605f; }
     else             { plant_init(&s->pl, 0.51f * 4.0f * 0.343f / G0, 4.2f); s->foot = 0.028f; }
     s->app = 1u;
     for (int i = 0; i < 4; ++i) s->eff[i] = 1.0f;
@@ -102,7 +102,7 @@ static void sim_init(sim_t *s, int frame)
     fc_init(&c);
     params_defaults();
     test_frame(FRAME_BENCH);
-    set(80, frame == B1 ? 0.20f : 0.51f);
+    set(80, frame == B1 ? 0.17f : 0.51f);
     set(34, s_in ? 1.0f : 2.0f);                         /* flightArea */
     set(4, 45.0f); set(5, 360.0f);                       /* maxTilt, maxYawRate: the highest; a room has its own limits (indoor_rules.h) */
     set(30, 100.0f);                                     /* gfMaxAlt out of the way */
@@ -203,6 +203,7 @@ static void fc_step(sim_t *s, const float q[4])
         if (100u * s->cd.tilt_ms / lt > s->tilt_pc) s->tilt_pc = 100u * s->cd.tilt_ms / lt;
         if (100u * s->cd.blocked_ms / lo > s->blocked_pc) s->blocked_pc = 100u * s->cd.blocked_ms / lo;
         if (100u * s->cd.spin_ms / lo > s->spin_pc) s->spin_pc = 100u * s->cd.spin_ms / lo;
+        if (100u * s->cd.near_ms / CD_INDOOR_MS > s->near_pc) s->near_pc = 100u * s->cd.near_ms / CD_INDOOR_MS;
         if (s->cd.err_deg > s->err_peak) s->err_peak = s->cd.err_deg;
         const float u = hypotf(s->cd.torque_lp[0], s->cd.torque_lp[1]); if (u > s->push_peak) s->push_peak = u;
     } else cd_reset(&s->cd);
@@ -253,12 +254,12 @@ static void sticks(sim_t *s, int thr, int yaw, int pitch, int roll) { s->sticks 
 /* the margins of a flight that must not stop: at most `lim` % of the time of a rule */
 static void no_stop(sim_t *s, const char *name, int frame, uint32_t lim)
 {
-    const uint32_t a = s->tilt_pc, b = s->blocked_pc, c = s->spin_pc;
-    if (s_verbose) printf("  %-44s %-5s tilt %3u %%  blocked %3u %%  spin %3u %%  (error %5.1f deg, torque %.3f)\n", name, frame ? "B1" : "bench", (unsigned)a, (unsigned)b, (unsigned)c, s->err_peak, s->push_peak);
+    const uint32_t a = s->tilt_pc, b = s->blocked_pc, c = s->spin_pc, d = s->near_pc;
+    if (s_verbose) printf("  %-44s %-5s tilt %3u %%  blocked %3u %%  spin %3u %%  near the floor %3u %%  (error %5.1f deg, torque %.3f)\n", name, frame ? "B1" : "bench", (unsigned)a, (unsigned)b, (unsigned)c, (unsigned)d, s->err_peak, s->push_peak);
     CHECK(s->stops == 0, "%s, %s: FALSE STOP, rule %d value %d", name, frame ? "B1" : "bench", s->arg >> 8, s->arg & 0xFF);
-    CHECK(a <= lim && b <= lim && c <= lim, "%s, %s: margin (%u %%, %u %%, %u %%)", name, frame ? "B1" : "bench", (unsigned)a, (unsigned)b, (unsigned)c);
+    CHECK(a <= lim && b <= lim && c <= lim && d <= lim, "%s, %s: margin (%u %%, %u %%, %u %%, %u %%)", name, frame ? "B1" : "bench", (unsigned)a, (unsigned)b, (unsigned)c, (unsigned)d);
 }
-static void clear_peaks(sim_t *s) { s->tilt_peak = s->blocked_peak = s->spin_peak = s->tilt_pc = s->blocked_pc = s->spin_pc = 0u; s->err_peak = s->push_peak = 0.0f; }
+static void clear_peaks(sim_t *s) { s->tilt_peak = s->blocked_peak = s->spin_peak = s->tilt_pc = s->blocked_pc = s->spin_pc = s->near_pc = 0u; s->err_peak = s->push_peak = 0.0f; }
 
 /* ------------------------------------------------------------ 1. flights that must not stop */
 #define LIM 70u         /* % of the time of a rule that a normal flight may use */

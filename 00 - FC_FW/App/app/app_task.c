@@ -640,8 +640,9 @@ static uint8_t layout_fits(int idx, float v)
 /* a frame profile was chosen: its values go in the parameters, and to the app */
 static void frame_chosen(void)
 {
-    const frame_param_t *v = frame_values((uint8_t)(PARAM(P_FRAME) + 0.5f));
-    for (unsigned i = 0; v && i < FRAME_N_PARAMS; ++i) {
+    uint8_t n;
+    const frame_param_t *v = frame_values((uint8_t)(PARAM(P_FRAME) + 0.5f), &n);
+    for (unsigned i = 0; i < n; ++i) {
         uint8_t why;
         (void)params_set(g_param_def[v[i].param].id, v[i].value, &why);
         send_param(v[i].param);

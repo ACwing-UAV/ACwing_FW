@@ -122,7 +122,7 @@ sequenceDiagram
 
 $$\text{rpm} = \frac{\text{eRPM}}{\text{motorPoles}/2}$$
 
-**Set on the ESC**, with the AM32 tool: telemetry at intervals **off**. With it on, the four ESCs speak by themselves and together on the same wire.
+**Set on the ESC**: telemetry at intervals **off** ([AM32 settings](#am32-settings)). With it on, the four ESCs speak by themselves and together on the same wire.
 
 ### A motor that does not turn
 
@@ -140,9 +140,34 @@ of these:
 - On the ground it comes about a second after ARM and the drone disarms, cause 10 (firmware 0.41.0).
 - EVENT 42 MOTOR_HOT (WARN): the ESC of that motor at 80 °C, told again only after it has been under 70 °C. It is the temperature of the ESC: the motors have no sensor.
 
+## AM32 settings
+
+For the ACwing ESC rev A (four AT32F421, pins of the AM32 target `AT32DEV_F421`, groups AT_B and AT_045). It needs a target of its own for
+the current scale. Nothing has been built or measured: the values come from the
+[ESC specification](https://github.com/ACwing-UAV/ACwing_HW/blob/main/00%20-%20Docs/01%20-%20ESC_Docs/ACwing_ESC_spec.md), section 6.
+
+| Setting | Value | Why |
+|---|---|---|
+| Low-voltage cut-off | **off** | it stops the motors in flight; the flight controller watches the battery |
+| Current limit | **off** | each controller measures the current of the whole battery, so the limit would act on the sum of the four motors |
+| Telemetry at intervals | **off** | four outputs on one wire: the flight controller asks one at a time |
+| 3D mode | off | |
+| Current scale, offset | 15 mV/A, 0 | AM32 has 20 mV/A from the factory |
+| Voltage divider | 110 | |
+| PWM | 24 kHz | less heat than 48 kHz, and enough gate voltage at 3S |
+| Dead time | 400 ns or more (500 ns in the target) | |
+| Poles | of the motor fitted, as `motorPoles` | |
+| Direction, seen from above | M1, M4 clockwise; M2, M3 counter-clockwise | M1 rear right, M2 front right, M3 rear left, M4 front left |
+
+- **Program each of the four, read the settings back and compare, before the boards are stacked.** SWDIO is on the bottom of the ESC, SWCLK,
+  3.3 V and ground on the top. The flight controller cannot pass the AM32 tool through.
+- At power-up the motor lines must be low, or the AM32 bootloader does not start the motor firmware. `pins_safe()` does it first of all.
+- Propellers off until the direction of every motor is right. Spin motors only on a battery: a braking propeller gives energy back, and a
+  laboratory supply cannot take it.
+
 ## Not done yet
 
-- The commands of `dso_command()` (direction, beeps) have no button in the app: set the direction with the AM32 tool.
+- The commands of `dso_command()` (direction, beeps) have no button in the app: set the direction in the [AM32 settings](#am32-settings).
 - A notch filter that follows the speeds of the motors. They are in the [flight log](logging.md#motors) (firmware 0.42.0).
 - **Bidirectional DShot** (speed of the motor on the same wire, at every frame). It turns the line round (high at rest, inverted
   checksum) and needs an input capture: the decoder depends on how the edges are captured, so it comes with that

@@ -60,6 +60,15 @@ static uint8_t stuck_on_floor(const cd_t *c, const cd_in_t *in)
                      sqrtf(c->torque_lp[0] * c->torque_lp[0] + c->torque_lp[1] * c->torque_lp[1]) > CD_TORQUE);
 }
 
+/* near the floor, after it has been up: the three conditions together, whichever holds now. A drone that bounces with a
+ * propeller blocked goes from one to the other, and none of them lasts. A break counts back, it does not start again */
+static uint8_t tumbling(cd_t *c, const cd_in_t *in, uint8_t any, uint32_t dt)
+{
+    if (in->floor == FN_FAR || !c->been_up) { c->near_ms = 0u; return 0u; }
+    c->near_ms = any ? c->near_ms + dt : (c->near_ms > dt ? c->near_ms - dt : 0u);
+    return (uint8_t)(c->near_ms >= CD_INDOOR_MS);
+}
+
 void cd_reset(cd_t *c) { memset(c, 0, sizeof *c); }
 
 uint8_t cd_step(cd_t *c, const cd_in_t *in, uint32_t dt)
@@ -72,15 +81,16 @@ uint8_t cd_step(cd_t *c, const cd_in_t *in, uint32_t dt)
     c->err_deg = towards(c, in, &push, &rate);
     if (!in->flying) c->been_up = 0u;
     else if (in->floor != FN_CONTACT) c->been_up = 1u;
-    if (in->exempt) { c->tilt_ms = c->blocked_ms = c->spin_ms = 0u; return CD_NONE; }
+    if (in->exempt) { c->tilt_ms = c->blocked_ms = c->spin_ms = c->near_ms = 0u; return CD_NONE; }
     const uint8_t quick = (uint8_t)(in->indoor || in->floor != FN_FAR);
     const uint32_t limit = quick ? CD_INDOOR_MS : CD_OUTDOOR_MS;
     const uint8_t blocked = (uint8_t)(in->flying && ((torque_room(in) && c->err_deg > CD_ERR_DEG && push > CD_TORQUE &&
                                                       rate < CD_STILL_RATE) || stuck_on_floor(c, in)));
+    const uint8_t spins = (uint8_t)(c->yaw_rate > CD_SPIN_RATE && !in->turns), over = (uint8_t)(c->tilt_deg > CD_TILT_DEG);
     const uint8_t b = held(&c->blocked_ms, blocked, dt, limit);
-    const uint8_t s = held(&c->spin_ms, (uint8_t)(c->yaw_rate > CD_SPIN_RATE && !in->turns), dt, limit);
-    const uint8_t t = held(&c->tilt_ms, (uint8_t)(c->tilt_deg > CD_TILT_DEG), dt,
-                           quick ? CD_TILT_MS : CD_OUTDOOR_MS);
+    const uint8_t s = held(&c->spin_ms, spins, dt, limit);
+    const uint8_t t = held(&c->tilt_ms, over, dt, quick ? CD_TILT_MS : CD_OUTDOOR_MS);
+    if (tumbling(c, in, (uint8_t)(blocked || spins || over), dt)) return over ? CD_TILT : (blocked ? CD_BLOCKED : CD_SPIN);
     return t ? CD_TILT : (b ? CD_BLOCKED : (s ? CD_SPIN : CD_NONE));
 }
 
