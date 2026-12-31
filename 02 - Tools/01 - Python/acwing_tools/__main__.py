@@ -9,6 +9,7 @@ Commands (MATLAB equivalent in brackets):
   compare        embedded filter vs reference filters     [compareEmbeddedVsMatlab]
   calib-mag      magnetometer axis map + hard-iron        [calibMagAxes]
   fit-hard-iron  hard-iron sphere fit                     [fitHardIron]
+  baro-temp      drift of the barometer with temperature
   mag-check      is the firmware mag calibration still valid?  [magCheck]
   info           summary of a capture (.bin) or log (.mat)
   log            flight logs over the FC USB port: list, get, erase, decode; split (microSD card)
@@ -143,6 +144,14 @@ def _cmd_info(a):
         from .telemetry import timing_report
         print("\n".join(timing_report(frames)))
     return 0
+
+
+def _cmd_baro_temp(a):
+    from . import barotemp, flightlog
+    with open(a.log, "rb") as fh:
+        r = barotemp.fit(flightlog.decode_log(fh.read()))
+    print("\n".join(barotemp.report(r)))
+    return 0 if r.ok else 1
 
 
 def _cmd_log(a):
@@ -410,6 +419,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("log")
     s.add_argument("--no-plot", action="store_true")
     s.set_defaults(func=_cmd_fit)
+
+    s = sub.add_parser("baro-temp", help="baroTempCo of this board, from the flight log of a warm-up on the ground")
+    s.add_argument("log", help="flight log .bin, recorded with logMode 2 from the start of a cold board")
+    s.set_defaults(func=_cmd_baro_temp)
 
     s = sub.add_parser("log", help="flight logs: list / get / erase over the FC USB port, decode a .bin")
     s.add_argument("action", choices=("list", "get", "erase", "decode", "split"))

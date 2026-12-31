@@ -118,7 +118,7 @@ flowchart TB
     A1["app_task · ext_sens · batt_task · log_task · rc_task<br/>params · cfg_store"]
   end
   subgraph LOGIC["portable logic (no HAL, no RTOS, host-tested)"]
-    L["app/ (portable part)<br/>flight_loop · flow_tof · sample_clock · est_pipeline<br/>ctrl_loop · imu_watch · fc_shared"]
+    L["app/ (portable part)<br/>flight_loop · flow_tof · board_temp · sample_clock · est_pipeline<br/>ctrl_loop · imu_watch · fc_shared"]
     C["control/<br/>fc_core · alt_ctrl · calib_mgr · checks · battery"]
     LG["log/<br/>log_store · log_queue · log_feed"]
     F["filters/<br/>iekf/ · altitude_kf/"]

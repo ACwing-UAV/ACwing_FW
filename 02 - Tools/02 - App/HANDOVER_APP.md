@@ -309,6 +309,7 @@ Defined in `log_format.h`; the Python `decode_log()` and MATLAB
   | `0x14` | EST | 20 | t, gyro bias i16×3 (0.1 mrad/s), att unc cdeg u16, vib mg u16, loop Hz u16, jitter µs u16, cpu % u8, mag interf % u8 |
   | `0x15` | MOTOR | 44 | t, motors u8, magnets u8, suspected u8, lost u8 (bit 0 = motor 1), missing torque i16×2 (‰ of the collective), then for 8 motors: throttle % u8×8, electrical speed u16×8 (100 rpm, 0xFFFF n/a), ESC °C i8×8 (−128 n/a) — firmware 0.42, boards with the telemetry of the ESCs |
   | `0x16` | NAV | 45 | t, origin lat, lon i32×2 (1e-7°), position north, west i32×2 (cm), velocity i16×2 (cm/s), the last solution of the receiver in the same units (i32×2, i16×2), accuracy u16 (cm), declination i16, error of the heading i16 (0.01°), solutions refused u16, flags u8 (usable, heading known, heading wrong, accurate) — firmware 0.48, from the first good GNSS solution |
+  | `0x17` | TEMP | 16 | t, IMU 1, IMU 2, barometer i16×3 (0.01 °C, −32768 n/a), drift taken away from the pressure i16 (0.01 Pa), pressure as the sensor gave it u32 (0.01 Pa, 0 n/a) — firmware 0.54 |
   | `0x20` | POWER | 19 | t, vbat mV u16, current cA i16, used mAh u16, cell mV u16, cell at rest mV u16, pct u8, level u8, R cell mΩ u16, cells u8 (bit 7 = present) |
   | `0x7F` | DROP | 7 | t, lost u16, source u8 (0 ImuTask, 1 BattTask) |
 

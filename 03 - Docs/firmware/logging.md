@@ -19,7 +19,7 @@ card of the board, and sends it to the PC over the FC's USB port. Recording and 
 
 ```mermaid
 flowchart LR
-  IMU["ImuTask<br/>LR_ATT, LR_VERT 50 Hz<br/>LR_MOTOR 20 Hz<br/>LR_FLIGHT, LR_EST, LR_NAV 10 Hz<br/>LR_EVENT"] -- "queue 4 KB" --> LT
+  IMU["ImuTask<br/>LR_ATT, LR_VERT 50 Hz<br/>LR_MOTOR 20 Hz<br/>LR_FLIGHT, LR_EST, LR_NAV 10 Hz<br/>LR_TEMP 1 Hz<br/>LR_EVENT"] -- "queue 4 KB" --> LT
   BT["BattTask<br/>LR_POWER 10 Hz"] -- "queue 512 B" --> LT
   LT["LogTask · Low<br/>page buffer 256 B"] -- "page program,<br/>sector erase" --> FL[("microSD card")]
   PC(["PC: acwing-tools log"]) <-- "USB CDC<br/>A5 5A frames" --> LT
@@ -96,6 +96,7 @@ A record never crosses a sector. All values are little-endian.
 | `0x14` | EST | 10 Hz | gyro bias, attitude uncertainty, vibration, loop rate, jitter, CPU, magnetic interference |
 | `0x15` | MOTOR | 20 Hz, boards with the telemetry of the ESCs (firmware 0.42) | for each motor throttle, electrical speed, temperature of the ESC; magnets of the rotor; motors suspected and lost; missing torque ([below](#motors)) |
 | `0x16` | NAV | 10 Hz, from the first good solution of the GNSS (firmware 0.48) | position and velocity of the estimate and of the receiver, accuracy, declination, error of the heading, solutions refused ([below](#position)) |
+| `0x17` | TEMP | 1 Hz (firmware 0.54) | temperatures of both IMUs and of the barometer, pressure as the sensor gave it, drift taken away from it ([use](sensors.md#drift-of-the-barometer-with-temperature)) |
 | `0x20` | POWER | 10 Hz | vbat, current, mAh, cell (sagged and at rest), %, level, R per cell, cells, present |
 | `0x7F` | DROP | when records were lost | count, producer |
 

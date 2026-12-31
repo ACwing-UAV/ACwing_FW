@@ -45,7 +45,7 @@ static struct {                      /* LEVEL */
 } L;
 static struct {                      /* GYRO */
     double s[3], s2[3]; uint32_t n; uint8_t restarts;
-    float  bias[3], noise; uint16_t remaining;
+    float  bias[3], noise, temp_c; uint16_t remaining;
 } G;
 static struct {                      /* BATTERY */
     float vbat, used, scale_i_used;
@@ -390,6 +390,7 @@ static void gyro_feed(const cal_sample_t *s, uint32_t now)
     G.n++;
     const uint32_t el = now - s_t0;
     G.remaining = (uint16_t)(el >= GYRO_MS ? 0u : GYRO_MS - el);
+    G.temp_c = s->temp_c;
     s_progress = (uint8_t)(el >= GYRO_MS ? 100u : el * 100u / GYRO_MS);
     if (el >= GYRO_MS) {
         double var = 0.0;
@@ -595,7 +596,7 @@ size_t cal_frame(uint8_t *out, size_t cap)
         int16_t b[3];
         for (int k = 0; k < 3; ++k) b[k] = cl16(G.bias[k] * R2D * 1000.0f);
         const uint16_t nz = clu16(G.noise * R2D * 1000.0f);
-        const int16_t  tc = 0;                 /* IMU temperature not read yet */
+        const int16_t  tc = cl16(G.temp_c * 100.0f);
         memcpy(&d.g.remaining_ms, &G.remaining, 2);
         memcpy(d.g.bias_mdps, b, sizeof b);
         memcpy(&d.g.noise_mdps, &nz, 2);

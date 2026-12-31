@@ -14,7 +14,7 @@ typedef enum { M_OK = 0, M_UNPLUGGED, M_WRONG_ID, M_BUS_ERROR, M_SILENT } imu_mo
 typedef struct {
     double   us;                       /**< simulated time                                      */
     double   odr_hz;                   /**< real rate, not the nominal one                       */
-    float    gyro_dps[3], acc_g[3];
+    float    gyro_dps[3], acc_g[3], temp_c;
     imu_model_fault_t fault;
     uint8_t  on;                       /**< second IMU: 0 = the board has none                  */
     uint8_t  noise;                    /**< +-1 LSB: a real sensor never repeats itself for long */

@@ -759,6 +759,45 @@ static void test_nav(void)
     CHECK(same, "navlog_sample.bin of the decoders is not what the firmware writes: copy nav_sample.bin there");
 }
 
+/* LR_TEMP: 10 minutes at 1 Hz, warm-up by 20 degC with a drift of -0.3 Pa/degC and the weather at 0.01 Pa/s. Test vector of the
+ * decoders and of acwing-tools baro-temp. */
+#define TEMP_VECTOR "../../../02 - Tools/01 - Python/tests/data/templog_sample.bin"
+static void test_temp(void)
+{
+    static uint8_t img[4u * 4096u], ref[sizeof img + 1u];
+    uint8_t ty = 0u;
+    log_temp_t x;
+    btemp_t b;
+    btemp_init(&b);
+    CHECK(log_erase_all() == 0 && log_open(5000u) == 0, "log for the temperatures");
+    const log_info_t info = { { 0, 54, 0 }, 'A', LOG_FORMAT, 5000u, PV2_S_IMU | PV2_S_BARO, "Temperature" };
+    (void)log_append(LR_INFO, &info, sizeof info);
+    log_q_set_active(0u); logf_temp(1u, &b);
+    CHECK(log_q_get(LOG_SRC_IMU, &ty, &x, sizeof x) == 0, "no log, no record");
+    log_q_set_active(1u); logf_temp(1u, &b);
+    CHECK(log_q_get(LOG_SRC_IMU, &ty, &x, sizeof x) == sizeof x + 1u && x.imu_cc[0] == LOG_NO_CENTI && x.baro_cc == LOG_NO_CENTI && x.raw_cpa == 0u, "nothing known");
+    for (uint32_t k = 0; k < 600u; ++k) {
+        const float c = 25.0f + 20.0f * (1.0f - expf(-(float)k / 120.0f));
+        (void)btemp_baro(&b, 100000.0f - 0.3f * (c - 25.0f) + 0.01f * (float)k, c, k < 300u ? 0.0f : -0.3f);
+        btemp_imu(&b, 0u, 1u, c + 4.0f);
+        btemp_imu(&b, 1u, (uint8_t)(k < 500u), c + 5.0f);
+        logf_temp(5000u + 1000u * k, &b);
+        const uint32_t len = log_q_get(LOG_SRC_IMU, &ty, &x, sizeof x);
+        CHECK(len == sizeof x + 1u && ty == LR_TEMP && (x.imu_cc[1] == LOG_NO_CENTI) == (k >= 500u), "record %u", (unsigned)k);
+        (void)log_append(ty, &x, sizeof x);
+    }
+    CHECK(x.corr_cpa < -40 && x.corr_cpa > -60, "correction %d", x.corr_cpa);
+    log_q_set_active(0u);
+    const uint16_t id = log_entry((uint8_t)(log_count() - 1u))->id;
+    const uint32_t n = log_close() == 0 ? log_size(id) : 0u;
+    CHECK(n > 0u && n <= sizeof img, "%u bytes", (unsigned)n);
+    (void)log_read(id, 0u, img, n);
+    FILE *f = fopen("temp_sample.bin", "wb"); if (f) { fwrite(img, 1, n, f); fclose(f); }
+    f = fopen(TEMP_VECTOR, "rb"); const size_t nr = f ? fread(ref, 1, sizeof ref, f) : 0u; if (f) fclose(f);
+    uint8_t same = (uint8_t)(nr == n);
+    for (uint32_t s = 0; same && s < n; s += 4096u) same = (uint8_t)!memcmp(&img[s + LOG_HDR_SIZE], &ref[s + LOG_HDR_SIZE], 4096u - LOG_HDR_SIZE);
+    CHECK(same, "templog_sample.bin of the decoders is not what the firmware writes: copy temp_sample.bin there");
+}
 int main(void)
 {
     test_rate();
@@ -768,6 +807,7 @@ int main(void)
     test_ble();
     test_motors();
     test_nav();
+    test_temp();
     printf("log: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

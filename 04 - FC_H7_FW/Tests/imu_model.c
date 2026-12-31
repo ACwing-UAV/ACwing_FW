@@ -98,6 +98,9 @@ static uint8_t read_byte(dev_t *d, uint8_t reg, uint32_t i)
         const uint8_t a = (uint8_t)(reg + i);
         if (a == LSM6DSV16X_FIFO_STATUS1) return (uint8_t)(d->n & 0xFFu);
         if (a == LSM6DSV16X_FIFO_STATUS2) return (uint8_t)(d->n >> 8);
+        const uint16_t t = (uint16_t)(int16_t)((d->m->temp_c - 25.0f) * 256.0f);
+        if (a == LSM6DSV16X_OUT_TEMP_L) return (uint8_t)(t & 0xFFu);
+        if (a == LSM6DSV16X_OUT_TEMP_H) return (uint8_t)(t >> 8);
         return d->reg[a & 0x7Fu];
     }
     if (d->n == 0u) return 0u;

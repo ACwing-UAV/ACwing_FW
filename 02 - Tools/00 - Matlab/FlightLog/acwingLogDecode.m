@@ -12,6 +12,7 @@ function F = acwingLogDecode(src)
 %   F.event   .t, .level, .code, .arg, .name (cell)
 %   F.est     .t, .gyro_bias 3xN [rad/s], .att_unc_deg, .vib_mg, .loop_hz,
 %             .jitter_us, .cpu_pct, .mag_interf_pct                          (10 Hz)
+%   F.temp    .t, .imu 2xN, .baro [degC], .raw_pa, .corr_pa [Pa]              (1 Hz)
 %   F.power   .t, .vbat, .current [A], .used_mah, .cell, .cell_rest [V], .pct,
 %             .level, .r_cell [ohm], .cells, .present                        (10 Hz)
 %   F.drop    .t, .lost, .source
@@ -50,6 +51,7 @@ R(21)  = {'motor',  {'t_ms','uint32',1; 'n_mot','uint8',1; 'poles','uint8',1; 's
                      'miss','int16',2; 'pct','uint8',8; 'erpm','uint16',8; 'temp','int8',8}};
 R(22)  = {'nav',    {'t_ms','uint32',1; 'o','int32',2; 'p','int32',2; 'v','int16',2; 'z','int32',2; 'zv','int16',2; ...
                      'sd','uint16',1; 'decl','int16',1; 'herr','int16',1; 'ref','uint16',1; 'flags','uint8',1}};
+R(23)  = {'temp',   {'t_ms','uint32',1; 'imu','int16',2; 'baro','int16',1; 'corr','int16',1; 'raw','uint32',1}};
 R(32)  = {'power',  {'t_ms','uint32',1; 'vbat','uint16',1; 'cur','int16',1; 'used','uint16',1; 'cell','uint16',1; ...
                      'rest','uint16',1; 'pct','uint8',1; 'level','uint8',1; 'r','uint16',1; 'cells','uint8',1}};
 R(127) = {'drop',   {'t_ms','uint32',1; 'lost','uint16',1; 'source','uint8',1}};
@@ -173,6 +175,10 @@ switch name
         S.missing = C.miss * 1e-3; S.pct = C.pct;
         S.rpm = C.erpm * 200 ./ repmat(max(C.poles, 2), 8, 1); S.rpm(C.erpm == 65535) = NaN;
         S.temp = C.temp; S.temp(C.temp == -128) = NaN;
+    case 'temp'                                         % degC, Pa
+        S.imu = C.imu * 1e-2; S.imu(C.imu == -32768) = NaN;
+        S.baro = C.baro * 1e-2; S.baro(C.baro == -32768) = NaN;
+        S.raw_pa = C.raw * 1e-2; S.raw_pa(C.raw == 0) = NaN; S.corr_pa = C.corr * 1e-2;
     case 'nav'                                          % m, m/s, deg; true north and west
         S.origin = C.o * 1e-7; S.p = C.p * 1e-2; S.v = C.v * 1e-2;
         S.gnss_p = C.z * 1e-2; S.gnss_v = C.zv * 1e-2; S.sd = C.sd * 1e-2;

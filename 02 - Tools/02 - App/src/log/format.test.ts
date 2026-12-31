@@ -52,6 +52,14 @@ describe("flight log format 1", () => {
     expect(toCsv(L, "navlog_sample")["navlog_sample_nav.csv"]).toBe(readFileSync(join(DIR, "navlog_sample_nav.csv"), "utf8"));
   });
 
+  it("temperatures: the record of the firmware, and the same CSV as the Python tools", () => {
+    const L = decodeLog(new Uint8Array(readFileSync(join(DIR, "templog_sample.bin")))), T = L.temp;
+    expect([L.bad, L.unknown, T.n]).toEqual([0, 0, 600]);
+    expect([T.imu[0][0], T.baro[0], T.rawPa[0], T.corrPa[0]]).toEqual([29, 25, 100000, 0]);
+    expect([Number.isNaN(T.imu[1][499]), Number.isNaN(T.imu[1][500])]).toEqual([false, true]);
+    expect(toCsv(L, "templog_sample")["templog_sample_temp.csv"]).toBe(readFileSync(join(DIR, "templog_sample_temp.csv"), "utf8"));
+  });
+
   it("a damaged record skips only the rest of its sector, a damaged header only its sector", () => {
     const d = sample();
     d[SECTOR + 100] ^= 0x55;

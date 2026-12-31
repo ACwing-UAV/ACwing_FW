@@ -26,6 +26,8 @@ n = n + check(M.motor.rpm(3, 201) == 0 && isnan(M.motor.rpm(3, 211)) && isnan(M.
 n = n + check(M.motor.lost(210) == 0 && M.motor.lost(211) == 4 && M.motor.suspect(201) == 4 && abs(M.motor.missing(2, end) - 0.123) < 1e-9, 'MOTOR: suspected, then lost');
 N = acwingLogDecode(fullfile(fileparts(sample), 'navlog_sample.bin'));
 n = n + check(N.bad == 0 && N.unknown == 0 && N.nav.n == 300 && abs(N.nav.origin(1, 1) - 41.9000123) < 1e-9 && abs(N.nav.p(1, end) - 59.8) < 1e-9 && sum(N.nav.usable) == 215, 'NAV: position record');
+T = acwingLogDecode(fullfile(fileparts(sample), 'templog_sample.bin'));
+n = n + check(T.bad == 0 && T.unknown == 0 && T.temp.n == 600 && abs(T.temp.raw_pa(1) - 1e5) < 1e-6 && T.temp.baro(1) == 25 && sum(isnan(T.temp.imu(2, :))) == 100, 'TEMP: temperatures and raw pressure');
 bad = bin; bad(4096 + 30) = bitxor(bad(4096 + 30), 255);              % a byte of a record in sector 2
 G = acwingLogDecode(bad);
 n = n + check(G.sectors == 6 && G.bad == 1 && G.att.n < 350, 'damaged record: rest of that sector skipped only');

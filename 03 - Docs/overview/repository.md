@@ -12,7 +12,7 @@ ACwing_FW/
 ├── 00 - FC_FW/                     shared code of the flight controller, independent of the chip: no project of its own
 │   ├── App/                        application code, no HAL
 │   │   ├── app/                    app_config.h (compile-time parameters),
-│   │   │                           flight_loop (the loop of the ImuTask, no HAL and no RTOS; with flow_tof, sample_clock),
+│   │   │                           flight_loop (the loop of the ImuTask, no HAL and no RTOS; with flow_tof, board_temp, sample_clock),
 │   │   │                           est_pipeline (multi-rate attitude estimation), tlm_build (telemetry frames),
 │   │   │                           app_task (protocol v2: commands, params, flash, v2 frames), params,
 │   │   │                           cfg_store (configuration image), fc_shared (ImuTask <-> AppTask data),

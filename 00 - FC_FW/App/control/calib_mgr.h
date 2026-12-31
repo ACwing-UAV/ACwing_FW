@@ -60,6 +60,7 @@ typedef struct {
     float   mag_gps[3]; /**< the same, compass of the GPS board */
     uint8_t mag_new, mag_gps_new;
     uint8_t running;   /**< estimator running */
+    float   temp_c;    /**< of the IMU */
 } cal_sample_t;
 
 /** apply hook: puts 'type' of 'set' in effect (RAM), in the estimator context */
