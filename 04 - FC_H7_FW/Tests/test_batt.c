@@ -197,20 +197,26 @@ static void test_currents(void)
     NEAR(escs().amps[0], 2.0f, 0.1f, "nor the first second after it");
 }
 
-/* the ground of the board lifted by its own supply current: at rest the input is below 0 V and reads 0 */
-static void test_hidden(void)
+/* R71, R72 (470k to 3V3_D) behind the 10k: pin = 0.979 x sensor + 69 mV. The board stands gnd volts above the ESC */
+static float biased(float a, float gnd) { return (470.0f * (0.010f + a * 0.015f - gnd) + 10.0f * 3.3f) / 480.0f; }
+static void test_bias(void)
 {
+    static const float k_gnd[] = { 0.0f, 0.010f, 0.037f };
+    for (unsigned k = 0; k < 3u; ++k) {
+        start(0.0f);
+        P_a = biased(0.0f, k_gnd[k]); run(8000u);
+        NEAR(now_batt().current, 0.0f, 0.05f, "at rest");
+        s_fc.armed = 1u;
+        P_a = biased(3.1f, k_gnd[k]); run(1000u); NEAR(escs().amps[0], 3.1f, 0.1f, "hover");
+        P_a = biased(20.0f, k_gnd[k]); run(1000u); NEAR(escs().amps[0], 20.0f, 0.1f, "20 A");
+    }
     start(0.0f);
-    P_a = 0.0f; run(8000u);
-    NEAR(now_batt().current, 0.0f, 0.01f, "at rest: 0 and no charge");
+    P_a = 3.25f; run(8000u);                                 /* open wire */
+    CHECK(isnan(escs().amps[0]), "open wire at rest: unknown");
+    P_a = biased(0.0f, 0.0f); run(8000u);
     s_fc.armed = 1u;
-    P_a = (20.0f - BOARD_CUR_HIDDEN_A) * BOARD_CUR_V_PER_A; run(1000u);
-    NEAR(now_batt().current, 20.0f, 0.1f, "added back");
-    P_a = 0.0f; run(40u);
-    NEAR(escs().amps[0], 0.0f, 0.01f, "an ESC that stops is still 0");
-    amps(0.0f, 0.0f); s_fc.armed = 0u; run(9000u);
-    s_fc.armed = 1u; amps(20.0f, 0.0f); run(1000u);
-    NEAR(now_batt().current, 20.0f, 0.1f, "a zero above 0 V hides nothing");
+    P_a = 2.4f; run(1000u);                                  /* opened in flight, on a hot board */
+    CHECK(isnan(escs().amps[0]) && now_batt().used_mah < 1.0f, "open wire in flight: unknown, not 160 A");
 }
 
 static void test_missing(void)
@@ -262,7 +268,7 @@ int main(void)
         }
     test_adc();
     test_currents();
-    test_hidden();
+    test_bias();
     test_missing();
     test_failures();
     printf("battery: %d checks, %d failed\n", s_checks, s_fail);

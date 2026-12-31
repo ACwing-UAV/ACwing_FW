@@ -52,7 +52,7 @@ code for this chip: none today.
 | `vendor/fatfs` (`ff.c`, `ff.h`, `diskio.h`) | STMicroelectronics/stm32-mw-fatfs | R0.16, r0.16_stm32cube_20261120 | `620520d23f72b49503f7cd030a14197a3598a36a` | BSD-3-Clause |
 | `vendor/st_hal_pcd` (USB device driver: `hal_pcd`, `hal_pcd_ex`, `ll_usb`) | STMicroelectronics/stm32h7xx-hal-driver | v1.11.7 | `65e5c7e40456f4d76d79f972738a16cb3a17762c` | BSD-3-Clause |
 | `board/fc_a/pin_af.csv` (extract: alternate functions of our pins) | STMicroelectronics/STM32_open_pin_data, `GPIO-STM32H747_gpio_v1_0_Modes.xml` | – | `45c04599e2e0a788c5ed9b6218dc5a28a36041f7` | BSD-3-Clause |
-| `board/fc_a/ACwing_FC_pinmap.md` (copy) | ACwing_HW, `00 - Docs/00 - FC_Docs` | rev A design | `8992591974c838f4cefb97cdf4fcfea3ab48d9bc` | – |
+| `board/fc_a/ACwing_FC_pinmap.md` (copy) | ACwing_HW, `00 - Docs/00 - FC_Docs` | rev A design | `0e41fe0f3b90975ab4bdf89bc64bede0c99edcf7` | – |
 
 The kernel in `00 - FC_FW` is FreeRTOS 10.6.2 too. Of ST's HAL there is only the USB driver, unchanged: `bsp/usb`
 gives it the few definitions it needs. The USB device library above it is the one of `00 - FC_FW` (2.11.6).
@@ -376,8 +376,8 @@ battery monitor: open pins would read a battery that is not there. How it works:
 |---|---|
 | `battery` | `ok`. `none`: less than 2.5 V. `ADC FAILED` (the converters did not start), `NO SAMPLES`: no arming |
 | `mv` | within 1 % of a meter, before the calibration |
-| `esc_a`, `esc_b` | A. `nan`: no zero yet (first second), no motor on that ESC, more than 40 mV at rest, or full scale |
-| `zero_a_uv`, `zero_b_uv` | offset of the sensors: up to about 21000 (1.3 A) |
+| `esc_a`, `esc_b` | A. `nan`: no zero yet (first second), no motor on that ESC, more than 40 mV at rest (flight board: 120 mV), or full scale (flight board: 2.0 V) |
+| `zero_a_uv`, `zero_b_uv` | offset of the sensors: up to about 21000 (1.3 A); on the flight board 13000 to 88000, with the bias of R71 and R72 |
 | `vref_mv` | 3300 ± 100 |
 
 ### Test of the configuration flash
