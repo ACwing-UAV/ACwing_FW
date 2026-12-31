@@ -128,6 +128,7 @@ static void one_step(void)
     d.t += DT;
 }
 int32_t imu_fifo_level(imu_t *i, uint16_t *n) { (void)i; *n = 2u; return IMU_OK; }
+int32_t imu_temperature(imu_t *i, float *c) { (void)i; *c = 25.0f; return IMU_OK; }
 size_t imu_fifo_parse(imu_t *i, const uint8_t *raw, uint16_t words, imu_event_t *ev, size_t cap, imu_parse_stats_t *st)
 {
     (void)i; (void)raw; (void)words; (void)cap;

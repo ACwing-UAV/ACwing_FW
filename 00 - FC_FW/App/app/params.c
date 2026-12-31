@@ -64,6 +64,7 @@ const param_def_t g_param_def[PARAM_COUNT] = {
     [P_FLIGHT_AREA]        = {  34, 0.0f,   0.0f,    2.0f,    0 },   /* 0 auto (indoor without GNSS), 1 indoor, 2 outdoor */
     [P_FS_HOVER_TIME]      = {  15, 5.0f,   2.0f,   30.0f,    0 },   /* s without the link, then LAND or RTH */
     [P_RC_KILL_SW]         = { 121, 0.0f,   0.0f,    2.0f,    0 },   /* KILL switch of the radio: 0 off, 1 AUX3, 2 AUX4 */
+    [P_BARO_TEMP_CO]       = { 123, 0.0f,  -1.0f,    1.0f,    PV2_S_BARO },   /* Pa/degC, measured on each board (app/board_temp.h) */
     [P_FLOW_SCALE]         = { 109, 1.0f,   0.4f,    2.5f,    PV2_S_FLOW },   /* optical flow: true / measured distance (app/flow_tof.c) */
     [P_MOTOR_MAX]          = { 82, 0.80f,   0.50f,   1.0f,    0 },   /* highest motor command, F12; 0.80 so that a reset is safe */
     [P_FRAME]              = { 110, 0.0f,   0.0f,    3.0f,    0 },   /* 0 not chosen, 1 Mech B1, 3 custom (frame.h) */

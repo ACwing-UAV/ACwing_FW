@@ -102,6 +102,16 @@ void logf_motors(uint32_t t, const fc_motors_t *m, uint8_t poles)
     (void)log_q_put(LOG_SRC_IMU, LR_MOTOR, &r, sizeof r);
 }
 
+static int16_t centi(float degc) { return isfinite(degc) ? i16(degc * 100.0f) : (int16_t)LOG_NO_CENTI; }
+
+void logf_temp(uint32_t t, const btemp_t *b)
+{
+    if (!log_q_active()) return;
+    const log_temp_t r = { .t_ms = t, .imu_cc = { centi(b->imu[0]), centi(b->imu[1]) }, .baro_cc = centi(b->baro),
+                           .corr_cpa = i16(b->corr_pa * 100.0f), .raw_cpa = (uint32_t)lroundf(b->raw_pa * 100.0f) };
+    (void)log_q_put(LOG_SRC_IMU, LR_TEMP, &r, sizeof r);
+}
+
 void logf_event(const fc_event_t *e)
 {
     if (!log_q_active()) return;

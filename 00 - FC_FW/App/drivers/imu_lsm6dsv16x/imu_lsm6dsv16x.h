@@ -84,6 +84,9 @@ static inline float imu_odr_trimmed(float nominal_hz, int8_t fine)
 /** Number of 7-byte words in the FIFO */
 int32_t imu_fifo_level(imu_t *imu, uint16_t *words);
 
+/** Temperature of the die, degC (256 LSB per degC from 25, both parts) */
+int32_t imu_temperature(imu_t *imu, float *degc);
+
 /** Blocking read via sensor_bus (for tests or when DMA is not used) */
 int32_t imu_fifo_read_burst(imu_t *imu, uint8_t *raw, uint16_t words);
 

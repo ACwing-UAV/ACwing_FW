@@ -4,7 +4,7 @@
  *        the task already has and queue it (log/log_queue.h).
  *
  * Every function returns at once when no log is open (log_q_active() = 0).
- * ImuTask: logf_att, logf_vert, logf_flight, logf_est, logf_motors, logf_event (via the
+ * ImuTask: logf_att, logf_vert, logf_flight, logf_est, logf_motors, logf_temp, logf_event (via the
  * flight core's on_event hook). BattTask: logf_power. Host-testable.
  */
 #ifndef LOG_FEED_H
@@ -13,6 +13,7 @@
 #include <stdint.h>
 #include "fc_core.h"
 #include "battery.h"
+#include "board_temp.h"
 
 /** clock for the event records (ms) */
 void logf_set_clock(uint32_t (*now_ms)(void));
@@ -30,6 +31,7 @@ void logf_est(uint32_t t, const float gyro_bias[3], float att_unc_deg, float vib
               float loop_hz, float jitter_us, float cpu_pct, float mag_interf_pct);
 /** poles: magnets of the rotor, only written down */
 void logf_motors(uint32_t t, const fc_motors_t *m, uint8_t poles);
+void logf_temp(uint32_t t, const btemp_t *b);
 void logf_event(const fc_event_t *e);           /**< fc_config_t.on_event */
 void logf_power(uint32_t t, const batt_state_t *b);
 

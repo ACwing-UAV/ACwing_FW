@@ -79,6 +79,14 @@ int32_t imu_fifo_level(imu_t *imu, uint16_t *words)
     return IMU_OK;
 }
 
+int32_t imu_temperature(imu_t *imu, float *degc)
+{
+    int16_t raw;
+    if (lsm6dsv16x_temperature_raw_get(&imu->ctx, &raw)) return IMU_ERR_BUS;
+    *degc = 25.0f + (float)raw / 256.0f;
+    return IMU_OK;
+}
+
 int32_t imu_fifo_read_burst(imu_t *imu, uint8_t *raw, uint16_t words)
 {
     if (words > IMU_FIFO_MAX_WORDS) words = IMU_FIFO_MAX_WORDS;

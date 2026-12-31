@@ -64,13 +64,14 @@ RECORDS = {
     0x16: ("nav",    "<I4i2h2i2hHhhHB", ("t_ms", "lat0_e7", "lon0_e7", "n_cm", "w_cm", "vn_cms", "vw_cms",
                                          "gnss_n_cm", "gnss_w_cm", "gnss_vn_cms", "gnss_vw_cms", "sd_cm",
                                          "decl_cdeg", "heading_err_cdeg", "refused", "flags")),
+    0x17: ("temp",   "<I4hI",      ("t_ms", "imu0_cc", "imu1_cc", "baro_cc", "corr_cpa", "raw_cpa")),
     0x20: ("power",  "<IHhHHHBBHB", ("t_ms", "vbat_mv", "current_ca", "used_mah", "cell_mv", "cell_rest_mv",
                                      "pct", "level", "r_cell_mohm", "cells")),
     0x7F: ("drop",   "<IHB",       ("t_ms", "lost", "source")),
 }
 for _t, (_n, _f, _k) in RECORDS.items():
     assert struct.calcsize(_f) == {0x01: 27, 0x02: 12, 0x10: 24, 0x11: 25, 0x12: 15, 0x13: 11,
-                                   0x14: 20, 0x15: 44, 0x16: 45, 0x20: 19, 0x7F: 7}[_t], _n
+                                   0x14: 20, 0x15: 44, 0x16: 45, 0x17: 16, 0x20: 19, 0x7F: 7}[_t], _n
 
 EVENT_NAMES = {
     1: "ARMED", 2: "DISARMED", 3: "TAKEOFF_STARTED", 4: "LANDED", 5: "MODE_CHANGED", 6: "RTH_STARTED",
@@ -209,6 +210,11 @@ def _scale(name: str, c: Dict[str, np.ndarray], n: int) -> Struct:
         S.rpm = np.where(e == 0xFFFF, np.nan, e * 200.0 / np.maximum(c["poles"], 2.0))
         temp = np.vstack([c[f"temp{i}"] for i in range(8)])
         S.temp = np.where(temp == -128, np.nan, temp)                    # degC, of the ESC
+    elif name == "temp":                                                 # degC, Pa
+        S.imu = np.vstack([np.where(c[k] == -32768, np.nan, c[k] * 1e-2) for k in ("imu0_cc", "imu1_cc")])
+        S.baro = np.where(c["baro_cc"] == -32768, np.nan, c["baro_cc"] * 1e-2)
+        S.raw_pa = np.where(c["raw_cpa"] == 0, np.nan, c["raw_cpa"] * 1e-2)
+        S.corr_pa = c["corr_cpa"] * 1e-2
     elif name == "nav":                                                  # m, m/s, deg; true north and west
         S.origin = np.vstack([c["lat0_e7"], c["lon0_e7"]]) * 1e-7
         S.p = np.vstack([c["n_cm"], c["w_cm"]]) * 1e-2; S.v = np.vstack([c["vn_cms"], c["vw_cms"]]) * 1e-2
@@ -234,7 +240,7 @@ def save_csv(L: Struct, out_dir: str, stem: str) -> List[str]:
     """One CSV per record type (time in s, SI units). Returns the files written."""
     os.makedirs(out_dir, exist_ok=True)
     files = []
-    for name in ("att", "vert", "flight", "event", "est", "motor", "nav", "power", "drop"):   # LR_TIME: in .mat and the summary
+    for name in ("att", "vert", "flight", "event", "est", "motor", "nav", "temp", "power", "drop"):   # LR_TIME: in .mat and the summary
         S = L[name]
         if not S.n:
             continue
@@ -253,7 +259,7 @@ def save_csv(L: Struct, out_dir: str, stem: str) -> List[str]:
             hdr = heads + (["name"] if name == "event" else [])
             fh.write(",".join(hdr) + "\n")
             for i in range(S.n):
-                row = [f"{c[i]:{'.10g' if h.startswith('origin') else '.6g'}}" for h, c in zip(heads, cols)]   # degrees: 1 cm
+                row = [f"{c[i]:{'.10g' if h.startswith(('origin', 'raw_pa')) else '.6g'}}" for h, c in zip(heads, cols)]   # degrees: 1 cm
                 if name == "event":
                     row.append(S.name[i])
                 fh.write(",".join(row) + "\n")

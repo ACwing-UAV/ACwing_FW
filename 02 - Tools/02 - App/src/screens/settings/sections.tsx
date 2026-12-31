@@ -157,6 +157,7 @@ export function Controls() {
           <ParamNumber k="motorIdle" hint={t("controls.idleHint")} />
           <ParamNumber k="thrCurve" hint={t("controls.curveHint")} />
           <ParamNumber k="flowScale" hint={t("controls.flowScaleHint")} />
+          <ParamNumber k="baroTempCo" hint={t("controls.baroTempHint")} suffix="Pa/°C" />
         </section>
         <section className="card tight">
           <div className="row first" style={{ minHeight: 48 }}><h2>{t("controls.automatic")}</h2></div>
