@@ -3,6 +3,7 @@
  */
 #include "log_board.h"
 #include "app_task.h"
+#include "board_pins.h"
 #include "board_rev.h"
 #include "console.h"
 #include "ext_sens.h"
@@ -39,7 +40,7 @@ static void raw_init(void)
     static const float map[2][9] = { BOARD_IMU_MAP, BOARD_IMU2_MAP };
     const uint16_t gyro = (uint16_t)(IMU_GYRO_MDPS_LSB * 100.0f);
     raw_info_t i = {
-        .fw = { APP_FW_MAJOR, APP_FW_MINOR, APP_FW_PATCH }, .hw_rev = BOARD_HW_REV, .cycles_hz = SystemCoreClock, .odr_hz = IMU_ODR,
+        .fw = { APP_FW_MAJOR, APP_FW_MINOR, APP_FW_PATCH }, .hw_rev = board_rev(), .cycles_hz = SystemCoreClock, .odr_hz = IMU_ODR,
         .gyro_udps = { gyro, gyro }, .acc_ug = { 488u, 976u },
     };
     uint8_t gy, xl;
