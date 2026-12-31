@@ -181,3 +181,6 @@ jobs:
       - name: Flight log decoder and download client
         working-directory: "02 - Tools/00 - Matlab/tests"
         run: octave --no-gui --quiet --eval "testFlightLog"
+      - name: Magnetometer calibration
+        working-directory: "02 - Tools/00 - Matlab/tests"
+        run: octave --no-gui --quiet --eval "testMagCalib"
