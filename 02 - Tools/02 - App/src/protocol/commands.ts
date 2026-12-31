@@ -59,7 +59,12 @@ export const Cmd = {
   streamRates: (seq: number, r: { flight: number; power: number; nav: number; motors: number; system: number }) =>
     cmd(OP.STREAM_RATES, seq, (w) => w.u8(r.flight).u8(r.power).u8(r.nav).u8(r.motors).u8(r.system)),
   request: (seq: number, frameType: number) => cmd(OP.REQUEST, seq, (w) => w.u8(frameType)),
-  setName: (seq: number, name: string) => cmd(OP.SET_NAME, seq, (w) => w.str(name, 16)),
+  /** 15 bytes of whole characters: the 16th closes the text in the drone */
+  setName: (seq: number, name: string) => cmd(OP.SET_NAME, seq, (w) => {
+    const text = new Uint8Array(16);
+    new TextEncoder().encodeInto(name, text.subarray(0, 15));
+    return w.raw(text);
+  }),
   /** the phone's clock: UTC ms since 1970 and the local offset (minutes east of UTC) */
   setTime: (seq: number, unixMs: number, tzMin: number) =>
     cmd(OP.SET_TIME, seq, (w) => w.u32(Math.floor(unixMs / 1000)).u16(Math.floor(unixMs % 1000)).i16(tzMin)),

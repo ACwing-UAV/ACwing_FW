@@ -169,6 +169,7 @@ const fr: Translation = {
     flightMode: "Mode de vol", flight: "Vol", autoTakeoff: "Décollage auto", launch: "Lancer à la main", launchHold: "maintenir pour commencer", launchReady: "Lancez-le vers le haut, paume à plat · la main sous le drone, jamais au-dessus des hélices", flip: "Flip", flipHold: "maintenir pour le flip", flipFwd: "avant", flipBack: "arrière", flipLeft: "gauche", flipRight: "droite", autoLand: "Atterrissage auto", rth: "RTH", rthLong: "Retour au point de départ",
     rotateHint: "Tournez le téléphone à l’horizontale pour piloter. D’ici là, les manches tactiles restent centrés.",
     centreSticks: "Commande en pause : centrez les manches pour reprendre",
+    padLost: "Manette perdue : le drone est en vol stationnaire. Bougez les manches à l’écran pour reprendre",
     pause: "Pause / stationnaire", land: "Atterrir", rthShort: "Home", hover: "Pause", killConfirm: "Arrêter les moteurs en vol ? Le drone va tomber.",
     killYes: "Arrêter les moteurs", relAlt: "Altitude relative", vSpeed: "Vitesse verticale", gSpeed: "Vitesse sol", home: "Home",
     homeDetail: "cap {brg}°", motorsRpm: "Moteurs (tr/min)", motorsOut: "Moteurs (sortie)", avgCell: "Cellule moy.", used: "Consommé",

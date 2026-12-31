@@ -167,6 +167,7 @@ const en = {
     flightMode: "Flight mode", flight: "Flight", autoTakeoff: "Auto takeoff", launch: "Hand launch", launchHold: "hold to start", launchReady: "Toss it up from a flat palm · keep your hand below the drone, never above the propellers", flip: "Flip", flipHold: "hold to flip", flipFwd: "forward", flipBack: "back", flipLeft: "left", flipRight: "right", autoLand: "Auto land", rth: "RTH", rthLong: "Return to home",
     rotateHint: "Turn the phone sideways to fly. The touch sticks stay centred until then.",
     centreSticks: "Control paused: centre the sticks to fly again",
+    padLost: "Gamepad lost: the drone hovers. Move the sticks on the screen to go on",
     pause: "Pause / hover", land: "Land", rthShort: "Home", hover: "Hover", killConfirm: "Stop the motors in flight? The drone will fall.",
     killYes: "Stop motors", relAlt: "Relative altitude", vSpeed: "Vertical speed", gSpeed: "Ground speed", home: "Home",
     homeDetail: "bearing {brg}°", motorsRpm: "Motors (RPM)", motorsOut: "Motors (output)", avgCell: "Avg cell", used: "Used",

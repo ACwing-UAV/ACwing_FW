@@ -47,6 +47,9 @@ ACRO the touch stick rests at the bottom, the keyboard and a gamepad at the
 centre, so merging by magnitude would let the touch stick win. On the keyboard
 W/S move a collective that stays where it is left (ANGLE / ACRO), or climb and
 descend while held (ALT / POS HOLD).
+If the gamepad that drives the throttle goes away (battery, Bluetooth, cable),
+the throttle of every source goes to rest and the app orders HOLD: the drone
+hovers until a touch stick moves.
 
 **Indoor pre-flight** (`src/preflight/`). An indoor drone is armed from `#/preflight`; the cockpit has the same lock.
 `checklist.ts` decides what is missing (pure, tested), `usePreflight.ts` feeds it, `PreflightScreen.tsx` and
