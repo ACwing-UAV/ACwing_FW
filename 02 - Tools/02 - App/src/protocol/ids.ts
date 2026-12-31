@@ -431,7 +431,7 @@ export const PARAMS: ParamDef[] = [
   { id: 96, key: "gyroLpf", def: 90, min: 20, max: 250, step: 1, unit: "Hz" },
   { id: 97, key: "dtermLpf", def: 70, min: 20, max: 250, step: 1, unit: "Hz" },
   { id: 98, key: "gyroNotch", def: 0, min: 0, max: 400, step: 1, unit: "Hz" },
-  { id: 99, key: "motorIdle", def: 0.05, min: 0, max: 0.15, step: 0.01 },
+  { id: 99, key: "motorIdle", def: 0.05, min: 0.02, max: 0.15, step: 0.01 },
   // RC receiver (firmware 0.7.0): protocol and channel order of the receiver on the FC (control/rc_input.h)
   { id: 100, key: "rcProtocol", def: 1, min: 0, max: 4, step: 1, options: [1, 2, 3, 4, 0] },
   { id: 101, key: "rcMap", def: 0, min: 0, max: 1, step: 1, options: [0, 1] },

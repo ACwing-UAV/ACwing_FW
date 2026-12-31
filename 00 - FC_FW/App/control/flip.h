@@ -2,7 +2,7 @@
  * @file  flip.h
  * @brief Autonomous flip (ADR 0012): the phases of one full rotation about the roll or the pitch axis.
  *
- *   CLIMB    collective 1.0, attitude level, FL_CLIMB_MS                                   (about +1 m/s)
+ *   CLIMB    collective 1.0, attitude level, up to FL_CLIMB_MS or FL_CLIMB_VZ              (about +1 m/s)
  *   ROTATE   body rate flipRate on the axis, other axes 0, collective FL_ROT_COLLECTIVE (the airmode raises it as
  *            the torque needs); the angle is the gyro integrated on the axis. Ends at 360 deg minus the braking
  *            lead w^2 / (2 FL_ALPHA) minus FL_ROT_MARGIN; or at once after FL_ROT_MAX_MS, a stick moved, the link
@@ -21,13 +21,14 @@
 #include <stdint.h>
 
 #define FL_CLIMB_MS         180u
+#define FL_CLIMB_VZ         1.0f    /* m/s: enough. A powerful drone gets there sooner, and in 180 ms would rise 6 m */
 #define FL_ROT_COLLECTIVE   0.25f
 #define FL_ALPHA            500.0f   /**< rad/s^2: braking acceleration assumed for the lead (0.5 x 1100 rad/s^2) */
 #define FL_ROT_MARGIN       0.1745f  /**< rad: the recovery takes the last 10 deg                               */
 #define FL_ROT_MAX_MS       600u
 #define FL_REC_MIN_MS       100u
 #define FL_REC_MAX_MS       1000u
-#define FL_CEILING_ROOM_M   0.6f
+#define FL_CEILING_ROOM_M   1.5f
 #define FL_STICK_ABORT      0.5f     /**< stick fraction that aborts the rotation                              */
 
 enum { FL_IDLE = 0, FL_CLIMB = 1, FL_ROTATE = 2, FL_RECOVER = 3, FL_DONE = 4, FL_ABORT = 5 };

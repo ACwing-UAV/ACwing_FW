@@ -154,7 +154,9 @@ void fci_flow_failsafe(uint32_t dt)
     /* below the PMW3901 minimum height (on the floor, lift-off, last centimetres of
      * a landing) the flow is invalid by design: not a failure */
     const uint8_t low = (uint8_t)(fc.v.tof_ground || (fc.v.tof_valid && fc.v.tof_h < FC_FLOW_CHECK_H));
-    const uint8_t judged = (uint8_t)(fc.autom != PV2_AUTO_TAKEOFF && fc.autom != PV2_AUTO_LAND && !low);
+    const uint8_t own = (uint8_t)(fc.autom == PV2_AUTO_TAKEOFF || fc.autom == PV2_AUTO_LAND || fc.autom == PV2_AUTO_FLIP ||
+                                  fc.autom == PV2_AUTO_LAUNCH);          /* they do without the flow */
+    const uint8_t judged = (uint8_t)(!own && !low);
     if (fc.armed && fc.in_air && fc.mode == PV2_MODE_POS_HOLD && judged && bad) {
         fc.flow_bad_ms += dt;
         if (fc.flow_bad_ms > FC_FLOW_LOST_MS && !(fc.failsafe & PV2_FS_FLOW)) {

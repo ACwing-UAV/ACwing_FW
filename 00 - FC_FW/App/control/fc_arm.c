@@ -50,6 +50,12 @@ uint8_t fci_arm_refusal(uint32_t now, uint8_t est_running)
     return PV2_R_NONE;
 }
 
+void fci_ground_here(void)
+{
+    fc.h_ref = fc.h_ground = fc.h_sp = fc.v.h;
+    tofw_reset(&fc.tofw, fc.v.h);
+}
+
 void fci_arm_now(uint32_t now)
 {
     fc.area_indoor = fci_area_indoor();               /* before fc.armed: from here until the disarm */
@@ -61,8 +67,8 @@ void fci_arm_now(uint32_t now)
     fc.took_off = 0u; fc.arm_ms = now; fc.flight_ms = 0u;
     fc.landed = 0u; fc.geofence_ev = 0u;
     fc.land_idle = 0u; fc.air_thr = 0u; fc.air_thr_ms = 0u; fc.land_ol = 0u;
-    if (fc.have_v && fc.v.valid) { fc.h_ref = fc.h_ground = fc.h_sp = fc.v.h; }
-    tofw_reset(&fc.tofw, fc.v.h);
+    if (fc.have_v && fc.v.valid) fci_ground_here();
+    else tofw_reset(&fc.tofw, fc.v.h);
     rcg_reset(&fc.rcg);
     hover_track_arm(PARAM(P_HOVER_THR));
     fc.hover = hover_track_value();               /* the law resets its loops when it sees the drone armed */

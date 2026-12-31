@@ -187,9 +187,9 @@ static void test_on_the_floor(void)
     landed(&s); CHECK(ask(&s, PV2_OP_TAKEOFF, &cm, 2) == OK_NONE, "TAKEOFF"); run(&s, 4000);
     s.thr = -400; run(&s, 6000); s.thr = 0; run(&s, 40);
     CHECK(!state().in_air && state().armed, "landed by hand (in air %u)", state().in_air);
-    for (int k = 0; k < 2000 && !state().in_air; ++k) { s.pl.p[2] = 0.3e-3f * (float)k; s.pl.v[2] = 0.0f; step_1ms(&s); s.a_sum = 0.0f; }
+    for (int k = 0; k < 1500; ++k) { s.pl.p[2] = 0.3e-3f * (float)k; s.pl.v[2] = 0.0f; step_1ms(&s); s.a_sum = 0.0f; }
     run(&s, 8);
-    CHECK(state().in_air && autom() == PV2_AUTO_NONE, "lifted after a landing by hand: no LAND (in air %u, auto %d)", state().in_air, autom());
+    CHECK(!state().in_air && autom() == PV2_AUTO_NONE && s.thrust < 0.01f, "lifted after a landing by hand: no LAND, motors at idle (in air %u, auto %d)", state().in_air, autom());
     /* lifted by hand, or the touchdown came too early: the landing goes on */
     landed(&s);
     for (int k = 0; k < 2000 && !state().in_air; ++k) { s.pl.p[2] = 0.3e-3f * (float)k; s.pl.v[2] = 0.0f; step_1ms(&s); s.a_sum = 0.0f; }     /* a hand lifts it */

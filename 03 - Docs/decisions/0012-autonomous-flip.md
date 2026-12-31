@@ -86,7 +86,7 @@ stateDiagram-v2
 | in the air, a hold mode or ANGLE, no automatic action, no failsafe | | a known starting point |
 | T/W available at the present voltage | ≥ `flipMinTw` (1.6) | the table above: below it the height loss grows quickly |
 | height above the floor (ToF) or above the take-off point (baro) | ≥ `flipMinH` (2.0 m) | lowest point −0.3 m at T/W 1.6, plus margin for the model and the estimate |
-| room below the ceiling / geofence | ≥ 0.6 m | the climb phase goes +0.3 m |
+| room below the ceiling / geofence | ≥ 1.5 m | the climb phase goes +0.3 m at T/W 1.6 and +1.3 m at T/W 5 (0.6 m until FW 0.50.4). The climb ends at 1 m/s: with a fixed 180 ms, a drone with T/W 5 rose 6 m in simulation |
 | level and slow | tilt < 10°, \|ω\| < 1 rad/s, \|v_h\| < 1 m/s, \|v_z\| < 0.5 m/s | |
 | battery | level OK (not low) | |
 | `beginner` | 0 | |

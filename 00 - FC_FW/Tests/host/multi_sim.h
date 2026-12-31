@@ -72,6 +72,7 @@ static float s_out[8];
 static uint8_t s_motors;
 static uint8_t s_batt;                          /* the test gives the battery level */
 void motors_set(const float d[MOTORS_N]) { memcpy(s_out, d, sizeof s_out); }
+static float s_slope;                                       /* rad: roll of the ground */
 void batt_read(batt_state_t *b) { memset(b, 0, sizeof *b); b->present = 1u; b->cells = 4u; b->cell_v = VCELL; }
 static void arm_hook(uint8_t on) { s_motors = on; if (!on) memset(s_out, 0, sizeof s_out); }
 static uint8_t esc_amps(float a[2], uint32_t *ms) { a[0] = S.amps[0]; a[1] = S.amps[1]; *ms = S.amps_ms; return S.amps_ms != 0u; }
@@ -142,11 +143,12 @@ static void plant8(float dt, float *f_g)
     const float wind[3] = { S.wind, 0, 0 };
     float f[3];
     for (int i = 0; i < 3; ++i) { f[i] = fw[i] - 0.3f * (p->v[i] - wind[i]) + (i == 2 ? S.push / p->mass : 0.0f); p->v[i] += (f[i] - (i == 2 ? G0 : 0.0f)) * dt; }
-    if (p->p[2] <= 0.0f && p->v[2] <= 0.0f) {                                       /* the floor holds it, level */
+    if (p->p[2] <= 0.0f && p->v[2] <= 1e-3f) {                                      /* the floor holds it, at its slope */
         f[2] = G0; f[0] = f[1] = 0; if (-p->v[2] > S.t_dn_v) S.t_dn_v = -p->v[2];
         memset(p->v, 0, sizeof p->v); memset(p->w, 0, sizeof p->w); p->p[2] = 0.0f;
         const float yaw = atan2f(2.0f*(p->q[0]*p->q[3] + p->q[1]*p->q[2]), 1.0f - 2.0f*(p->q[2]*p->q[2] + p->q[3]*p->q[3]));
-        p->q[0] = cosf(yaw/2); p->q[1] = p->q[2] = 0; p->q[3] = sinf(yaw/2);
+        const float cr = cosf(s_slope/2), sr = sinf(s_slope/2);
+        p->q[0] = cosf(yaw/2)*cr; p->q[1] = cosf(yaw/2)*sr; p->q[2] = sinf(yaw/2)*sr; p->q[3] = sinf(yaw/2)*cr;
     }
     for (int i = 0; i < 3; ++i) p->p[i] += p->v[i] * dt;
     memcpy(S.f, f, sizeof S.f);

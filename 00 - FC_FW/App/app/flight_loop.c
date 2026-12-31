@@ -175,6 +175,21 @@ static void est_restart(void)
     gp_heading_restart(&s_gp);
 }
 
+static void alt_restart(void)
+{
+    alt_est_cfg_t ac;
+    alt_est_default_cfg(&ac);
+    alt_est_init(&s_alt, &ac);
+}
+
+/* a filter that is not a number stays so: no flight on it, and disarmed it starts again */
+static uint8_t est_finite(const float q[4], uint8_t armed)
+{
+    if (isfinite(q[0] + q[1] + q[2] + q[3]) && isfinite(alt_est_h(&s_alt) + alt_est_vz(&s_alt))) return 1u;
+    if (!armed) { alt_restart(); est_restart(); }
+    return 0u;
+}
+
 /* ================================================================ calibrations */
 static void correct_gyro(float v[3])
 {
@@ -545,7 +560,7 @@ static void flight_service(void)
     expansion_samples(now, ct);
 
     /* a stalled IMU (bus error, sensor reset) makes the estimate unusable at once */
-    const uint8_t est_ok = (uint8_t)(s_est.running && (now - s.gyro_ms) < FLOOP_IMU_STALE_MS);
+    const uint8_t est_ok = (uint8_t)(est_finite(q, s.was_armed) && s_est.running && (now - s.gyro_ms) < FLOOP_IMU_STALE_MS);
     fc_vert_t v;
     vertical_state(&v, est_ok, q, ct);
     gp_service(&s_gp, &v, s.was_armed, (uint8_t)(est_ok && heading_known(now)), now);
@@ -558,6 +573,7 @@ static void flight_service(void)
     fc_setpoint(&sp);
     if (sp.armed && !s.was_armed) s.acc_clip = 0u;   /* SYSTEM.accClip counts since arm */
     s.was_armed = sp.armed;
+    s_alt.flying = sp.in_air;
     compass_choice(now, sp.armed);
     log_records(now, q, &v, &sp);                    /* the attitude / rate loops read sp in ctrl_loop.c */
     publish_est(now);
@@ -759,9 +775,7 @@ void floop_init(const floop_board_t *board, const floop_cfg_t *cfg)
     s.feed = 1u; s.imu_up = 1u; s.imu_ok = 1u;
     s.f_g = 1.0f;
     s.sensors = PV2_S_IMU;
-    alt_est_cfg_t ac;
-    alt_est_default_cfg(&ac);
-    alt_est_init(&s_alt, &ac);
+    alt_restart();
     ftof_init(&s_ft);
     gp_init(&s_gp);
     saved_calibrations();

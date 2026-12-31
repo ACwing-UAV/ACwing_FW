@@ -770,6 +770,21 @@ static void check_rates(uint32_t step_hz)
           (double)floop_diag()->odr_hz);
 }
 
+/* ================================================================ a filter that is not a number */
+/* disarmed, it starts again by itself, and the height with it. Before, only a restart of the board helped */
+static void check_nan(void)
+{
+    est_t *e = (est_t *)(uintptr_t)floop_est();
+    CHECK(e->running, "the estimator runs");
+    e->f.R[1] = NAN;
+    const double t0 = s_us;
+    while (s_us < t0 + 0.02e6) floop_step();
+    CHECK(!e->running, "NaN: not used any more");
+    while (s_us < t0 + 5e6) floop_step();
+    CHECK(e->running && isfinite(e->f.R[1]) && isfinite(s_vert.h) && isfinite(s_vert.vz), "it starts again (running %u, h %f)",
+          e->running, (double)s_vert.h);
+}
+
 /* ================================================================ main */
 /* what the scenario must have reached, whatever the reference says */
 static void check_scenario(void)
@@ -828,6 +843,7 @@ int main(int argc, char **argv)
     s_trace = NULL;
     check_rates(960u);
     check_rates(1920u);
+    check_nan();
     printf("flight loop: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

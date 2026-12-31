@@ -25,6 +25,8 @@ flip_test
 rate_dt_test
 bridge_test
 vert_test
+corner_test
+corner6_test
 dshot_test
 crash_test
 flight_loop_test
