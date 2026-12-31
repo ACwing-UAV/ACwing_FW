@@ -1,4 +1,4 @@
-function out = calibMagAxes(logFile, gapSec, mapFw, hardIronFw)
+function out = calibMagAxes(logFile, gapSec, mapFw, hardIronFw, dip)
 %CALIBMAGAXES  Magnetometer orientation w.r.t. the gyroscope + hard-iron, from data.
 %
 %   out = calibMagAxes('acwing_log_....mat')
@@ -14,13 +14,19 @@ function out = calibMagAxes(logFile, gapSec, mapFw, hardIronFw)
 %       (I - D') * M * h = M*m_j - D'*M*m_i
 %   The M with the smallest residual wins, and it must win by a clear margin.
 %
+%   The gyro cannot tell a field from its opposite: M and -M have the same residual, so
+%   the 24 rotations stand for all the 48 maps. The sign comes from gravity: the field of
+%   the Earth points down in the northern hemisphere, up in the southern one. "dip" is its
+%   angle below the horizon where the log was recorded (deg, default 60 = Italy, negative
+%   in the south). The axes of the LIS2MDL / IIS2MDC are left-handed: det(M) = -1 (ADR 0029).
+%
 %   ACQUISITION: acwingLiveViewer, board still for 2 s, then ~40 s of slow/moderate
 %   rotations about ALL axes (tilts included), away from metal objects.
 %   The log holds the field AFTER the MAG_AXIS_MAP / MAG_HARD_IRON of the firmware
 %   that recorded it. Either
 %     - record with MAG_AXIS_MAP = identity and MAG_HARD_IRON = 0, or
 %     - pass the values of the firmware used for the log (no re-flash needed):
-%         calibMagAxes(log, [], [1 0 0; 0 -1 0; 0 0 -1], [100.31 -0.56 -166.07])
+%         calibMagAxes(log, [], [-1 0 0; 0 1 0; 0 0 1], [-31.61 -16.44 26.23])
 %   The printed values are ABSOLUTE in both cases: paste them as they are.
 %   (Running it on a log of a calibrated firmware WITHOUT passing its values gives
 %   ~identity and ~0, i.e. the CORRECTION, not the calibration.)
@@ -30,6 +36,10 @@ function out = calibMagAxes(logFile, gapSec, mapFw, hardIronFw)
 if nargin < 2 || isempty(gapSec), gapSec = 0.2; end
 if nargin < 3, mapFw = []; end
 if nargin < 4, hardIronFw = []; end
+if nargin < 5 || isempty(dip), dip = 60; end
+if ~(abs(dip) >= 10 && abs(dip) <= 90)
+    error('dip %g deg: the sign of the field needs 10 to 90 deg, negative in the southern hemisphere.', dip);
+end
 S = load(logFile); L = S.L;
 N = numel(L.seq);
 
@@ -93,7 +103,19 @@ end
 Mb = cands{ord(1)}; hb = hs(:,ord(1));
 hBody = Mb * hb;
 
-fprintf('\nResidual (uT) of the best 4 hypotheses out of 24:\n');
+% M or -M: the field must point down in the north, up in the south
+seen = measuredDip(Mb * m(:,idx) - hBody, L.acc(:,idx));
+if seen * dip < 0, Mb = 0 - Mb; hBody = -hBody; seen = -seen; end
+if abs(seen) < 10 || abs(seen - dip) > 15
+    warning(['The measured dip is %.0f deg, %.0f expected: metal near the board, too fast rotations ' ...
+             'or a wrong dip. The sign of the map is not certain.'], seen, dip);
+end
+if det(Mb) > 0
+    warning(['The map has determinant +1, but the axes of the LIS2MDL / IIS2MDC are left-handed (-1): ' ...
+             'check the hemisphere (dip) and the values of the firmware that recorded the log.']);
+end
+
+fprintf('\nResidual (uT) of the best 4 hypotheses out of 24 (each with its opposite):\n');
 for k = 1:4, fprintf('  %d) %.2f\n', k, res(k)); end
 ratio = res(2)/res(1);
 if ratio < 2
@@ -102,12 +124,13 @@ if ratio < 2
 end
 
 fprintf('\nmag_body = M * mag_sensor, with\nM =\n'); disp(Mb);
+fprintf('dip of the field: %.0f deg measured, %.0f expected; determinant of M: %+.0f\n', seen, dip, det(Mb));
 fprintf('offset hard-iron (body frame): %.2f %.2f %.2f uT\n', hBody);
 fprintf('\nIn app_config.h:\n');
-fprintf('#define MAG_AXIS_MAP   { %gf, %gf, %gf,   %gf, %gf, %gf,   %gf, %gf, %gf }\n', Mb.');
+fprintf('#define MAG_AXIS_MAP   { %.1ff, %.1ff, %.1ff,   %.1ff, %.1ff, %.1ff,   %.1ff, %.1ff, %.1ff }\n', Mb.');
 fprintf('#define MAG_HARD_IRON  { %.2ff, %.2ff, %.2ff }\n', hBody);
 
-out = struct('M', Mb, 'hardIronBody', hBody, 'residuals', res, 'ratio', ratio);
+out = struct('M', Mb, 'hardIronBody', hBody, 'residuals', res, 'ratio', ratio, 'dip', seen);
 end
 
 function C = signedPermutations()

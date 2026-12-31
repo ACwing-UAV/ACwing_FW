@@ -1,8 +1,9 @@
-function out = magCheck(logFile, hardIronFw)
+function out = magCheck(logFile, hardIronFw, dip)
 %MAGCHECK  Is the magnetometer calibration still valid? (diagnosis from a viewer log)
 %
 %   out = magCheck('acwing_log_....mat')
-%   out = magCheck('acwing_log_....mat', [100.31 -0.56 -166.07])   % MAG_HARD_IRON in the firmware
+%   out = magCheck('acwing_log_....mat', [-31.61 -16.44 26.23])   % MAG_HARD_IRON in the firmware
+%   out = magCheck(log, [], -60)   % dip of the field (deg), default 60 = Italy, negative in the south
 %
 %   The log holds the field AFTER MAG_AXIS_MAP and MAG_HARD_IRON (body frame).
 %   With a valid calibration, rotating the board gives:
@@ -18,11 +19,13 @@ function out = magCheck(logFile, hardIronFw)
 %   Acquisition: firmware as is, acwingLiveViewer, board still for 2 s, then ~30 s of
 %   slow rotations about ALL axes, away from metal objects.
 %
-%   out.verdict: 'ok', 'hard-iron-mismatch', 'no-data' or 'no-rotation'.
+%   out.verdict: 'ok', 'hard-iron-mismatch', 'reversed' (field opposite to the expected dip:
+%   heading off by 180 deg), 'no-data' or 'no-rotation'.
 %
 %   Requires expSO3.m (02 - Tools/00 - Matlab/FiltersComparison/IEKF_originalVersion, see initPath.m).
 
 if nargin < 2, hardIronFw = []; end
+if nargin < 3 || isempty(dip), dip = 60; end
 S = load(logFile); L = S.L;
 m = L.mag;  ok = all(isfinite(m), 1);
 N = size(m, 2);
@@ -57,9 +60,12 @@ ratio = magAng / max(gyroAng, eps);
 fprintf('rotation        : gyro %.0f deg, mag direction %.0f deg (ratio %.2f; 0.5-1 expected, rotations about the field do not move it)\n', ...
         rad2deg(gyroAng), rad2deg(magAng), ratio);
 
+seen = measuredDip(m - d, L.acc);
+fprintf('dip             : %.0f deg measured, %.0f expected\n', seen, dip);
+
 % ---- 3) verdict
 out = struct('residualOffset', d, 'B', rad, 'ratio', ratio, 'normMean', mean(nrm), ...
-             'gyroAngle', gyroAng, 'magAngle', magAng, 'newHardIron', [], 'verdict', '');
+             'gyroAngle', gyroAng, 'magAngle', magAng, 'dip', seen, 'newHardIron', [], 'verdict', '');
 if max(std(m(:,ok), 0, 2)) < 1 && gyroAng > pi
     out.verdict = 'no-data';
     fprintf(['\nVERDICT: the logged field is CONSTANT while the board rotates: the LIS2MDL ' ...
@@ -83,6 +89,10 @@ elseif norm(d) > 0.3 * rad || ratio < 0.4 || rad < 20 || rad > 80
     end
     fprintf(['  If the offset moved because something magnetic was brought near the board, ' ...
              'remove it or\n  recalibrate in the final set-up (calibMagAxes.m).\n']);
+elseif seen * dip < 0
+    out.verdict = 'reversed';
+    fprintf(['\nVERDICT: the field points the wrong way: the heading is off by 180 deg.\n  Change every sign of ' ...
+             'MAG_AXIS_MAP and MAG_HARD_IRON (ADR 0029), or run calibMagAxes again.\n']);
 else
     out.verdict = 'ok';
     fprintf('\nVERDICT: calibration consistent (residual offset %.1f uT, |B| %.1f uT).\n', norm(d), rad);

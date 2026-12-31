@@ -94,16 +94,22 @@ def _floats(text, n, name):
     return v
 
 
+def _add_dip(s):
+    s.add_argument("--dip", type=float, default=60.0,
+                   help="angle of the Earth field below the horizon [deg], where the log was recorded "
+                        "(default 60, Italy; negative in the southern hemisphere: --dip=-60)")
+
+
 def _cmd_calib(a):
     from .magcalib import calib_mag_axes
     calib_mag_axes(a.log, a.gap,
                    map_fw=_floats(a.map, 9, "--map") if a.map else None,
-                   hard_iron_fw=_floats(a.hard_iron, 3, "--hard-iron") if a.hard_iron else None)
+                   hard_iron_fw=_floats(a.hard_iron, 3, "--hard-iron") if a.hard_iron else None, dip=a.dip)
 
 
 def _cmd_magcheck(a):
     from .magcalib import mag_check
-    out = mag_check(a.log, _floats(a.hard_iron, 3, "--hard-iron") if a.hard_iron else None)
+    out = mag_check(a.log, _floats(a.hard_iron, 3, "--hard-iron") if a.hard_iron else None, dip=a.dip)
     return 0 if out.verdict == "ok" else 1
 
 
@@ -390,12 +396,14 @@ def build_parser() -> argparse.ArgumentParser:
                         "app_config.h); default identity")
     s.add_argument("--hard-iron", metavar="'X Y Z'",
                    help="MAG_HARD_IRON of the firmware that recorded the log [uT]; default 0")
+    _add_dip(s)
     s.set_defaults(func=_cmd_calib)
 
     s = sub.add_parser("mag-check", help="is the firmware magnetometer calibration still valid?")
     s.add_argument("log", help="viewer log .mat recorded with the CURRENT firmware")
     s.add_argument("--hard-iron", metavar="'X Y Z'",
                    help="current MAG_HARD_IRON [uT]: prints the corrected value")
+    _add_dip(s)
     s.set_defaults(func=_cmd_magcheck)
 
     s = sub.add_parser("fit-hard-iron", help="hard-iron sphere fit from a log")
