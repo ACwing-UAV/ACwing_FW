@@ -28,10 +28,10 @@
 #define BOARD_IMU_MAP       { 1.0f, 0.0f, 0.0f,   0.0f, 1.0f, 0.0f,   0.0f, 0.0f, 1.0f }
 #define BOARD_IMU2_MAP      BOARD_IMU_MAP  /**< second breakout board, mounted like the first */
 #define BOARD_MAG_MAP       { 1.0f, 0.0f, 0.0f,   0.0f, -1.0f, 0.0f,   0.0f, 0.0f, -1.0f }
-#define BOARD_BUZZER        0
 #define BOARD_COMPASS_NEEDED 0             /**< the bench goes on without one */
 
 #define BOARD_QW_SWITCH      0             /**< the supply of the Qwiic devices is the 3V3 of the NUCLEO */
+#define BOARD_BUZZER        0
 
 /** X(net, port, pin, function, alternate function, state set at start-up and by the fault handler: see pins.h) */
 #define BOARD_PINS(X) \
