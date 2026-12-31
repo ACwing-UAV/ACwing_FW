@@ -193,16 +193,27 @@ The FC's USB-C port is a **USB CDC virtual COM port**.
 - **Baud rate:** ignored. Open the port at any rate (115200 is fine).
 - **Bench:** on the Nucleo bench this is the **USB_USER** connector.
 
-**What it carries today: only the log commands (§5).** Every other opcode is
-answered `UNSUPPORTED`. USB is therefore not a flight link yet: no telemetry,
-no RC, no app-link supervision (see §10).
+**What it carries:** the telemetry and every command but the flight ones
+(HANDOVER_FW §5.2, ADR 0009). Those are answered `REJECTED / NOT_OVER_USB`.
+
+The app opens it in two ways. The port opens once only, so they exclude each
+other:
+
+- **as its session** (Connect › USB, `link/connectUsb.ts`): Telemetry, Settings,
+  Calibration, Flight logs. `link/groundLink.ts` holds the rules: the opcodes
+  the cable carries, the pages that need a flight link (cockpit, pre-flight,
+  motor test), no RC. The KILL buttons are not shown; if the drone is armed a
+  notice says that the cable cannot stop it. No reconnection: a pulled cable
+  ends the session.
+- **for the logs only** (Flight logs), beside a Bluetooth session, or for a
+  firmware update.
 
 | Platform | How | Status |
 |---|---|---|
-| Desktop PWA (Chrome, Edge) | **Web Serial** (`navigator.serial.requestPort({ filters: [{ usbVendorId: 0x0483, usbProductId: 0x5740 }] })`) | to build |
+| Desktop PWA (Chrome, Edge) | **Web Serial** (`navigator.serial.requestPort({ filters: [{ usbVendorId: 0x0483, usbProductId: 0x5740 }] })`) | done |
 | Android (Capacitor) | a USB-serial plugin (CDC-ACM, e.g. one built on usb-serial-for-android); USB host permission dialog | to build; Web Serial on Android Chrome may also work, but check it on the devices you target |
 | iOS / iPadOS | not offered | – |
-| Simulator | an emulated USB drone (§8) | to build |
+| Simulator | an emulated USB drone (§8) | done |
 
 Implementation notes:
 
@@ -216,9 +227,8 @@ Implementation notes:
   Add `encodeCmdFrame(cmd: Uint8Array) = encodeFrame(0x20, cmd)` and use it
   only on the USB transport.
 - The USB link is **separate** from the BLE session: a user may be connected
-  over BLE (flying, or just looking) and plug USB in to download logs. Do not
-  route USB through the `drone` singleton's flight state; give the log screen
-  its own small client (§5).
+  over BLE (flying, or just looking) and plug USB in to download logs. The log
+  screen then has its own small client (§5).
 
 ## 5. Log protocol
 
@@ -425,7 +435,7 @@ RAM log; ACwing FC: microSD card):
 | Point | Needs in the firmware | Comment |
 |---|---|---|
 | Older logs over BLE | lift the "last flight only" limit in `log_task.c` | decided against for now: a full flash over BLE takes about half an hour |
-| **USB link** | **done in firmware 0.6.0, as a ground link** (HANDOVER_FW §5.2, ADR 0009): telemetry, parameters, calibrations and log over USB, never flight commands; no ARM while a computer is connected; the first link opened has control of the settings | app, done: reasons 17–19 and CHECKS item 12 (ids, 5 languages, simulator). App, to do: a `Drone` over the Web Serial transport (read-only flight screens, Settings and Calibration, flight controls hidden), the "unplug USB" pre-flight blocker text, and showing `OTHER_LINK` as "another device has control" |
+| **USB link** | **done in firmware 0.6.0, as a ground link** (HANDOVER_FW §5.2, ADR 0009): telemetry, parameters, calibrations and log over USB, never flight commands; no ARM while a computer is connected; the first link opened has control of the settings | app, done: reasons 17–19 and CHECKS item 12 (ids, 5 languages, simulator). The session over Web Serial (§4.2): done, on the simulator only. To do: USB in the native Android app |
 | ~~Wall-clock time in the log~~ | **done in firmware 0.6.0**: SET_TIME `0x43` (HANDOVER_FW §5), record `LR_TIME`; the app sends it at connection and the viewer shows the flight date | the clock is lost at power-off; logs recorded before the first connection have no date |
 | ~~`HANDOVER_FW.md`~~ | done: params 23, 24, 70, events 8 and 33, the log commands (BLE and USB), the scaleI note and SET_TIME are in the contract | |
 | Firmware update over USB (DFU) | the STM32 ROM bootloader already does DFU on this port (BOOT0) | replaced on the STM32H743 boards by the update over the ground link (firmware 0.46.0, `#/firmware`) |

@@ -83,6 +83,7 @@ ACwing_FW/
 ├── 05 - BRIDGE_FW/                 firmware of the Bluetooth module (STM32WB5MMG); Makefile; see its README
 │   ├── app/, ble/, bsp/            pipe between phone and serial link; GATT service; clocks and serial port
 │   └── vendor/                     BLE stack of ST and the files it needs
+├── 06 - ESC_FW/                    AM32 for the ACwing ESC (AT32F421): target, settings, build; see its README
 ├── .github/workflows/docs.yml      CI: Doxygen + mkdocs build --strict, publish to GitHub Pages
 ├── .github/workflows/app-native.yml  CI: Android APK of the app (artifact)
 ├── .github/workflows/app-ios.yml     CI: iOS simulator build, when the Xcode project or the packages change

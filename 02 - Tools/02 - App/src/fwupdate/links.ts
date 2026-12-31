@@ -54,6 +54,7 @@ export class UsbLink implements FwLink {
   /** the first time, on a click: with the port picker of the browser if needed */
   async pick() {
     await logsSession.disconnectUsb();                   // the port opens once only
+    if (drone.getSnapshot().transport === "usb") await drone.disconnect();
     await this.use(this.sim ? new SimUsbTransport() : (await grantedFcPort()) ?? (await pickFcPort()));
   }
 

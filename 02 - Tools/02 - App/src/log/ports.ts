@@ -4,8 +4,8 @@
  *    the CMD characteristic, answers in the telemetry stream. Last flight only.
  *  - UsbLogPort: its own link on the FC's USB CDC port (Web Serial, or the
  *    simulator), commands wrapped in CMD frames. Every log, and erase.
- * The USB link is separate from the BLE session: a pilot connected over BLE
- * can plug USB in to download logs.
+ *  - UsbSessionLogPort: the same, when the session itself goes over the cable.
+ * A pilot connected over BLE can plug USB in to download logs.
  */
 import { drone, type Drone } from "../link/drone";
 import type { Transport } from "../link/transport";
@@ -22,8 +22,9 @@ const cmdBytes = (op: number, seq: number, args: Uint8Array) => {
   return b;
 };
 
-export class BleLogPort implements LogPort {
-  readonly kind = "ble" as const;
+/** through the session of the app, whatever its link */
+abstract class SessionPort implements LogPort {
+  abstract readonly kind: "ble" | "usb";
 
   constructor(protected d: Drone = drone) {}
 
@@ -35,6 +36,10 @@ export class BleLogPort implements LogPort {
     const off = this.d.onFrame(fn);
     return () => void off();
   }
+}
+
+export class BleLogPort extends SessionPort {
+  readonly kind = "ble" as const;
 
   /** While a download runs the STATE stream would starve: 1 Hz meanwhile, then back to the user's rate. */
   begin() {
@@ -43,6 +48,30 @@ export class BleLogPort implements LogPort {
 
   end() {
     this.d.setStateRate(appSettings.get().telemetryRate);
+  }
+}
+
+/** The whole log over the cable, when the session already holds the port (link/connectUsb.ts). */
+export class UsbSessionLogPort extends SessionPort {
+  readonly kind = "usb" as const;
+  private off: (() => void) | null = null;
+
+  get name() {
+    return this.d.getSnapshot().deviceName;
+  }
+
+  async open(onClose?: (reason: string) => void) {
+    this.off = this.d.subscribe(() => {
+      if (this.d.getSnapshot().transport === "usb") return;
+      void this.close();
+      onClose?.("session closed");
+    });
+  }
+
+  /** the session goes on */
+  async close() {
+    this.off?.();
+    this.off = null;
   }
 }
 

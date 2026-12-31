@@ -1,3 +1,4 @@
+import { linkName } from "../ui/linkName";
 import { useEffect, type ReactNode } from "react";
 import { useT } from "../i18n";
 import { drone } from "../link/drone";
@@ -28,7 +29,7 @@ export function WizardShell({ title, steps, current, visual, panel }: {
           <h1 style={{ fontSize: vp.wide ? 22 : 19 }}>{title}</h1>
           {!vp.wide && <span className="small muted">{t("common.step", { n: current + 1, total: steps.length })} · {steps[current]}</span>}
         </div>
-        {vp.wide && <span className="small muted">{s.caps?.name ?? ""} · {s.transport === "sim" ? t("connect.simulator") : "Bluetooth"} · {s.flight?.arm ? t("cockpit.armed") : t("cockpit.disarmed")}</span>}
+        {vp.wide && <span className="small muted">{s.caps?.name ?? ""} · {linkName(s.transport, t)} · {s.flight?.arm ? t("cockpit.armed") : t("cockpit.disarmed")}</span>}
       </header>
       {!vp.wide && (
         <div style={{ padding: "12px 14px 0" }}>

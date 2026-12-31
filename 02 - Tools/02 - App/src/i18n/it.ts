@@ -143,13 +143,22 @@ const it: Translation = {
     weakDo: "Link debole: buco di {s} s. Avvicinati.",
     badDo: "Link critico: buco di {s} s. Atterra.",
   },
+  /** the session over the USB cable */
+  ground: {
+    hint: "Solo per la preparazione: telemetria, impostazioni, calibrazioni, log di volo e firmware. Per volare usa il Bluetooth.",
+    noUsb: "L'USB funziona in Chrome o Edge su un computer. Su questo dispositivo usa il Bluetooth.",
+    noFlight: "Collegato con il cavo: da qui il drone non si può armare. Per volare, scollegalo e connettiti via Bluetooth.",
+    noMotors: "La prova motori non è possibile via USB: scollega il cavo e usa il Bluetooth.",
+    armedTitle: "I motori sono armati",
+    armedBody: "Il cavo non può fermarli. Usa l'app via Bluetooth, o il radiocomando.",
+  },
   connect: {
     title: "Collega il drone", type: "Tipo di collegamento", bluetooth: "Bluetooth", usb: "USB", wifi: "Wi‑Fi",
     search: "Cerca droni", searching: "Ricerca…", simulator: "Simulatore", simOutdoor: "Drone outdoor (GPS)",
     simIndoor: "Drone indoor (senza GPS)", nearby: "Droni vicini", connectBtn: "Connetti",
     bleHint: "Il Bluetooth funziona su PC, Mac, tablet e telefoni. L'USB serve per configurazione e aggiornamenti firmware.",
     noWebBluetooth: "Questo browser non può usare il Bluetooth. Usa Chrome o Edge su PC, Mac o Android, oppure l'app ACwing Pilot su iPhone e iPad.",
-    usbSoon: "Oggi via USB il drone fornisce i suoi log di volo; il volo via USB arriverà più avanti.", wifiSoon: "Il bridge Wi‑Fi a terra è un modulo opzionale, non ancora disponibile.",
+    wifiSoon: "Il bridge Wi‑Fi a terra è un modulo opzionale, non ancora disponibile.",
     failed: "Connessione non riuscita. Riprova.", noReply: "{name} non risponde. Controlla che sia acceso e riprova.", cancelled: "Nessun drone selezionato",
     preflight: "Controlli pre‑volo", okCount: "{ok} / {total} OK", slideToArm: "Scorri per armare", slideToArmAria: "Scorri per armare i motori",
     armHint: "Si arma solo con tutti i controlli verdi e gas al minimo.", openCockpit: "Apri cockpit",

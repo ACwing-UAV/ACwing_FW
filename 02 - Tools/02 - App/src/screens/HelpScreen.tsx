@@ -1,3 +1,4 @@
+import { onTheGround } from "../link/groundLink";
 import { useT } from "../i18n";
 import { drone } from "../link/drone";
 import { useDrone, useSettings, useViewport } from "../ui/hooks";
@@ -9,7 +10,7 @@ export function HelpScreen() {
   const s = useDrone();
   const st = useSettings();
   const vp = useViewport();
-  const back = s.link !== "idle" ? "#/cockpit" : "#/settings/controls";
+  const back = s.link !== "idle" && !onTheGround(s) ? "#/cockpit" : "#/settings/controls";
   const m1 = st.stickMode === 1;
   const fx = (n: number, d = 1) => n.toFixed(d);
   const stick = (title: string, axes: string) => (

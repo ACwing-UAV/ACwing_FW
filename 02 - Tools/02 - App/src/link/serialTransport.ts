@@ -4,7 +4,7 @@
  * (and Android Chrome where it supports USB serial). Not available on iOS,
  * nor inside the native Capacitor shells (no Web Serial in the WebView).
  *
- * Today the port carries only the flight-log commands (HANDOVER_APP.md §4.2).
+ * It carries everything but the flight commands (ADR 0009, groundLink.ts).
  */
 import { Capacitor } from "@capacitor/core";
 import { USB_IDS } from "../protocol/ids";

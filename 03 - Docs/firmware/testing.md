@@ -58,6 +58,7 @@ the tests that run without a board, and what each one proves.
 | STM32H743 raw record of the IMUs | same `make check` (`raw_log_test`) | 189 | on a card in RAM: every read is found again, a card that stops for 250 ms loses none, a longer stop is counted, the ring over its end, loss of supply at 40 points, a file of the user, another card. It writes `raw_sample.bin` for the Python reader |
 | STM32H743 USB | same `make check` (`imu_test`, `motors_test`); the driver in the emulator by hand, `Tests/renode/usb.resc` | in the rows above | telemetry to the PC only with the port open, 240 Hz without gaps; ARM and motor test refused with a PC connected; in the emulator, a simulated PC finds, configures and uses the device ([USB](h7.md#usb)) |
 | STM32H743 configuration in flash | same `make check` (`journal_test`) | 36 934 | journal and `cfg_store.c` on a simulated flash with the rules of the chip: power loss at every write and erase, twice in a row, ECC errors, bad words ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)) |
+| ESC (AM32) | `./build.sh 2900 14` in `06 - ESC_FW` | – | it builds; each of the 48 settings is at the place of the AM32 source; an erased page is refused |
 
 The C suites build with **AddressSanitizer and UBSan**, so an out-of-bounds
 access or an undefined shift fails the test, not only a wrong value.
