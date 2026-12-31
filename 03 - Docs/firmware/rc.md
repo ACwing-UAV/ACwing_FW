@@ -90,6 +90,7 @@ flowchart LR
 **Set it before the first flights** (`rcKillSw` = 1 for AUX3, 2 for AUX4): one movement to high stops the motors, also while the app
 flies, as long as the radio is linked. It is a second way to stop the drone, independent of Bluetooth.
 
+- With a receiver and `rcKillSw` 0 the checks before flight show a warning (item 6). It does not refuse arming (firmware 0.51.0).
 - It takes 3 frames in a row, 30 to 60 ms: a damaged frame of a protocol without a checksum (SBUS) stops nothing.
 - Moved while the link was down, it acts when the link is back.
 - While it is high the drone does not arm (reason 30). High since the first frame, with the drone in flight, it does nothing until it
