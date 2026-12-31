@@ -7,11 +7,11 @@
  * draw at rest goes into the zero too, if it passes through the sensor: less than 1 A, not counted.
  *
  * The amplifier refers to the ground of the ESC. The supply current of this board lifts its own ground, through the contact of the
- * cable, so its input can be below 0 V at rest: it reads 0, and later every value is low by the same amount. A zero of 0 V is the
- * sign of that; hidden_v is then added to a reading above 0. Its value is an estimate until a clamp meter has measured it.
+ * cable. On the flight board R71 and R72 add 69 mV, so the input stays above 0 V at rest and the zero takes the lift away.
  *
- * Unknown (NAN) instead of a wrong value: no zero yet, a sensor at rest above 40 mV (2.5 A: no sensor on that ESC, an open
- * wire), or one at full scale. One bad sensor does not hide the other, but there is no total then: the battery monitor uses the
+ * Unknown (NAN) instead of a wrong value: no zero yet, a sensor at rest above zero_max_v (no sensor on that ESC, an open
+ * wire), or one at full_v or above. On a hot flight board the wire that opens in flight can stay near 2.4 V, held by the leakage of
+ * the clamp diode, and would read as 160 A: so full_v is 2.0 V there. One bad sensor does not hide the other, but there is no total then: the battery monitor uses the
  * voltage alone. Host-testable.
  */
 #ifndef CUR_SUM_H
@@ -21,21 +21,19 @@
 
 #define CUR_STILL_MS    1000u
 #define CUR_ZERO_TAU_MS 1000.0f
-#define CUR_ZERO_MAX_V  0.040f
-#define CUR_FULL_V      3.2f
-#define CUR_ZERO_HID_V  0.001f
 
 typedef struct {
     float    zero[2];       /**< V */
     float    esc[2];        /**< last step, each ESC: V without the zero; NAN = unknown or not there */
-    float    hidden_v;      /**< V below 0 at rest, 0 = none */
+    float    zero_max_v;    /**< V: a higher zero is no sensor */
+    float    full_v;        /**< V: from here on unknown */
     uint32_t still_ms;
     uint8_t  used;          /**< bit 0: ESC A, bit 1: ESC B */
     uint8_t  known;         /**< zeros learned */
 } cur_sum_t;
 
 /** used: the ESCs that are there. The input of a missing one is not connected and must not be read. */
-void  cur_init(cur_sum_t *c, uint8_t used, float hidden_v);
+void  cur_init(cur_sum_t *c, uint8_t used, float zero_max_v, float full_v);
 /** v: volts at the two pins; still: disarmed and no motor test. Returns volts, both sensors, without the zeros; NAN = unknown */
 float cur_step(cur_sum_t *c, const float v[2], uint8_t still, uint32_t dt_ms);
 
