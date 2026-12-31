@@ -19,7 +19,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 HOST = os.path.join(ROOT, "Tests", "host")
 CPU = ["-mcpu=cortex-m7", "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard"]      # as 04 - FC_H7_FW/Makefile
 # mean instructions per second of flight, all calls of the block; about 10 % above the present value
-BUDGET = {"est_process": 3.0, "fc_service": 0.65}
+BUDGET = {"est_process": 2.8, "fc_service": 0.60}
 
 
 def lists():

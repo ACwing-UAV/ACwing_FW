@@ -81,28 +81,24 @@ void alt_est_predict(alt_est_t *e, float a, float dt)
 
     /* P = F P F' + Q, F = [1 dt 0 -dt2/2; 0 1 0 -dt; 0 0 1 0; 0 0 0 1] */
     const float h2 = 0.5f*dt*dt;
-    float F[4][4] = { { 1, dt, 0, -h2 }, { 0, 1, 0, -dt }, { 0, 0, 1, 0 }, { 0, 0, 0, 1 } };
-    float T[4][4], N[4][4];
-    for (int i = 0; i < 4; ++i)
-        for (int j = 0; j < 4; ++j) {
-            float s = 0.0f;
-            for (int k = 0; k < 4; ++k) s += F[i][k] * e->P[k][j];
-            T[i][j] = s;
-        }
-    for (int i = 0; i < 4; ++i)
-        for (int j = 0; j < 4; ++j) {
-            float s = 0.0f;
-            for (int k = 0; k < 4; ++k) s += T[i][k] * F[j][k];
-            N[i][j] = s;
-        }
+    float (*P)[4] = e->P;
+    float T[2][4], N[4][4];                  /* T: first two rows of F P, the others are those of P; N: upper triangle */
+    for (int j = 0; j < 4; ++j) {
+        T[0][j] = P[0][j] + dt * P[1][j] - h2 * P[3][j];
+        T[1][j] = P[1][j] - dt * P[3][j];
+    }
+    N[0][0] = T[0][0] + dt * T[0][1] - h2 * T[0][3];
+    N[0][1] = T[0][1] - dt * T[0][3]; N[0][2] = T[0][2]; N[0][3] = T[0][3];
+    N[1][1] = T[1][1] - dt * T[1][3]; N[1][2] = T[1][2]; N[1][3] = T[1][3];
+    N[2][2] = P[2][2]; N[2][3] = P[2][3]; N[3][3] = P[3][3];
     const float qa = e->c.sigma_acc * e->c.sigma_acc;
     const float G[2] = { h2, dt };
-    for (int i = 0; i < 2; ++i) for (int j = 0; j < 2; ++j) N[i][j] += G[i]*G[j]*qa;
+    for (int i = 0; i < 2; ++i) for (int j = i; j < 2; ++j) N[i][j] += G[i]*G[j]*qa;
     /* baro bias random walk only while it is observable (ToF in the last 1 s) */
     if (e->tof_age_s < 1.0f) N[2][2] += e->c.sigma_baro_bias * e->c.sigma_baro_bias * dt;
     N[3][3] += e->c.sigma_acc_bias * e->c.sigma_acc_bias * dt;
     for (int i = 0; i < 4; ++i)
-        for (int j = 0; j < 4; ++j) e->P[i][j] = 0.5f * (N[i][j] + N[j][i]);
+        for (int j = i; j < 4; ++j) P[i][j] = P[j][i] = N[i][j];
     freshness(e, dt);
 }
 

@@ -31,7 +31,6 @@ typedef struct {
 typedef struct {
     uint8_t     radio;           /**< 1: the radio has control                       */
     uint8_t     took_control;    /**< 1 on the step the radio took control (EVENT 43) */
-    uint8_t     arm_sw;          /**< radio arm switch on (and its link up)          */
     ia_sticks_t sticks;          /**< the sticks of the source in control            */
 } ia_out_t;
 

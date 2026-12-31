@@ -219,10 +219,10 @@ static void test_arbitration(void)
     CHECK(!o.radio, "disarmed, idle 1 s: back to the app");
     r.aux_us[0] = 1800;
     ia_step(6200, 0, &app, &r, &o);
-    CHECK(o.radio && o.arm_sw, "arm switch on: radio control, arm_sw");
+    CHECK(o.radio, "arm switch on: radio control");
     r.valid = 0;
     ia_step(6210, 0, &app, &r, &o);
-    CHECK(!o.radio && !o.arm_sw, "disarmed and the link lost: back to the app");
+    CHECK(!o.radio, "disarmed and the link lost: back to the app");
 
     rfs_init();
     CHECK(rfs_step(1, 900, 1, 1) == RFS_NONE && rfs_step(1, 1100, 1, 1) == RFS_TRIGGER && rfs_active(), "radio failsafe after 1 s in the air");

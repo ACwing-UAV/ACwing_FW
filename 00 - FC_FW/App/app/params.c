@@ -89,7 +89,14 @@ void params_defaults(void)
 
 int params_index(uint16_t id)
 {
-    for (int i = 0; i < PARAM_COUNT; ++i) if (g_param_def[i].id == id) return i;
+    /* the control law asks by id at every step: found once, then remembered (0 = not yet) */
+    static uint8_t at[256];
+    if (id < 256u && at[id]) return at[id] - 1;
+    for (int i = 0; i < PARAM_COUNT; ++i)
+        if (g_param_def[i].id == id) {
+            if (id < 256u) at[id] = (uint8_t)(i + 1);
+            return i;
+        }
     return -1;
 }
 
