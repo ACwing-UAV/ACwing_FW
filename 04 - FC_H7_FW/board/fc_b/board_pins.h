@@ -25,6 +25,7 @@
 #define BOARD_IMU_MAP       { 0.0f, 1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, 1.0f }
 #define BOARD_IMU2_MAP      BOARD_IMU_MAP  /**< U6, 5 mm in front of U5, soldered the same way */
 #define BOARD_MAG_MAP       { 0.0f, -1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, -1.0f }
+#define BOARD_BUZZER        1              /**< active 5 V buzzer on BUZ+ and BUZ-: high = sound */
 #define BOARD_COMPASS_NEEDED 1             /**< no attitude, so no arming, without it */
 
 #define BOARD_QW_SWITCH      1             /**< each Qwiic port has a regulator with enable and power good */

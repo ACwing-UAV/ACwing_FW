@@ -28,6 +28,7 @@
 #define BOARD_IMU_MAP       { 1.0f, 0.0f, 0.0f,   0.0f, 1.0f, 0.0f,   0.0f, 0.0f, 1.0f }
 #define BOARD_IMU2_MAP      BOARD_IMU_MAP  /**< second breakout board, mounted like the first */
 #define BOARD_MAG_MAP       { 1.0f, 0.0f, 0.0f,   0.0f, -1.0f, 0.0f,   0.0f, 0.0f, -1.0f }
+#define BOARD_BUZZER        0
 #define BOARD_COMPASS_NEEDED 0             /**< the bench goes on without one */
 
 #define BOARD_QW_SWITCH      0             /**< the supply of the Qwiic devices is the 3V3 of the NUCLEO */
@@ -76,6 +77,7 @@
     X(IMU2_MISO,    E, 5,  SPI4_MISO,           5,     KEEP) \
     X(IMU2_MOSI,    E, 6,  SPI4_MOSI,           5,     KEEP) \
     X(IMU2_INT1,    C, 13, GPIO,                NO_AF, KEEP) \
+    X(LED_DIN,      B, 14, GPIO,                NO_AF, LOW)  /* red LED LD3 */ \
     X(LED_STAT,     E, 1,  GPIO,                NO_AF, LOW)
 
 #endif /* BOARD_PINS_H */

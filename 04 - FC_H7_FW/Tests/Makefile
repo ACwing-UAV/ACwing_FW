@@ -31,8 +31,9 @@ LINK    = test_link.c rom_model.c ../app/bridge_app.c ../app/bridge_load.c ../ap
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/heading_watch/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 
-run: watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test boot_test fw_update_test
+run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test boot_test fw_update_test
 	./watch_test
+	./alarm_test
 	./journal_test
 	./link_test
 	./bridge_load_test
@@ -51,6 +52,8 @@ run: watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_19
 	./fw_update_test
 watch_test: test_watch.c ../app/watch.c ../app/watch.h
 	$(CC) $(CFLAGS) -I../app test_watch.c ../app/watch.c -o $@
+alarm_test: test_alarm.c ../app/alarm.c ../app/alarm.h
+	$(CC) $(CFLAGS) -I../app -I$(APP)/telemetry test_alarm.c ../app/alarm.c -o $@
 journal_test: $(JRN) flash_model.h $(wildcard ../app/*.h $(APP)/*/*.h)
 	$(CC) $(CFLAGS) -D_GNU_SOURCE -I. -I../app $(patsubst %,-I$(APP)/%,app control telemetry filters drivers drivers/rc) $(JRN) -lm -o $@
 bridge_load_test: test_bridge_load.c rom_model.c rom_model.h ../app/bridge_load.c ../app/bridge_load.h
