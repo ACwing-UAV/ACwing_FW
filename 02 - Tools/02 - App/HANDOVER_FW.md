@@ -861,7 +861,7 @@ no item in FAIL.
 | 3 | Compass | bits 0–7 interference %; from firmware 0.38.0 also 0x100 = the two compasses do not agree, 0x200 = the one in use does not measure | WARN > 15 %, compass recommended, 0x100 or 0x200; FAIL if uncalibrated on GNSS models, outdoors (firmware 0.48.0) |
 | 4 | GNSS | satellites | N/A without GNSS; WARN < 3D or < 8 sats (or the solution older than 2 s) |
 | 5 | Home | horizontal accuracy dm (value/10 = m) | N/A without GNSS; OK when set or, disarmed, when arming now would set it; else WARN |
-| 6 | ELRS radio | LQ % | N/A without receiver/not bound; WARN LQ < 70. From firmware 0.7.0 any RC receiver: LQ from CRSF link statistics, from the SBUS lost frames, 100 for i-BUS/DSM while frames arrive, 0 when the link is lost |
+| 6 | ELRS radio | LQ % | N/A without receiver/not bound; WARN LQ < 70. From firmware 0.7.0 any RC receiver: LQ from CRSF link statistics, from the SBUS lost frames, 100 for i-BUS/DSM while frames arrive, 0 when the link is lost. From firmware 0.51.0 bits 0–7 are the LQ and bit 8 (0x100) = no KILL switch chosen (`rcKillSw` 0): WARN, arming is allowed |
 | 7 | EKF | 0 | FAIL if not converged; WARN if attUnc > 3° |
 | 8 | Geofence · failsafe | geofence radius m (gfMaxDist), or gfMaxAlt without GNSS. The app shows gfMaxAlt, and gfMaxDist beside it from firmware 0.49.0 | WARN if a failsafe action cannot be executed |
 | 9 | Optical flow | quality % | N/A without FLOW; WARN < 50 |

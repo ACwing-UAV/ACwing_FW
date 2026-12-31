@@ -30,7 +30,11 @@ export function checkValue(c: CheckItem, t: (k: string, v?: Record<string, strin
     }
     case CheckId.GNSS: return c.state === CheckState.NA ? t("common.na") : c.state === CheckState.OK ? `3D · ${c.value} sat` : `${c.value} sat`;
     case CheckId.HOME: return c.state === CheckState.NA ? t("common.na") : `± ${(c.value / 10).toFixed(1)} m`;
-    case CheckId.RADIO: return c.state === CheckState.NA ? t("common.na") : `LQ ${c.value}%`;
+    case CheckId.RADIO: {          // low byte: link quality; 0x100: no KILL switch chosen (firmware >= 0.51)
+      if (c.state === CheckState.NA) return t("common.na");
+      const lq = `LQ ${c.value & 0xff}%`;
+      return c.value & 0x100 ? `${lq} · ${t("checks.noKillSw")}` : lq;
+    }
     case CheckId.FLOW: return c.state === CheckState.NA ? t("common.na") : t("telemetry.quality", { q: c.value });
     case CheckId.FAILSAFE: return `${Math.round(drone.param("gfMaxAlt"))} m${drone.goesHome ? ` · ${Math.round(drone.param("gfMaxDist"))} m` : ""}`;
     case CheckId.THRUST: return c.state === CheckState.FAIL ? t(c.value === -1 ? "checks.layoutBad" : c.value === -2 ? "checks.layoutRestart" : c.value === -3 ? "checks.layoutEsc" : c.value === -4 ? "checks.layoutMotor" : "checks.noFrame") : c.state === CheckState.NA ? t("common.na") : t("checks.thrustNeeded", { p: c.value });

@@ -39,6 +39,14 @@ it("CHECKS: interference in the low byte, the reason above it", () => {
   expect(c(0x300 | 5)).toBe("checks.compassLost");
 });
 
+it("CHECKS: link quality in the low byte, a radio without a KILL switch above it (firmware >= 0.51)", () => {
+  const c = (state: CheckState, value: number) => checkValue({ id: CheckId.RADIO, state, value }, (k: string) => k, 1);
+  expect(c(CheckState.OK, 100)).toBe("LQ 100%");
+  expect(c(CheckState.WARN, 0x100 | 90)).toBe("LQ 90% · checks.noKillSw");
+  expect(c(CheckState.WARN, 0x100)).toBe("LQ 0% · checks.noKillSw");
+  expect(c(CheckState.NA, 0)).toBe("common.na");
+});
+
 it("pre-flight list: calibration offered only when it helps", async () => {
   vi.useFakeTimers();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
