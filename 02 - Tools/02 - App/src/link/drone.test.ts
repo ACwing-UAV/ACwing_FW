@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Drone, CommandError, RECONNECT_MS } from "./drone";
+import { PACK_MAH } from "../sim/simDrone";
 import { SimTransport } from "../sim/simTransport";
 import { CalType, CalState, Reason, AckResult, ArmState, SENSOR, AutoAction, BattWarn, EventCode, FS, FlightMode, PARAM_BY_KEY, CheckId, CheckState } from "../protocol/ids";
 import { checkValue } from "../screens/ConnectScreen";
@@ -69,7 +70,7 @@ describe("app session against the simulator (real bytes, 20-byte notifications)"
     await d.disconnect();
   }, 20000);
 
-  it("motors wizard: the test is followed in CALIB, MOTOR_REVERSE says brushed motors turn one way (FIXED_DIRECTION)", async () => {
+  it("motors wizard: the test is followed in CALIB, MOTOR_REVERSE says to swap the wires (FIXED_DIRECTION)", async () => {
     const d = new Drone();
     await d.connect(new SimTransport("indoor"));
     await until(() => !!d.getSnapshot().caps);
@@ -165,9 +166,9 @@ describe("app session against the simulator (real bytes, 20-byte notifications)"
     await d.connect(t);
     await until(() => !!d.getSnapshot().caps && !!d.getSnapshot().params[70]);
     expect(d.param("battCapacity")).toBe(0);
-    expect(d.param("battCells")).toBe(1); // from the bench frame of the simulator
+    expect(d.param("battCells")).toBe(4); // from the Mech B1 of the simulator
     expect(d.param("logMode")).toBe(1);
-    await d.setParam("battCapacity", 450);
+    await d.setParam("battCapacity", PACK_MAH);
     await d.setParam("logMode", 2);
     await expect(d.setParam("battCells", 7)).rejects.toMatchObject({ reason: Reason.OUT_OF_RANGE });
     expect(PARAM_BY_KEY.battCapacity.needs).toBe(SENSOR.CURRENT);
@@ -176,7 +177,7 @@ describe("app session against the simulator (real bytes, 20-byte notifications)"
     await d.takeoff(1);
     await until(() => (d.getSnapshot().flight?.altRelM ?? 0) > 0.5, 6000);
     // drain the simulated battery: below battEmerg (3.3 V/cell) at once
-    (t.drone as unknown as { usedMah: number }).usedMah = 449;
+    (t.drone as unknown as { usedMah: number }).usedMah = PACK_MAH - 1;
     await until(() => d.getSnapshot().power?.warn === BattWarn.EMERGENCY, 4000);
     const codes = d.getSnapshot().events.map((e) => e.code);
     expect(codes).toContain(EventCode.BATTERY_EMERGENCY);

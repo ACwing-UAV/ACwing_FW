@@ -101,7 +101,7 @@ static void sim_init(sim_t *s, int frame)
     c.sensors = PV2_S_IMU | PV2_S_BARO | PV2_S_TOF | PV2_S_FLOW; c.n_motors = 4; c.motors_arm = motors_arm;
     fc_init(&c);
     params_defaults();
-    test_frame(FRAME_BENCH);
+    test_frame();
     set(80, frame == B1 ? 0.17f : 0.51f);
     set(34, s_in ? 1.0f : 2.0f);                         /* flightArea */
     set(4, 45.0f); set(5, 360.0f);                       /* maxTilt, maxYawRate: the highest; a room has its own limits (indoor_rules.h) */

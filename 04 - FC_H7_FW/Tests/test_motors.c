@@ -176,7 +176,7 @@ static void set_up(uint8_t hw_ok, float layout)
     }
     imu_model_run(50000.0);
     params_defaults();
-    test_frame(FRAME_BENCH);
+    test_frame();
     CHECK(params_set(g_param_def[P_FLIGHT_AREA].id, 2.0f, &why) == PV2_ACK_OK, "outdoor");
     CHECK(params_set(g_param_def[P_MOTOR_LAYOUT].id, layout, &why) == PV2_ACK_OK, "layout");
     (void)ml_boot(8u);

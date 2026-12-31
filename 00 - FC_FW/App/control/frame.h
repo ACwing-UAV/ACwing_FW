@@ -13,11 +13,18 @@
 
 #include <stdint.h>
 
-enum { FRAME_NONE = 0, FRAME_B1 = 1, FRAME_BENCH = 2, FRAME_CUSTOM = 3 };
+/* 2 was the brushed bench frame until 0.50.0: not used again, a drone that has it saved starts with 0 */
+enum { FRAME_NONE = 0, FRAME_B1 = 1, FRAME_CUSTOM = 3 };
 
 /** one value of a profile, by parameter index */
 typedef struct { uint8_t param; float value; } frame_param_t;
 
+/** 1 = the parameter can take this value */
+static inline uint8_t frame_known(float frame)
+{
+    const int f = (int)(frame + 0.5f);
+    return (uint8_t)(f == FRAME_NONE || f == FRAME_B1 || f == FRAME_CUSTOM);
+}
 /** the values of a profile, *n of them; NULL and 0: none or custom, nothing is written */
 const frame_param_t *frame_values(uint8_t frame, uint8_t *n);
 /** above this voltage per cell the number of cells is wrong: a LiHV cell just charged has 4.35 V */

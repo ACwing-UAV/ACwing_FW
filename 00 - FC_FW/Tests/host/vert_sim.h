@@ -89,7 +89,7 @@ static void sim_init(sim_t *s, float hover, float seed, uint8_t fitted)
     c.n_motors = 4; c.motors_arm = motors_arm; c.on_event = s_on_event;
     fc_init(&c);
     params_defaults();
-    test_frame(FRAME_BENCH);
+    test_frame();
     (void)set(80, seed);                                         /* refused when out of range: the default stays */
     (void)set(10, 1.0f);                                         /* fsAppShort = LAND */
     (void)set(34, 2.0f);                                         /* flightArea: outdoor, some of these drones have no ToF */

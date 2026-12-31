@@ -754,7 +754,7 @@ static void local_cmd(uint8_t op, uint8_t seq, const uint8_t *p, uint8_t plen, u
         ack(op, seq, cal_set_ref(p[0], p[1], pv2_rd_f32(&p[2]), &why), why);
         return;
 
-    case PV2_OP_MOTOR_REVERSE:                             /* brushed motors: one direction only (cal_motors.h) */
+    case PV2_OP_MOTOR_REVERSE:                             /* the wires must be swapped (cal_motors.h) */
         ack(op, seq, PV2_ACK_REJECTED, PV2_R_FIXED_DIRECTION);
         return;
     case PV2_OP_MOTOR_REMAP:

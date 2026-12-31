@@ -398,7 +398,7 @@ static void script(uint32_t ms)
     }
     if (ms % 40u == 0u && ms > 13000u && ms < 16000u) sticks(ms);
     switch (ms) {
-    case 900: test_frame(FRAME_BENCH); break;
+    case 900: test_frame(); break;
     case 1000: g_ext_sensors = PV2_S_TOF | PV2_S_FLOW;
                fc_set_sensors(PV2_S_IMU | PV2_S_BARO | PV2_S_MAG_FC | PV2_S_TOF | PV2_S_FLOW);
                fc_set_ground_info(1, 0, 0); break;

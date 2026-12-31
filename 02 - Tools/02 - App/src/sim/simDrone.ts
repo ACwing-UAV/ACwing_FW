@@ -39,6 +39,8 @@ interface SimLog {
   cache?: Uint8Array;
 }
 
+/** battery of the simulated drone */
+export const PACK_MAH = 3000;
 const D2R = Math.PI / 180;
 /** ACRO / ANGLE: collective that holds the drone in a hover (stick centre, as the app's throttle stick) */
 const HOVER_THR = 0.5;
@@ -148,7 +150,7 @@ export class SimDrone {
   private cal: Cal | null = null;
   private compassCalibrated = false;
   private motorTest: { motor: number; until: number; pct: number } | null = null;
-  private readonly motorRev = 0;   // brushed motors: never reversed in software (MOTOR_REVERSE refused)
+  private readonly motorRev = 0;   // never reversed in software (MOTOR_REVERSE refused)
   private motorOk = 0;
 
   // ---- output ----
@@ -187,7 +189,7 @@ export class SimDrone {
     this.model = model;
     this.outdoor = model === "outdoor";
     this.name = this.outdoor ? "ACwing #1" : "ACwing Indoor";
-    this.cells = this.outdoor ? 4 : 1;
+    this.cells = 4;
     this.sensors = SENSOR.IMU | SENSOR.BARO | SENSOR.MAG_FC | SENSOR.FLOW | SENSOR.TOF | SENSOR.CURRENT | SENSOR.ELRS | SENSOR.LEDS | SENSOR.FLASH_LOG;
     if (this.outdoor) this.sensors |= SENSOR.GNSS | SENSOR.MAG_GPS | SENSOR.ESC_TLM;
     this.elrsLinked = this.outdoor;
@@ -195,7 +197,7 @@ export class SimDrone {
       this.params.set(p.id, p.def);
       this.saved.set(p.id, p.def);
     });
-    this.chooseFrame(this.outdoor ? Frame.B1 : Frame.BENCH);
+    this.chooseFrame(Frame.B1);
     this.params.forEach((v, k) => this.saved.set(k, v));
     this.homeSet = this.outdoor;
     // two flights already in the log flash
@@ -500,7 +502,7 @@ export class SimDrone {
         const m = r.u8_();
         if (this.armed) return rej(Reason.ARMED);
         if (m < 1 || m > this.nMotors) return [AckResult.INVALID, Reason.OUT_OF_RANGE];
-        return rej(Reason.FIXED_DIRECTION);   // brushed motors, as the firmware (app_task.c, cal_motors.h)
+        return rej(Reason.FIXED_DIRECTION);   // as the firmware (cal_motors.h)
       }
       case OP.MOTOR_REMAP:
         return this.armed ? rej(Reason.ARMED) : ok;
@@ -892,9 +894,9 @@ export class SimDrone {
 
   private vbat() {
     const full = 4.2, empty = 3.3;
-    const soc = clamp(1 - this.usedMah / (this.outdoor ? 3000 : 450), 0, 1);
+    const soc = clamp(1 - this.usedMah / PACK_MAH, 0, 1);
     const ocv = empty + (full - empty) * (0.15 + 0.85 * soc) - 0.1 * (1 - soc) ** 3;
-    const sag = this.current * (this.outdoor ? 0.012 : 0.05) / this.cells;
+    const sag = this.current * 0.012 / this.cells;
     return (ocv - sag) * this.cells * (this.scaleV / 110);
   }
 
@@ -1109,7 +1111,7 @@ export class SimDrone {
     }
 
     // power
-    const hover = this.outdoor ? 10 : 3.2;
+    const hover = 10;
     const spin = !this.armed ? 0.12
       : collective ? (this.inAir || this.collectiveThr > 0.05 ? hover * Math.max(0.2, (this.collectiveThr / HOVER_THR) ** 1.5) : 0.6)
       : this.inAir ? hover * (1 + 0.6 * Math.max(0, this.vz) + 0.05 * Math.hypot(this.vN, this.vE)) : 0.6;
@@ -1379,9 +1381,9 @@ export class SimDrone {
       w.record(LR.VERT, { t_ms: t, h_mm: h * 1000, vz_mms: 0, h_sp_mm: inAir ? hM * 1000 : 0, thrust: inAir ? 128 : 25, tof_mm: h * 1000 + 12, flow_q: inAir ? 78 : 90, baro_pa: 100680, flags: 0x0b | (inAir ? 16 : 4) });
       if (i % 5 === 0 && this.sensors & SENSOR.ESC_TLM) this.logMotors(w, t, inAir ? 55 : 8);
       if (i % 5 === 0) {
-        const cur = inAir ? (this.outdoor ? 14 : 3.2) : 0.4;
+        const cur = inAir ? 14 : 0.4;
         mah += (cur * 1000 * 0.1) / 3600;
-        const cell = 4.15 - mah / (this.outdoor ? 3000 : 450) * 0.7 - cur * (this.outdoor ? 0.003 : 0.05);
+        const cell = 4.15 - mah / PACK_MAH * 0.7 - cur * 0.003;
         w.record(LR.FLIGHT, { t_ms: t, armed: 1, mode: 3, autom: ts < 3.5 ? 1 : ts > durS - 3 ? 2 : 0, flags: inAir ? 1 : 2, thr: 0 });
         w.record(LR.EST, { t_ms: t, bx: 3, by: 2, bz: -5, att_unc_cdeg: 55, vib_mg: inAir ? 190 : 15, loop_hz: 960, jitter_us: 5, cpu_pct: 44, mag_interf_pct: 6 });
         w.record(LR.POWER, { t_ms: t, vbat_mv: cell * this.cells * 1000, current_ca: cur * 100, used_mah: mah, cell_mv: cell * 1000, cell_rest_mv: (cell + cur * 0.01) * 1000, pct: clamp(Math.round(((cell - 3.3) / 0.9) * 100), 0, 100), r_cell_mohm: 30, cells: this.cells | 0x80 });

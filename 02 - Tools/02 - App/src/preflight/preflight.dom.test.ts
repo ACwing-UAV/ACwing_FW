@@ -156,7 +156,7 @@ describe("before arming, indoor drone, firmware 0.20.0: it lands by itself", () 
     await run(6000);
     expect(text()).toContain("5 of 5 ready");
     expect(q(".slide.blocked")).toBeNull();
-    expect([drone.param("fsAppShort"), drone.param("fsAppLong")]).toEqual([0, 2]);
+    expect([drone.param("fsAppShort"), drone.param("fsAppLong")]).toEqual([0, 1]);     // 1: from the Mech B1 profile
   });
 
   it.each([["0.20.0", undefined, 2], ["0.19.0", [0, 19, 0] as SimDrone["fw"], 0]])("the settings say that both failsafes count outdoors only: firmware %s", async (_v, fw, n) => {
