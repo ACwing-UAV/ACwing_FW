@@ -2,8 +2,7 @@
  * @file  alt_ctrl.c
  */
 #include "alt_ctrl.h"
-
-static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+#include "clampf.h"
 
 void alt_ctrl_init(alt_ctrl_t *c, float hover)
 {

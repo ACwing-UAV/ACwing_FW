@@ -212,7 +212,7 @@ compares the two all the time.
 ```mermaid
 flowchart TD
   G["GPS compass, 50 Hz"] --> S["compass_sel.c"]
-  F["FC compass, 100 Hz<br/>(H7: 50 Hz)"] --> S
+  F["FC compass, 50 Hz"] --> S
   S -- "the one in use" --> E["estimator: heading"]
   S -- "difference, lost" --> C["pre-flight check 3,<br/>EVENT 56, console"]
 ```

@@ -12,7 +12,7 @@
  *   960 Hz : iekf_propagate_dtheta(&f, dtheta, dt)   dtheta = sum of omega*dt
  *                                                   over the gyro samples of the step
  *   240 Hz : iekf_update_acc(&f, rotated_acc_mean)  (see accwin.h)
- *   ~100 Hz: iekf_update_mag(&f, mag)               only on new data
+ *    50 Hz : iekf_update_mag(&f, mag)              only on new data
  *
  * State: 3 (attitude) + 3 (gyro bias) by default; cfg.estimate_bias = 0
  * reduces the filter exactly to the 3-state version.

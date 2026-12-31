@@ -3,6 +3,7 @@
  * @brief Battery monitor (see battery.h).
  */
 #include "battery.h"
+#include "clampf.h"
 #include "proto_v2.h"
 #include "spsc.h"
 #include <math.h>
@@ -52,7 +53,6 @@ float batt_soc_from_ocv(float v)
 }
 
 static float lpf(float y, float x, float dt, float tau) { return y + (x - y) * (dt / (tau + dt)); }
-static float clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
 
 void batt_init(const batt_cfg_t *cfg)
 {
@@ -206,7 +206,7 @@ void batt_step(float pin_v, float cur_pin_v, uint32_t dt_ms, uint8_t armed, cons
     } else {
         s.soc = lpf(s.soc, soc_v, dt, SOC_V_TAU);
     }
-    s.soc = clamp01(s.soc);
+    s.soc = clampf(s.soc, 0.0f, 1.0f);
     s.pct = (uint8_t)(s.soc * 100.0f + 0.5f);
 
     /* ---- flight time left ---- */

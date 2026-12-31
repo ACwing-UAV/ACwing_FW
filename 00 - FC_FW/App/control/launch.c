@@ -3,14 +3,13 @@
  * @brief Hand launch state machine (see launch.h, ADR 0011).
  */
 #include "launch.h"
+#include "clampf.h"
 #include "hover_est.h"
 #include <math.h>
 #include <string.h>
 
 #define COS30 0.866f
 #define COS15 0.966f
-
-static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 float ln_tw_available(float hover, float v_cell, float top)
 {

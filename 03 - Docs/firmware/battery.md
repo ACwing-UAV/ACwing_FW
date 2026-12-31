@@ -11,7 +11,7 @@ estimator, the calibration, the checks, the failsafes and how to test them.
 | BattTask: ADC sampling, signals, last-flight charge | `App/app/batt_task.c` |
 | ADC binding | STM32H743, [below](#stm32h743) |
 | Failsafes and events | `App/control/fc_failsafe.c`, `fci_battery()` |
-| POWER frame, CHECKS item 1, BATTERY calibration glue | `App/app/app_task.c`, `App/control/checks.c`, `App/control/calib_mgr.c` |
+| POWER frame, CHECKS item 1, BATTERY calibration glue | `App/app/app_frames.c`, `App/app/app_cal.c`, `App/control/checks.c`, `App/control/calib_mgr.c` |
 | Settings | parameters 20–24 |
 
 ## Hardware

@@ -3,12 +3,11 @@
  * @brief Horizontal position hold (see pos_ctrl.h).
  */
 #include "pos_ctrl.h"
+#include "clampf.h"
 #include <math.h>
 #include <string.h>
 
 #define G0 9.80665f
-
-static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 void pc_gains_default(pc_gains_t *g)
 {

@@ -3,12 +3,11 @@
  * @brief Mixer (see mixer.h).
  */
 #include "mixer.h"
+#include "clampf.h"
 #include <math.h>
 #include <string.h>
 
 static const ml_layout_t *layout_of(const mixer_cfg_t *cfg) { return cfg->layout ? cfg->layout : ml_get(ML_QUAD_X); }
-
-static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 static float batt_k(float v_cell) { return (v_cell > 2.5f) ? MIXER_VREF / clampf(v_cell, 3.0f, 4.35f) : 1.0f; }
 

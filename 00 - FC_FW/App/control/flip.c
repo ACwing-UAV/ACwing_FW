@@ -3,6 +3,7 @@
  * @brief Autonomous flip state machine (see flip.h, ADR 0012).
  */
 #include "flip.h"
+#include "clampf.h"
 #include "proto_v2.h"
 #include <math.h>
 #include <string.h>
@@ -10,8 +11,6 @@
 #define COS5  0.9962f
 #define COS10 0.9848f
 #define TWO_PI 6.2831853f
-
-static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 uint8_t fl_gate(const fl_gate_in_t *g)
 {
