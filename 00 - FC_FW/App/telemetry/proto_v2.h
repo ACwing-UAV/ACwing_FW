@@ -231,6 +231,9 @@ enum {
 #define PV2_CHKV_COMPASS_DIFFER  0x100   /**< the two compasses do not agree */
 #define PV2_CHKV_COMPASS_LOST    0x200   /**< the compass in use does not measure */
 
+/** CHECKS item RADIO: bits 0-7 of the value = link quality %, above them why it is a warning (firmware 0.51) */
+#define PV2_CHKV_RADIO_NO_KILL   0x100   /**< rcKillSw is 0: no switch of the radio stops the motors at once */
+
 enum { PV2_CAL_ACCEL = 1, PV2_CAL_LEVEL = 2, PV2_CAL_GYRO = 3, PV2_CAL_COMPASS = 4,
        PV2_CAL_FLOW_TOF = 5, PV2_CAL_BATTERY = 6, PV2_CAL_MOTORS = 7, PV2_CAL_STICKS = 8 };
 enum { PV2_CS_IDLE = 0, PV2_CS_RUNNING = 1, PV2_CS_WAITING_USER = 2, PV2_CS_DONE = 3,
