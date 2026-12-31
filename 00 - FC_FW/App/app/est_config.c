@@ -42,17 +42,11 @@ void app_est_config(est_config_t *ec)
     ec->still_time_s      = APP_STILL_TIME_S;
     ec->ekf.reset_jacobian = IEKF_RESET_JACOBIAN;
     ec->ekf.tangent_innov  = IEKF_TANGENT_INNOV;
-    {
-        const float tsh = 1.0f / IMU_SH_HZ(APP_MAG_FAST);
-        ec->mag_latency_s     = 0.5f * tsh;
-        ec->mag_latency_std_s = tsh * 0.288675f;      /* 1/sqrt(12) */
-    }
 #if APP_COMPARE_ORIGINAL
     ec->ekf.acc_nis_gate   = 0.0f;   ec->ekf.mag_nis_gate = 0.0f;
     ec->ekf.dip_tol        = 0.0f;   ec->ekf.decouple     = 0;
     ec->ekf.reset_jacobian = 0;      ec->still_time_s     = 0.0f;
     ec->ekf.lockout_updates = 0;
     ec->ekf.tangent_innov  = 0;      /* the original iekfAttitude.m uses y - yhat */
-    ec->mag_latency_std_s  = 0.0f;   /* the MEAN-latency compensation stays: it is an input */
 #endif
 }

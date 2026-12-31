@@ -10,7 +10,7 @@
 #include "est_pipeline.h"
 
 /** Fills every field from app_config.h, including APP_COMPARE_ORIGINAL.
- *  Not set here (board data): mag_map, mag_hard_iron, mag_scale. */
+ *  Not set here (board data): mag_map, mag_hard_iron, mag_scale, mag_latency_s and its spread. */
 void app_est_config(est_config_t *ec);
 
 #endif /* EST_CONFIG_H */

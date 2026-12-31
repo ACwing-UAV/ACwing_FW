@@ -243,7 +243,7 @@ static void put16(uint8_t *d, double v)
 static uint8_t  s_fifo[FIFO_CAP][IMU_FIFO_WORD_BYTES];
 static uint32_t s_fifo_n;
 static uint8_t  s_sensor_on, s_int1;
-static double   s_next_sample, s_next_hub;
+static double   s_next_sample, s_next_slow;
 
 static uint8_t *word(uint8_t tag)
 {
@@ -283,11 +283,19 @@ static void sample_acc(double t)
     if (in(t, 15.1, 15.104)) put16(d + 2, -32767.0); /* clipped */
 }
 
-/* sensor hub at 120 Hz: mag converted at 100 Hz, barometer at 50 Hz, so some words repeat */
-static void sample_hub(double t)
+/* compass (100 Hz) and barometer (50 Hz) on their own bus, read at 120 Hz: the last sample of each waits for the loop */
+static struct { imu_event_t ev; double t; uint8_t fresh; } s_slow[2];
+static void keep(unsigned k, uint8_t type, double t, float x, float y, float z)
+{
+    s_slow[k].ev = (imu_event_t){ .type = type, .v = { x, y, z } };
+    s_slow[k].t = t; s_slow[k].fresh = 1u;
+}
+static float le16(const uint8_t *d) { return (float)(int16_t)((uint16_t)d[0] | ((uint16_t)d[1] << 8)); }
+
+static void sample_slow(double t)
 {
     static const double hard[3] = { -31.61, -16.44, 26.23 };       /* as in floop_board.c */
-    static uint8_t mag[6], baro[5];
+    uint8_t mag[6], temp[2];
     static double  tm = -1.0, tb = -1.0;
     if (t >= tm + 0.010) {
         double R[9], m[3];
@@ -296,15 +304,23 @@ static void sample_hub(double t)
         to_body(R, (const double[3]){ 24.0, 0.0, -39.0 }, m);
         for (int i = 0; i < 3; ++i)                                /* body -> LIS2MDL: diag(-1, 1, 1) */
             put16(mag + 2 * i, (i ? 1.0 : -1.0) * (m[i] + hard[i] + 0.3 * noise()) / 0.15);
+        keep(0u, IMU_EV_MAG, t, le16(mag) * 0.15f, le16(mag + 2) * 0.15f, le16(mag + 4) * 0.15f);
     }
     if (t >= tb + 0.020) {
         tb = t;
         const long p = lround(4096.0 * (1003.0 - 0.1201 * height(t) + 0.01 * noise()));
-        baro[0] = (uint8_t)(p & 0xFF); baro[1] = (uint8_t)((p >> 8) & 0xFF); baro[2] = (uint8_t)((p >> 16) & 0xFF);
-        put16(baro + 3, 100.0 * (27.0 + 0.05 * t));
+        put16(temp, 100.0 * (27.0 + 0.05 * t));
+        keep(1u, IMU_EV_BARO, t, (float)p * (100.0f / 4096.0f), le16(temp) * 0.01f, 0.0f);
     }
-    memcpy(word(LSM6DSV16X_SENSORHUB_SLAVE0_TAG), mag, 6);
-    memcpy(word(LSM6DSV16X_SENSORHUB_SLAVE1_TAG), baro, 5);
+}
+size_t bd_events(imu_event_t *ev, size_t cap)        /* as sens_take(): one of each, not older than 50 ms */
+{
+    size_t n = 0;
+    for (unsigned k = 0; k < 2u && n < cap; ++k) {
+        if (s_slow[k].fresh && s_us * 1e-6 - s_slow[k].t < 0.050) ev[n++] = s_slow[k].ev;
+        s_slow[k].fresh = 0u;
+    }
+    return n;
 }
 
 /* ================================================================ ToF and flow (the ExtTask of the board) */
@@ -398,7 +414,7 @@ static void script(uint32_t ms)
     }
     if (ms % 40u == 0u && ms > 13000u && ms < 16000u) sticks(ms);
     switch (ms) {
-    case 900: test_frame(FRAME_BENCH); break;
+    case 900: test_frame(); break;
     case 1000: g_ext_sensors = PV2_S_TOF | PV2_S_FLOW;
                fc_set_sensors(PV2_S_IMU | PV2_S_BARO | PV2_S_MAG_FC | PV2_S_TOF | PV2_S_FLOW);
                fc_set_ground_info(1, 0, 0); break;
@@ -449,15 +465,15 @@ static void advance(double us)
 {
     const double end = s_us + us;
     for (;;) {
-        const double t = s_next_sample < s_next_hub ? s_next_sample : s_next_hub;
+        const double t = s_next_sample < s_next_slow ? s_next_sample : s_next_slow;
         if (t > end) break;
         set_time(t);
-        if (s_next_sample <= s_next_hub) {
+        if (s_next_sample <= s_next_slow) {
             s_next_sample += 1e6 / s_odr;
             if (s_sensor_on) { sample_gyro(t * 1e-6); sample_acc(t * 1e-6); }
         } else {
-            s_next_hub += 1e6 / 120.0;
-            if (s_sensor_on) sample_hub(t * 1e-6);
+            s_next_slow += 1e6 / 120.0;
+            sample_slow(t * 1e-6);
         }
         int1_update();
     }
@@ -488,7 +504,7 @@ uint8_t bd_wait_irq(uint32_t ms)
     others();
     const double end = s_us + ms * 1000.0;
     while (!s_flag && s_us < end) {
-        const double nxt = s_next_sample < s_next_hub ? s_next_sample : s_next_hub;
+        const double nxt = s_next_sample < s_next_slow ? s_next_sample : s_next_slow;
         advance((nxt < end ? nxt : end) - s_us);
         others();
     }
@@ -537,7 +553,6 @@ int32_t __wrap_imu_init(imu_t *imu, const sensor_bus_t *bus, const imu_config_t 
     imu->bus = *bus;
     imu->ctx.mdelay = bus->delay_ms;
     imu->odr_nom_hz = 960.0f; imu->odr_hz = 920.0f; imu->g_per_lsb = 0.488e-3f;
-    imu->mag_enabled = 1u; imu->baro_enabled = 1u; imu->baro_slot = 1u;
     for (int i = 0; i < 4; ++i) bus->delay_ms(10);
     const int32_t st = s_init_err > 0 ? (s_init_err--, IMU_ERR_BUS) : IMU_OK;
     REC(imu_init, st, c->odr, c->watermark_words);
@@ -718,10 +733,11 @@ static void     b_feed(void) { s_b_feeds++; }
 static void check_rates(uint32_t step_hz)
 {
     static const floop_board_t board = { .now_ms = bd_now_ms, .cycles = bd_cycles, .wait_samples = b_wait,
-                                         .fifo_read = b_read, .imu_restart = b_restart, .wdg_feed = b_feed };
+                                         .fifo_read = b_read, .imu_restart = b_restart, .wdg_feed = b_feed,
+                                         .more_events = bd_events };
     static imu_t imu;
     memset(&imu, 0, sizeof imu);
-    imu.odr_hz = (float)step_hz; imu.g_per_lsb = 0.488e-3f; imu.mag_enabled = 1u; imu.baro_enabled = 1u; imu.baro_slot = 1u;
+    imu.odr_hz = (float)step_hz; imu.g_per_lsb = 0.488e-3f;
     est_config_t ec;
     app_est_config(&ec);
     ec.mag_map[0] = -1.0f; ec.mag_map[4] = ec.mag_map[8] = 1.0f;    /* as in floop_board.c */
@@ -786,7 +802,7 @@ int main(int argc, char **argv)
         for (int k = 0; k < K_COUNT; ++k) fprintf(s_ref_out, " %s", s_kind[k]);
         fprintf(s_ref_out, ", then the values of snapshot() in test_flight_loop.c\n");
     }
-    s_next_sample = 1e6 / s_odr; s_next_hub = 1e6 / 120.0;
+    s_next_sample = 1e6 / s_odr; s_next_slow = 1e6 / 120.0;
     s_hash = 2166136261u;
     set_time(0.0);
     host_flash_erase();

@@ -104,7 +104,7 @@ static void init_tlm(uint8_t layout, const uint8_t *map, float tw, uint8_t with_
     srand(5);
     appl_reset();
     params_defaults();
-    test_frame(FRAME_B1);
+    test_frame_b1();
     set(80, 1.0f / tw); set(81, 1.0f); set(34, 2.0f); set(30, 100.0f); set(82, 1.0f);
     set(111, layout);
     for (uint8_t i = 0; i < 8u; ++i) set((uint8_t)(112u + i), map ? map[i] : 0.0f);

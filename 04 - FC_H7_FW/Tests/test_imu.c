@@ -427,6 +427,7 @@ static void test_no_int1(void)
 
 /* ================================================================ telemetry */
 static uint32_t s_type[4];
+static tlm_status_t s_status;                        /* the last one */
 static void take_frames(void)                        /* the LO queue gives whole frames, one per call or more */
 {
     uint8_t d[2048];
@@ -436,6 +437,7 @@ static void take_frames(void)                        /* the LO queue gives whole
         CHECK(d[i] == TLM_SYNC0 && d[i + 1u] == TLM_SYNC1, "frame limit");
         if (d[i] != TLM_SYNC0) return;
         if (d[i + 2u] < 4u) s_type[d[i + 2u]]++;
+        if (d[i + 2u] == TLM_TYPE_STATUS) memcpy(&s_status, &d[i + 4u], sizeof s_status);
     }
 }
 static void tlm_for(double s)
@@ -456,6 +458,7 @@ static void test_telemetry(void)
     tlm_for(10.0);
     CHECK(s_type[TLM_TYPE_STATE] > 570u && s_type[TLM_TYPE_STATE] < 620u, "STATE at 60 Hz: %u in 10 s", (unsigned)s_type[TLM_TYPE_STATE]);
     CHECK(s_type[TLM_TYPE_STATUS] >= 98u && s_type[TLM_TYPE_STATUS] <= 102u, "STATUS at 10 Hz: %u", (unsigned)s_type[TLM_TYPE_STATUS]);
+    CHECK(s_status.n_gyro > 5000u && s_status.n_mag > 200u, "samples counted, compass included: %u, %u", (unsigned)s_status.n_gyro, (unsigned)s_status.n_mag);
     CHECK(s_type[TLM_TYPE_INIT] >= 9u && s_type[TLM_TYPE_INIT] <= 11u, "INIT at 1 Hz: %u", (unsigned)s_type[TLM_TYPE_INIT]);
     CHECK(tlm_ble_dropped() == 0u, "none refused");
     CHECK(drone_tlm_get_init(f, sizeof f) > 6u && f[2] == TLM_TYPE_INIT && drone_tlm_get_init(f, 5u) == 0u, "INIT for a new phone");
@@ -623,12 +626,12 @@ static uint8_t try_to_arm(uint8_t locked, float area)
 static void test_no_arm(void)
 {
     for (unsigned a = 0; a < 3u; ++a) {                              /* auto, indoor, outdoor */
-        params_defaults(); test_frame(FRAME_BENCH);
+        params_defaults(); test_frame();
         no_arm_init(NULL, NULL);
         CHECK(!try_to_arm(1u, (float)a), "armed with the lock, area %u", a);
     }
     /* the same commands arm a normal flight core: the test above looks at something */
-    params_defaults(); test_frame(FRAME_BENCH);
+    params_defaults(); test_frame();
     s_arm_calls = 0u;
     core_normal(1u, 0u, 0u);
     CHECK(try_to_arm(0u, 2.0f) && s_arm_calls > 0u, "a normal core must arm");
@@ -636,8 +639,8 @@ static void test_no_arm(void)
     /* the same drone without a frame profile */
     params_defaults(); core_normal(1u, 0u, 0u); CHECK(!try_to_arm(0u, 2.0f), "no frame profile");
     /* each of the two reasons is enough alone */
-    params_defaults(); test_frame(FRAME_BENCH); core_normal(1u, 1u, 0u); CHECK(!try_to_arm(0u, 2.0f), "battery alone");
-    params_defaults(); test_frame(FRAME_BENCH); core_normal(1u, 0u, 1u); CHECK(!try_to_arm(0u, 2.0f), "calibration alone");
+    params_defaults(); test_frame(); core_normal(1u, 1u, 0u); CHECK(!try_to_arm(0u, 2.0f), "battery alone");
+    params_defaults(); test_frame(); core_normal(1u, 0u, 1u); CHECK(!try_to_arm(0u, 2.0f), "calibration alone");
 }
 
 int main(int argc, char **argv)

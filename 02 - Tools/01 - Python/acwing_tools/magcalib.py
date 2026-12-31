@@ -336,8 +336,8 @@ def mag_check(log, hard_iron_fw=None, verbose: bool = True, dip: float = DIP_DEG
     if np.max(np.std(mo, axis=1, ddof=1)) < 1 and gyro_ang > np.pi:
         out.verdict = "no-data"
         msg = ("VERDICT: the logged field is CONSTANT while the board rotates: the LIS2MDL "
-               "delivers no new data\n  (raw = 0 or frozen). Check n_mag / n_mag_dup / "
-               "n_sh_nack in STATUS, power-cycle the board.")
+               "delivers no new data\n  (raw = 0 or frozen). Check n_mag "
+               "in STATUS, power-cycle the board.")
     elif gyro_ang < np.pi:
         out.verdict = "no-rotation"
         msg = (f"VERDICT: not enough rotation in the log ({np.degrees(gyro_ang):.0f} deg): "

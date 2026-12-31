@@ -3,6 +3,7 @@
  * @brief Parameter table and rules (see params.h).
  */
 #include "params.h"
+#include "frame.h"
 #include "proto_v2.h"
 #include <math.h>
 #include <string.h>
@@ -64,7 +65,7 @@ const param_def_t g_param_def[PARAM_COUNT] = {
     [P_RC_KILL_SW]         = { 121, 0.0f,   0.0f,    2.0f,    0 },   /* KILL switch of the radio: 0 off, 1 AUX3, 2 AUX4 */
     [P_FLOW_SCALE]         = { 109, 1.0f,   0.4f,    2.5f,    PV2_S_FLOW },   /* optical flow: true / measured distance (app/flow_tof.c) */
     [P_MOTOR_MAX]          = { 82, 0.80f,   0.50f,   1.0f,    0 },   /* highest motor command, F12; 0.80 so that a reset is safe */
-    [P_FRAME]              = { 110, 0.0f,   0.0f,    3.0f,    0 },   /* 0 not chosen, 1 Mech B1, 2 brushed bench, 3 custom */
+    [P_FRAME]              = { 110, 0.0f,   0.0f,    3.0f,    0 },   /* 0 not chosen, 1 Mech B1, 3 custom (frame.h) */
     [P_MOTOR_LAYOUT]       = { 111, 0.0f,   0.0f,    4.0f,    0 },   /* 0 quad X, 1 hexa X, 2 octo X, 3 Y6, 4 X8 (motor_layout.h); read at boot */
     [P_MOTOR_OUT1]         = { 112, 0.0f,   0.0f,    8.0f,    0 },   /* output of each motor; all 0 = the default of the layout */
     [P_MOTOR_OUT2]         = { 113, 0.0f,   0.0f,    8.0f,    0 },
@@ -101,7 +102,7 @@ float param_get(int idx)
 static int in_range(int i, float v)
 {
     const float eps = 1e-6f;
-    return isfinite(v) && v >= g_param_def[i].min - eps && v <= g_param_def[i].max + eps;
+    return isfinite(v) && v >= g_param_def[i].min - eps && v <= g_param_def[i].max + eps && (i != P_FRAME || frame_known(v));
 }
 
 uint8_t params_set(uint16_t id, float v, uint8_t *reason)

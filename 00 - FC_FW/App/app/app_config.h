@@ -13,7 +13,6 @@
 #define APP_GY_LPF1_BW         LSM6DSV16X_GY_LIGHT    /**< gyro anti-alias filter: to be tuned */
 #define APP_XL_LPF2_ENABLE     1
 #define APP_XL_LPF2_BW         LSM6DSV16X_XL_STRONG
-#define APP_MAG_FAST           1       /**< LIS2MDL 100 Hz, hub 120 Hz: halves the age of mag data */
 /* ---------------- rates (derived) ---------------- */
 #define APP_STEP_HZ            960u    /**< propagation + rate loop                */
 #define APP_STEPS_PER_ACC      4u      /**< -> 240 Hz acc update + attitude loop   */

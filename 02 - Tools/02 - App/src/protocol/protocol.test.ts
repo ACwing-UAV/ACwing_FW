@@ -66,7 +66,7 @@ describe("round trips", () => {
     near(d.velNed[1], -5.8, 1e-9);
   });
 
-  it("MOTORS for brushed motors without telemetry", () => {
+  it("MOTORS without telemetry of the ESCs", () => {
     const m = { motors: [{ rpm: null, tempC: null, outPct: 55 }, { rpm: 11240, tempC: 41, outPct: 56 }] };
     expect(M.decodeMotors(M.encodeMotors(m))).toEqual(m);
   });
@@ -97,7 +97,7 @@ describe("round trips", () => {
   });
 
   it("STATUS decodes both the 54-byte and 62-byte layouts", () => {
-    const s: M.StatusMsg = { uptimeMs: 1, irqCount: 2, busErr: 3, fifoOvr: 4, tlmDrop: 5, uartDrop: 6, procCycMax: 7, nGyro: 8, nAcc: 9, nMag: 10, nMagDup: 11, nShNack: 12, wordsMax: 13, calibCount: 14, imuInit: -2, running: 1, bleDrop: 15, bleMtu: 247, bleState: 3, bleErr: 0 };
+    const s: M.StatusMsg = { uptimeMs: 1, irqCount: 2, busErr: 3, fifoOvr: 4, tlmDrop: 5, uartDrop: 6, procCycMax: 7, nGyro: 8, nAcc: 9, nMag: 10, wordsMax: 13, calibCount: 14, imuInit: -2, running: 1, bleDrop: 15, bleMtu: 247, bleState: 3, bleErr: 0 };
     const full = M.encodeStatus(s);
     expect(full.length).toBe(62);
     expect(M.decodeStatus(full)).toEqual(s);

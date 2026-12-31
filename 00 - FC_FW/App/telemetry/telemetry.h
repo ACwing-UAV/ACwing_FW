@@ -87,7 +87,8 @@ typedef struct {
     uint32_t tlm_drop;       /**< frames lost on the telemetry queue     */
     uint32_t uart_drop;      /**< frames not sent (UART DMA busy)         */
     uint32_t proc_cyc_max;   /**< max CPU cycles of est_process           */
-    uint32_t n_gyro, n_acc, n_mag, n_mag_dup, n_sh_nack;   /**< cumulative FIFO words */
+    uint32_t n_gyro, n_acc, n_mag;   /**< samples since the start; n_mag: of the compass that gives the heading */
+    uint32_t reserved[2];    /**< 0 */
     uint16_t words_max;      /**< max words read in one interrupt         */
     uint16_t calib_count;    /**< calibration samples collected           */
     int8_t   imu_init;       /**< 1 = in progress, 0 = OK, <0 = imu_status_t */

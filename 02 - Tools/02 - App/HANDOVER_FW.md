@@ -221,7 +221,7 @@ models** (ToF, flow, baro).
 
 `n u8`, then for each motor (M1…Mn, Betaflight numbering, see §10.7). From firmware 0.7.0 `out` is the PWM duty
 the mixer applies while armed (0 when disarmed, the test output during MOTOR_TEST):
-`rpm u16` (`0xFFFF` = n/a, e.g. brushed motors), `temp i8` °C of the ESC (`-128` = n/a), both from the telemetry of the ESCs (firmware 0.40.0),
+`rpm u16` (`0xFFFF` = n/a), `temp i8` °C of the ESC (`-128` = n/a), both from the telemetry of the ESCs (firmware 0.40.0),
 `out u8` commanded output 0…100 %.
 
 ### 0x0A SYSTEM (31 B; 23 B before firmware 0.14)
@@ -301,7 +301,7 @@ USB), `19` OTHER_LINK (a configuration change from the link that does not
 have control) — 17…19 from firmware 0.6.0, §5.2; `20` THRUST_LOW (not enough
 thrust-to-weight at the present cell voltage for the manoeuvre, firmware 0.11); `21` MOTORS_DISABLED (MOTOR_TEST or
 the motors calibration on a firmware built without motor outputs, `MOTORS_ENABLE` 0; firmware 0.16.2, before it
-`SENSOR_MISSING`); `22` FIXED_DIRECTION (MOTOR_REVERSE on brushed motors, which turn one way only: the
+`SENSOR_MISSING`); `22` FIXED_DIRECTION (MOTOR_REVERSE, which this firmware does not do: the
 wires of that motor must be swapped; firmware 0.16.4); `23` INDOOR (ACRO, LAUNCH or FLIP while the indoor rules
 apply) and `24` NO_TOF (ARM indoors without a ToF that answers), firmware 0.18.0, `flightArea` in §8; `25` NO_BRIDGE (ARM, LAUNCH, TAKEOFF,
 MOTOR_TEST while the Bluetooth module does not answer), firmware 0.25.0, only on boards with a separate module; `26` NO_FRAME (ARM, LAUNCH: no frame profile chosen, `battCells` 0, or more than
@@ -368,7 +368,7 @@ INIT) and `0x02 N` (STATE decimation) keep their phase-2 format without seq.
 | `0x34` | CAL_RESTORE | `type u8` | restore the previous saved set of that type (keep one backup per type); `REJECTED/ARMED` if armed |
 | `0x35` | CAL_SET_REF | `type u8, index u8, value f32` | reference values typed by the user, §10.5 and §10.6 |
 | `0x36` | MOTOR_TEST | `motor u8 (1…n), pct u8 (≤ 20), ms u16 (≤ 3000), 0x50` | `PROPS_CONFIRM_MISSING` without `0x50`; `ARMED`; `INVALID/OUT_OF_RANGE`; `UNSUPPORTED/MOTORS_DISABLED` on a firmware without motor outputs. App sends pct 8, 2000 ms |
-| `0x37` | MOTOR_REVERSE | `motor u8` | ESC motors: toggle direction (DShot spin-direction command / ESC setting), store with CAL_SAVE. Brushed motors (this board): `REJECTED/FIXED_DIRECTION`, `revMask` stays 0 (firmware 0.16.4; `UNSUPPORTED` before) |
+| `0x37` | MOTOR_REVERSE | `motor u8` | ESC motors: toggle direction (DShot spin-direction command / ESC setting), store with CAL_SAVE. This firmware does not send that command: `REJECTED/FIXED_DIRECTION`, `revMask` stays 0 (firmware 0.16.4; `UNSUPPORTED` before) |
 | `0x38` | MOTOR_REMAP | `map u8×n` (n ≤ 8; map[i] = output for motor i+1) | `ARMED`. Not supported: use the parameters 112–119 |
 | `0x40` | STREAM_RATES | `flight, power, nav, motors, system` u8 Hz | clamp to the ranges in §3; 0 = keep current. **Lasts one session**: the defaults of §3 again at every new subscription (and when the USB port opens with no app subscribed) — firmware 0.6.1. Reserved: the app uses the defaults today |
 | `0x41` | REQUEST | `frameType u8` | send that frame once now (CAPS, CHECKS, INIT, FLIGHT, POWER, NAV, MOTORS, SYSTEM); others `UNSUPPORTED` |
@@ -806,8 +806,8 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 60 | compassPrimary | 1 | 0 | 1 | enum | 0 FC compass, 1 GPS compass (MAG_GPS models). Used from firmware 0.38.0: on the ground; a compass that is calibrated comes before one that is not |
 | 70 | logMode | 1 | 0 | 2 | enum | flight log: 0 off, 1 each flight (arm → 1 s after disarm), 2 always (FLASH_LOG models) — firmware 0.5.0 |
 | 80 | hoverThr | 0.51 | 0.08 | 0.85 | – | hover thrust of the frame (normalised): the seed of the in-flight estimate at every arm; T400 0.51, T800 0.58, T1200 0.65, +0.04 with the GPS board (ADR 0010) — firmware 0.7.0 |
-| 81 | thrCurve | 1.0 | 0 | 1 | – | thrust curve θ of the mixer, f(u) = θu² + (1−θ)u: 1 quadratic (brushed motors), 0 linear; from the thrust stand (ADR 0010) — firmware 0.7.0 |
-| 82 | motorMax | 0.80 | 0.50 | 1.0 | – | highest ESC throttle, limited inside the mixer (F12): Mech B1 0.80 for the first flights, then 0.90; brushed frames 1.0 — firmware 0.30.0 |
+| 81 | thrCurve | 1.0 | 0 | 1 | – | thrust curve θ of the mixer, f(u) = θu² + (1−θ)u: 1 quadratic, 0 linear; from the thrust stand (ADR 0010) — firmware 0.7.0 |
+| 82 | motorMax | 0.80 | 0.50 | 1.0 | – | highest ESC throttle, limited inside the mixer (F12): Mech B1 0.80 for the first flights, then 0.90 — firmware 0.30.0 |
 | 90 | rateP | 0.020 | 0.002 | 0.1 | per rad/s | roll/pitch rate loop P — firmware 0.7.0 |
 | 91 | rateI | 0.20 | 0 | 2 | per rad | roll/pitch rate loop I |
 | 92 | rateD | 0.0004 | 0 | 0.004 | per rad/s² | roll/pitch rate loop D (on the measurement) |
@@ -827,7 +827,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 106 | flipRate | 1400 | 600 | 2000 | °/s | flip rotation rate (§7.8) — firmware 0.13 |
 | 107 | flipMinH | 2.0 | 1.0 | 5.0 | m | least height above the floor (ToF) or the take-off point |
 | 108 | flipMinTw | 1.6 | 1.3 | 2.5 | – | least thrust-to-weight available now |
-| 110 | frame | 0 | 0 | 3 | enum | frame profile: 0 not chosen (no ARM: `NO_FRAME`), 1 Mech B1, 2 bench, 3 custom. A SET writes hoverThr, thrCurve, motorMax and battCells (1 and 2; 1 also fsAppLong and fsRadio = land, firmware 0.50.0), and the drone sends a PARAM for each; refused while armed — firmware 0.30.0 |
+| 110 | frame | 0 | 0 | 3 | enum | frame profile: 0 not chosen (no ARM: `NO_FRAME`), 1 Mech B1, 3 custom; 2 (the old brushed bench) is refused from 0.50.1. A SET of 1 writes hoverThr, thrCurve, motorMax, battCells, and fsAppLong and fsRadio = land (firmware 0.50.0), and the drone sends a PARAM for each; refused while armed — firmware 0.30.0 |
 | 111 | motorLayout | 0 | 0 | 4 | enum | 0 quad X, 1 hexa X, 2 octo X, 3 Y6, 4 X8 (as `CAPS.frame`). Read at start-up: save, then restart. Refused while armed — firmware 0.30.0 |
 | 112–119 | motorOut1 … motorOut8 | 0 | 0 | 8 | – | output of M1 … M8: 1–4 ESC A, 5–8 ESC B. All 0 = default of the layout. Read at start-up — firmware 0.30.0 |
 | 120 | motorPoles | 14 | 2 | 40 | – | magnets of the rotor: rpm shown = electrical speed / (motorPoles / 2); listed with CAPS ESC_TLM — firmware 0.40.0 |
@@ -972,7 +972,7 @@ CCW, M3 rear left CCW, M4 front left CW** (the app draws this layout;
 `revMask` flips the drawn direction). `CAL_START(7)` → WAITING_USER. The app
 sends `MOTOR_TEST(m, 8 %, 2000 ms, 'P')` when the user taps a motor: spin
 that output, CALIB with `motor`, `spinning`=1, set the `okMask` bit; at the
-end `spinning`=0. `MOTOR_REVERSE(m)` toggles `revMask` (ESC motors); on brushed motors it is
+end `spinning`=0. `MOTOR_REVERSE(m)` toggles `revMask` on a drone that can turn a motor round; this firmware answers
 `REJECTED/FIXED_DIRECTION` and the app marks the motor "wrong direction" (swap its wires).
 Firmware 0.16.4 implements the procedure (`cal_motors.c`): WAITING_USER, step 1, a CALIB frame when a
 MOTOR_TEST starts and when it stops; before it `CAL_START(7)` answered `UNSUPPORTED` with no reason. `CAL_SAVE` stores

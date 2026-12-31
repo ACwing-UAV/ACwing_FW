@@ -168,7 +168,7 @@ static void fc_setup(uint16_t sensors)
     const fc_config_t c = { sensors, 4, 0, NULL, NULL, NULL, 0, NULL, NULL, NULL };
     fc_init(&c);
     params_defaults();
-    test_frame(FRAME_BENCH);
+    test_frame();
     { uint8_t why; (void)params_set(80, 0.42f, &why); }   /* hoverThr of the test vehicle (plant hover 0.40-0.42), as the app sets it */
     { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor. The indoor rules (no ToF: no ARM) have their own test */
     fc_set_ground_info(1, 0, 0);
@@ -338,7 +338,7 @@ static void test_frame_profile(void)
     const uint8_t arm[2] = { 0xA5, 0x5A };
     fc_vert_t v; memset(&v, 0, sizeof v); v.valid = 1; v.cos_tilt = 1; v.v_cell = 4.0f;
     static const struct { float frame, cells; uint8_t want; } k[] = {
-        { 0, 0, PV2_R_NO_FRAME }, { 0, 4, PV2_R_NO_FRAME }, { 3, 0, PV2_R_NO_FRAME }, { 3, 4, PV2_R_NONE }, { 1, 4, PV2_R_NONE }, { 2, 1, PV2_R_NONE } };
+        { 0, 0, PV2_R_NO_FRAME }, { 0, 4, PV2_R_NO_FRAME }, { 3, 0, PV2_R_NO_FRAME }, { 3, 4, PV2_R_NONE }, { 1, 4, PV2_R_NONE } };
     for (unsigned i = 0; i < sizeof k / sizeof k[0]; ++i) {
         fc_setup(PV2_S_IMU | PV2_S_BARO);
         (void)params_set(110, k[i].frame, &why); (void)params_set(24, k[i].cells, &why); (void)params_set(50, 0.0f, &why);
@@ -361,10 +361,16 @@ static void test_frame_profile(void)
     uint8_t n;
     static const uint8_t none[] = { FRAME_NONE, FRAME_CUSTOM, 200 };
     for (unsigned i = 0; i < sizeof none; ++i) CHECK(!frame_values(none[i], &n) && n == 0u, "nothing written for the others");
-    for (uint8_t f = FRAME_B1; f <= FRAME_BENCH; ++f) for (unsigned i = 0; frame_values(f, &n) && i < n; ++i) {
-        const frame_param_t *p = &frame_values(f, &n)[i];
-        CHECK(params_set(g_param_def[p->param].id, p->value, &why) == PV2_ACK_OK, "profile %u, value %u accepted", f, i);
+    for (unsigned i = 0; frame_values(FRAME_B1, &n) && i < n; ++i) {
+        const frame_param_t *p = &frame_values(FRAME_B1, &n)[i];
+        CHECK(params_set(g_param_def[p->param].id, p->value, &why) == PV2_ACK_OK, "Mech B1, value %u accepted", i);
     }
+    /* 2, the old brushed bench: refused, and a drone that has it saved goes back to "not chosen" */
+    (void)params_set(110, 1.0f, &why);
+    CHECK(params_set(110, 2.0f, &why) == PV2_ACK_INVALID && why == PV2_R_OUT_OF_RANGE && PARAM(P_FRAME) == 1.0f, "frame 2 refused");
+    float saved[PARAM_COUNT];
+    params_get_all(saved); saved[P_FRAME] = 2.0f; params_load(saved, PARAM_COUNT);
+    CHECK(PARAM(P_FRAME) == 0.0f && !frame_ready(2.0f, 1.0f, 4.0f), "frame 2 saved: not chosen");
     params_defaults();
 }
 
@@ -2107,16 +2113,16 @@ static void test_app(void)
     CHECK(a && a->result == PV2_ACK_REJECTED && a->reason == PV2_R_NO_FRAME, "no profile (%d/%d)", a ? a->result : -1, a ? a->reason : -1);
     app_run(1100, &v, 1);
     CHECK(chk_state(f0, PV2_CHK_THRUST) == PV2_CK_FAIL, "no profile: CHECKS item 13 FAIL");
-    const uint16_t idfr = 110; const float b1 = 1.0f, bench = 2.0f;
+    const uint16_t idfr = 110; const float b1 = 1.0f, custom = 3.0f;
     memcpy(p, &idfr, 2); memcpy(p + 2, &b1, 4);
     f0 = s_nf;
     cmd(PV2_OP_PARAM_SET, 31, p, 6); app_run(200, &v, 1);
     CHECK(count_type(f0, PV2_FT_PARAM) == 7, "the frame and its six values sent (%d)", count_type(f0, PV2_FT_PARAM));
     CHECK(PARAM(P_HOVER_THR) == 0.17f && PARAM(P_THR_CURVE) == 0.35f && PARAM(P_MOTOR_MAX) == 0.80f && PARAM(P_BATT_CELLS) == 4.0f, "Mech B1 values");
     CHECK(PARAM(P_FS_APP_LONG) == 1.0f && PARAM(P_FS_RADIO) == 1.0f, "Mech B1: without a link it lands, no climb to rthAlt");
-    memcpy(p + 2, &bench, 4);
+    memcpy(p + 2, &custom, 4);
     cmd(PV2_OP_PARAM_SET, 32, p, 6); app_run(200, &v, 1);
-    CHECK(PARAM(P_HOVER_THR) == 0.51f && PARAM(P_THR_CURVE) == 1.0f && PARAM(P_MOTOR_MAX) == 1.0f && PARAM(P_BATT_CELLS) == 1.0f, "bench values");
+    CHECK(PARAM(P_FRAME) == 3.0f && PARAM(P_HOVER_THR) == 0.17f && PARAM(P_BATT_CELLS) == 4.0f, "custom: the values stay");
     f0 = s_nf; app_run(1100, &v, 1);
     CHECK(chk_state(f0, PV2_CHK_THRUST) == PV2_CK_NA, "profile chosen: item 13 waits for a battery (%d)", chk_state(f0, PV2_CHK_THRUST));
     /* motor layout: refused on a board with 4 outputs, with its reason; a new output map waits for a restart */
@@ -2157,7 +2163,7 @@ static void test_app(void)
     memcpy(p, &idfr, 2); memcpy(p + 2, &b1, 4);
     cmd(PV2_OP_PARAM_SET, 33, p, 6); app_run(40, &v, 1);
     a = find_ack(f0, PV2_OP_PARAM_SET, 33, NULL);
-    CHECK(a && a->result == PV2_ACK_REJECTED && a->reason == PV2_R_ARMED && PARAM(P_HOVER_THR) == 0.51f, "the frame does not change while armed");
+    CHECK(a && a->result == PV2_ACK_REJECTED && a->reason == PV2_R_ARMED && PARAM(P_FRAME) == 3.0f, "the frame does not change while armed");
     const uint16_t alt = 0;
     cmd(PV2_OP_TAKEOFF, 24, &alt, 2); app_run(40, &v, 1);
     a = find_ack(f0, PV2_OP_TAKEOFF, 24, NULL);
@@ -2177,7 +2183,7 @@ static void test_app(void)
     cmd(0x5F, 26, NULL, 0); app_run(40, &v, 1);
     a = find_ack(f0, 0x5F, 26, NULL);
     CHECK(a && a->result == PV2_ACK_UNSUPPORTED, "unknown op");
-    /* MOTOR_REVERSE: brushed motors turn one way only, said with its own reason (issue #61) */
+    /* MOTOR_REVERSE: not done in software, said with its own reason (issue #61) */
     { const uint8_t m1 = 1; cmd(PV2_OP_MOTOR_REVERSE, 69, &m1, 1); app_run(40, &v, 1); }
     a = find_ack(f0, PV2_OP_MOTOR_REVERSE, 69, NULL);
     CHECK(a && a->result == PV2_ACK_REJECTED && a->reason == PV2_R_FIXED_DIRECTION, "MOTOR_REVERSE -> FIXED_DIRECTION (%d/%d)",

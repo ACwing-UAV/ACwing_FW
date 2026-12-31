@@ -141,7 +141,7 @@ export enum Reason {
   THRUST_LOW = 20,
   /** MOTOR_TEST / motors calibration on a firmware built without motor outputs (MOTORS_ENABLE = 0; firmware >= 0.16.2) */
   MOTORS_DISABLED = 21,
-  /** MOTOR_REVERSE on brushed motors: one direction only, the wires must be swapped (firmware >= 0.16.4) */
+  /** MOTOR_REVERSE: not done in software, two of the three wires must be swapped (firmware >= 0.16.4) */
   FIXED_DIRECTION = 22,
   /** ACRO, LAUNCH or FLIP while the indoor rules apply (parameter flightArea; firmware >= 0.18) */
   INDOOR = 23,
@@ -453,7 +453,7 @@ export const PARAMS: ParamDef[] = [
   // optical flow (firmware 0.29, app/flow_tof.h): true distance / distance measured by the sensor
   { id: 109, key: "flowScale", def: 1, min: 0.4, max: 2.5, step: 0.01, needs: SENSOR.FLOW },
   // frame profile (firmware 0.30, control/frame.h): choosing it writes hoverThr, thrCurve, motorMax and battCells; 0 = no arming
-  { id: 110, key: "frame", def: 0, min: 0, max: 3, step: 1, options: [0, 1, 2, 3] },
+  { id: 110, key: "frame", def: 0, min: 0, max: 3, step: 1, options: [0, 1, 3] },
   // motor layout and ESC output of each motor (firmware 0.30, control/motor_layout.h), read when the drone starts; all outputs 0 = default
   { id: 111, key: "motorLayout", def: 0, min: 0, max: 4, step: 1, options: [0, 1, 3, 2, 4] },
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((m) => ({ id: 111 + m, key: `motorOut${m}`, def: 0, min: 0, max: 8, step: 1, options: [0, 1, 2, 3, 4, 5, 6, 7, 8] })),
@@ -478,7 +478,7 @@ export const ACTION = {
   gfAction: { 0: "stopBack", 1: "hover", 2: "rth" },
   compassPrimary: { 0: "compassFc", 1: "compassGps" },
   battCells: { 0: "cellsNotSet" },
-  frame: { 0: "frameNone", 1: "frameB1", 2: "frameBench", 3: "frameCustom" },
+  frame: { 0: "frameNone", 1: "frameB1", 3: "frameCustom" },
   motorLayout: { 0: "layoutQuad", 1: "layoutHexa", 2: "layoutOcto", 3: "layoutY6", 4: "layoutX8" },
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((m) => [`motorOut${m}`, { 0: "outDefault" }])),
   logMode: { 0: "logOff", 1: "logArmed", 2: "logAlways" },

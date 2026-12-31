@@ -60,7 +60,7 @@ Per axis: gyro → notch (`gyroNotch`, off by default) → 2nd-order Butterworth
 - P and I on the error, **D on the measurement** (no kick on setpoint steps), D low-passed (`dtermLpf`).
 - The integrator runs only in the air, is clamped to ±0.15, and stops when the output is saturated in the direction
   of the error.
-- I and D use the **measured** time between two samples (firmware 0.50.1), limited to 0.5 … 2 nominal steps: the sensor has its own
+- I and D use the **measured** time between two samples (firmware 0.50.2), limited to 0.5 … 2 nominal steps: the sensor has its own
   oscillator, 916 Hz instead of 960 on the only one measured. Before, I and D were 5 % off on it. In the simulation of the Mech B1 the
   roll differs from the design by at most 0.1° on a 20° step, so the gains stay as they are (`rate_dt_test -v`).
 - Samples read late are not a problem: they wait in the FIFO, evenly spaced. The filters are still computed for 960 Hz.
@@ -91,7 +91,7 @@ Each motor thrust $t_i$ (normalised, 0…1) becomes a duty through the inverse t
 $$u_i = f^{-1}(t_i)\cdot\frac{4.2\ \text{V}}{V_{cell}},\qquad f(u) = \theta u^2 + (1-\theta)u$$
 
 $V_{cell}$ is the sagged cell voltage of the BattTask (filtered 0.5 s). Without a battery monitor the factor is 1.
-$\theta$ is `thrCurve` (1 for the brushed 8520 motors until the thrust stand says otherwise).
+$\theta$ is `thrCurve` (1 = quadratic, 0.35 on the Mech B1).
 
 **Motor limit** (firmware 0.30.0, requirement F12). `motorMax` is the highest ESC throttle. The mixer turns it into a
 ceiling of the thrust per motor, which takes the place of the full thrust in every step above:
@@ -259,14 +259,14 @@ writes them together:
 |---|---|---|---|---|---|
 | 0 not chosen (default) | – | – | – | – | – |
 | 1 Mech B1 (brushless, 4S) | 0.17 | 0.35 | 0.80 | 4 | 1, land (0.50.0) |
-| 2 bench (brushed, 1S, T400) | 0.51 | 1.0 | 1.0 | 1 | kept |
 | 3 custom | kept | kept | kept | kept | kept |
 
+- Value 2 was the brushed bench frame, removed in 0.50.1. It is refused, and a drone that has it saved starts with 0.
 - **Without a profile, or with `battCells` 0, the drone does not arm**: reason `26` NO_FRAME, CHECKS item 13 FAIL with value 0. It
   does not depend on `armRequireChecks`. The same above 4.5 V per cell, which means that the number of cells is too low.
 - Each value can be changed after the choice. PARAM_SAVE stores them; a reset of the settings goes back to "not chosen".
 - The frame is not changed while armed (`REJECTED / ARMED`).
-- Why: with the values of the bench a Mech B1 starts from three times its hover thrust. With the cells counted from the voltage, a
+- Why: with the values of another frame (hover 0.51, the default) a Mech B1 starts from three times its hover thrust. With the cells counted from the voltage, a
   4S at 3.20 V per cell is a full 3S at 4.27 V, and the battery warnings never come.
 - **Mech B1 lands when the link is lost.** The factory value is a return home, which first climbs to `rthAlt`, 30 m: not for a drone
   that has never flown. After the first flights set `fsAppLong` and `fsRadio` to 2 again. A return ordered from the app still climbs.

@@ -6,9 +6,8 @@
  *   core spins that output (fc_core.c). This procedure only follows it: `motor` / `spinning` while a test runs,
  *   the `ok_mask` bit of every motor that has spun. CAL_SAVE is accepted in any state (the user decides).
  *
- *   Direction: the brushed motors of this board turn one way only (low-side MOSFET, no H-bridge), so
- *   MOTOR_REVERSE cannot be done in software: it is refused with PV2_R_FIXED_DIRECTION and `rev_mask` stays 0.
- *   A motor that spins the wrong way is a wiring or a motor-type fault (CW and CCW 8520 motors differ).
+ *   Direction: this firmware does not send the DShot command that turns a motor round, so MOTOR_REVERSE is refused
+ *   with PV2_R_FIXED_DIRECTION and `rev_mask` stays 0. A motor that spins the wrong way: swap any two of its three wires.
  *
  * Pure logic, no I/O; host-testable.
  */
