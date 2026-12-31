@@ -64,7 +64,8 @@ plus a cryptographic unit, which this firmware does not use: same memories, same
 H743ZI2. The build for the H743 runs on it unchanged; do not use the cryptographic unit, the flight board has none.
 
 1. Open the serial port of the ST-LINK at 115200 baud, then flash.
-2. The yellow LED blinks at 1 Hz. At 5 Hz something is wrong: read the first line of the console.
+2. The yellow LED blinks at 1 Hz. At 4 Hz something is wrong: read the first line of the console. The red LED (LD3) and
+   what it means: [LEDs and buzzer](../03%20-%20Docs/firmware/h7.md#leds-and-buzzer).
 3. Every second a line gives the tick, the free heap and the stack never used by each task.
 
 | Field | Good value |

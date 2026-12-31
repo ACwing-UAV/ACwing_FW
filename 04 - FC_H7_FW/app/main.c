@@ -7,16 +7,19 @@
  * With FLASH_TEST=1 it also exercises the configuration flash (flash_test.h) and erases what is saved there.
  *
  * Tasks: imu (the flight loop, imu_task.h), sens (barometer and compass, sens_task.h), ext (Qwiic ports, ext_sens.h), log (the flight
- * log on the microSD card, log_board.h, and the USB port, usb_board.h), link (the BLE bridge, link_task.h), app (the protocol, pilot.h), rc (the radio receiver, rc_task.h), sup (feeds the watchdog when the others are alive), led (1 Hz: all good; 5 Hz: read g_boot), report
+ * log on the microSD card, log_board.h, and the USB port, usb_board.h), link (the BLE bridge, link_task.h), app (the protocol, pilot.h), rc (the radio receiver, rc_task.h), sup (feeds the watchdog when the others are alive), led (yellow 1 Hz: all good; 4 Hz: read g_boot; red LED and buzzer: alarm.h), report
  * (figures of tick, stacks and heap once per second, in g_boot and on the console of the NUCLEO).
  */
+#include "alarm.h"
 #include "batt_board.h"
+#include "batt_task.h"
 #include "cfg_store.h"
 #include "clock.h"
 #include "console.h"
 #include "ext_sens.h"
 #include "fault.h"
 #include "fc_core.h"
+#include "fc_shared.h"
 #include "flash_test.h"
 #include "fw_board.h"
 #include "imu_task.h"
@@ -24,6 +27,7 @@
 #include "link_task.h"
 #include "log_board.h"
 #include "mem.h"
+#include "motor_select.h"
 #include "nvm.h"
 #include "pilot.h"
 #include "pins.h"
@@ -81,14 +85,38 @@ static void sup_task(void *arg)
     }
 }
 
+static void alarm_read(alarm_in_t *in)
+{
+    static fsh_est_t e;                             /* a read during a write leaves the last one */
+    fsh_est_read(&e);
+    const int8_t m = ml_state();
+    *in = (alarm_in_t){ .motor_lost = (uint8_t)(m == ML_ESC_LOST || m == ML_MOTOR_LOST), .est_running = e.running,
+                        .board_bad = (uint8_t)(g_boot.clock != CLOCK_HSE || g_boot.selftest.passed != SELFTEST_ALL),
+                        .fault_restart = (uint8_t)(g_boot.last_fault.reason != FAULT_NONE) };
+#if BATT_ENABLE && !FLASH_TEST
+    static batt_state_t b;
+    batt_read(&b);
+    if (b.present) in->batt_level = b.level;
+#endif
+}
+
+/* the yellow LED, the red one and the buzzer, in steps of ALARM_SLOT_MS */
 static void led_task(void *arg)
 {
     (void)arg;
-    const uint32_t half = healthy() ? 500u : 100u;
-    for (uint8_t on = 1u;; on ^= 1u) {
-        pin_write(PIN_LED_STAT, on);
+    static alarm_t a;
+    const uint32_t half = healthy() ? 4u : 1u;                 /* slots */
+    for (uint32_t n = 0u;; ++n) {
+        alarm_in_t in;
+        alarm_read(&in);
+        const alarm_out_t o = alarm_step(&a, &in);
+        pin_write(PIN_LED_STAT, (uint8_t)((n / half) % 2u == 0u));
+        pin_write(PIN_LED_DIN, o.red);
+#if BOARD_BUZZER
+        pin_write(PIN_BUZZER, o.buzzer);
+#endif
         watch_report(&s_watch, s_id_led, osKernelGetTickCount());
-        osDelay(half);
+        osDelay(ALARM_SLOT_MS);
     }
 }
 

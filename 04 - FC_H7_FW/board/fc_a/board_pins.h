@@ -31,6 +31,7 @@
 #define BOARD_COMPASS_NEEDED 1             /**< no attitude, so no arming, without it */
 
 #define BOARD_QW_SWITCH      1             /**< each Qwiic port has a regulator with enable and power good */
+#define BOARD_BUZZER        1              /**< active 5 V buzzer on BUZ+ and BUZ-: high = sound */
 
 /** X(net, port, pin, function, alternate function, state set at start-up and by the fault handler: see pins.h) */
 #define BOARD_PINS(X) \
