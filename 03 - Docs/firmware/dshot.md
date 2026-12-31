@@ -141,8 +141,9 @@ of these:
 
 ## AM32 settings
 
-For the ACwing ESC rev A (four AT32F421, pins of the AM32 target `AT32DEV_F421`, groups AT_B and AT_045). It needs a target of its own for
-the current scale. Nothing has been built or measured: the values come from the
+For the ACwing ESC rev A (four AT32F421, pins of the AM32 target `AT32DEV_F421`, groups AT_B and AT_045). The target and
+the settings are in [`06 - ESC_FW`](https://github.com/ACwing-UAV/ACwing_FW/tree/main/06%20-%20ESC_FW): one command builds a single image
+with bootloader, firmware and settings, and another compares what is read back. Never run on a board. The values come from the
 [ESC specification](https://github.com/ACwing-UAV/ACwing_HW/blob/main/00%20-%20Docs/01%20-%20ESC_Docs/ACwing_ESC_spec.md), section 6.
 
 | Setting | Value | Why |

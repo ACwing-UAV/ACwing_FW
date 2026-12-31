@@ -57,6 +57,7 @@ the tests that run without a board, and what each one proves.
 | STM32H743 flight log on the microSD card | same `make check` (`log_card_test`) | 3.7 million, almost all on the single transfers | the LogTask, FatFs and the SD protocol on a simulated card: FAT32, FAT16, no format, full card, file in pieces; supply lost at the writes that make the file and at 60 writes of a flight, card pulled out, stuck or with one wrong read; the files of the user never change ([microSD card](logging.md#microsd-card-stm32h743)) |
 | STM32H743 USB | same `make check` (`imu_test`, `motors_test`); the driver in the emulator by hand, `Tests/renode/usb.resc` | in the rows above | telemetry to the PC only with the port open, 240 Hz without gaps; ARM and motor test refused with a PC connected; in the emulator, a simulated PC finds, configures and uses the device ([USB](h7.md#usb)) |
 | STM32H743 configuration in flash | same `make check` (`journal_test`) | 36 934 | journal and `cfg_store.c` on a simulated flash with the rules of the chip: power loss at every write and erase, twice in a row, ECC errors, bad words ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)) |
+| ESC (AM32) | `./build.sh 2900 14` in `06 - ESC_FW` | – | it builds; each of the 48 settings is at the place of the AM32 source; an erased page is refused |
 
 The C suites build with **AddressSanitizer and UBSan**, so an out-of-bounds
 access or an undefined shift fails the test, not only a wrong value.

@@ -10,6 +10,7 @@
 #             a simulated bus, axes of the flight board, devices on the Qwiic ports, flight log on a simulated microSD card, telemetry and arming with a PC on the USB, link to the BLE bridge from the phone to the flight core, loading of the bridge on a model of its ROM bootloader), NUCLEO and flight
 #             board built with the shared App/ and the firmware of the BLE bridge and of 01 - FLOW_FW inside, with and without motor outputs, FLASH and RAM report
 #   bridge    05 - BRIDGE_FW (STM32WB5MMG): host tests, build, checks on the image
+#   esc       06 - ESC_FW: AM32 at a fixed commit with our target, settings against its source, image
 #   app       ACwing Pilot: typecheck, unit tests (protocol, simulator, log decoder), production build
 #   python    acwing_tools: log decoder (the reference of the app's), telemetry, filters
 #   matlab    flight-log decoder and download client in GNU Octave (same tests as Python)
@@ -96,6 +97,20 @@ jobs:
       - name: Host tests, build, checks on the image
         working-directory: "05 - BRIDGE_FW"
         run: make check
+
+  esc:
+    name: firmware ESC (AM32)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build, settings against the AM32 source, read back
+        working-directory: "06 - ESC_FW"
+        run: |
+          ./build.sh 2900 14
+          python3 settings.py check --kv 2900 --poles 14 build/ACwing_ESC_normal.bin build/ACwing_ESC_normal.bin
+          head -c 32768 /dev/zero | tr '\0' '\377' > build/erased.bin
+          if python3 settings.py check --kv 2900 --poles 14 build/erased.bin; then echo "an erased page must be refused"; exit 1; fi
 
   app:
     name: app (typecheck, tests, build)
