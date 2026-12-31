@@ -67,7 +67,7 @@ void batt_board_start(const cal_set_t *saved)
     c.batt.sens_v_per_a = BOARD_CUR_V_PER_A;
     c.batt.has_current = 1u;
     c.adc_read = read_pins;
-    cur_init(&s_cur, escs_used(), BOARD_CUR_HIDDEN_A * BOARD_CUR_V_PER_A);
+    cur_init(&s_cur, escs_used(), BOARD_CUR_ZERO_MAX_V, BOARD_CUR_FULL_V);
     s_adc_ok = (uint8_t)(adc_meas_init() == 0);
     batt_task_start(&c);
 }

@@ -152,14 +152,15 @@ the current scale. Nothing has been built or measured: the values come from the
 | Telemetry at intervals | **off** | four outputs on one wire: the flight controller asks one at a time |
 | 3D mode | off | |
 | Current scale, offset | 15 mV/A, 0 | AM32 has 20 mV/A from the factory |
+| Stuck rotor protection | **on** | the ESC has no short-circuit protection of its own, and the current limit is off |
 | Voltage divider | 110 | |
 | PWM | 24 kHz | less heat than 48 kHz, and enough gate voltage at 3S |
 | Dead time | 400 ns or more (500 ns in the target) | |
 | Poles | of the motor fitted, as `motorPoles` | |
 | Direction, seen from above | M1, M4 clockwise; M2, M3 counter-clockwise | M1 rear right, M2 front right, M3 rear left, M4 front left |
 
-- **Program each of the four, read the settings back and compare, before the boards are stacked.** SWDIO is on the bottom of the ESC, SWCLK,
-  3.3 V and ground on the top. The flight controller cannot pass the AM32 tool through.
+- **Program each of the four, read the settings back and compare, before the boards are stacked.** All the pads are on the bottom of
+  the ESC: D1–D4 SWDIO, C1–C4 SWCLK, 3V3 and GND. The flight controller cannot pass the AM32 tool through.
 - At power-up the motor lines must be low, or the AM32 bootloader does not start the motor firmware. `pins_safe()` does it first of all.
 - Propellers off until the direction of every motor is right. Spin motors only on a battery: a braking propeller gives energy back, and a
   laboratory supply cannot take it.
