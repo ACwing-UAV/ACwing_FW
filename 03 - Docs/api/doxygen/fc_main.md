@@ -10,7 +10,7 @@ the procedures, see the documentation site, which links back here.
 
 | Folder | Content |
 |---|---|
-| `app/` | `app_task.c` (protocol v2), `ext_sens.c` (ExtTask), `flight_loop.c` (the loop of the ImuTask), `est_pipeline.c`, parameters, flash image, shared data |
+| `app/` | `app_task.c` and the files of `app_int.h` (protocol v2), `ext_sens.c` (ExtTask), `flight_loop.c` (the loop of the ImuTask), `est_pipeline.c`, parameters, flash image, shared data |
 | `control/` | `fc_core` (flight core), `alt_ctrl` (height loop), `calib_mgr`, `checks`, motors, control hooks |
 | `filters/iekf/` | attitude IEKF on SO(3) and its helpers |
 | `filters/altitude_kf/` | altitude Kalman filter (`alt_est`) |
