@@ -21,6 +21,7 @@
 #include "no_arm.h"
 #endif
 #include "pins.h"
+#include "raw_log.h"
 #include "sens_app.h"
 #include "proto_v2.h"
 #include "spi_imu.h"
@@ -155,7 +156,7 @@ static void imu_task(void *arg)
         .xfer = spi_imu_xfer, .bus_reset = bus_reset, .delay_ms = wait_alive, .now_ms = osKernelGetTickCount,
         .cycles = cycles, .idle_cycles = idle_cycles, .wait_samples = wait_samples, .wdg_feed = s_alive, .cycles_hz = SystemCoreClock,
         .on_state = drone_tlm_state, .on_init = drone_tlm_init_frame,
-        .more_events = more_events, .imu_map = imu_map, .mag_map = mag_map,
+        .more_events = more_events, .raw = raw_log_put, .imu_map = imu_map, .mag_map = mag_map,
         .xfer2 = spi_imu2_xfer, .bus_reset2 = spi_imu2_reset, .wait_samples2 = wait_samples2, .imu2_map = imu2_map
     };
     s_task = osThreadGetId();

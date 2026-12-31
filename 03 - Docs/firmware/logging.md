@@ -10,7 +10,8 @@ card of the board, and sends it to the PC over the FC's USB port. Recording and 
 | Sector ring store | `App/log/log_store.c` |
 | Record queues, record builders | `App/log/log_queue.c`, `App/log/log_feed.c` |
 | LogTask: recording policy, USB commands | `App/app/log_task.c` |
-| microSD card | `app/log_file.c`, `app/sd_card.c`, `bsp/sdmmc.c` in `04 - FC_H7_FW` |
+| microSD card | `app/log_file.c`, `app/card_file.c`, `app/sd_card.c`, `bsp/sdmmc.c` in `04 - FC_H7_FW` |
+| Raw record of the IMUs | `app/raw_log.c` in `04 - FC_H7_FW` |
 | Log in RAM, for the PC tests | `App/log/log_flash_ram.c` |
 | USB link (framing) and CDC binding | `App/telemetry/usb_link.c`, `App/bsp/usb_cdc.c`, `App/bsp/usb/`; `bsp/usb_otg.c` in `04 - FC_H7_FW` |
 | PC: download and decode | `acwing-tools log …` (Python, USB or BLE), `acwingLogDownload` (USB or BLE) / `acwingLogDecode` (MATLAB) |
@@ -186,6 +187,39 @@ acwing-tools log decode logs/acwing_flight_00003.bin --csv out
 ```
 
 MATLAB reads the same `.bin` files. The date of the file on the card means nothing; the one inside the log comes from the app.
+
+## Raw record of the IMUs
+
+The flight log has 50 Hz: it cannot show vibration, which starts near 190 Hz in hover. `rawLog` (param 122) records **every sample of both
+IMUs** as it comes from the sensor, in a second file of the card. **Off from the factory**; read only while disarmed.
+
+| rawLog | Records |
+|---|---|
+| 0 (default) | nothing, and no file is made |
+| 1 | from ARM to 1 s after DISARM |
+| 2 | always |
+
+```mermaid
+flowchart LR
+  IMU["ImuTask<br/>every FIFO read of IMU 1 and 2"] -- "128 blocks of 512 bytes<br/>in AXI SRAM" --> LT["LogTask"] --> F[("ACWING.RAW<br/>128 MB in one piece")]
+```
+
+- **The flight loop never waits.** A full buffer drops the read and counts it. It holds about 0.9 s at 1920 Hz; a card may stop for 250 ms.
+- **Rate:** about 40 kB/s at 960 Hz, 75 kB/s at 1920 Hz. The file is a ring: the newest 50 or 30 minutes stay.
+- **Each read has** its time in CPU cycles and a number, each block a CRC. Every 4 s the scales, the axes, the sample rate and the filters are
+  written again.
+- **The file is made on the ground**, once, as `ACWING.LOG` and after it. A loss of supply costs at most the last second. An `ACWING.RAW` that is not
+  ours is left as it is, and nothing is recorded.
+- **"Raw" is after the filters of the sensor.** The gyroscope passes up to about 150 Hz, the accelerometer only up to 10 Hz (LPF2): a line of the
+  motors is attenuated in the first and almost gone in the second. Use the gyroscope for the lines.
+- The file is not sent over USB or Bluetooth: take the card out. Layout: `app/raw_log.h`.
+
+```bash
+acwing-tools raw ACWING.RAW --log logs/acwing_flight_00003.bin --plot out --csv out
+```
+
+It gives the real sample rate, the samples lost, the time between the reads and the lines of each axis, with the motors that turn at that
+frequency or at half or a third of it, the rms and the samples at full scale. `--log` is the flight log of the same power-on: without the telemetry of the ESCs there are no speeds.
 
 ## USB link
 

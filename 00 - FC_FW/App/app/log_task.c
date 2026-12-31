@@ -392,6 +392,7 @@ void log_task_step(uint32_t now)
             (void)log_q_take_drops(src);
         }
     }
+    if (s_cfg.other) s_cfg.other(now, f.armed);
     pump();
 }
 
