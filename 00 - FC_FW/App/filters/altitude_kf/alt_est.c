@@ -10,6 +10,7 @@
 #define BARO_INIT_N 25u          /* 0.5 s of samples to set the reference pressure */
 #define TOF_GATE_S  3.0f         /* innovation gate, sigmas                         */
 #define TOF_REANCHOR 15u         /* consecutive rejects (0.5 s at 30 Hz)            */
+#define TOF_SHORT_MAX_H 0.5f     /* m above the floor: a short reading is believed below this */
 
 void alt_est_default_cfg(alt_est_cfg_t *c)
 {
@@ -159,6 +160,9 @@ void alt_est_tof(alt_est_t *e, float range, uint8_t ok, float ct)
     e->tof_rx_age_s = 0.0f;
     /* below the minimum range, or no return right after a short reading: on the floor */
     const uint8_t short_rd = (range < c->tof_min_m + 0.02f) || (!ok && e->have_tof && e->tof_h < 0.15f);
+    /* high above the floor a short reading is a covered or a dirty lens, or an echo of nothing: no reading. Taken for the
+     * floor, it held the height still in the filter and a landing arrived at 4 m/s */
+    if (short_rd && e->flying && e->have_tof && e->x[0] - e->ground > TOF_SHORT_MAX_H) { e->tof_ground = 0u; return; }
     e->tof_ground = (uint8_t)(short_rd && ct > c->tof_max_tilt_cos);
     float hm;
     float r;

@@ -96,6 +96,8 @@ static void ref_sticks(void)
     fci_sticks_frame(&fwd, &right);
     fc.ref_sp.roll  = right * tilt;
     fc.ref_sp.pitch = fwd * tilt;
+    /* a take-off from a slope starts with the tilt of the ground (cmd_takeoff) */
+    if (fc.in_air && !fci_off_ground()) { fc.ref_sp.roll = fc.to_tilt[0]; fc.ref_sp.pitch = fc.to_tilt[1]; }
     fc.ref_sp.roll_rate  = fc.stick[3] * 4.0f * yawr;      /* ACRO: 4x the yaw rate scale */
     fc.ref_sp.pitch_rate = fc.stick[2] * 4.0f * yawr;
     fc.ref_sp.yaw_rate   = ml_yaw() ? -fc.stick[1] * yawr : 0.0f;            /* stick right = clockwise = -z (FLU) */

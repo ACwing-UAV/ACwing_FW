@@ -126,6 +126,7 @@ static void step_1ms(sim_t *s)
     if (s->t % 4u == 0u) {
         fc_vert_t v; sensors(s, &v);
         fc_service(s->t, 1u, &v);
+        { fc_setpoint_t sp; fc_setpoint(&sp); s->est.flying = sp.in_air; }
         fc_event_t e;
         while (fc_take_event(&e)) {
             if (e.code == PV2_E_LANDED) s->n_landed++;

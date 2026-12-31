@@ -45,7 +45,7 @@ stateDiagram-v2
   Disarmed --> Armed_ground: ARM (rules of §7.1)
   Armed_ground --> Disarmed: DISARM · 10 s without take-off · 3 s of app silence
   Armed_ground --> Takeoff: TAKEOFF (baro or ToF)
-  Armed_ground --> Flying: lift-off detected (manual flight / by hand)
+  Armed_ground --> Flying: lift-off detected (ACRO, ANGLE)
   Takeoff --> Hold_mode: target reached → ALT_HOLD or POS_HOLD
   Takeoff --> Armed_ground: no lift-off in 6 s (EVENT 8)
   Flying --> Land: LAND, failsafe
@@ -272,7 +272,7 @@ it was lost in flight: the ceiling became `gfMaxAlt` (above the real one) and th
 
 - The floor stays where the ToF saw it last: `gfCeiling` still holds, with the drift of the barometer as its error. In
   simulation, stick up at 1 m/s: 2.56 m reached with `gfCeiling` = 2 m, 2.38 m with the ToF working.
-- Without a reading for 2 s the drone lands, EVENT 54. Shorter gaps (dark or shiny floor) do nothing. Outdoors the
+- Without a reading for 2 s the drone lands, EVENT 54. A covered lens is "no reading" too, since firmware 0.50.5. Shorter gaps (dark or shiny floor) do nothing. Outdoors the
   barometer is enough.
 
 ### Indoors: the landing is not given back
@@ -422,6 +422,14 @@ detection and the mixer are in [Control](control.md#loss-of-one-esc). It does no
   - The drone counts as in the air from the ACK on, as in the simulator.
   - Thrust ramps up from idle until lift-off (0.15 m above the ground level).
     The climb is then limited to 0.6 m/s.
+  - **From a slope** (firmware 0.50.5): until the lift-off the drone keeps the roll and pitch that the ground gives it, up to
+    20°. Before, the rate loops asked for a level drone that could not move, wound up, and threw it to the other side: 27° from
+    a slope of 5° in simulation.
+  - HOLD, or the short failsafe, before the lift-off does not stop the take-off: it ends in a hover, or is aborted after 6 s.
+- **Lift-off without TAKEOFF** is seen from the height only in ACRO and ANGLE, where the stick gives the thrust. In a hold mode
+  the motors stay at idle, also if a hand lifts the armed drone or the barometer drifts (firmware 0.50.5). Before, the height
+  loop then ran the motors at hover thrust in the hand.
+- **SET_MODE** is refused while LAUNCH waits or throws and during a FLIP (firmware 0.50.5). HOLD, LAND, DISARM and KILL work.
   - At the target: `auto` = NONE and mode = POS_HOLD or ALT_HOLD, with
     EVENT 5. The throttle stick is ignored; pitch, roll and yaw are honoured.
   - **No lift-off within 6 s** (props off, motors not built, a stuck drone):
@@ -501,7 +509,7 @@ With the bench image and no ESC connected (NUCLEO-H753ZI with IMU, barometer and
 through the Bluetooth module of the flight board**, and USB refuses the arming: these tests wait for that board. Arm from the app (set `armRequireChecks` = 0, or calibrate the
 accelerometer first), then send TAKEOFF:
 
-- **lift the board by hand** more than 15 cm: lift-off is detected;
+- after TAKEOFF **lift the board by hand** more than 15 cm: lift-off is detected (without TAKEOFF only in ACRO and ANGLE);
 - at the target height `auto` goes back to NONE in ALT_HOLD;
 - LAND, then **put the board down**: touchdown is detected and the board
   disarms after 2 s;

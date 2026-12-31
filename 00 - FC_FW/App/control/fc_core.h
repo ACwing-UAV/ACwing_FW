@@ -44,6 +44,7 @@
 /** spool-up of TAKEOFF, the upper limit of the collective: x hover, and x hover per s (0.1 + 0.4 t at 0.51) */
 #define FC_TAKEOFF_THR0_K    0.196f
 #define FC_TAKEOFF_RAMP_K    0.784f
+#define FC_GROUND_TILT       0.35f   /**< rad: most of the slope that TAKEOFF follows until the lift-off */
 #define FC_LIFTOFF_DH        0.15f   /**< m above the ground level = airborne      */
 #define FC_LIFTOFF_TIMEOUT_MS 6000u  /**< no lift-off -> TAKEOFF aborted           */
 #define FC_LAND_SLOW_VZ      0.3f    /**< m/s below 1 m with ToF                   */
