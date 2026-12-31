@@ -28,9 +28,10 @@ static int s_checks, s_fail;
 #define CHECK(c, ...) do { s_checks++; if (!(c)) { s_fail++; printf("FAIL %s:%d ", __func__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 /* ================================================================ what the board gives */
-static uint8_t s_page[CFG_PAGES][4096];
-const void *cfg_flash_page(int p) { return s_page[p]; }
-int cfg_flash_write(int p, const void *d, uint32_t n) { memcpy(s_page[p], d, n); return 0; }
+static cfg_image_t s_saved;
+static uint32_t s_saved_len;
+uint32_t cfg_flash_read(uint8_t id, void *dst, uint32_t cap) { (void)id; memcpy(dst, &s_saved, s_saved_len < cap ? s_saved_len : cap); return s_saved_len; }
+int cfg_flash_write(uint8_t id, const void *d, uint32_t n) { (void)id; memcpy(&s_saved, d, n); s_saved_len = n; return 0; }
 uint16_t ext_sensors(void) { return 0u; }
 int ext_gnss_read(ext_gnss_t *g) { (void)g; return 0; }
 
@@ -152,7 +153,7 @@ static void set_up(void)
     const ba_port_t port = { p_start, p_stop, p_reset, s_can_load ? p_rom : NULL, still, s_can_load ? &k_img : NULL };
     static const float none[3];
     const app_task_cfg_t a = { .hw_rev = 'B', .n_motors = 4u, .fw = s_fw };
-    memset(s_page, 0xFF, sizeof s_page);
+    s_saved_len = 0u;
     T = 1000u;
     s_tx = NULL; s_low = 0u; s_pulses = s_stops = 0u; s_in_n = 0u; s_beat = 0u;
     s_alive = s_reads = s_app_runs = 1u; s_est = 0u;
