@@ -7,14 +7,17 @@
 
 The gyroscope has to drive the propagation and the rate loop at 960 Hz. The
 accelerometer is noisy and vibrates, so it does not need to be used at
-960 Hz. The magnetometer is slow, and it is read through the sensor hub.
-Timestamps from separate reads would add jitter.
+960 Hz. The magnetometer is slow. Timestamps from
+separate reads of the IMU would add jitter.
 
 ## Decision
 
-- The LSM6DSV16X FIFO holds gyro, acc, magnetometer and (later) barometer
-  samples in the order they were taken. One DMA burst per interrupt reads
-  them all.
+- The FIFO of the IMU holds the gyro and acc samples in the order they were
+  taken. One burst per interrupt reads them all.
+- Compass and barometer are on another bus, read by their own task
+  (`sens_app.c`); the flight loop adds their newest samples to the events of
+  the FIFO. Until 0.50 they could also come through the sensor hub of the
+  IMU, in the same FIFO: no board of ACwing is wired that way.
 - `est_pipeline.c` handles the samples:
   - propagation every gyro step (960 Hz);
   - accelerometer update every 4 steps (240 Hz), on a rotation-compensated
@@ -24,7 +27,8 @@ Timestamps from separate reads would add jitter.
 
 ## Consequences
 
-- One time base for every sensor, with no per-sensor timestamps.
+- One time base for the IMU, with no per-sample timestamps. The age of a
+  compass sample is known on average and compensated.
 - The rate loop hook runs right after the propagation, before the
   corrections, which gives the lowest latency.
 - The pipeline is pure C, so the same code runs in the PC simulation, in the

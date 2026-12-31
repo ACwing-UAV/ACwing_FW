@@ -2,8 +2,6 @@
  * @file  lps22df.h
  * @brief LPS22DF barometer on a direct bus (flight board: 7-bit address 0x5D, SA0 high).
  *
- * Behind the sensor hub of the IMU the same part is configured by imu_lsm6dsv16x.c. Same settings here:
- *
  *   0x0F WHO_AM_I = 0xB4
  *   0x10 CTRL_REG1  ODR bits 6..3, averages bits 2..0
  *   0x11 CTRL_REG2  bit4 low-pass filter (ODR/4), bit3 block data update, bit2 software reset

@@ -2,8 +2,7 @@
  * @file  floop_board.c
  * @brief A simulated board around the flight loop: start-up, bindings of flight_loop.h, motor outputs as PWM compare values.
  *
- * It does what app/main.c, app/imu_app.c and the motor outputs of 04 - FC_H7_FW do on the real one, with one sensor and the
- * compass and the barometer in its FIFO. Built with the firmware modules by the flight loop test and by perf_fw.py.
+ * It does what app/main.c, app/imu_app.c and the motor outputs of 04 - FC_H7_FW do on the real one, with one IMU. Built with the firmware modules by the flight loop test and by perf_fw.py.
  */
 #include "floop_board.h"
 #include "app_config.h"
@@ -34,7 +33,7 @@ static imu_t    s_imu;
 
 static const imu_config_t s_imu_cfg = {
     .odr = APP_IMU_ODR, .watermark_words = WATERMARK, .gy_lpf1_bw = APP_GY_LPF1_BW,
-    .xl_lpf2_enable = APP_XL_LPF2_ENABLE, .xl_lpf2_bw = APP_XL_LPF2_BW, .mag_enable = 1, .mag_fast = APP_MAG_FAST, .baro_enable = 1
+    .xl_lpf2_enable = APP_XL_LPF2_ENABLE, .xl_lpf2_bw = APP_XL_LPF2_BW
 };
 
 void board_irq(void)
@@ -122,13 +121,16 @@ void board_loop(void)
 {
     static const floop_board_t board = {
         .now_ms = bd_now_ms, .cycles = bd_cycles, .idle_cycles = bd_cycles, .wait_samples = wait_samples, .fifo_read = fifo_read,
-        .imu_restart = imu_restart, .wdg_feed = feed, .on_state = on_state, .on_init = on_init
+        .imu_restart = imu_restart, .wdg_feed = feed, .on_state = on_state, .on_init = on_init,
+        .more_events = bd_events
     };
     static const float M[9] = { -1.0f, 0.0f, 0.0f,   0.0f, 1.0f, 0.0f,   0.0f, 0.0f, 1.0f };     /* compass of the simulated board */
     est_config_t ec;
     imu_first_init();
     app_est_config(&ec);
     memcpy(ec.mag_map, M, sizeof M);
+    ec.mag_latency_s = BD_MAG_AGE_S;
+    ec.mag_latency_std_s = BD_MAG_AGE_STD_S;
     const floop_cfg_t cfg = { .imu = &s_imu, .est = &ec, .step_hz = APP_STEP_HZ, .watermark_words = WATERMARK,
                               .cycles_hz = BD_CPU_HZ, .service_ms = SERVICE_MS };
     floop_init(&board, &cfg);
@@ -164,7 +166,6 @@ size_t board_status(uint8_t *frame, size_t cap)
     st.fifo_ovr = d->fifo_ovr;
     st.proc_cyc_max = d->proc_cyc_max;
     st.n_gyro = d->n_gyro;  st.n_acc = d->n_acc;  st.n_mag = d->n_mag;
-    st.n_mag_dup = d->n_mag_dup;  st.n_sh_nack = d->n_sh_nack;
     st.words_max = (uint16_t)d->words_max;
     st.calib_count = (uint16_t)e->cal.n;
     st.imu_init = s_imu_init;

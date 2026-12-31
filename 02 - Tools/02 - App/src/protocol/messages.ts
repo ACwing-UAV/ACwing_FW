@@ -52,8 +52,6 @@ export interface StatusMsg {
   nGyro: number;
   nAcc: number;
   nMag: number;
-  nMagDup: number;
-  nShNack: number;
   wordsMax: number;
   calibCount: number;
   imuInit: number;
@@ -77,9 +75,7 @@ export function decodeStatus(p: Uint8Array): StatusMsg {
     nGyro: r.u32(),
     nAcc: r.u32(),
     nMag: r.u32(),
-    nMagDup: r.u32(),
-    nShNack: r.u32(),
-    wordsMax: r.u16(),
+    wordsMax: (r.u32(), r.u32(), r.u16()),   // two reserved words first
     calibCount: r.u16(),
     imuInit: r.i8(),
     running: r.u8_(),
@@ -93,7 +89,7 @@ export function decodeStatus(p: Uint8Array): StatusMsg {
 export function encodeStatus(m: StatusMsg): Uint8Array {
   return new Writer()
     .u32(m.uptimeMs).u32(m.irqCount).u32(m.busErr).u32(m.fifoOvr).u32(m.tlmDrop).u32(m.uartDrop).u32(m.procCycMax)
-    .u32(m.nGyro).u32(m.nAcc).u32(m.nMag).u32(m.nMagDup).u32(m.nShNack)
+    .u32(m.nGyro).u32(m.nAcc).u32(m.nMag).u32(0).u32(0)
     .u16(m.wordsMax).u16(m.calibCount).i8(m.imuInit).u8(m.running)
     .u32(m.bleDrop).u16(m.bleMtu).u8(m.bleState).u8(m.bleErr)
     .done();

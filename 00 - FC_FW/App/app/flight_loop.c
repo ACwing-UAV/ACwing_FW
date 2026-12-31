@@ -28,7 +28,7 @@
 #define G0          9.80665f
 #define WAIT_MS     5u                       /* longest wait for an interrupt; also after an empty FIFO */
 #define ACC_SAT_WINDOWS 3u                   /* a saturated sample is in this accelerometer window or one of the next */
-#define MORE_EVENTS 2u                       /* compass and barometer that are not in the FIFO */
+#define MORE_EVENTS 2u                       /* compass and barometer */
 #define GPS_EVENTS  1u                       /* compass of the GPS board */
 #define SPARE_RETRY_MS 5000u
 #define PUBLISH_MS  20u                      /* 50 Hz */
@@ -61,7 +61,7 @@ static struct {
     float    acc_win_s;                      /* s per accelerometer window */
     uint8_t  feed;                           /* the watchdog may be fed (imw_feed_wdg) */
     uint8_t  imu_up, imu_ok;                 /* imu_init done; imw_ok() */
-    uint16_t sensors;                        /* PV2_S_* found by the IMU init, or seen in more_events */
+    uint16_t sensors;                        /* PV2_S_*: the IMU, and what more_events has given */
     /* from the accelerometer windows */
     float    vib2;                           /* EMA of (|a| - 1 g)^2, g^2 */
     float    a_up_lp;                        /* vertical acceleration, ~10 Hz low-pass (hover estimate) */
@@ -294,6 +294,7 @@ static size_t compass_events(imu_event_t *ev, size_t n)
         n++;
     }
     s.gps_mag_new = 0u;
+    for (size_t j = 0; j < n; ++j) if (ev[j].type == IMU_EV_MAG) s_diag.n_mag++;
     return n;
 }
 
@@ -646,8 +647,7 @@ static uint16_t read_fifo(uint8_t by_irq)
 
 static void count_words(const imu_parse_stats_t *ps)
 {
-    s_diag.n_gyro += ps->gyro;  s_diag.n_acc += ps->acc;  s_diag.n_mag += ps->mag;
-    s_diag.n_mag_dup += ps->mag_dup;  s_diag.n_sh_nack += ps->sh_nack;
+    s_diag.n_gyro += ps->gyro;  s_diag.n_acc += ps->acc;
 }
 
 /* ---- the second IMU (imu_spare.h) */
@@ -761,8 +761,7 @@ void floop_init(const floop_board_t *board, const floop_cfg_t *cfg)
     s.feed = 1u; s.imu_up = 1u; s.imu_ok = 1u;
     s.f_g = 1.0f;
     s.acc_win_s = (float)s_ec.steps_per_acc / (float)cfg->step_hz;
-    s.sensors = (uint16_t)(PV2_S_IMU | (cfg->imu->mag_enabled ? PV2_S_MAG_FC : 0u) |
-                           (cfg->imu->baro_enabled ? PV2_S_BARO : 0u));
+    s.sensors = PV2_S_IMU;
     alt_est_cfg_t ac;
     alt_est_default_cfg(&ac);
     alt_est_init(&s_alt, &ac);

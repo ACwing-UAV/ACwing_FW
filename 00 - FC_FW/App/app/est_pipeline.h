@@ -56,9 +56,8 @@ typedef struct {
     float         mag_hard_iron[3];  /**< uT, body frame                          */
     float         mag_scale[3];      /* per-axis soft-iron scale (COMPASS calibration);
                                         0 = 1 (configs that do not set it)       */
-    /** Age of the mag sample on arrival: the LIS2MDL converts at f_lis, the sensor
-     * hub re-reads it at f_sh > f_lis and duplicates are discarded, so the age is
-     * ~uniform in [0, 1/f_sh]: mean 0.5/f_sh, std (1/f_sh)/sqrt(12).
+    /** Age of the mag sample on arrival, set by the board: a sensor read every T gives an age
+     * ~uniform in [0, T]: mean T/2, std T/sqrt(12), plus the way to the flight loop.
      * The mean is compensated by rotating the measurement forward with the gyro;
      * the random part enters as a variance proportional to |omega|^2. */
     float         mag_latency_s;

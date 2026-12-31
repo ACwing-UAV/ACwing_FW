@@ -427,6 +427,7 @@ static void test_no_int1(void)
 
 /* ================================================================ telemetry */
 static uint32_t s_type[4];
+static tlm_status_t s_status;                        /* the last one */
 static void take_frames(void)                        /* the LO queue gives whole frames, one per call or more */
 {
     uint8_t d[2048];
@@ -436,6 +437,7 @@ static void take_frames(void)                        /* the LO queue gives whole
         CHECK(d[i] == TLM_SYNC0 && d[i + 1u] == TLM_SYNC1, "frame limit");
         if (d[i] != TLM_SYNC0) return;
         if (d[i + 2u] < 4u) s_type[d[i + 2u]]++;
+        if (d[i + 2u] == TLM_TYPE_STATUS) memcpy(&s_status, &d[i + 4u], sizeof s_status);
     }
 }
 static void tlm_for(double s)
@@ -456,6 +458,7 @@ static void test_telemetry(void)
     tlm_for(10.0);
     CHECK(s_type[TLM_TYPE_STATE] > 570u && s_type[TLM_TYPE_STATE] < 620u, "STATE at 60 Hz: %u in 10 s", (unsigned)s_type[TLM_TYPE_STATE]);
     CHECK(s_type[TLM_TYPE_STATUS] >= 98u && s_type[TLM_TYPE_STATUS] <= 102u, "STATUS at 10 Hz: %u", (unsigned)s_type[TLM_TYPE_STATUS]);
+    CHECK(s_status.n_gyro > 5000u && s_status.n_mag > 200u, "samples counted, compass included: %u, %u", (unsigned)s_status.n_gyro, (unsigned)s_status.n_mag);
     CHECK(s_type[TLM_TYPE_INIT] >= 9u && s_type[TLM_TYPE_INIT] <= 11u, "INIT at 1 Hz: %u", (unsigned)s_type[TLM_TYPE_INIT]);
     CHECK(tlm_ble_dropped() == 0u, "none refused");
     CHECK(drone_tlm_get_init(f, sizeof f) > 6u && f[2] == TLM_TYPE_INIT && drone_tlm_get_init(f, 5u) == 0u, "INIT for a new phone");
