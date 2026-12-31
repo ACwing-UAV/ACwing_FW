@@ -36,6 +36,7 @@ uint8_t fci_arm_refusal(uint32_t now, uint8_t est_running)
     if (fc.calibrating) return PV2_R_CALIBRATING;
     if (fc.flash_busy)  return PV2_R_CHECKS_FAILING;   /* for some 50 ms */
     if (fc.in_air)      return PV2_R_NOT_LANDED;
+    if (fc.radio_kill)  return PV2_R_RADIO_KILL;
     if (fc.radio_ctrl && !fc.exec_radio) return PV2_R_RADIO_OVERRIDE;     /* the RC radio flies (input_arb.c) */
     if (fc.rc.have && age_ms(now, fc.rc.t_ms) < FC_ARM_RC_FRESH_MS &&
         fc.rc.thr > (hold_mode() ? 100 : -900)) return PV2_R_THROTTLE_NOT_LOW;

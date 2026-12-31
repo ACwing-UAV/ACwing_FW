@@ -1278,14 +1278,14 @@ static void test_ctrl_loop(void)
 
 
 /* ------------------------------------------------------------ RC radio: arbitration and failsafe (input_arb.c, radio_fs.c) */
-static uint16_t s_aux2 = 1500;      /* AUX2 (mode switch) sent by radio_send() */
+static uint16_t s_aux2 = 1500, s_aux3 = 1500;      /* AUX2 (mode switch), AUX3 (KILL switch) sent by radio_send() */
 static void radio_send(int16_t thr, int16_t yaw, int16_t pitch, int16_t roll, uint16_t aux1)
 {
     /* AETR: ch1 roll, ch2 pitch, ch3 throttle, ch4 yaw, ch5 AUX1; us -> CRSF 11-bit (us = v * 5/8 + 880) */
     uint16_t us[16];
     for (int c = 0; c < 16; ++c) us[c] = 1500;
     us[0] = (uint16_t)(1500 + roll / 2); us[1] = (uint16_t)(1500 + pitch / 2);
-    us[2] = (uint16_t)(1000 + (thr + 1000) / 2); us[3] = (uint16_t)(1500 + yaw / 2); us[4] = aux1; us[5] = s_aux2;
+    us[2] = (uint16_t)(1000 + (thr + 1000) / 2); us[3] = (uint16_t)(1500 + yaw / 2); us[4] = aux1; us[5] = s_aux2; us[6] = s_aux3;
     uint8_t f[26] = { CRSF_ADDR_FC, 24, CRSF_T_RC_CHANNELS };
     memset(&f[3], 0, 22);
     uint32_t bit = 0;
@@ -1542,7 +1542,28 @@ static void test_radio_switches(void)
           arg == (int32_t)((PV2_OP_SET_MODE << 8) | PV2_R_SENSOR_MISSING), "map 1 high: POS_HOLD without sensors refused");
     { uint8_t why; (void)params_set(103, 0.0f, &why); }
     s_aux2 = 1500;
-    rc_input_init();
+    /* KILL switch: one movement, with the app in control and the radio at rest */
+    { uint8_t why; (void)params_set(121, 1.0f, &why); }
+    s_aux3 = 1000; radio_run(1500, -1000, 0, 1000, 1, NULL);
+    r = post(PV2_OP_ARM, 1, (const uint8_t[]){ 0xA5, 0x5A }, 2, NULL);
+    g_fc_dbg_in_air = 1;
+    radio_run(200, -1000, 0, 1000, 1, NULL);
+    fc_snapshot(&s);
+    CHECK(r.result == PV2_ACK_OK && s.armed && s.input == PV2_INPUT_APP, "the app flies, the radio is only connected");
+    (void)count_event_arg(0, NULL);
+    s_aux3 = 2000; radio_run(40, -1000, 0, 1000, 1, NULL);
+    fc_snapshot(&s);
+    CHECK(!s.armed && s.input == PV2_INPUT_APP && count_event_arg(PV2_E_MOTOR_KILLED, NULL) == 1, "KILL switch: motors off, the app keeps the control");
+    g_fc_dbg_in_air = 0;
+    radio_run(500, -1000, 0, 1000, 1, NULL);
+    r = post(PV2_OP_ARM, 2, (const uint8_t[]){ 0xA5, 0x5A }, 2, NULL);
+    CHECK(r.result == PV2_ACK_REJECTED && r.reason == PV2_R_RADIO_KILL, "still on: no arming (%u %u)", r.result, r.reason);
+    rc_input_init();                                       /* the receiver is taken away: the switch does not stay on */
+    for (int k = 0; k < 10; ++k) { now += 4; heartbeat(); fc_service(now, 1, NULL); }
+    r = post(PV2_OP_ARM, 3, (const uint8_t[]){ 0xA5, 0x5A }, 2, NULL);
+    CHECK(r.reason != PV2_R_RADIO_KILL, "no receiver any more: the switch does not refuse (%u %u)", r.result, r.reason);
+    { uint8_t why; (void)params_set(121, 0.0f, &why); }
+    s_aux3 = 1500;
 }
 
 /* ------------------------------------------------------------ hand launch through the flight core (ADR 0011) */
