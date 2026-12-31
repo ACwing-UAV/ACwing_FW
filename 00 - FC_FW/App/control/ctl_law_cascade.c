@@ -198,18 +198,17 @@ static void cascade_attitude(float dt)
 /* ------------------------------------------------------------------ rate (960 Hz) */
 static void cascade_rate(float dt)
 {
-    (void)dt;
     float w[3], torque[3];
     ctl_get_rates(w);
     if (!s_r_att.armed) {
         if (s_was_armed_rate) att_ctrl_reset(&s_att);
         s_was_armed_rate = 0u;
-        att_ctrl_rate(&s_att, w, 0u, torque);      /* the gyro filters keep running, settled at the next arm */
+        att_ctrl_rate(&s_att, w, dt, 0u, torque);      /* the gyro filters keep running, settled at the next arm */
         return;                                    /* no command: the actuators write nothing while disarmed */
     }
     if (!s_was_armed_rate) att_ctrl_reset(&s_att);
     s_was_armed_rate = 1u;
-    att_ctrl_rate(&s_att, w, s_r_att.in_air, torque);
+    att_ctrl_rate(&s_att, w, dt, s_r_att.in_air, torque);
     if (s_r_att.motors_off) {                      /* in the hand (hand launch): loops ready from zero */
         static const float zero[3] = { 0.0f, 0.0f, 0.0f };
         att_ctrl_reset(&s_att);

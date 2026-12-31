@@ -81,7 +81,7 @@ static fl_res_t run_flip(float mass, float vcell, uint8_t axis, ev_t ev)
                 res.tilt_after = acosf(in.cos_tilt > 1.0f ? 1.0f : in.cos_tilt) + 1e-6f;
         }
         float torque[3];
-        att_ctrl_rate(&ac, pl.w, 1u, torque);
+        att_ctrl_rate(&ac, pl.w, 1e-3f, 1u, torque);
         mixer_out_t mo; mixer_run(coll, torque, vcell, &mc, &mo);
         memcpy(duty, mo.duty, sizeof duty);
         plant_step(&pl, duty, 1e-3f);

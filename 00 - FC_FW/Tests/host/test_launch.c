@@ -194,7 +194,7 @@ static cl_res_t closed_loop(float mass, float vcell, float vz0, float roll0, flo
             k_rate = 0;
             float torque[3];
             const uint8_t off = o.motors_off;
-            att_ctrl_rate(&ac, pl.w, (uint8_t)!off, torque);
+            att_ctrl_rate(&ac, pl.w, 1e-3f, (uint8_t)!off, torque);
             if (off) { duty[0] = duty[1] = duty[2] = duty[3] = 0.0f; att_ctrl_reset(&ac); }
             else {
                 const float thr = (o.phase == LN_DONE) ? hover / (in.cos_tilt > 0.5f ? in.cos_tilt : 0.5f) : o.thrust;
