@@ -15,10 +15,11 @@
 
 static sd_hw_t  s_hw;
 static uint8_t  s_ok, s_by_block;           /* SDHC and SDXC count blocks, older cards bytes */
-static uint32_t s_rca, s_id, s_slowest;
+static uint32_t s_rca, s_id, s_slowest, s_starts;
 
 void sd_init(const sd_hw_t *hw) { s_hw = *hw; s_ok = 0u; s_id = 0u; s_slowest = 0u; }
 uint32_t sd_id(void) { return s_id; }
+uint32_t sd_starts(void) { return s_starts; }
 uint32_t sd_slowest_ms(void) { return s_slowest; }
 
 static int32_t cmd_r1(uint8_t cmd, uint32_t arg)
@@ -59,6 +60,7 @@ static int32_t select_card(void)
 int32_t sd_open(void)
 {
     s_ok = 0u;
+    s_starts++;
     s_hw.start();
     if (power_up() != 0 || select_card() != 0) return -1;
     s_hw.full_speed();

@@ -48,6 +48,8 @@ typedef struct {
     /** new samples of a compass and a barometer that are not in the FIFO of the IMU: at most cap events, returns how many.
      *  Called once after every FIFO read, must not wait; NULL: none */
     size_t   (*more_events)(imu_event_t *ev, size_t cap);
+    /** every burst read from a FIFO as it came, imu 0 or 1, with the counter before the read. Must not wait; NULL: none */
+    void     (*raw)(uint8_t imu, const uint8_t *fifo, uint16_t words, uint32_t cyc);
 } floop_board_t;
 
 /** a second IMU of the board (imu_spare.h). Its functions as in floop_board_t, on its own bus and interrupt */

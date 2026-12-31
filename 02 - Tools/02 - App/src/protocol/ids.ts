@@ -417,6 +417,8 @@ export const PARAMS: ParamDef[] = [
   { id: 60, key: "compassPrimary", def: 1, min: 0, max: 1, step: 1, options: [1, 0], needs: SENSOR.MAG_GPS },
   // firmware extension (0.5.0): flight log in the drone flash
   { id: 70, key: "logMode", def: 1, min: 0, max: 2, step: 1, options: [1, 2, 0], needs: SENSOR.FLASH_LOG },
+  // raw record of the IMUs on the memory card, for the vibration (firmware 0.52); changed on the ground only
+  { id: 122, key: "rawLog", def: 0, min: 0, max: 2, step: 1, options: [0, 1, 2], needs: SENSOR.FLASH_LOG },
   // phase 3 (firmware 0.7.0): mixer and loop tuning. Torques in normalised thrust per motor (att_ctrl.h, mixer.h)
   { id: 80, key: "hoverThr", def: 0.51, min: 0.08, max: 0.85, step: 0.01 },
   { id: 81, key: "thrCurve", def: 1, min: 0, max: 1, step: 0.05 },
@@ -482,6 +484,7 @@ export const ACTION = {
   motorLayout: { 0: "layoutQuad", 1: "layoutHexa", 2: "layoutOcto", 3: "layoutY6", 4: "layoutX8" },
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((m) => [`motorOut${m}`, { 0: "outDefault" }])),
   logMode: { 0: "logOff", 1: "logArmed", 2: "logAlways" },
+  rawLog: { 0: "logOff", 1: "logArmed", 2: "logAlways" },
   rcProtocol: { 0: "rcNone", 1: "rcCrsf", 2: "rcSbus", 3: "rcIbus", 4: "rcDsm" },
   rcMap: { 0: "mapAetr", 1: "mapTaer" },
   rcArmSwKill: { 0: "swRefused", 1: "swKill" },

@@ -32,6 +32,7 @@ static uint8_t         s_id, s_up2;
 static const imu_config_t s_cfg = CONFIG(0), s_cfg2 = CONFIG(1);
 
 uint8_t imu_app_id(void) { return s_id; }
+void imu_app_filters(uint8_t *gy_lpf1, uint8_t *xl_lpf2) { *gy_lpf1 = s_cfg.gy_lpf1_bw; *xl_lpf2 = s_cfg.xl_lpf2_bw; }
 
 void imu_app_init(const imu_app_board_t *b)
 {
@@ -132,7 +133,7 @@ void imu_app_loop_init(uint8_t no_mag)
         .now_ms = s_b.now_ms, .cycles = s_b.cycles, .idle_cycles = s_b.idle_cycles,
         .wait_samples = s_b.wait_samples, .fifo_read = fifo_read,
         .imu_restart = imu_restart, .wdg_feed = s_b.wdg_feed, .on_state = s_b.on_state, .on_init = s_b.on_init,
-        .more_events = s_b.more_events
+        .more_events = s_b.more_events, .raw = s_b.raw
     };
     static floop_spare_t spare;
     spare = (floop_spare_t){ .imu = &s_imu2, .imu_map = s_b.imu2_map, .up = s_up2, .wait_samples = s_b.wait_samples2,

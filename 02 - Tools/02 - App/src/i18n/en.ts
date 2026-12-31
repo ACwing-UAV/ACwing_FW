@@ -272,7 +272,7 @@ const en = {
     frame: "Frame", motorMax: "Highest motor command", motorPoles: "Motor magnets",
     hoverThr: "Hover thrust",
     rateP: "Roll/pitch rate P", rateI: "Roll/pitch rate I", rateD: "Roll/pitch rate D", yawP: "Yaw rate P", yawI: "Yaw rate I", attP: "Angle P", gyroLpf: "Gyro low-pass", dtermLpf: "D-term low-pass", gyroNotch: "Gyro notch", motorIdle: "Motor idle", thrCurve: "Thrust curve", flowScale: "Optical flow scale",
-    battCapacity: "Capacity", battCells: "Cells", logMode: "Flight log",
+    battCapacity: "Capacity", battCells: "Cells", logMode: "Flight log", rawLog: "Vibration record",
     takeoffAlt: "Takeoff altitude", landSpeed: "Landing speed", autoDisarm: "Auto‑disarm after landing", maxTilt: "Max tilt",
     maxYawRate: "Max yaw rate", maxClimb: "Max climb / descent", maxHSpeed: "Max horizontal speed", beginner: "Beginner mode",
     fsAppShort: "App link lost for 1 s", fsAppLong: "App link lost: after the hover", fsHoverTime: "Longest hover without link", fsRadio: "ELRS radio lost", fsGpsLost: "GPS lost",
@@ -412,6 +412,7 @@ const en = {
   },
   about: {
     logUsed: "Flight log used", logModeHint: "Recorded in the drone's flash; download it in Flight logs",
+    rawLogHint: "Raw data of both motion sensors in ACWING.RAW on the memory card (128 MB). Only needed to check the vibration; it applies from the next flight",
     firmware: "Firmware", fc: "Flight controller", serial: "Serial number", installed: "Installed", update: "Update firmware",
     updateHint: "A new firmware arrives over Bluetooth or USB.", hardware: "Detected hardware",
     hardwareHint: "Read from the drone at every connection. The app shows only what this drone has: without GPS, the map disappears.",

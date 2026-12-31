@@ -232,6 +232,7 @@ sold as "SDIO" or "SDMMC". The usual "SPI" modules with a level shifter do not w
 - Card of 32 GB or less, **formatted as FAT32**. Larger ones are sold as exFAT, which is refused: format them again on the PC.
 - At the first start the firmware makes the file `ACWING.LOG`, 16 MB. Wait for `log ok used_pct=0` before you take the supply away.
 - The normal image cannot arm, so it records only with the parameter `logMode` = 2 (always).
+- `rawLog` = 2 also makes `ACWING.RAW`, 128 MB, with every sample of both IMUs ([raw record](../03%20-%20Docs/firmware/logging.md#raw-record-of-the-imus)).
 - Labels from the pin table of ST's Arduino core: check them on UM2407.
 
 | `log` line | Meaning |
@@ -242,6 +243,7 @@ sold as "SDIO" or "SDMMC". The usual "SPI" modules with a level shifter do not w
 | `ok, starting or lost` | the list of the logs is being read, or the card gave an error |
 | `BAD FILE` | an `ACWING.LOG` in pieces: copy it to the PC and delete it from the card |
 | `write_max_ms` | longest write: below 250. The log bridges about 1200 |
+| `raw … session lost ring_max` | second line, only after `rawLog` was on: `lost` 0, `ring_max` well below 128 |
 
 ## USB on the NUCLEO
 
