@@ -52,6 +52,8 @@ SECTIONS
     PROVIDE(end = .);
   } >DTCM
 
+  .large (NOLOAD) : { . = ALIGN(32); *(.large*) . = ALIGN(32); } >AXI           /* not cleared */
+
   /* cleared by mem_init() */
   .dma_d2 (NOLOAD)  : { . = ALIGN(32); _sdma_d2 = .;  *(.dma_d2*)  . = ALIGN(32); _edma_d2 = .; } >D2
   .dma_axi (NOLOAD) : { . = ALIGN(32); _sdma_axi = .; *(.dma_axi*) . = ALIGN(32); _edma_axi = .; } >AXI_NC

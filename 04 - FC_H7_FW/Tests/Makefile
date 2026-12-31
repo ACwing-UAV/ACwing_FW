@@ -31,7 +31,7 @@ LINK    = test_link.c rom_model.c ../app/bridge_app.c ../app/bridge_load.c ../ap
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/heading_watch/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 
-run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test motors_test dshot_tim_test esc_uart_test board_rev_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test boot_test fw_update_test
+run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test motors_test dshot_tim_test esc_uart_test board_rev_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test raw_log_test boot_test fw_update_test
 	./watch_test
 	./alarm_test
 	./journal_test
@@ -51,6 +51,7 @@ run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 
 	./sens_test
 	./qwiic_test
 	./log_card_test
+	./raw_log_test
 	./boot_test
 	./fw_update_test
 watch_test: test_watch.c ../app/watch.c ../app/watch.h
@@ -101,11 +102,16 @@ qwiic_test: test_qwiic.c $(wildcard $(FC)/Tests/host/teseo_model.*) ../app/qwiic
 	  test_qwiic.c $(FC)/Tests/host/teseo_model.c ../app/qwiic.c $(addprefix $(APP)/,app/ext_sens.c drivers/vl53l1x/vl53l1x.c drivers/flow_bridge/flow_bridge.c drivers/flow_bridge/flow_load.c drivers/ublox/m10.c drivers/ublox/ubx.c drivers/iis2mdc/iis2mdc.c \
 	    app/gnss_rx.c drivers/teseo/teseo.c drivers/teseo/teseo_pvt.c drivers/teseo/nmea.c) -lm -o $@
 # FatFs is not ours: without our warnings
-log_card_test: test_log_card.c ../app/sd_card.c ../app/log_file.c $(wildcard ../app/*.h ../vendor/fatfs/*) $(wildcard $(APP)/log/*) $(APP)/app/log_task.c $(APP)/app/log_task.h
+log_card_test: test_log_card.c ../app/sd_card.c ../app/log_file.c ../app/card_file.c $(wildcard ../app/*.h ../vendor/fatfs/*) $(wildcard $(APP)/log/*) $(APP)/app/log_task.c $(APP)/app/log_task.h
 	@mkdir -p build
 	$(CC) -std=c11 -O1 -g -fsanitize=address,undefined -DFF_USE_MKFS=1 -Ddisk_ioctl=pc_ioctl -I../app -I../vendor/fatfs -c ../vendor/fatfs/ff.c -o build/ff.o
-	$(CC) $(CFLAGS) -O2 -DHOST_TEST -DFF_USE_MKFS=1 -I../app -I../vendor/fatfs -I$(FC)/Tests/host/stubs $(addprefix -I$(APP)/,$(IMU_DIR)) test_log_card.c ../app/sd_card.c ../app/log_file.c build/ff.o \
+	$(CC) $(CFLAGS) -O2 -DHOST_TEST -DFF_USE_MKFS=1 -I../app -I../vendor/fatfs -I$(FC)/Tests/host/stubs $(addprefix -I$(APP)/,$(IMU_DIR)) test_log_card.c ../app/sd_card.c ../app/log_file.c ../app/card_file.c build/ff.o \
 	  $(addprefix $(APP)/,log/log_store.c log/log_queue.c log/log_feed.c app/log_task.c app/params.c telemetry/usb_link.c telemetry/telemetry.c telemetry/proto_v2.c) -lm -o $@
+raw_log_test: test_raw_log.c ../app/raw_log.c ../app/card_file.c $(wildcard ../app/*.h ../vendor/fatfs/*) $(APP)/app/params.c $(APP)/app/params.h
+	@mkdir -p build
+	$(CC) -std=c11 -O1 -g -fsanitize=address,undefined -DFF_USE_MKFS=1 -Ddisk_ioctl=pc_ioctl -I../app -I../vendor/fatfs -c ../vendor/fatfs/ff.c -o build/ff_raw.o
+	$(CC) $(CFLAGS) -O2 -DHOST_TEST -DFF_USE_MKFS=1 -DRAW_FILE_BYTES=2097152u -I../app -I../bsp -I../vendor/fatfs -I$(FC)/Tests/host/stubs $(addprefix -I$(APP)/,$(IMU_DIR)) test_raw_log.c ../app/raw_log.c ../app/card_file.c build/ff_raw.o \
+	  $(addprefix $(APP)/,log/log_store.c app/params.c telemetry/telemetry.c telemetry/proto_v2.c) -lm -o $@
 # MCUboot is not ours: without our warnings. The signature is checked thousands of times, hence -O2 and no sanitizer there
 MCB      = $(FC)/Boot/third_party/mcuboot
 BOOT_INC = -I. -I../boot/port -I../app -I../bsp $(addprefix -I$(FC)/Boot/,port) -I$(MCB)/boot/bootutil/include -I$(MCB)/boot/bootutil/src \
@@ -132,5 +138,5 @@ fw_update_test: boot_test $(FWU_OWN) $(wildcard *.h ../app/*.h ../bsp/*.h)
 	  $(FWU_OWN) $(FWU_MCB) -Wl,--gc-sections -o $@
 clean:
 	rm -rf build
-	rm -f watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test replay_test.bin replay_orig_test.bin motors_test dshot_tim_test esc_uart_test rc_uart_test board_rev_test restart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test boot_test fw_update_test
+	rm -f watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test replay_test.bin replay_orig_test.bin motors_test dshot_tim_test esc_uart_test rc_uart_test board_rev_test restart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test raw_log_test boot_test fw_update_test
 .PHONY: run clean

@@ -68,6 +68,7 @@ acwing-tools log get --port COM7 --out-dir logs       # all -> acwing_flight_<id
 acwing-tools log decode logs/acwing_flight_00003.bin --csv out --mat out
 acwing-tools log split ACWING.LOG --out-dir logs      # file copied from the card
 acwing-tools log get --ble                            # last flight over Bluetooth
+acwing-tools raw ACWING.RAW --log logs/acwing_flight_00003.bin --plot out   # vibration, both IMUs, beside the motors
 ```
 
 ```matlab

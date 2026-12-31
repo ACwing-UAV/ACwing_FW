@@ -274,7 +274,7 @@ const fr: Translation = {
     frame: "Châssis", motorMax: "Commande maximale des moteurs", motorPoles: "Aimants des moteurs",
     hoverThr: "Poussée de stationnaire",
     rateP: "P vitesse roulis/tangage", rateI: "I vitesse roulis/tangage", rateD: "D vitesse roulis/tangage", yawP: "P vitesse lacet", yawI: "I vitesse lacet", attP: "P angle", gyroLpf: "Passe-bas gyroscope", dtermLpf: "Passe-bas terme D", gyroNotch: "Coupe-bande gyroscope", motorIdle: "Ralenti moteurs", thrCurve: "Courbe de poussée", flowScale: "Échelle du flux optique",
-    battCapacity: "Capacité", battCells: "Éléments", logMode: "Journal de vol",
+    battCapacity: "Capacité", battCells: "Éléments", logMode: "Journal de vol", rawLog: "Enregistrement des vibrations",
     takeoffAlt: "Altitude de décollage", landSpeed: "Vitesse d'atterrissage", autoDisarm: "Désarmement auto après l'atterrissage", maxTilt: "Inclinaison max",
     maxYawRate: "Vitesse de lacet max", maxClimb: "Montée / descente max", maxHSpeed: "Vitesse horizontale max", beginner: "Mode débutant",
     fsAppShort: "Liaison app perdue 1 s", fsAppLong: "Liaison app perdue : après le stationnaire", fsHoverTime: "Stationnaire maximal sans liaison", fsRadio: "Radio ELRS perdue", fsGpsLost: "GPS perdu",
@@ -414,6 +414,7 @@ const fr: Translation = {
   },
   about: {
     logUsed: "Mémoire du journal utilisée", logModeHint: "Enregistré dans la mémoire du drone ; à télécharger dans Journaux de vol",
+    rawLogHint: "Données brutes des deux capteurs de mouvement dans ACWING.RAW, sur la carte mémoire (128 Mo). Utile seulement pour contrôler les vibrations ; actif dès le prochain vol",
     firmware: "Firmware", fc: "Contrôleur de vol", serial: "Numéro de série", installed: "Installé", update: "Mettre à jour le firmware",
     updateHint: "Un nouveau firmware arrive par Bluetooth ou USB.", hardware: "Matériel détecté",
     hardwareHint: "Lu sur le drone à chaque connexion. L'app n'affiche que ce que ce drone possède : sans GPS, la carte disparaît.",

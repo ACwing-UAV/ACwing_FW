@@ -724,6 +724,12 @@ static uint8_t  b_wait(uint32_t ms, uint32_t *edge)
     *edge = last;
     return got;
 }
+static uint32_t s_raw_words[2], s_raw_late;
+static void     b_raw(uint8_t imu, const uint8_t *fifo, uint16_t words, uint32_t cyc)
+{
+    s_raw_words[imu & 1u] += words;
+    s_raw_late += (uint32_t)(fifo == NULL || (int32_t)(bd_cycles() - cyc) < 0);
+}
 static int32_t  b_read(uint8_t *raw, uint16_t n) { return bd_fifo_read(raw, n, 1); }
 static int32_t  b_restart(void) { return IMU_OK; }
 static uint32_t s_b_feeds;
@@ -734,7 +740,7 @@ static void check_rates(uint32_t step_hz)
 {
     static const floop_board_t board = { .now_ms = bd_now_ms, .cycles = bd_cycles, .wait_samples = b_wait,
                                          .fifo_read = b_read, .imu_restart = b_restart, .wdg_feed = b_feed,
-                                         .more_events = bd_events };
+                                         .more_events = bd_events, .raw = b_raw };
     static imu_t imu;
     memset(&imu, 0, sizeof imu);
     imu.odr_hz = (float)step_hz; imu.g_per_lsb = 0.488e-3f;
@@ -755,7 +761,7 @@ static void check_rates(uint32_t step_hz)
     while (s_us < t0 + 5e6) floop_step();                            /* static calibration, sample clock settled */
     uint32_t n0[K_COUNT];
     memcpy(n0, s_total, sizeof n0);
-    const uint32_t feeds = s_b_feeds;
+    const uint32_t feeds = s_b_feeds, raw0 = s_raw_words[0];
     const double t1 = s_us;
     while (s_us < t1 + 2e6) floop_step();
 #define RATE(k) ((double)(s_total[K_##k] - n0[K_##k]) / ((s_us - t1) * 1e-6))
@@ -764,6 +770,8 @@ static void check_rates(uint32_t step_hz)
     CHECK(fabs(RATE(alt_pred) - 0.98 * FLOOP_ACC_HZ) < 1.0, "%u: altitude %.1f Hz", (unsigned)step_hz, RATE(alt_pred));
     CHECK(RATE(fc) > 190.0 && RATE(fc) < 251.0, "%u: flight core %.1f Hz", (unsigned)step_hz, RATE(fc));
     CHECK(s_b_feeds > feeds, "%u: watchdog fed", (unsigned)step_hz);
+    CHECK(fabs((s_raw_words[0] - raw0) / ((s_us - t1) * 1e-6) - 2.0 * s_odr) < 10.0 && !s_raw_late && !s_raw_words[1],
+          "%u: every word to the raw record: %.0f/s", (unsigned)step_hz, (s_raw_words[0] - raw0) / ((s_us - t1) * 1e-6));
     CHECK(fabs((double)s_alt_dt * 0.98 * FLOOP_ACC_HZ - 1.0) < 1e-3, "%u: altitude step %g s", (unsigned)step_hz, (double)s_alt_dt);
     CHECK(fabs((double)s_rate_dt * s_odr - 1.0) < 1e-3, "%u: rate step %g s", (unsigned)step_hz, (double)s_rate_dt);
     CHECK(floop_est()->running && fabsf(floop_diag()->odr_hz - (float)s_odr) < 1.0f, "%u: ODR measured %.1f", (unsigned)step_hz,

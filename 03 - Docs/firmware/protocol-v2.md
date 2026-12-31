@@ -242,6 +242,7 @@ described in
 | Command | 0x60 FW_INFO, 0x61 FW_BEGIN, 0x62 FW_DATA, 0x63 FW_APPLY, 0x64 FW_ABORT | firmware update, both links (0.46.0, STM32H743 with the bootloader; otherwise `UNSUPPORTED`). [ADR 0024](../decisions/0024-firmware-transfer.md) |
 | Frame | 0x12 FW, 39 bytes | phase, error, flags (bit 0 confirmed), progress, block u8; room u16; next, size, max, board u32; hash of the image that arrives and of the one that runs, 8 bytes each. Never sent unless asked for |
 | PARAM | 121 rcKillSw | [KILL switch of the radio](rc.md#kill-switch) (0.50.0) |
+| PARAM | 122 rawLog (0 off, 1 armed, 2 always) | [raw record of the IMUs](logging.md#raw-record-of-the-imus), listed with CAPS FLASH_LOG (0.52.0) |
 | ACK reason | 30 RADIO_KILL | ARM, LAUNCH, MOTOR_TEST: that switch is on |
 | ACK reason | 31 WRONG_BOARD | ARM, LAUNCH, TAKEOFF, MOTOR_TEST: [firmware for another revision of the board](h7.md#revision-of-the-board) (0.55.0) |
 | ACK reason | 28 FW_UPDATE | an update is running: only its commands, KILL, DISARM and the reads |
