@@ -12,7 +12,7 @@ import { hex } from "../protocol/messages";
 type Link = "ble" | "usb";
 const ROOM = 6144;
 const MAX = 0xa0000;
-/** h7-fc_b */
+/** h7-fc_a */
 export const SIM_BOARD = "aa4e9394";
 
 export const isFwOp = (op: number) => op >= OP.FW_INFO && op <= OP.FW_ABORT;

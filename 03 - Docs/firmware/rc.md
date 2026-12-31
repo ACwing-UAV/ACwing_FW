@@ -17,7 +17,7 @@ the arbitration between the radio and the app and the radio failsafe (HANDOVER_F
 
 ## Wiring
 
-**ACwing FC rev B (STM32H743):** UART4, PD0 → connector **J5** (1 GND, 2 5 V, 3 output of the receiver, 4 not used).
+**ACwing FC rev A (STM32H743):** UART4, PD0 → connector **J5** (1 GND, 2 5 V, 3 output of the receiver, 4 not used).
 
 **NUCLEO-H753ZI bench:** the same pin, D67 ([wiring](https://github.com/ACwing-UAV/ACwing_FW/blob/main/04%20-%20FC_H7_FW/README.md#radio-receiver-on-the-nucleo)).
 

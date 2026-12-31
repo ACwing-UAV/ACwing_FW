@@ -6,8 +6,8 @@ import { parseImage } from "./image";
 
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const rel = (version: string, data: Uint8Array = new Uint8Array(4), more = {}) =>
-  ({ version, file: `ACwing-FC-fc_b-${version}.signed.bin`, size: data.length, sha256: sha(data), date: "2027-01-02", page: "https://github.com/x", ...more });
-const drone = (fw: number[] | null, hwRev = "B", transport = "ble") => ({ transport, caps: fw && { fw, hwRev } }) as unknown as DroneState;
+  ({ version, file: `ACwing-FC-fc_a-${version}.signed.bin`, size: data.length, sha256: sha(data), date: "2027-01-02", page: "https://github.com/x", ...more });
+const drone = (fw: number[] | null, hwRev = "A", transport = "ble") => ({ transport, caps: fw && { fw, hwRev } }) as unknown as DroneState;
 
 let site: Record<string, unknown>, asked: string[], saved: Map<string, string>;
 /** the module as after a start of the app: what is saved stays */
@@ -28,18 +28,18 @@ afterEach(() => vi.unstubAllGlobals());
 describe("the list of the releases", () => {
   it("offers the newest one for this board, when it is newer than the drone's", async () => {
     const m = await start();
-    site["manifest.json"] = { schema: 1, fc: { B: [rel("0.9.0"), rel("0.47.2"), rel("0.47.10")], N: [rel("1.0.0")] } };
+    site["manifest.json"] = { schema: 1, fc: { A: [rel("0.9.0"), rel("0.47.2"), rel("0.47.10")], N: [rel("1.0.0")] } };
     await m.releases.check();
     const r = m.releases.get();
     expect(m.releasesFor(drone([0, 46, 0]), r).map((x) => x.version)).toEqual(["0.47.10", "0.47.2", "0.9.0"]);
     expect(m.newRelease(drone([0, 46, 0]), r)?.version).toBe("0.47.10");
     for (const fw of [[0, 47, 10], [0, 48, 0], [1, 0, 0]]) expect(m.newRelease(drone(fw), r)).toBeNull();
-    expect(m.newRelease(drone([0, 1, 0], "A"), r)).toBeNull();
+    expect(m.newRelease(drone([0, 1, 0], "X"), r)).toBeNull();
     expect(m.newRelease(drone(null), r)).toBeNull();
   });
   it("stays without the network, and is asked once an hour", async () => {
     let m = await start();
-    site["manifest.json"] = { schema: 1, fc: { B: [rel("0.47.0")] } };
+    site["manifest.json"] = { schema: 1, fc: { A: [rel("0.47.0")] } };
     await m.releases.check();
     await m.releases.check();
     expect(asked).toHaveLength(1);
@@ -60,7 +60,7 @@ describe("the list of the releases", () => {
     expect(parseManifest("<html>")).toBeNull();
     expect(parseManifest(null)).toBeNull();
     const bad = [rel("0.1"), rel("0.1.0", undefined, { file: "../../x.signed.bin" }), rel("0.2.0", undefined, { page: "javascript:alert(1)" }), rel("0.3.0", undefined, { sha256: 1 }), null];
-    expect(parseManifest({ schema: 1, fc: { B: [...bad, rel("0.4.0")] } })!.B.map((x) => x.version)).toEqual(["0.4.0"]);
+    expect(parseManifest({ schema: 1, fc: { A: [...bad, rel("0.4.0")] } })!.A.map((x) => x.version)).toEqual(["0.4.0"]);
   });
   it("at every connection, and it remembers the board; the simulator has its own release", async () => {
     const m = await start();
@@ -74,7 +74,7 @@ describe("the list of the releases", () => {
     expect(m.releases.get().hw).toBeNull();
     expect(m.newRelease(now, m.releases.get())?.version).toBe("0.99.0");
     now = drone([0, 46, 0]); tell(); tell();
-    expect(m.releases.get().hw).toBe("B");
+    expect(m.releases.get().hw).toBe("A");
     expect(asked).toHaveLength(3);
     off();
   });

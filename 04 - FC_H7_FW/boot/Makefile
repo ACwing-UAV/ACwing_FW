@@ -1,8 +1,8 @@
 # Bootloader of the STM32H743: MCUboot, shared with the STM32WB55 (../../00 - FC_FW/Boot), on the flash of this chip (ADR 0021)
-#   make BOARD=fc_b                 build/fc_b/ACwing_boot_H7.elf .bin with the development key
+#   make BOARD=fc_a                 build/fc_a/ACwing_boot_H7.elf .bin with the development key
 #   make BOARD=... RELEASE=1        build/<board>_release/ with the release keys (ADR 0025)
 #   make BOARD=... KEY=path/pub.c   another file of public keys (absolute path)
-BOARD  ?= fc_b
+BOARD  ?= fc_a
 PREFIX ?= arm-none-eabi-
 CC      = $(PREFIX)gcc
 RELEASE ?= 0

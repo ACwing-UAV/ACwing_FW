@@ -21,13 +21,14 @@
 #define BOARD_CH_VBAT       19u            /**< ADC1, only with BATT_ENABLE=1: D13, through a 100k/10k divider */
 #define BOARD_CH_CUR_A      10u            /**< A1: PC4 and PC5 of the FC are pins of the Ethernet chip */
 #define BOARD_CH_CUR_B      5u             /**< A3 */
-#define BOARD_CUR_V_PER_A   0.016f
+#define BOARD_CUR_V_PER_A   0.015f
+#define BOARD_CUR_HIDDEN_A  0.0f
 
 /** 3x3 by rows, axes of the sensor -> body. The body is the IMU of the breakout board. Compass: the one of an X-NUCLEO-IKS4A1
- *  mounted with its x and z arrows along those of the IMU (measured on that board, MAG_AXIS_MAP of app_config.h) */
+ *  mounted like the IMU of an X-NUCLEO-IKS4A1 (MAG_AXIS_MAP of app_config.h; left-handed axes, ADR 0029) */
 #define BOARD_IMU_MAP       { 1.0f, 0.0f, 0.0f,   0.0f, 1.0f, 0.0f,   0.0f, 0.0f, 1.0f }
 #define BOARD_IMU2_MAP      BOARD_IMU_MAP  /**< second breakout board, mounted like the first */
-#define BOARD_MAG_MAP       { 1.0f, 0.0f, 0.0f,   0.0f, -1.0f, 0.0f,   0.0f, 0.0f, -1.0f }
+#define BOARD_MAG_MAP       { -1.0f, 0.0f, 0.0f,   0.0f, 1.0f, 0.0f,   0.0f, 0.0f, 1.0f }
 #define BOARD_COMPASS_NEEDED 0             /**< the bench goes on without one */
 
 #define BOARD_QW_SWITCH      0             /**< the supply of the Qwiic devices is the 3V3 of the NUCLEO */

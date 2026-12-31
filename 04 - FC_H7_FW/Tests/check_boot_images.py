@@ -12,7 +12,7 @@ import sys
 
 TOP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 KEY = os.path.join(TOP, "..", "00 - FC_FW", "Boot", "keys", "dev-ecdsa-p256.pem")
-BOARDS = ("fc_b", "nucleo_h743")
+BOARDS = ("fc_a", "nucleo_h743")
 SLOT0, HEADER, SLOT0_END = 0x08020000, 0x400, 0x08100000
 TLV_CID = 0x75
 

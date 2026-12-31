@@ -2,29 +2,32 @@
  * @file  board_pins.h
  * @brief Pins of the ACwing FC (STM32H743VIT6, LQFP-100): every signal of the hardware pin map.
  *
- * The CI (Tests/check_pins.py) compares this table with ACwing_FC_B_pinmap.csv, a copy from the hardware repository,
+ * The CI (Tests/check_pins.py) compares this table with ACwing_FC_pinmap.md, a copy from the hardware repository,
  * and the alternate functions with pin_af.csv, from ST's pin data. A wrong or missing pin fails the build.
  */
 #ifndef BOARD_PINS_H
 #define BOARD_PINS_H
 
-#define BOARD_NAME          "ACwing FC (rev B design)"
+#define BOARD_NAME          "ACwing FC rev A"
 #define BOARD_HSE_HZ        16000000u      /**< crystal */
 #define BOARD_HSE_BYPASS    0
 #define BOARD_CONSOLE       0              /**< USART3 goes to the BLE bridge: no text there */
-#define BOARD_HW_REV        'B'            /**< letter shown by the app */
+#define BOARD_HW_REV        'A'            /**< letter shown by the app */
 #define BOARD_LINK_USART    3              /**< to the BLE bridge */
 
 #define BOARD_CH_VBAT       19u            /**< channels of ADC1; the divider is 100k/10k */
 #define BOARD_CH_CUR_A      4u
 #define BOARD_CH_CUR_B      8u
-#define BOARD_CUR_V_PER_A   0.016f         /**< of the ESC: the planned ACwing 4-in-1. Another ESC: its own value */
+#define BOARD_CUR_V_PER_A   0.015f         /**< of the ESC: ACwing 4-in-1, INA240A3 with 0.3 mOhm. Another ESC: its own value */
+#define BOARD_CUR_HIDDEN_A  1.6f           /**< ground contact of J1 lifted by the supply current: 0.7 to 2.5 A read low, estimate (cur_sum.h) */
 
-/** 3x3 by rows, axes of the sensor -> body (x forward = ESC edge, y left, z up). Parts at 0 degrees on the top side:
- *  IMU1 (U5) has x to the right, y forward, z up; the compass (U8) x to the right, y backward, z down */
-#define BOARD_IMU_MAP       { 0.0f, 1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, 1.0f }
-#define BOARD_IMU2_MAP      BOARD_IMU_MAP  /**< U6, 5 mm in front of U5, soldered the same way */
-#define BOARD_MAG_MAP       { 0.0f, -1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, -1.0f }
+/** 3x3 by rows, axes of the sensor -> body (x forward = ESC edge, y left, z up). From the hardware
+ *  repository, handover of 2026-12-31, not from a measurement. Both IMUs are on the bottom:
+ *  IMU1 (U5) x to the left, y forward, z down; IMU2 (U6) x forward, y to the right, z down. The compass (U8) x to the right,
+ *  y backward, z up: its axes are left-handed, so its determinant is -1 (ADR 0029) */
+#define BOARD_IMU_MAP       { 0.0f, 1.0f, 0.0f,   1.0f, 0.0f, 0.0f,   0.0f, 0.0f, -1.0f }
+#define BOARD_IMU2_MAP      { 1.0f, 0.0f, 0.0f,   0.0f, -1.0f, 0.0f,   0.0f, 0.0f, -1.0f }
+#define BOARD_MAG_MAP       { 0.0f, -1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, 1.0f }
 #define BOARD_COMPASS_NEEDED 1             /**< no attitude, so no arming, without it */
 
 #define BOARD_QW_SWITCH      1             /**< each Qwiic port has a regulator with enable and power good */

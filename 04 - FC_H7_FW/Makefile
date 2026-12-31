@@ -1,6 +1,6 @@
 # ACwing FC firmware for the STM32H743 (it does not fly yet)
 #   make BOARD=nucleo_h743      build/nucleo_h743/ACwing_FC_H7.elf .bin, with the FLASH and RAM report
-#   make BOARD=fc_b             the flight board (default)
+#   make BOARD=fc_a             the flight board (default)
 #   make IMU_ODR=1920 ...       IMU samples at 1920 Hz instead of 960 (app/imu_app.h); its own folder in build/
 #   make BOARD=... FLASH_TEST=1 the same with the test of the configuration flash at every start: IT ERASES THE CONFIGURATION
 #   make check                  pin table against the hardware pin map, flash map, both boards, shared code, host tests
@@ -10,7 +10,7 @@
 #   make boot BOARD=...         the bootloader (boot/, ADR 0021)
 #   make release                the files of a release for the flight board, with the release keys, still to be signed (release/, ADR 0025)
 #   make flash BOARD=...        STM32CubeProgrammer CLI over SWD. With MCUBOOT=1: bootloader and signed image
-BOARD  ?= fc_b
+BOARD  ?= fc_a
 PREFIX ?= arm-none-eabi-
 CC      = $(PREFIX)gcc
 IMU_ODR ?= 960
@@ -19,7 +19,7 @@ MOTORS_ENABLE ?= 0
 MCUBOOT ?= 0
 RELEASE ?= 0
 # battery monitor: always on the flight board; on the NUCLEO only with a divider wired, or it reads open pins
-BATT_ENABLE ?= $(if $(filter fc_b,$(BOARD)),1,0)
+BATT_ENABLE ?= $(if $(filter fc_a,$(BOARD)),1,0)
 comma = ,
 BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)$(if $(filter 1,$(MOTORS_ENABLE)),_motors)$(if $(filter nucleo_h7431,$(BOARD)$(BATT_ENABLE)),_batt)$(if $(filter 1,$(MCUBOOT)),_boot)$(if $(filter 1,$(RELEASE)),_release)
 ELF     = $(BUILD)/ACwing_FC_H7.elf
@@ -40,7 +40,7 @@ endif
 ifeq ($(filter 0 1,$(MCUBOOT)),)
 $(error MCUBOOT: 0 or 1)
 endif
-ifeq ($(filter fc_b1 nucleo_h7430 nucleo_h7431,$(BOARD)$(BATT_ENABLE)),)
+ifeq ($(filter fc_a1 nucleo_h7430 nucleo_h7431,$(BOARD)$(BATT_ENABLE)),)
 $(error BATT_ENABLE: 0 or 1, and always 1 on the flight board)
 endif
 
@@ -81,7 +81,7 @@ FLOW_SRC  = $(wildcard $(FLOW)/Core/*/* $(FLOW)/*.ld $(FLOW)/Makefile)
 # the firmware of the BLE bridge goes inside this one (app/bridge_image.c): the one of the module, or of the NUCLEO-WB55
 BRIDGE     = build/bridge
 $(shell ln -sfn "../../05 - BRIDGE_FW" $(BRIDGE))
-BRIDGE_FOR = $(if $(filter fc_b,$(BOARD)),module,nucleo_wb55)
+BRIDGE_FOR = $(if $(filter fc_a,$(BOARD)),module,nucleo_wb55)
 BRIDGE_BIN = $(BRIDGE)/build/$(BRIDGE_FOR)/ACwing_BRIDGE.bin
 ASM       = vendor/cmsis_device_h7/Source/startup_stm32h743xx.s
 
@@ -107,7 +107,7 @@ FORBIDDEN = $(if $(filter 1,$(MOTORS_ENABLE)),motor_pwm|no_arm|HAL_TIM,motor_pwm
 REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut esc_uart_read mout_step mout_refusal,no_arm_ok) sens_take ext_step i2c_bus_read log_file_open sdmmc_write restart_why $(if $(filter 1,$(FLASH_TEST)),,rc_uart_read) usb_cdc_pump bridge_image brl_step flow_image flow_load_step $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read) $(if $(filter 1,$(MCUBOOT)),boot_slot_confirm boot_slot_check fwu_work)
 
 # interrupts of the link and of the USB: a wrong name leaves the empty default handler, and nothing else would say so
-HANDLERS = DMA1_Stream1_IRQHandler DMA1_Stream2_IRQHandler OTG_FS_IRQHandler $(if $(filter fc_b,$(BOARD)),USART3_IRQHandler,USART2_IRQHandler)
+HANDLERS = DMA1_Stream1_IRQHandler DMA1_Stream2_IRQHandler OTG_FS_IRQHandler $(if $(filter fc_a,$(BOARD)),USART3_IRQHandler,USART2_IRQHandler)
 
 all: $(ELF:.elf=.bin) $(if $(filter 1,$(MCUBOOT)),$(ELF:.elf=.signed.bin)) $(BUILD)/unbound.txt $(BUILD)/no_motors.txt
 
@@ -175,16 +175,16 @@ host:
 	$(MAKE) -C Tests run
 check: pins host
 	$(MAKE) BOARD=nucleo_h743
-	$(MAKE) BOARD=fc_b
+	$(MAKE) BOARD=fc_a
 	$(MAKE) BOARD=nucleo_h743 IMU_ODR=1920
 	$(MAKE) BOARD=nucleo_h743 FLASH_TEST=1
 	$(MAKE) BOARD=nucleo_h743 MOTORS_ENABLE=1
 	$(MAKE) BOARD=nucleo_h743 MOTORS_ENABLE=1 BATT_ENABLE=1
-	$(MAKE) BOARD=fc_b MOTORS_ENABLE=1
+	$(MAKE) BOARD=fc_a MOTORS_ENABLE=1
 	$(MAKE) boot BOARD=nucleo_h743
-	$(MAKE) boot BOARD=fc_b
+	$(MAKE) boot BOARD=fc_a
 	$(MAKE) BOARD=nucleo_h743 MCUBOOT=1
-	$(MAKE) BOARD=fc_b MCUBOOT=1
+	$(MAKE) BOARD=fc_a MCUBOOT=1
 	python3 Tests/check_boot_images.py
 	python3 Tests/check_release.py
 	python3 Tests/check_release_list.py
