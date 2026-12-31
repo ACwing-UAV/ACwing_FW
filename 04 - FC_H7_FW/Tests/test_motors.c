@@ -143,10 +143,14 @@ static void test_hook(uint8_t m, float duty) { motors_test(ml_output(ml_now(), m
 
 static struct { unsigned n; int32_t arg; uint8_t level; } s_ev[64];
 
+static uint32_t s_raw[2];                                    /* words given to the raw record, for each IMU */
+static void raw(uint8_t imu, const uint8_t *fifo, uint16_t words, uint32_t cyc) { (void)fifo; (void)cyc; s_raw[imu & 1u] += words; }
+static uint8_t raw_ok(uint8_t imu, uint32_t before, float odr) { return (uint8_t)(fabsf((float)(s_raw[imu] - before) - 2.0f * odr) < 0.03f * odr); }
+
 static void set_up(uint8_t hw_ok, float layout)
 {
     static const float along[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
-    static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_ms, now_ms, cycles, idle_cycles, wait_samples, feed, 400000000u, NULL, NULL, NULL, along, along, imu_model2_xfer, bus_reset, wait_samples2, along };
+    static const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_ms, now_ms, cycles, idle_cycles, wait_samples, feed, 400000000u, NULL, NULL, NULL, raw, along, along, imu_model2_xfer, bus_reset, wait_samples2, along };
     static imu_app_board_t one;
     one = b;
     if (!s_two) one.xfer2 = NULL;
@@ -409,6 +413,9 @@ static void test_spare_takes_over(void)
         CHECK(s_note() == 0u && s_ev[PV2_E_IMU_SPARE].n == 0u, "%u: good at the start, note %u", i, s_note());
         CHECK(fabsf(floop_spare()->add[0][0] + 1.5f / 57.29578f) < 0.003f && fabsf(floop_spare()->add[1][2] + 0.03f) < 0.003f, "difference learnt: %.4f rad/s %.4f g",
               (double)floop_spare()->add[0][0], (double)floop_spare()->add[1][2]);
+        const uint32_t w[2] = { s_raw[0], s_raw[1] };
+        run(1.0);
+        CHECK(raw_ok(0u, w[0], (float)g_m.odr_hz) && raw_ok(1u, w[1], (float)g_m2.odr_hz), "raw record of both: %u and %u words", s_raw[0] - w[0], s_raw[1] - w[1]);
         CHECK(arm().result == PV2_ACK_OK, "ARM");
         run(0.3);
         const unsigned n = turning();
@@ -430,8 +437,9 @@ static void test_spare_takes_over(void)
         CHECK(fabsf(roll_deg() - r0 - 30.0f) < 1.0f && fabsf(floop_diag()->odr_hz - (float)g_m2.odr_hz) < 2.0f, "%u: %.2f deg, rate %.1f", i, (double)(roll_deg() - r0), (double)floop_diag()->odr_hz);
         /* back: not used any more, and no second flight */
         g_m.fault = M_OK; g_m.stuck = 0u;
-        const uint32_t t = g_m.transactions;
+        const uint32_t t = g_m.transactions, r1 = s_raw[1];
         run(1.0);
+        CHECK(raw_ok(1u, r1, (float)g_m2.odr_hz), "%u: the second one goes on in the raw record", i);
         CHECK(g_m.transactions == t && floop_spare()->flying, "%u: no way back", i);
         (void)cmd(PV2_OP_DISARM, "", 0u); run(0.5);
         both(0.0f, 0.0f);

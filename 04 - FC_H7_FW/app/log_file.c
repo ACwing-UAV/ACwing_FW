@@ -3,15 +3,11 @@
  */
 #include "log_file.h"
 #include "sd_card.h"
-#include "diskio.h"
-#include "ff.h"
 #include <string.h>
 
-#define NEW_NAME "ACWING.NEW"                 /* until it is ready: a file with the final name is always complete */
 #define NONE     0xFFFFFFFFu
-_Static_assert(FF_MAX_SS == SD_BLOCK && LOG_SECTOR % SD_BLOCK == 0u && SD_BLOCK % LOG_PAGE == 0u, "pages in blocks in sectors");
+_Static_assert(LOG_SECTOR % SD_BLOCK == 0u && SD_BLOCK % LOG_PAGE == 0u, "pages in blocks in sectors");
 
-static FATFS       s_fs;
 static log_flash_t s_flash;
 static log_card_t  s_state;
 static uint32_t    s_refused;                 /* id of the card, 0 = none */
@@ -74,73 +70,25 @@ static int lf_erase(void *ctx, uint32_t addr)
 }
 
 /* ------------------------------------------------------------ the file on the card */
-static log_card_t why(FRESULT r)
-{
-    switch (r) {
-    case FR_OK:              return LOG_CARD_OK;
-    case FR_NO_FILESYSTEM:   return LOG_CARD_FORMAT;
-    case FR_DENIED:          return LOG_CARD_FULL;
-    case FR_NOT_ENOUGH_CORE: return LOG_CARD_BAD_FILE;              /* more than one piece: see locate() */
-    default:                 return LOG_CARD_ERROR;
-    }
-}
-
-/* first block and size of an open file in one piece */
-static log_card_t locate(FIL *f)
-{
-    DWORD map[4] = { 4u };                                          /* room for one piece */
-    if (f_size(f) < LOG_FILE_LEAST) return LOG_CARD_BAD_FILE;
-    f->cltbl = map;
-    const FRESULT r = f_lseek(f, CREATE_LINKMAP);
-    f->cltbl = NULL;
-    if (r != FR_OK) return why(r);
-    const FSIZE_t size = f_size(f) < LOG_FILE_BYTES ? f_size(f) : LOG_FILE_BYTES;
-    s_first = s_fs.database + s_fs.csize * (f->obj.sclust - 2u);
-    s_flash = (log_flash_t){ .size = (uint32_t)(size - size % LOG_SECTOR), .read = lf_read, .prog = lf_prog, .erase = lf_erase };
-    s_at = NONE;
-    return LOG_CARD_OK;
-}
-
-static log_card_t find_file(const char *name)
-{
-    static FIL f;
-    FRESULT r = f_open(&f, name, FA_READ);
-    if (r != FR_OK) return why(r);
-    const log_card_t s = locate(&f);
-    r = f_close(&f);
-    return s == LOG_CARD_OK ? why(r) : s;
-}
-
 /* the clusters can hold sectors of a log that was deleted: no header may be left */
-static log_card_t clear_headers(void)
+static int32_t clear_headers(const card_file_t *f)
 {
     memset(s_blk, 0xFF, sizeof s_blk);
-    for (uint32_t a = 0; a < s_flash.size; a += LOG_SECTOR) if (store(a / SD_BLOCK) != 0) return LOG_CARD_ERROR;
-    return LOG_CARD_OK;
-}
-
-static log_card_t make_file(void)
-{
-    static FIL f;
-    (void)f_unlink(NEW_NAME);                                       /* of an attempt without its end */
-    FRESULT r = f_open(&f, NEW_NAME, FA_WRITE | FA_CREATE_ALWAYS);
-    if (r != FR_OK) return why(r);
-    r = f_expand(&f, LOG_FILE_BYTES, 1u);
-    const FRESULT c = f_close(&f);
-    if (r != FR_OK || c != FR_OK) { (void)f_unlink(NEW_NAME); return why(r != FR_OK ? r : c); }
-    log_card_t s = find_file(NEW_NAME);
-    if (s == LOG_CARD_OK) s = clear_headers();
-    return s == LOG_CARD_OK ? why(f_rename(NEW_NAME, LOG_FILE_NAME)) : s;
+    s_at = NONE;
+    for (uint32_t b = 0; b < f->blocks; b += LOG_SECTOR / SD_BLOCK) if (sd_write(f->first + b, s_blk) != 0) return -1;
+    return 0;
 }
 
 static log_card_t prepare(void)
 {
-    FRESULT r = f_mount(&s_fs, "", 1u);
-    if (r != FR_OK) return why(r);
-    r = f_stat(LOG_FILE_NAME, NULL);
-    const log_card_t s = r == FR_OK ? find_file(LOG_FILE_NAME) : r == FR_NO_FILE ? make_file() : why(r);
-    (void)f_mount(NULL, "", 0u);
-    return s;
+    static const card_spec_t spec = { LOG_FILE_NAME, "ACWING.NEW", LOG_FILE_BYTES, LOG_FILE_LEAST, clear_headers };
+    card_file_t f;
+    const log_card_t s = card_file_get(&spec, &f);
+    if (s != LOG_CARD_OK) return s;
+    s_first = f.first;
+    s_flash = (log_flash_t){ .size = f.blocks / (LOG_SECTOR / SD_BLOCK) * LOG_SECTOR, .read = lf_read, .prog = lf_prog, .erase = lf_erase };
+    s_at = NONE;
+    return LOG_CARD_OK;
 }
 
 const log_flash_t *log_file_open(void)
@@ -155,23 +103,3 @@ const log_flash_t *log_file_open(void)
 }
 
 log_card_t log_file_state(void) { return s_state; }
-
-/* ------------------------------------------------------------ functions that FatFs calls */
-DSTATUS disk_initialize(BYTE drive) { (void)drive; return 0u; }     /* sd_open() has done it */
-DSTATUS disk_status(BYTE drive)     { (void)drive; return 0u; }
-
-DRESULT disk_read(BYTE drive, BYTE *d, LBA_t block, UINT n)
-{
-    (void)drive;
-    for (; n; --n, ++block, d += SD_BLOCK) if (sd_read(block, d) != 0) return RES_ERROR;
-    return RES_OK;
-}
-
-DRESULT disk_write(BYTE drive, const BYTE *d, LBA_t block, UINT n)
-{
-    (void)drive;
-    for (; n; --n, ++block, d += SD_BLOCK) if (sd_write(block, d) != 0) return RES_ERROR;
-    return RES_OK;
-}
-
-DRESULT disk_ioctl(BYTE drive, BYTE cmd, void *d) { (void)drive; (void)d; return cmd == CTRL_SYNC ? RES_OK : RES_PARERR; }

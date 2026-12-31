@@ -84,7 +84,7 @@ static uint8_t s_no_mag = 1u;
 static void set_up(void)
 {
     const imu_app_board_t b = { imu_model_xfer, bus_reset, delay_any, now_ms, cycles, idle_cycles, wait_samples, feed, 400000000u, drone_tlm_state, drone_tlm_init_frame,
-                                more_events, s_imu_map, s_mag_map, NULL, NULL, NULL, NULL };
+                                more_events, NULL, s_imu_map, s_mag_map, NULL, NULL, NULL, NULL };
     memset(&s_x, 0, sizeof s_x);
     static const float none[3];
     cal_set_t c;

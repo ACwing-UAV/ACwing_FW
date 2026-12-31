@@ -39,6 +39,7 @@ const param_def_t g_param_def[PARAM_COUNT] = {
     [P_BATT_CAPACITY]      = { 23, 0.0f,   0.0f, 20000.0f, PV2_S_CURRENT },   /* mAh, 0 = unknown */
     [P_BATT_CELLS]         = { 24, 0.0f,   0.0f,   6.0f,   0 },               /* 0 = detect */
     [P_LOG_MODE]           = { 70, 1.0f,   0.0f,   2.0f,   PV2_S_FLASH_LOG }, /* 0 off, 1 armed, 2 always */
+    [P_RAW_LOG]            = { 122, 0.0f,   0.0f,    2.0f,    PV2_S_FLASH_LOG },   /* raw record of the IMUs: 0 off, 1 armed, 2 always */
     /* phase 3: mixer and loops (att_ctrl.c, mixer.c, ADR 0010); torque in normalised thrust per motor */
     [P_THR_CURVE]          = { 81, 1.0f,    0.0f,    1.0f,    0 },   /* thrust curve theta: 1 quadratic, 0 linear */
     [P_RATE_P]             = { 90, 0.020f,  0.002f,  0.100f,  0 },   /* roll/pitch rate P, per rad/s   */

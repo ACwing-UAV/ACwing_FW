@@ -45,6 +45,7 @@ enum {
     P_MOTOR_POLES,             /* magnets of the rotor: electrical -> mechanical rpm (control/esc_tlm.h) */
     P_BATT_CRIT_ACT,           /* critical battery: 1 land, 2 return to home (ADR 0027) */
     P_RC_KILL_SW,              /* KILL switch of the radio: 0 off, 1 AUX3, 2 AUX4 (control/rc_switches.h) */
+    P_RAW_LOG,                 /* raw record of the IMUs, values as logMode (04 - FC_H7_FW/app/raw_log.h) */
     P_BARO_TEMP_CO,            /* drift of the barometer with its temperature (app/board_temp.h) */
     PARAM_COUNT
 };

@@ -275,7 +275,7 @@ const es: Translation = {
     frame: "Chasis", motorMax: "Mando máximo de los motores", motorPoles: "Imanes de los motores",
     hoverThr: "Empuje de estacionario",
     rateP: "P velocidad alabeo/cabeceo", rateI: "I velocidad alabeo/cabeceo", rateD: "D velocidad alabeo/cabeceo", yawP: "P velocidad guiñada", yawI: "I velocidad guiñada", attP: "P ángulo", gyroLpf: "Paso bajo giroscopio", dtermLpf: "Paso bajo término D", gyroNotch: "Notch giroscopio", motorIdle: "Ralentí motores", thrCurve: "Curva de empuje", flowScale: "Escala del flujo óptico", baroTempCo: "Deriva térmica del barómetro",
-    battCapacity: "Capacidad", battCells: "Celdas", logMode: "Registro de vuelo",
+    battCapacity: "Capacidad", battCells: "Celdas", logMode: "Registro de vuelo", rawLog: "Registro de vibraciones",
     takeoffAlt: "Altitud de despegue", landSpeed: "Velocidad de aterrizaje", autoDisarm: "Desarmado automático tras aterrizar", maxTilt: "Inclinación máx.",
     maxYawRate: "Velocidad de guiñada máx.", maxClimb: "Ascenso / descenso máx.", maxHSpeed: "Velocidad horizontal máx.", beginner: "Modo principiante",
     fsAppShort: "Enlace de la app perdido 1 s", fsAppLong: "Enlace de la app perdido: tras el estacionario", fsHoverTime: "Estacionario máximo sin enlace", fsRadio: "Radio ELRS perdida", fsGpsLost: "GPS perdido",
@@ -415,6 +415,7 @@ const es: Translation = {
   },
   about: {
     logUsed: "Memoria de registro usada", logModeHint: "Se graba en la memoria del dron; descárgalo en Registros de vuelo",
+    rawLogHint: "Datos en bruto de los dos sensores de movimiento en ACWING.RAW, en la tarjeta de memoria (128 MB). Solo hace falta para comprobar las vibraciones; vale desde el próximo vuelo",
     firmware: "Firmware", fc: "Controladora de vuelo", serial: "Número de serie", installed: "Instalado", update: "Actualizar firmware",
     updateHint: "El nuevo firmware llega por Bluetooth o USB.", hardware: "Hardware detectado",
     hardwareHint: "Se lee del dron en cada conexión. La app solo muestra lo que tiene este dron: sin GPS desaparece el mapa.",

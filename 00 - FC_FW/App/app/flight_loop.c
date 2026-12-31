@@ -662,17 +662,23 @@ static void next_wait(uint16_t words, uint8_t by_irq)
 static imu_t       *now_imu(void)     { return s_isp.flying ? s_cfg.spare->imu : s_cfg.imu; }
 static const float *now_imu_map(void) { return s_isp.flying ? s_cfg.spare->imu_map : s_cfg.imu_map; }
 
-/* FIFO -> s_fifo; returns the words read, 0 = none */
+/* one burst of an IMU -> s_fifo, and to the raw record */
+static int32_t burst(uint8_t imu, uint16_t words)
+{
+    const uint32_t cyc = s_board.cycles();
+    if ((imu ? s_cfg.spare->fifo_read : s_board.fifo_read)(s_fifo, (uint16_t)(words * IMU_FIFO_WORD_BYTES)) != 0) return -1;
+    if (s_board.raw) s_board.raw(imu, s_fifo, words, cyc);
+    return 0;
+}
+
+/* FIFO of the IMU in use -> s_fifo; returns the words read, 0 = none */
 static uint16_t read_fifo(uint8_t by_irq)
 {
     uint16_t words = 0;
     if (imu_fifo_level(now_imu(), &words) != IMU_OK) { s_diag.bus_err++; s.wait_ms = WAIT_MS; return 0u; }
     if (words == 0u) { s.wait_ms = WAIT_MS; return 0u; }
     if (words > IMU_FIFO_MAX_WORDS) { words = IMU_FIFO_MAX_WORDS; s_diag.fifo_ovr++; }
-    if ((s_isp.flying ? s_cfg.spare->fifo_read : s_board.fifo_read)(s_fifo, (uint16_t)(words * IMU_FIFO_WORD_BYTES)) != 0) {
-        s_diag.bus_err++; s.wait_ms = 1u;
-        return 0u;
-    }
+    if (burst(s_isp.flying, words) != 0) { s_diag.bus_err++; s.wait_ms = 1u; return 0u; }
     next_wait(words, by_irq);
     return words;
 }
@@ -699,7 +705,7 @@ static void spare_read(void)
     if (imu_fifo_level(p->imu, &words) != IMU_OK) { s_diag.spare_err++; return; }
     if (words > IMU_FIFO_MAX_WORDS) words = IMU_FIFO_MAX_WORDS;
     if (!words) return;
-    if (p->fifo_read(s_fifo, (uint16_t)(words * IMU_FIFO_WORD_BYTES)) != 0) { s_diag.spare_err++; return; }
+    if (burst(1u, words) != 0) { s_diag.spare_err++; return; }
     imu_parse_stats_t ps = { 0 };
     const size_t n = imu_fifo_parse(p->imu, s_fifo, words, s_ev, IMU_FIFO_MAX_WORDS, &ps);
     imu_to_body(p->imu_map, s_ev, n);

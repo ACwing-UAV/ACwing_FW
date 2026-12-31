@@ -14,6 +14,8 @@ Commands (MATLAB equivalent in brackets):
   info           summary of a capture (.bin) or log (.mat)
   log            flight logs over the FC USB port: list, get, erase, decode; split (microSD card)
                                                           [acwingLogDecode]
+  raw            raw record of the two IMUs (ACWING.RAW of the microSD card): sample rate,
+                 samples lost, vibration spectra beside the speeds of the motors
   cmd            protocol v2 commands from the PC (USB or BLE): send, listen,
                  test_suite (repeat, bad, rates, usb)
   fw             firmware update of the flight board (USB or BLE): info, flash
@@ -22,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import struct
 import sys
 import time
 
@@ -152,6 +155,37 @@ def _cmd_baro_temp(a):
         r = barotemp.fit(flightlog.decode_log(fh.read()))
     print("\n".join(barotemp.report(r)))
     return 0 if r.ok else 1
+
+
+def _cmd_raw(a):
+    from . import flightlog as fl
+    from . import rawimu as ri
+    log = None
+    if a.log:
+        with open(a.log, "rb") as fh:
+            log = fl.decode_log(fh.read())
+    try:
+        recs = ri.read(a.file)
+    except (OSError, ValueError, struct.error) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    if a.session is not None:
+        recs = [r for r in recs if r.session == a.session]
+    if not recs:
+        print("No recording.")
+        return 1
+    stem = os.path.splitext(os.path.basename(a.file))[0]
+    for r in recs if a.all or a.session is not None else recs[-1:]:
+        motors = ri.motor_hz(log, r) if log else {}
+        print("\n".join(ri.report(r, motors)))
+        for f in ri.save_spectra(r, a.csv, stem) if a.csv else []:
+            print(f"  -> {f}")
+        if a.plot:
+            os.makedirs(a.plot, exist_ok=True)
+            f = os.path.join(a.plot, f"{stem}_{r.session}.png")
+            ri.plot(r, motors, f)
+            print(f"  -> {f}")
+    return 0
 
 
 def _cmd_log(a):
@@ -435,6 +469,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--mat", metavar="FILE_OR_DIR", help="decode: save as .mat (variable F)")
     s.add_argument("--yes", action="store_true", help="erase: confirm")
     s.set_defaults(func=_cmd_log)
+
+    s = sub.add_parser("raw", help="raw record of the IMUs: rate, samples lost, vibration spectra")
+    s.add_argument("file", help="ACWING.RAW copied from the microSD card")
+    s.add_argument("--log", metavar="BIN", help="flight log (.bin) of the same flight: speeds of the motors beside the lines")
+    s.add_argument("--session", type=int, help="this recording only (default: the newest)")
+    s.add_argument("--all", action="store_true", help="every recording in the file")
+    s.add_argument("--csv", metavar="DIR", help="spectra as CSV into DIR")
+    s.add_argument("--plot", metavar="DIR", help="spectra as PNG into DIR")
+    s.set_defaults(func=_cmd_raw)
 
     s = sub.add_parser("cmd", help="protocol v2 commands from the PC (USB or BLE): send / listen / test_suite")
     s.add_argument("action", choices=("send", "listen", "test_suite"))

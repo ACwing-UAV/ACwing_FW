@@ -275,7 +275,7 @@ const it: Translation = {
     frame: "Telaio", motorMax: "Comando massimo dei motori", motorPoles: "Magneti dei motori",
     hoverThr: "Spinta di hover",
     rateP: "P rate rollio/beccheggio", rateI: "I rate rollio/beccheggio", rateD: "D rate rollio/beccheggio", yawP: "P rate imbardata", yawI: "I rate imbardata", attP: "P angolo", gyroLpf: "Passa-basso giroscopio", dtermLpf: "Passa-basso termine D", gyroNotch: "Notch giroscopio", motorIdle: "Minimo motori", thrCurve: "Curva di spinta", flowScale: "Scala flusso ottico", baroTempCo: "Deriva termica barometro",
-    battCapacity: "Capacità", battCells: "Celle", logMode: "Log di volo",
+    battCapacity: "Capacità", battCells: "Celle", logMode: "Log di volo", rawLog: "Registrazione vibrazioni",
     takeoffAlt: "Quota di decollo", landSpeed: "Velocità di atterraggio", autoDisarm: "Disarmo automatico dopo l'atterraggio", maxTilt: "Inclinazione max",
     maxYawRate: "Velocità di imbardata max", maxClimb: "Salita / discesa max", maxHSpeed: "Velocità orizzontale max", beginner: "Modalità principiante",
     fsAppShort: "Link app perso per 1 s", fsAppLong: "Link app perso: dopo l’hover", fsHoverTime: "Durata massima dell’hover senza link", fsRadio: "Radio ELRS persa", fsGpsLost: "GPS perso",
@@ -415,6 +415,7 @@ const it: Translation = {
   },
   about: {
     logUsed: "Memoria log usata", logModeHint: "Registrato nella memoria del drone; scaricalo in Log di volo",
+    rawLogHint: "Dati grezzi dei due sensori di movimento in ACWING.RAW, sulla scheda di memoria (128 MB). Serve solo per controllare le vibrazioni; vale dal prossimo volo",
     firmware: "Firmware", fc: "Flight controller", serial: "Numero di serie", installed: "Installato", update: "Aggiorna firmware",
     updateHint: "Un nuovo firmware arriva via Bluetooth o USB.", hardware: "Hardware rilevato",
     hardwareHint: "Letto dal drone a ogni connessione. L'app mostra solo ciò che il drone possiede: senza GPS sparisce la mappa.",
