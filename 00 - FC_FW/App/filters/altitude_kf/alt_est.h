@@ -66,6 +66,7 @@ typedef struct {
     uint8_t  tof_rejects;
     float    tof_age_s;      /**< since the last valid ToF sample                */
     uint8_t  have_tof;       /**< a ToF sample was used at least once            */
+    uint8_t  flying;         /**< from the caller: off the ground, so a short reading high up is not the floor */
     float    tof_rx_age_s;   /**< since the last ToF sample, used or not         */
     uint8_t  valid;          /**< an altitude source is initialised and fresh    */
     uint8_t  lost;           /**< it was valid, then every source stopped        */

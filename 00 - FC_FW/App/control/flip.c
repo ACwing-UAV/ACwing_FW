@@ -80,7 +80,7 @@ void fl_step(fl_t *f, const fl_in_t *in, uint32_t dt_ms, fl_out_t *out)
     }
     switch (f->phase) {
     case FL_CLIMB:
-        if (f->t_phase >= FL_CLIMB_MS) { enter(f, FL_ROTATE); rotate_step(f, in, dt_ms, out); break; }
+        if (f->t_phase >= FL_CLIMB_MS || in->vz >= FL_CLIMB_VZ) { enter(f, FL_ROTATE); rotate_step(f, in, dt_ms, out); break; }
         out->collective = 1.0f;
         break;
     case FL_ROTATE:  rotate_step(f, in, dt_ms, out); break;

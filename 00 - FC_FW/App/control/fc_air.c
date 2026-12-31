@@ -130,6 +130,11 @@ static void touchdown_check(uint32_t now, uint32_t dt)
     if (fc.touch_ms > (tof ? FC_TOUCH_MS : FC_TOUCH_MS_NO_TOF) || fc.floor_ms > FC_TOUCH_MS) touch_down(now);
 }
 
+/* off the ground by the height alone: only where the stick gives the thrust, or in a locked landing that touched too soon.
+ * In a hold mode the drone takes off with TAKEOFF; without, a hand lifts it, or the barometer drifts, and the height loop
+ * would start the motors */
+static uint8_t may_lift_off(void) { return (uint8_t)((!hold_mode() && !fc.land_idle) || ll_keeps(&fc.ll, 1u)); }
+
 /* ---- in air / on ground ---- */
 void fci_air_ground(uint32_t now, uint32_t dt)
 {
@@ -139,6 +144,8 @@ void fci_air_ground(uint32_t now, uint32_t dt)
     if (bench_air(now) || !fc.armed) return;
     if (!alt_ok()) { air_ground_no_alt(now, dt); return; }
     fc.air_thr = 0u; fc.air_thr_ms = 0u;
+    /* armed without a height, which is back: the ground is here, not where the last flight left it */
+    if (!fc.in_air && !fc.took_off && !fc.prev_alt_ok) fci_ground_here();
 
     /* landed on something higher or lower than the take-off: that is the ground now. For a while, because the baro
      * jumps when the propellers stop blowing on the floor. Without this the drone took off again by itself */
@@ -147,8 +154,7 @@ void fci_air_ground(uint32_t now, uint32_t dt)
     if (fc.in_air) {
         if (fc.autom == PV2_AUTO_TAKEOFF) takeoff_progress(now, dh);       /* no touchdown while taking off */
         else touchdown_check(now, dt);
-    } else if (dh > FC_LIFTOFF_DH + 0.05f && !fc.v.tof_ground) {
-        /* manual flight (or lifted by hand on the bench) */
+    } else if (dh > FC_LIFTOFF_DH + 0.05f && !fc.v.tof_ground && may_lift_off()) {
         fci_lift_off();
         if (ll_keeps(&fc.ll, 1u)) fc.autom = PV2_AUTO_LAND;      /* off the floor after a locked landing: it goes on */
     }

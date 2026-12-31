@@ -422,6 +422,8 @@ export class SimDrone {
         return ok;
       }
       case OP.SET_MODE: {
+        // firmware 0.50.5: not while a launch waits in the hand, nor in a flip
+        if (this.auto === AutoAction.LAUNCH || this.auto === AutoAction.FLIP) return rej(Reason.NONE);
         const m = r.u8_();
         if (m > FlightMode.POS_HOLD) return [AckResult.INVALID, Reason.NONE];
         if (m === FlightMode.POS_HOLD && !(this.sensors & (SENSOR.GNSS | SENSOR.FLOW))) return rej(Reason.SENSOR_MISSING);

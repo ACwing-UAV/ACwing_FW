@@ -107,7 +107,11 @@ uint8_t app_cal_cmd(uint8_t op, uint8_t seq, const uint8_t *p, uint8_t plen, uin
         if (plen < 1u) { app_ack(op, seq, PV2_ACK_INVALID, PV2_R_NONE); return 1u; }
         res = cal_start(p[0], plen >= 2u ? p[1] : 0u, app_armed(), now, &why);
         app_ack(op, seq, res, why);
-        if (res == PV2_ACK_OK) { app.cal_link = app.link; send_calib(); }
+        if (res == PV2_ACK_OK) {
+            app.cal_link = app.link;
+            fc_set_ground_info(app.ready, app.batt_fail, 1u);    /* an ARM right behind it is refused */
+            send_calib();
+        }
         return 1u;
     case PV2_OP_CAL_CAPTURE:
         app_ack(op, seq, cal_capture(now, &why), why);

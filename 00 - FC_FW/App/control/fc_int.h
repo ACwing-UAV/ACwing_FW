@@ -118,6 +118,7 @@ typedef struct {
     float     to_target;                    /* TAKEOFF target height (h frame) */
     uint32_t  to_t0;
     uint8_t   to_lifted;
+    float     to_tilt[2];                   /* roll, pitch of the frame on the ground at TAKEOFF, rad */
     uint8_t   dbg_forced;                   /* in the air because the debugger says so (g_fc_dbg_in_air) */
     uint32_t  touch_ms;
     uint32_t  floor_ms;                     /* ToF "on the floor" with little thrust, descent commanded */
@@ -180,6 +181,7 @@ float    fci_thrust_top(void);
 uint8_t  fci_batt_unusable(void);
 uint8_t  fci_arm_refusal(uint32_t now, uint8_t est_running);
 void     fci_arm_now(uint32_t now);
+void     fci_ground_here(void);          /* the ground, for the geofence and the lift-off, is the present height */
 void     fci_disarm(uint8_t cause);
 void     fci_auto_disarm(uint32_t now);
 void     fci_test_stop(void);

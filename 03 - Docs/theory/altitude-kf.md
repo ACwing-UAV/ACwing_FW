@@ -127,10 +127,14 @@ $$
 **On the floor.** The VL53L1X reads short or nothing below about 40 mm, and
 the lens is 11 mm above the floor when landed. A reading below
 $\rho_{min}$ + 20 mm, or no return right after a height below 0.15 m, means
-"on the floor":
+"on the floor", **if the drone is not flying, or its height above the floor is below 0.5 m**:
 
 - the filter applies $z_t = 0$ with $\sigma$ = 3 cm;
 - `tof_ground` is reported, which the take-off and touchdown logic use ([TAKEOFF, LAND, HOLD](../firmware/flight-core.md#takeoff-land-hold)).
+
+Higher up, a short reading is a covered or a dirty lens and is no reading at all (firmware 0.50.5). Before, it held the height
+still in the filter: in simulation a LAND from 10 m with a covered lens touched down at 3.8 m/s, and a hover at 10 m climbed to
+19 m. What the VL53L1X really writes with no target or a covered lens is still to be measured.
 
 ## Gating and re-anchoring
 
@@ -215,7 +219,7 @@ state, so there are no locks.
   the baro alone and below 0.03 m with ToF, while the baro drifts at
   0.1 m/s; the vertical speed RMS stays below 0.08 m/s;
 - re-anchoring on a 0.7 m step;
-- `tof_ground` with a short reading;
+- `tof_ground` with a short reading, and a covered lens at 3 m and 10 m (`corner_test`);
 - expiry and return of `valid`, `tof_valid` and `tof_ground` (`vert_test`);
 - $a_z$ = 0 at rest and at 30° of tilt.
 

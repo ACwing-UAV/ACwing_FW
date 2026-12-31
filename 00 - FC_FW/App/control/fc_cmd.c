@@ -85,6 +85,19 @@ static void cmd_disarm(const fc_cmd_t *c)
     fci_disarm(PV2_DISARM_COMMAND);
 }
 
+/* until it leaves the ground the drone keeps the tilt of the ground. Asked to be level, with the feet on a slope, the rate
+ * loops wound up for the whole spool-up and turned it over to the other side as soon as it was free */
+static void ground_tilt(float t[2])
+{
+    float q[4], trim[2];
+    ctl_get_attitude(q);
+    ctl_get_level_trim(trim);
+    const float roll = atan2f(2.0f * (q[0] * q[1] + q[2] * q[3]), 1.0f - 2.0f * (q[1] * q[1] + q[2] * q[2]));
+    const float pitch = asinf(clampf(2.0f * (q[0] * q[2] - q[3] * q[1]), -1.0f, 1.0f));
+    t[0] = clampf(roll + trim[0], -FC_GROUND_TILT, FC_GROUND_TILT);
+    t[1] = clampf(pitch + trim[1], -FC_GROUND_TILT, FC_GROUND_TILT);
+}
+
 static void cmd_takeoff(const fc_cmd_t *c, uint32_t now)
 {
     const uint8_t *p = c->p;
@@ -104,6 +117,7 @@ static void cmd_takeoff(const fc_cmd_t *c, uint32_t now)
     if (fc.to_target > ct) fc.to_target = ct;
     fc.h_sp = fc.h_ground;
     fc.to_t0 = now; fc.to_lifted = 0u;
+    ground_tilt(fc.to_tilt);
     fci_lift_off();              /* motors spool up: not landed any more (as the app simulator) */
     fc.autom = PV2_AUTO_TAKEOFF;
     ll_release(&fc.ll);
@@ -134,7 +148,8 @@ static void cmd_rth(const fc_cmd_t *c)
 
 static void cmd_hold(const fc_cmd_t *c)
 {
-    if (fc.in_air) { fc.autom = PV2_AUTO_HOLD; fc.h_sp = fc.v.h; }
+    /* still on the ground: the take-off goes on, and ends in a hover. Held there, the motors kept the hover thrust for ever */
+    if (fci_off_ground()) { fc.autom = PV2_AUTO_HOLD; fc.h_sp = fc.v.h; }
     ok(c);
 }
 
@@ -156,6 +171,8 @@ static void cmd_set_mode(const fc_cmd_t *c)
     const uint8_t *p = c->p;
     if (c->len < 1u || p[0] > PV2_MODE_POS_HOLD) { invalid(c, PV2_R_NONE); return; }
     const uint8_t m = p[0];
+    /* in the hand the motors would start; in a rotation the drone would level itself without holding the height */
+    if (fc.autom == PV2_AUTO_LAUNCH || fc.autom == PV2_AUTO_FLIP) { reject(c, PV2_R_NONE); return; }
     if (m == PV2_MODE_POS_HOLD && !pos_source())       { reject(c, PV2_R_SENSOR_MISSING); return; }
     if (m == PV2_MODE_ALT_HOLD && !alt_sensor())       { reject(c, PV2_R_SENSOR_MISSING); return; }
     if (m == PV2_MODE_ACRO && PARAM(P_BEGINNER) > 0.5f) { reject(c, PV2_R_NONE); return; }
