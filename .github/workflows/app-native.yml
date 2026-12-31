@@ -46,11 +46,19 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            02 - Tools/02 - App/android/**/*.gradle
+            02 - Tools/02 - App/android/gradle/wrapper/gradle-wrapper.properties
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npx cap sync android
       - name: The versioned project is what cap sync writes
         run: git diff --exit-code -- android
+      # without a cache the wrapper downloads Gradle, and that server does not always answer
+      - name: Gradle, up to 3 attempts to download it
+        working-directory: "02 - Tools/02 - App/android"
+        run: for i in 1 2 3; do ./gradlew --no-daemon --version && exit 0; sleep 20; done; exit 1
       - name: Build
         working-directory: "02 - Tools/02 - App/android"
         run: ./gradlew --no-daemon assembleDebug

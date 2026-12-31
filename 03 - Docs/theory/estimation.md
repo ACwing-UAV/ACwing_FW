@@ -9,7 +9,7 @@ optical flow is a direct measurement, not a filter state ([Control loops](contro
 ```mermaid
 flowchart LR
   IMU["LSM6DSV16X<br/>gyro + acc 960 Hz"] --> IEKF["Attitude IEKF<br/>R, b_g<br/>960 / 240 Hz"]
-  MAG["LIS2MDL ~100 Hz"] --> IEKF
+  MAG["IIS2MDC 50 Hz"] --> IEKF
   IEKF -->|"q, ω − b_g"| CTRL["tilt + rate loops"]
   IEKF -->|"q"| AKF["Altitude KF (linear)<br/>h, v, b_baro, b_acc<br/>240 Hz"]
   IMU -->|"acc window mean"| AKF
@@ -61,7 +61,7 @@ flowchart LR
 | $H$ | $[\hat z]_\times$ of the predicted direction, in the invariant error | constant rows | $-g t_c/\hat t_h^2$ |
 | $\oplus$ | retraction $R \leftarrow R\,\mathrm{Exp}(\delta)$, $b \leftarrow b + \delta b$ | sum | sum, clamped 0.08…0.85 |
 | gate | NIS with adaptive inflation, stillness detector, dip check | 3σ on the ToF, re-anchor after 0.5 s | NIS > 9: reject, R × 4 for 0.5 s |
-| rate | 960 Hz predict, 240 Hz acc, ~100 Hz mag | 240 Hz predict, 50 Hz baro, 30 Hz ToF | 50 Hz |
+| rate | 960 Hz predict, 240 Hz acc, 50 Hz mag | 240 Hz predict, 50 Hz baro, 30 Hz ToF | 50 Hz |
 
 ## Assumptions shared by the chain
 

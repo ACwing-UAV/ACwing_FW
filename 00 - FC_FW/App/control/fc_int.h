@@ -20,6 +20,7 @@
 #define FC_INT_H
 
 #include "fc_core.h"
+#include "clampf.h"
 #include "app_link.h"
 #include "params.h"
 #include "proto_v2.h"
@@ -252,7 +253,6 @@ static inline uint8_t hold_mode(void)    { return fc.mode == PV2_MODE_ALT_HOLD |
 /* age of a timestamp from another task: it may be a few ms newer than `now` */
 static inline uint32_t age_ms(uint32_t now, uint32_t t) { const int32_t d = (int32_t)(now - t); return d > 0 ? (uint32_t)d : 0u; }
 
-static inline float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 /* less authority for a beginner */
 static inline float beginner_k(void) { return (PARAM(P_BEGINNER) > 0.5f) ? 0.5f : 1.0f; }
 

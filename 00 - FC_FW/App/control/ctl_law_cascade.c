@@ -14,6 +14,7 @@
 #include "alt_ctrl.h"
 #include "mixer.h"
 #include "pos_ctrl.h"
+#include "clampf.h"
 #include "att_ctrl.h"
 #include <math.h>
 #include <string.h>
@@ -45,7 +46,6 @@ static float      s_coll_att;
 static float      s_idle = 0.05f;
 static uint32_t   s_n_att;
 
-static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 static float par(uint16_t id, float def) { const float v = ctl_get_param(id); return (v == v) ? v : def; }
 
 static void gains_from_params(att_gains_t *g)
