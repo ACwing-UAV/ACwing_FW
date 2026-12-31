@@ -3,9 +3,8 @@
 The next flight board drives **brushless** motors through ESCs with the AM32 firmware. The ESCs take their throttle as
 a digital frame, **DShot**, and not as a PWM duty.
 
-**Status.** Frames, rules and the STM32H743 driver are written and tested on the PC. **No ESC and no oscilloscope has ever seen
-these frames.** The outputs are only in the bench image, `MOTORS_ENABLE=1` in `04 - FC_H7_FW`. The brushed bench keeps its
-PWM outputs (`motors.c`), unchanged.
+**Status.** Frames, rules and the driver are written and tested on the PC. **No ESC and no oscilloscope has ever seen
+these frames.** The outputs are only in the bench image, `MOTORS_ENABLE=1` in `04 - FC_H7_FW`.
 
 | File (`App/control/`) | Role |
 |---|---|

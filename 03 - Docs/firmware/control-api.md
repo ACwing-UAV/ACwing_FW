@@ -125,7 +125,7 @@ static const ctl_law_t k_my_law = { "my_law", my_init, my_reset, my_outer, my_at
 void ctl_user_laws(void) { (void)ctl_register(&k_my_law); }
 ```
 
-Add the file to the project (CubeIDE compiles every file under `App/`; for the host tests add it to `SRC` in
+Add the file to `App/control/` (`04 - FC_H7_FW/Makefile` compiles every file there; for the host tests add it to `SRC` in
 `Tests/host/Makefile`), flash, set `ctlLaw` = 1 with the drone disarmed, and the next arm flies your law. Setting
 `ctlLaw` back to 0 returns to `cascade_pid`.
 

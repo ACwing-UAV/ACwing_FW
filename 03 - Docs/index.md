@@ -11,23 +11,29 @@
 software are designed in the project:
 
 - **Hardware.** A modular set of PCBs: a universal flight controller
-  (**ACwing FC**), a 1S power board, and GNSS and optical-flow expansions.
+  (**ACwing FC**), a 4-in-1 ESC, and GNSS and optical-flow expansions.
   They are in the hardware repository,
   [ACwing_HW](https://github.com/ACwing-UAV/ACwing_HW).
 - **Software, in this repository:**
-  - the firmware of the flight controller and of the ACwing Flow bridge;
+  - the firmware of the flight controller, of its Bluetooth module and of the ACwing Flow bridge;
   - the PC tools used to develop, calibrate and validate it;
   - the **ACwing Pilot** app.
 
-The first target is the **ACwing 1S mini drone**: 4 × brushed coreless 8520
-motors on 1S. Its first milestone is **attitude control**.
+![ACwing stack rev A: ESC, flight controller and GPS](assets/images/ACwing_stack_revA.jpg)
+
+*Boards rev A, from below: ESC, flight controller, GPS. Render of the CAD models, not built yet; without cables, and the distance between
+flight controller and GPS is only indicative.*
+
+The first target is a **quadcopter with brushless motors on the frame [Mech B1](https://github.com/ACwing-UAV/ACwing_Mechs)**. Its first milestone is
+**attitude control**.
 
 | ACwing part | What it is | Where |
 |---|---|---|
-| ACwing FC | flight controller: STM32WB55, LSM6DSV16X IMU, barometer, compass, BLE, two 4-in-1 ESC links | [hardware repository](https://github.com/ACwing-UAV/ACwing_HW) |
-| ACwing ESC 1S | 1S power board: 4 brushed motor stages, current sensor, USB-C charger | hardware repository |
+| ACwing FC | flight controller: STM32H743, two IMUs, barometer, compass, Bluetooth module STM32WB5MMG, microSD card, two 4-in-1 ESC links | [hardware repository](https://github.com/ACwing-UAV/ACwing_HW) |
+| ACwing ESC | 4-in-1 brushless ESC, 3S–6S, AM32 firmware, current sensor | hardware repository |
 | ACwing GPS, ACwing Flow | expansions: GNSS + compass (outdoor); optical flow + ToF height (indoor) | hardware repository |
-| **FC firmware** | attitude IEKF, altitude Kalman filter, flight core (arming, failsafes, TAKEOFF/LAND), battery monitor and failsafes, flight log with USB download, protocol v2 for the app, telemetry over USB and BLE | `00 - FC_FW` |
+| **FC firmware** | attitude IEKF, altitude Kalman filter, flight core (arming, failsafes, TAKEOFF/LAND), battery monitor and failsafes, flight log with USB download, protocol v2 for the app, telemetry over USB and BLE | `00 - FC_FW` (shared code), `04 - FC_H7_FW` (STM32H743) |
+| **Bluetooth firmware** | the bridge between the phone and the flight controller, on the STM32WB5MMG | `05 - BRIDGE_FW` |
 | **Flow firmware** | STM32C011 bridge: PMW3901 optical flow → I²C target for the FC | `01 - FLOW_FW` |
 | **PC tools** | live viewer, capture, calibration, validation, in MATLAB and Python | `02 - Tools/00 - Matlab`, `02 - Tools/01 - Python` |
 | **ACwing Pilot** | flight, telemetry, settings and calibration app (web/PWA, iOS, Android) | `02 - Tools/02 - App` |
@@ -40,17 +46,18 @@ flowchart LR
     PMW["PMW3901<br/>optical flow"] -- SPI --> BR["STM32C011<br/>flow bridge"]
     TOF["VL53L1X<br/>ToF height"]
   end
-  subgraph FC["ACwing FC · STM32WB55"]
-    IMU["LSM6DSV16X<br/>gyro + acc"] --> HUB["sensor hub:<br/>compass, barometer"]
-    HUB --> EST["IEKF attitude<br/>+ altitude KF"]
+  subgraph FC["ACwing FC · STM32H743"]
+    IMU["two IMUs<br/>gyro + acc"] --> EST["IEKF attitude<br/>+ altitude KF"]
+    SENS["compass, barometer"] --> EST
     EST --> CORE["flight core<br/>arming · modes · failsafes"]
     CORE --> APP["AppTask<br/>protocol v2"]
-    CORE -. phase 3 .-> MOT["rate / attitude loops,<br/>motor outputs"]
+    CORE --> MOT["rate / attitude loops,<br/>DShot outputs"]
   end
   BR -- "I²C 0x3B (Qwiic)" --> FC
   TOF -- "I²C 0x29 (Qwiic)" --> FC
-  APP <-- "BLE (Cortex-M0+)" --> PILOT["ACwing Pilot app"]
-  FC -- "USB / UART, BLE" --> PC["PC tools<br/>MATLAB · Python"]
+  APP <-- "USART3" --> BLE["STM32WB5MMG<br/>Bluetooth bridge"]
+  BLE <-- "Bluetooth" --> PILOT["ACwing Pilot app"]
+  FC -- "USB" --> PC["PC tools<br/>MATLAB · Python"]
 ```
 
 ## What makes this repository more than firmware
@@ -58,8 +65,8 @@ flowchart LR
 - **Validation against the reference filter.** The firmware streams the
   *exact* inputs of every filter call. The PC replays them through the MATLAB
   reference and checks that the embedded estimate is the same, up to float32
-  vs double. This was done on the board for the original equations and for
-  every embedded improvement, as described in
+  vs double. This was done on an earlier prototype for the original equations and for
+  every embedded improvement, and is to be repeated on the STM32H743:
   [Validation against the reference](tools/validation.md).
 - **Two equivalent toolchains.** Every PC tool exists in MATLAB and in Python.
   The two give the same numbers on the same data, and their logs are
@@ -71,15 +78,17 @@ flowchart LR
 
 ## Status
 
-| Phase | Content | Status |
-|---|---|---|
-| 1 | Embedded attitude estimation: IEKF on SO(3), multi-rate FreeRTOS pipeline, telemetry, PC tools, validation against the reference filter | **concluded**, validated on the board (≤ 0.003 σ against the reference) |
-| 2 | BLE telemetry to the PC; ACwing Pilot app protocol v2: commands, parameters, calibrations, checks, app-link failsafe; altitude (baro + ToF) with TAKEOFF / LAND / HOLD; ACwing Flow bridge firmware; battery monitor, calibration and failsafes; flight log with USB download | BLE **validated on the board**. The rest implemented and host-tested, **not yet run on the board** |
-| 3 | Control: rate loop at 960 Hz, attitude loop at 240 Hz, motor power stage, thrust model in the estimators | planned |
+| What | Status |
+|---|---|
+| Attitude estimation (IEKF on SO(3)) and PC tools | **validated against the reference filter** on an earlier prototype (≤ 0.003 σ); to be repeated on the STM32H743 |
+| Firmware of the STM32H743: drivers, estimators, flight core, control loops, DShot, failsafes, flight log, USB, firmware update | written; tested on the PC and in an emulator, **never run on hardware** |
+| Firmware of the Bluetooth module | written, tested on the PC; it needs the flight board |
+| ACwing Pilot app | written, tested on its simulator |
+| Flight | **nothing has flown yet** |
 
-Today the firmware runs on the ST evaluation kit, P-NUCLEO-WB55 with the
-X-NUCLEO-IKS4A1 shield. The kit has the same MCU and the same IMU as the
-ACwing FC. Motors are disabled (`MOTORS_ENABLE = 0`).
+The development board is the **NUCLEO-H753ZI**: the same chip as the flight board plus a cryptographic unit that the firmware does not
+use ([how to wire it](https://github.com/ACwing-UAV/ACwing_FW/blob/main/04%20-%20FC_H7_FW/README.md)). It has no Bluetooth: the PC reads it over
+USB. The normal image has no motor outputs (`MOTORS_ENABLE = 0`).
 
 ## Where to start
 

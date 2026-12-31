@@ -2,8 +2,8 @@
 """Checks on the linked image, for errors that neither the compiler nor the linker reports:
 
   - the interrupts in use have their own handler in the vector table (a wrong name leaves the empty default one);
-  - the functions of the ST stack that app/bridge.c wraps are still called through the wrapper (CubeMX may generate the
-    files again): without them the time of arrival and the sign of life of the BLE thread are lost;
+  - the functions of the ST stack that app/bridge.c wraps are still called through the wrapper (the files of ST
+    may be replaced): without them the time of arrival and the sign of life of the BLE thread are lost;
   - the buffers shared with the radio core are in the shared RAM.
 """
 import argparse, struct, subprocess, sys

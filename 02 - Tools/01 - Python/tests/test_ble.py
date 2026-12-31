@@ -22,13 +22,13 @@ def test_decode_status_both_lengths():
 
 
 def test_board_discovery():
-    devs = [("Phone", "AA:01", -40), ("STM32WB", "AA:02", -70), ("IEKF", "AA:03", -60),
+    devs = [("Phone", "AA:01", -40), ("IEKF-2", "AA:02", -70), ("IEKF", "AA:03", -60),
             ("", "AA:04", -30), ("ACwFC", "AA:05", -55)]
-    assert is_board_name("ACwFC") and is_board_name("IEKF") and is_board_name("STM32WB")
+    assert is_board_name("ACwFC") and is_board_name("IEKF")
     assert not is_board_name("Phone")
     assert pick_board(devs)[1] == "AA:05"                            # strongest board name
     assert pick_board(devs[:4])[1] == "AA:03"                         # board before the rename
-    assert pick_board(devs, "STM32WB")[1] == "AA:02"                  # by name
+    assert pick_board(devs, "IEKF-2")[1] == "AA:02"                  # by name
     assert pick_board(devs, "aa:01")[0] == "Phone"                    # by address
     assert pick_board(devs, "nothing") is None
     assert pick_board([("Phone", "AA:01", -40)]) is None

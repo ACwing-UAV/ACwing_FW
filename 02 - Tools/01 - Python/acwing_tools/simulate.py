@@ -1,8 +1,8 @@
 """Synthetic telemetry stream (INIT, STATUS, STATE) for tests and demos without the board.
 
 The board rotates with a smooth, known angular rate; the frames carry the true
-attitude and what the firmware would log with ``MAG_AXIS_MAP`` = identity and
-``MAG_HARD_IRON`` = 0 (i.e. the raw sensor field), so that
+attitude and what the firmware would log with ``BOARD_MAG_MAP`` = identity and
+offset = 0 (i.e. the raw sensor field), so that
 ``calib_mag_axes`` must recover the given axis map and hard-iron.
 
     python -c "from acwing_tools.simulate import write_stream; write_stream('sim.bin')"
@@ -54,7 +54,7 @@ def synthetic_stream(duration=40.0, axis_map=None, hard_iron=(30.0, -12.0, 55.0)
     """Returns the bytes of a telemetry stream (see the module docstring).
 
     ``axis_map``: ``mag_body = M mag_sensor`` (default: left-handed, as on
-    the IKS4A1). ``hard_iron``: offset in the body frame [uT].
+    the X-NUCLEO-IKS4A1). ``hard_iron``: offset in the body frame [uT].
     ``state_decim``: one STATE every N samples (BLE sends 240/4 = 60 Hz).
     ``ble``: ``(state, mtu, drop, err)`` for 62-byte STATUS frames (phase 2);
     ``None`` = 54-byte phase-1 STATUS.

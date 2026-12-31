@@ -1,6 +1,6 @@
 /**
  * @file  mcuboot_config.h
- * @brief MCUboot on the STM32H743 (ADR 0021). The one of the STM32WB55 is in ../00 - FC_FW/Boot/port.
+ * @brief MCUboot on the STM32H743 (ADR 0021).
  */
 #ifndef __MCUBOOT_CONFIG_H__
 #define __MCUBOOT_CONFIG_H__

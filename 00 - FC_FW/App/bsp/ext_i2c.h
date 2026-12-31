@@ -2,9 +2,7 @@
  * @file  ext_i2c.h
  * @brief Binding of the expansion (Qwiic) devices to the buses of the board.
  *
- * STM32WB55 (ext_i2c.c): the HAL on I2C1. Every transaction takes the I2C lock of imu_i2c.c
- * (priority inheritance): the IMU shares the bus.
- * STM32H743: app/qwiic_board.c of 04 - FC_H7_FW, two ports.
+ * Code in 04 - FC_H7_FW/app/qwiic_board.c: two ports.
  */
 #ifndef EXT_I2C_H
 #define EXT_I2C_H

@@ -50,7 +50,6 @@ After the loading the bootloader jumps to the new firmware, which clears the fla
 
 - **A bridge with firmware 1.0 cannot enter its bootloader**: one last load over SWD. It works as before until then.
 - A bridge firmware that starts and hangs can no longer be asked: SWD. So the bridge must be tried on the bench before a release.
-- The STM32WB55 bench does not load it: its firmware has no image inside.
 - The flight controller restarted in the middle: on the flight board the port loses its supply too, so it starts again. On the NUCLEO the
   bootloader can be left waiting inside a command: remove the USB supply and give it back.
 - The app does not show it yet. The console of the STM32H743 does.

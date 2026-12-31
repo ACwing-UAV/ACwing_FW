@@ -23,14 +23,18 @@ Inputs are identical bit for bit: any difference comes from the filter.
 
 ## Two validation tests
 
-| `APP_COMPARE_ORIGINAL` | Firmware behaviour | Reference filter | Meaning of the test |
+| Build | Firmware behaviour | Reference filter | Meaning of the test |
 |---|---|---|---|
-| **1** | extensions of [Magnetometer through the sensor hub, with latency compensation](../theory/iekf-embedded.md#magnetometer-through-the-sensor-hub-with-latency-compensation)–4.7 that the original lacks are disabled | original `iekfAttitude.m` | **base equations**: the C port of the original filter is exact → MATCH / DIVERGE |
-| **0** | full configuration (as flown) | extended `iekfAttitudeEmb.m` | **every improvement**: NIS inflation and memory, dip check, stillness detector, mag-age variance, error reset, lockout protection → MATCH / DIVERGE. The original is also run, to show how much the extensions change the estimate. |
+| `REPLAY=2` | extensions of [IEKF on the microcontroller](../theory/iekf-embedded.md) that the original lacks are disabled | original `iekfAttitude.m` | **base equations**: the C port of the original filter is exact → MATCH / DIVERGE |
+| `REPLAY=1` | full configuration (as flown) | extended `iekfAttitudeEmb.m` | **every improvement**: NIS inflation and memory, dip check, stillness detector, mag-age variance, error reset, lockout protection → MATCH / DIVERGE. The original is also run, to show how much the extensions change the estimate. |
 
 ## Procedure
 
-1. `app_config.h`: `APP_TLM_REPLAY 1`, `APP_COMPARE_ORIGINAL 1`; build and flash.
+1. On the NUCLEO-H753ZI, with the IMU and the compass wired and the GPS board not connected:
+   ```bash
+   make -C "04 - FC_H7_FW" flash BOARD=nucleo_h743 REPLAY=2
+   ```
+   The capture goes over the **user USB connector** (CN13).
 2. Record **without the viewer** (it cannot keep up with ~44 kB/s):
    ```matlab
    bin = tlmCapture("COM6", 60);   % then reset the board immediately
@@ -42,11 +46,11 @@ Inputs are identical bit for bit: any difference comes from the filter.
    ```matlab
    out = compareEmbeddedVsMatlab(bin);
    ```
-4. Repeat with `APP_COMPARE_ORIGINAL 0` (full configuration) to validate the
+4. Repeat with `REPLAY=1` (full configuration) to validate the
    extended filter. Include some shaking and, if possible, a stillness phase in
    the middle, so that the inflation and stillness paths are exercised; the
    report shows how many times each was used.
-5. Set `APP_TLM_REPLAY 0` again for normal use.
+5. Load the normal image again: `REPLAY` cannot be combined with the motors.
 
 A previously recorded file is analysed the same way:
 `compareEmbeddedVsMatlab('C:\...\acwing_cap_YYYYMMDD_HHMMSS.bin')`.
@@ -158,5 +162,5 @@ estimate in real use.
 
 In both tests the only residual is float32 vs double.
 
-> After validation, set `APP_TLM_REPLAY 0` and `APP_COMPARE_ORIGINAL 0` again in
+> After validation, load the image without `REPLAY` again; the defaults are in
 > `app_config.h`: this is the configuration for normal use and for the live viewer.

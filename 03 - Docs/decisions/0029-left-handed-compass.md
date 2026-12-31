@@ -26,9 +26,9 @@ flying away.
     | flight board rev A (top) | right | backward | up | `BOARD_MAG_MAP` = `{0,-1,0, -1,0,0, 0,0,1}` |
     | GPS board rev A, rev C (bottom) | right | forward | down | `APP_GPS_MAG_MAP` = `{0,1,0, -1,0,0, 0,0,-1}`, default |
     | GPS board rev B (bottom) | left | backward | down | `{0,-1,0, 1,0,0, 0,0,-1}`, at build time |
-    | X-NUCLEO-IKS4A1, bench | backward | left | up | `MAG_AXIS_MAP` = `{-1,0,0, 0,1,0, 0,0,1}` |
+    | X-NUCLEO-IKS4A1, bench | backward | left | up | `BOARD_MAG_MAP` = `{-1,0,0, 0,1,0, 0,0,1}` |
 
-2. `MAG_HARD_IRON` of the bench changes sign with its matrix.
+2. The offset of a calibration changes sign with its matrix.
 3. The driver gives the axes of the data sheet, as before: the mirror is in the matrix, in one place.
 
 ## Consequences

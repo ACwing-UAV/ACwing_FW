@@ -314,7 +314,7 @@ silence exceeds 1 s.
 | 0–15 | longest silence of the phone, ms (saturates at 65535) |
 | 16–23 | number of silences above 0.25 s |
 | 24–27 | why the last landing began: 0 none, 1 put down with the stick, 2 LAND or RTH ordered, 3 app silent, 4 radio failsafe, 5 battery, 6 optical flow lost, 7 launch or flip not recovered, 8 ToF lost indoors, 9 no sticks from the app, 10 ESC lost, 11 motor lost, 12 GPS lost, 13 largest distance (return) |
-| 28–30 | resets of the Bluetooth bridge in this flight (always 0 on the WB55, which has none) |
+| 28–30 | resets of the Bluetooth bridge in this flight |
 
 - The first cause counts: a LAND ordered by the pilot stays "ordered" when the phone falls silent after it.
 - With the radio in control the silence of the phone does not count.
@@ -325,13 +325,12 @@ silence exceeds 1 s.
 
 ### Bluetooth bridge
 
-Firmware 0.25.0, for boards where Bluetooth is on a [second MCU](bridge-link.md). The board gives the core three things. The
-WB55 uses only `kill_take()` (firmware 0.27.0), from `app_link.c`.
+Firmware 0.25.0, for boards where Bluetooth is on a [second MCU](bridge-link.md). The board gives the core three things.
 
 | Given | Effect |
 |---|---|
 | `board_refusal(op)` | a reason other than 0 refuses ARM, LAUNCH, TAKEOFF and MOTOR_TEST. `25` NO_BRIDGE: the bridge does not answer. On the H7 also `CHECKS_FAILING`: the ESCs are not ready. It never disarms: in flight only the silence of the phone counts |
-| `kill_take()` | a KILL seen where the frame arrives (receive interrupt on the H7, BLE context on the WB55) is executed at this step (≤ 4 ms), without waiting for the command queue |
+| `kill_take()` | a KILL seen where the frame arrives (receive interrupt of the link) is executed at this step (≤ 4 ms), without waiting for the command queue |
 | `fc_bridge_resets()` | EVENT 49 `BRIDGE_RESET` (ERROR) at every change, and the record above |
 
 A KILL that overtakes the queue leaves older commands in it. So ARM, TAKEOFF, LAUNCH, FLIP and MOTOR_TEST are refused until the
@@ -498,8 +497,8 @@ altitude, 1 = ToF ceiling).
 
 ## Testing on the bench
 
-Without motors (NUCLEO + IKS4A1: the barometer is on the
-shield). Arm from the app (set `armRequireChecks` = 0, or calibrate the
+With the bench image and no ESC connected (NUCLEO-H753ZI with IMU, barometer and a frame profile). **Today the app reaches the drone only
+through the Bluetooth module of the flight board**, and USB refuses the arming: these tests wait for that board. Arm from the app (set `armRequireChecks` = 0, or calibrate the
 accelerometer first), then send TAKEOFF:
 
 - **lift the board by hand** more than 15 cm: lift-off is detected;
@@ -508,11 +507,11 @@ accelerometer first), then send TAKEOFF:
   disarms after 2 s;
 - leave it on the table instead: after 6 s you get EVENT 8.
 
-Without any altitude sensor, `g_fc_dbg_in_air` (Live Expressions) still forces
+Without any altitude sensor, `g_fc_dbg_in_air` (debugger) still forces
 "in the air" for the failsafe tests.
 
-To run the rules for a missing altitude estimate on the NUCLEO, whose
-barometer cannot be switched off, set `g_fc_dbg_no_alt` = 1 **before arming**
+To run the rules for a missing altitude estimate without
+removing the barometer, set `g_fc_dbg_no_alt` = 1 **before arming**
 (FW 0.16.10). The core then treats the vertical estimate as not valid:
 in air from the collective (> 0.8 × hover for 0.3 s), no 10 s auto-disarm,
 open-loop HOLD and LAND (ramp to 0.85 × hover, LANDED and motors off after 20 s, 8 s indoors).

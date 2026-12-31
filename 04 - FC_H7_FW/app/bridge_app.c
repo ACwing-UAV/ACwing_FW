@@ -20,7 +20,7 @@ static uint16_t  s_alive_at;                /* count of the resets when the brid
 static volatile uint8_t s_loading;          /* the interrupts of the UART belong to bridge_load.c */
 static bl_status_t s_st;
 
-/* as ble_tlm_svc.c on the STM32WB55 */
+/* as 05 - BRIDGE_FW/ble/ble_tlm_svc.c */
 static void on_cmd(const uint8_t *c, uint16_t n, uint32_t t_ms)
 {
     if (g_dbg_ble_stall) return;                /* bench test: commands ignored on purpose */

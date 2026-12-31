@@ -9,7 +9,7 @@ function out = calibMagAxes(logFile, gapSec, mapFw, hardIronFw, dip)
 %   If the magnetometer axes are rotated w.r.t. the gyro axes
 %   (mag_body = M * mag_sensor) this relation holds only with the right M.
 %   All 24 "signed permutation" M are tried (LIS2MDL axes parallel to the
-%   LSM6DSV16X axes, as on the IKS4A1) and for each one the hard-iron offset h is
+%   LSM6DSV16X axes, as on the X-NUCLEO-IKS4A1) and for each one the hard-iron offset h is
 %   estimated by least squares:
 %       (I - D') * M * h = M*m_j - D'*M*m_i
 %   The M with the smallest residual wins, and it must win by a clear margin.
@@ -22,12 +22,12 @@ function out = calibMagAxes(logFile, gapSec, mapFw, hardIronFw, dip)
 %
 %   ACQUISITION: acwingLiveViewer, board still for 2 s, then ~40 s of slow/moderate
 %   rotations about ALL axes (tilts included), away from metal objects.
-%   The log holds the field AFTER the MAG_AXIS_MAP / MAG_HARD_IRON of the firmware
-%   that recorded it. Either
-%     - record with MAG_AXIS_MAP = identity and MAG_HARD_IRON = 0, or
-%     - pass the values of the firmware used for the log (no re-flash needed):
+%   The log holds the field AFTER the axis map (BOARD_MAG_MAP) and the offset (COMPASS
+%   calibration) of the drone that recorded it. Either
+%     - record with the identity map and no COMPASS calibration, or
+%     - pass the values of the drone used for the log (no re-flash needed):
 %         calibMagAxes(log, [], [-1 0 0; 0 1 0; 0 0 1], [-31.61 -16.44 26.23])
-%   The printed values are ABSOLUTE in both cases: paste them as they are.
+%   The printed values are ABSOLUTE in both cases.
 %   (Running it on a log of a calibrated firmware WITHOUT passing its values gives
 %   ~identity and ~0, i.e. the CORRECTION, not the calibration.)
 %
@@ -48,12 +48,12 @@ if ~isempty(L.init), b = L.init.b0(:); else, b = L.bias(:,1); end
 g = L.gyro - b;
 m = L.mag;
 if isempty(mapFw) && isempty(hardIronFw)
-    fprintf(['Assuming the log was recorded with MAG_AXIS_MAP = identity, MAG_HARD_IRON = 0.\n' ...
+    fprintf(['Assuming the log was recorded with BOARD_MAG_MAP = identity, offset = 0.\n' ...
              'Otherwise pass them: calibMagAxes(log, [], MAP, HARD_IRON).\n']);
 else
     if isempty(mapFw), mapFw = eye(3); end
     if isempty(hardIronFw), hardIronFw = zeros(3,1); end
-    if isvector(mapFw), mapFw = reshape(mapFw, 3, 3).'; end   % row-major as in app_config.h
+    if isvector(mapFw), mapFw = reshape(mapFw, 3, 3).'; end   % row-major as in board_pins.h
     m = mapFw.' * (m + hardIronFw(:));                         % back to the raw sensor field
 end
 
@@ -126,9 +126,9 @@ end
 fprintf('\nmag_body = M * mag_sensor, with\nM =\n'); disp(Mb);
 fprintf('dip of the field: %.0f deg measured, %.0f expected; determinant of M: %+.0f\n', seen, dip, det(Mb));
 fprintf('offset hard-iron (body frame): %.2f %.2f %.2f uT\n', hBody);
-fprintf('\nIn app_config.h:\n');
-fprintf('#define MAG_AXIS_MAP   { %.1ff, %.1ff, %.1ff,   %.1ff, %.1ff, %.1ff,   %.1ff, %.1ff, %.1ff }\n', Mb.');
-fprintf('#define MAG_HARD_IRON  { %.2ff, %.2ff, %.2ff }\n', hBody);
+fprintf('\nIn board_pins.h of the board (04 - FC_H7_FW/board):\n');
+fprintf('#define BOARD_MAG_MAP  { %.1ff, %.1ff, %.1ff,   %.1ff, %.1ff, %.1ff,   %.1ff, %.1ff, %.1ff }\n', Mb.');
+fprintf('The offset is not in the code: run the COMPASS calibration, it must find about %.2f %.2f %.2f uT.\n', hBody);
 
 out = struct('M', Mb, 'hardIronBody', hBody, 'residuals', res, 'ratio', ratio, 'dip', seen);
 end

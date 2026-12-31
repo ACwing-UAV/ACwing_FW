@@ -1,7 +1,7 @@
 # Flight log and USB download
 
-The firmware records a flight log in the external NOR flash, or on the microSD
-card of the STM32H743 board, and sends it to the PC over the FC's USB port. Recording and download are done by the
+The firmware records a flight log on the microSD
+card of the board, and sends it to the PC over the FC's USB port. Recording and download are done by the
 **LogTask**; the other tasks only put records in a queue.
 
 | What | Where |
@@ -10,9 +10,9 @@ card of the STM32H743 board, and sends it to the PC over the FC's USB port. Reco
 | Sector ring store | `App/log/log_store.c` |
 | Record queues, record builders | `App/log/log_queue.c`, `App/log/log_feed.c` |
 | LogTask: recording policy, USB commands | `App/app/log_task.c` |
-| microSD card (STM32H743) | `app/log_file.c`, `app/sd_card.c`, `bsp/sdmmc.c` in `04 - FC_H7_FW` |
-| RAM "flash" for the bench | `App/log/log_flash_ram.c` |
-| USB link (framing) and CDC binding | `App/telemetry/usb_link.c`, `App/bsp/usb_cdc.c`, `App/bsp/usb/`; STM32H743: `bsp/usb_otg.c` in `04 - FC_H7_FW` |
+| microSD card | `app/log_file.c`, `app/sd_card.c`, `bsp/sdmmc.c` in `04 - FC_H7_FW` |
+| Log in RAM, for the PC tests | `App/log/log_flash_ram.c` |
+| USB link (framing) and CDC binding | `App/telemetry/usb_link.c`, `App/bsp/usb_cdc.c`, `App/bsp/usb/`; `bsp/usb_otg.c` in `04 - FC_H7_FW` |
 | PC: download and decode | `acwing-tools log …` (Python, USB or BLE), `acwingLogDownload` (USB or BLE) / `acwingLogDecode` (MATLAB) |
 
 ## Data path
@@ -21,7 +21,7 @@ card of the STM32H743 board, and sends it to the PC over the FC's USB port. Reco
 flowchart LR
   IMU["ImuTask<br/>LR_ATT, LR_VERT 50 Hz<br/>LR_MOTOR 20 Hz<br/>LR_FLIGHT, LR_EST, LR_NAV 10 Hz<br/>LR_EVENT"] -- "queue 4 KB" --> LT
   BT["BattTask<br/>LR_POWER 10 Hz"] -- "queue 512 B" --> LT
-  LT["LogTask · Low<br/>page buffer 256 B"] -- "page program,<br/>sector erase" --> FL[("microSD card<br/>(bench: 48 KB RAM)")]
+  LT["LogTask · Low<br/>page buffer 256 B"] -- "page program,<br/>sector erase" --> FL[("microSD card")]
   PC(["PC: acwing-tools log"]) <-- "USB CDC<br/>A5 5A frames" --> LT
   APP(["ACwing Pilot"]) <-- "BLE: last flight<br/>(via the AppTask)" --> LT
 ```
@@ -30,14 +30,10 @@ flowchart LR
   single-producer single-consumer byte ring. A record goes in whole or not
   at all; when a ring is full the record is counted as lost, and the LogTask
   writes an `LR_DROP` record with the count.
-- **Rings sized for the erase.** A sector erase takes 45 ms typical, 400 ms
-  at most. The ImuTask ring holds about 1.2 s of records (≈ 3.2 kB/s; 1 s with the
-  motors, ≈ 4.1 kB/s), so an erase does not lose data.
+- **Rings sized for a slow write.** A card can stop for some hundred milliseconds. The ImuTask ring holds about 1.2 s of records (≈ 3.2 kB/s; 1 s with the
+  motors, ≈ 4.1 kB/s), so a slow write does not lose data.
 - **The LogTask is the only owner** of the flash and of the store: no locks.
-  It runs at `osPriorityLow`, every 10 ms (1 ms while a download runs). On the
-  ACwing FC the flash shares SPI1 with the IMU: the driver keeps every bus
-  transaction short (a sector erase is one command followed by status polls),
-  so the IMU waits at most one page transfer.
+  It runs at `osPriorityLow`, every 10 ms (1 ms while a download runs). The card has its own bus, SDMMC1.
 
 ## Recording policy
 
@@ -61,9 +57,8 @@ flowchart LR
   Download pressed later got the short new log.
 - **Record rates are exact on average.** The 50 Hz and 10 Hz records advance
   their next time by exactly one period (`logf_due`), so the IMU rate does not
-  slow them down. Before firmware 0.16.1, with the real 916 Hz of the bench
-  IMU, they came out at about 46 Hz and 9 Hz.
-- The rate is about **3.4 kB/s**: 16 MB hold about 80 minutes. With the motors (STM32H743) it is about 4.3 kB/s. When the flash
+  slow them down. Before firmware 0.16.1, with an IMU that runs at 916 Hz, they came out at about 46 Hz and 9 Hz.
+- The rate is about **3.4 kB/s**: 16 MB hold about 80 minutes. With the motors it is about 4.3 kB/s. When the flash
   is full the oldest sectors are erased and reused.
 
 ## On-flash format (format 1)
@@ -279,14 +274,7 @@ streams never hides a lost ACK). Tests: `tests/test_flightlog.py` and
 
 ## Status and limits
 
-- **Bench**: the NUCLEO-WB55 has no log flash. The log goes to a 48 KB RAM
-  area (about 14 s), lost at power-off: enough to test the whole chain
-  (recording, USB download, decoding). The USB port is the **USB_USER**
-  connector of the Nucleo board.
-- **STM32H743**: the card has been used only on the PC and in the emulator, never a real one. USB only with a
-  simulated PC, in the emulator.
-- **Not run on hardware yet**: the USB CDC device (ST USB device library
-  2.11.6, HSI48 trimmed by the CRS on the USB SOF) and the ADC binding.
+- **Card and USB** have been used only on the PC and in the emulator, never a real card or a real PC.
 - **The app**: ACwing Pilot has a Flight logs screen (Settings › Drone &
   firmware): the last flight over BLE on every platform, every log and erase
   over USB through Web Serial (Chrome/Edge on PC and Mac, Android Chrome), a

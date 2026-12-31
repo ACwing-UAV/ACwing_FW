@@ -1,15 +1,13 @@
 /**
  * @file  periph.c
- * @brief Same settings as the generated files of 00 - FC_FW. The handles have the names that app_entry.c and app_ble.c use.
+ * @brief The handles have the names that app_entry.c and app_ble.c use.
  */
 #include "periph.h"
 #include "main.h"
 #include "app_common.h"
 #include "shci.h"
 
-#ifdef STM32WB5Mxx
 _Static_assert(CFG_BLE_LS_SOURCE & SHCI_C2_BLE_INIT_CFG_BLE_LS_MOD5MM_DEV, "the radio core must know that this is the module");
-#endif
 
 IPCC_HandleTypeDef hipcc;
 RTC_HandleTypeDef  hrtc;

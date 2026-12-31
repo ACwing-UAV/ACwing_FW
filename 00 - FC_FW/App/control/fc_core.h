@@ -13,7 +13,7 @@
  *     core -> AppTask   events        (fc_take_event)
  *     core -> AppTask   state         (fc_snapshot, sequence counter)
  * and reads the app link only through app_link.h (an atomic timestamp and the
- * RC seqlock). Nothing here waits on BLE: if the BLE stack, the CPU2, the
+ * RC seqlock). Nothing here waits on BLE: if the Bluetooth bridge, the
  * radio or the AppTask stall, the app-link silence grows and the failsafe
  * fires on time.
  *

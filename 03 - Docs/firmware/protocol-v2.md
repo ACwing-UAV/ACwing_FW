@@ -38,7 +38,7 @@ encoders and decoders (see [Testing](testing.md)).
 ```mermaid
 sequenceDiagram
   participant App as ACwing Pilot
-  participant M0 as BLE stack (CPU2)
+  participant M0 as BLE bridge
   participant BLE as tlm_ble (rings)
   participant AT as AppTask
   participant TT as TelemetryTask
@@ -156,9 +156,7 @@ than 256 bytes are free in the HI ring, so a list never pushes out an ACK.
   each version. There are two pages used alternately (A/B), each image
   with a sequence number and a CRC32, so a reset during a write leaves the
   previous image valid. All of these are refused while armed.
-- On the WB55 the write is coordinated with CPU2 (`bsp/cfg_flash_wb.c`): the
-  flash semaphore is taken, and the erase starts only when CPU2 allows it, as
-  ST requires while the radio runs.
+- On the board the image goes to the configuration journal in bank 2 ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)).
 
 ## Calibrations
 

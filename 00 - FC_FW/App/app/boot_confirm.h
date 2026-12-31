@@ -5,7 +5,7 @@
  *
  * MCUboot reverts an unconfirmed image at the next reset (crash, IWDG, power). The image is confirmed only after it
  * has shown it can fly: the IMU read and the attitude estimate running, without a break, for BC_HEALTHY_MS. The flash
- * write (one double word, a few ms with the CPU2 handshake) is done only while disarmed. A build without MCUboot has
+ * write (one flash word) is done only while disarmed. A build without MCUboot has
  * no confirm callback: nothing happens.
  */
 #ifndef BOOT_CONFIRM_H

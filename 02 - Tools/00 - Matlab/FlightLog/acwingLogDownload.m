@@ -156,7 +156,7 @@ end
 function target = findBoard()
 T = blelist("Timeout", 5);
 names = string(T.Name);
-k = find(startsWith(names, "ACw") | startsWith(names, "IEKF") | names == "STM32WB", 1);
+k = find(startsWith(names, "ACw") | startsWith(names, "IEKF"), 1);
 if isempty(k), error('acwingLogDownload:ble', 'no ACwing board advertising: give its name or address'); end
 target = string(T.Address(k));
 end

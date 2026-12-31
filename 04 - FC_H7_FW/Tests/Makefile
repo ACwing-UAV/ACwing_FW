@@ -31,7 +31,7 @@ LINK    = test_link.c rom_model.c ../app/bridge_app.c ../app/bridge_load.c ../ap
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/heading_watch/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 
-run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test boot_test fw_update_test
+run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test motors_test dshot_tim_test esc_uart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test boot_test fw_update_test
 	./watch_test
 	./alarm_test
 	./journal_test
@@ -39,6 +39,8 @@ run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 
 	./bridge_load_test
 	./imu_test_960
 	./imu_test_1920
+	./replay_test
+	./replay_orig_test
 	./motors_test
 	./dshot_tim_test
 	./esc_uart_test
@@ -62,6 +64,12 @@ link_test: rom_model.h $(LINK) $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h
 	$(CC) $(CFLAGS) -Wno-unused-parameter -Wno-missing-field-initializers -DHOST_TEST -DUSBL_RX_SIZE=8192u -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(LINK) -lm -o $@
 imu_test_%: $(IMU) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -DIMU_ODR=$* -I../board/fc_a -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(IMU) -lm -o $@
+# the same sources with the REPLAY frames on: only test_replay(). The capture goes to replay_test.bin, for `acwing-tools compare`
+REPLAY_CC = $(CC) $(CFLAGS) -Wno-unused-parameter -Wno-unused-function -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -DIMU_ODR=960 -DAPP_TLM_REPLAY=1 -I../board/fc_a -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR))
+replay_test: $(IMU) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
+	$(REPLAY_CC) $(IMU) -lm -o $@
+replay_orig_test: $(IMU) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
+	$(REPLAY_CC) -DAPP_COMPARE_ORIGINAL=1 $(IMU) -lm -o $@
 motors_test: $(MOT) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=1 -DMOTORS_N=8 -DIMU_ODR=960 -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(MOT) -lm -o $@
 # registers at their real addresses, which are 32 bits: no-pie keeps the buffers there too
@@ -120,5 +128,5 @@ fw_update_test: boot_test $(FWU_OWN) $(wildcard *.h ../app/*.h ../bsp/*.h)
 	  $(FWU_OWN) $(FWU_MCB) -Wl,--gc-sections -o $@
 clean:
 	rm -rf build
-	rm -f watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 motors_test dshot_tim_test esc_uart_test rc_uart_test restart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test boot_test fw_update_test
+	rm -f watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test replay_test.bin replay_orig_test.bin motors_test dshot_tim_test esc_uart_test rc_uart_test restart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test boot_test fw_update_test
 .PHONY: run clean

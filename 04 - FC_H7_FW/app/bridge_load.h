@@ -1,6 +1,6 @@
 /**
  * @file  bridge_load.h
- * @brief Loads the firmware of the BLE bridge (STM32WB55) through the ROM bootloader of ST, on the serial port of the link (ADR 0023).
+ * @brief Loads the firmware of the BLE bridge (STM32WB5MMG) through the ROM bootloader of ST, on the serial port of the link (ADR 0023).
  *
  * Boot pin high and reset: the bridge starts from its ROM, USART1 at 115200 baud, even parity (AN3155). The flash is
  * compared with the image first, up to the first difference. Then erase, write and read back; the first block, with

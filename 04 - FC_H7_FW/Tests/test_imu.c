@@ -252,7 +252,7 @@ static float det(const float m[9])
 /* the bench test of the hardware handover: what each IMU reads (g) with that side of the board up */
 static void test_board_matrices(void)
 {
-    static const float imu[2][9] = { BOARD_IMU_MAP, BOARD_IMU2_MAP }, mag[9] = BOARD_MAG_MAP, bench[9] = MAG_AXIS_MAP, gps[9] = APP_GPS_MAG_MAP;
+    static const float imu[2][9] = { BOARD_IMU_MAP, BOARD_IMU2_MAP }, mag[9] = BOARD_MAG_MAP, gps[9] = APP_GPS_MAG_MAP;
     static const float read[2][3][3] = { { { 0, 0, -1 }, { 0, 1, 0 }, { -1, 0, 0 } }, { { 0, 0, -1 }, { 1, 0, 0 }, { 0, 1, 0 } } };
     static const float body[3][3] = { { 0, 0, 1 }, { 1, 0, 0 }, { 0, -1, 0 } };                /* flat, front up, right side up */
     for (unsigned u = 0; u < 2u; ++u) {
@@ -262,7 +262,7 @@ static void test_board_matrices(void)
             CHECK(v == body[p][i], "IMU%u, position %u, axis %u: %.0f", u + 1u, p, i, (double)v);
         }
     }
-    CHECK(det(mag) == -1.0f && det(bench) == -1.0f && det(gps) == -1.0f, "the axes of the compass are left-handed");
+    CHECK(det(mag) == -1.0f && det(gps) == -1.0f, "the axes of the compass are left-handed");
 }
 
 static void test_flight_board_axes(void)
@@ -517,6 +517,61 @@ static void test_telemetry_usb(void)
     usbl_reset();
 }
 
+/* REPLAY=1 or 2: every call of the filter reaches the PC, no window missing, while the board turns and is shaken */
+static void test_replay(const char *file)
+{
+    static const float im[9] = BOARD_IMU_MAP, mm[9] = BOARD_MAG_MAP;
+    static uint8_t d[8192];
+    uint32_t n = 0, k, count[5] = { 0 }, next = 0, gaps = 0, bad = 0, ops[3] = { 0 };
+    FILE *fh = fopen(file, "wb");
+    s_imu_map = im; s_mag_map = mm; s_no_mag = 0u;
+    set_up();
+    s_x.on = 1u; s_x.pa = 98000.0f;
+    pose(0, 0, 0);
+    usbl_reset(); usbl_set_configured(1u); usbl_set_dtr(1u);
+    loop_begin();
+    const double t0 = g_m.us, end = t0 + 24e6;
+    while (g_m.us < end) {
+        const double t = (g_m.us - t0) * 1e-6 - 4.0;                          /* still for 4 s, then the motion */
+        if (t > 0.0) {
+            const double a = 30.0 * sin(0.8 * t), da = 24.0 * cos(0.8 * t);  /* about the left axis: + sensor x of IMU1 */
+            pose(0, a, 0);
+            g_m.gyro_dps[0] = (float)da;
+            if (t > 8.0 && t < 14.0) g_m.acc_g[0] += (float)(0.4 * sin(30.0 * t));    /* shaken sideways */
+        }
+        floop_step();
+        drone_tlm_step(now_ms(), 0, 0u);
+        while ((k = usbl_tx_peek(d + n, 64u)) > 0u) { if (fh) (void)fwrite(d + n, 1u, k, fh); usbl_tx_consume(k); n += k; }
+        uint32_t i = 0;
+        for (; i + 6u <= n && i + d[i + 3u] + 6u <= n; i += d[i + 3u] + 6u) {
+            const uint8_t type = d[i + 2u], *p = &d[i + 4u];
+            CHECK(d[i] == TLM_SYNC0 && type <= 4u, "frame limit");
+            if (type <= 4u) count[type]++;
+            if (type != TLM_TYPE_REPLAY) continue;
+            uint32_t win;
+            memcpy(&win, p, sizeof win);
+            gaps += count[type] > 1u && win != next;
+            next = win + 1u;
+            bad += p[5] != 0u || (p[4] < 5u && count[type] > 1u);             /* overflow; 4 propagations and 1 acc, fewer in the first */
+            for (uint32_t o = 6u; o < d[i + 3u] - (uint32_t)TLM_REPLAY_TAIL; ) {
+                const uint8_t op = p[o];
+                ops[0] += op == 'P'; ops[1] += op == 'A'; ops[2] += op == 'M';
+                if (op != 'P' && op != 'A' && op != 'M') { bad++; break; }
+                o += op == 'A' ? 14u : 17u;
+            }
+        }
+        memmove(d, d + i, n - i);
+        n -= i;
+    }
+    if (fh) fclose(fh);
+    CHECK(count[4] > 21u * 230u, "REPLAY at 240 Hz: %u in 24 s, 2 s of them calibration", (unsigned)count[4]);
+    CHECK(gaps == 0u && bad == 0u && usbl_tx_dropped(USBL_SRC_TLM) == 0u, "%u windows missing, %u wrong", (unsigned)gaps, (unsigned)bad);
+    CHECK(ops[0] <= 4u * count[4] && ops[0] + 4u > 4u * count[4] && ops[1] == count[4] && ops[2] > 900u, "calls: %u %u %u", (unsigned)ops[0], (unsigned)ops[1], (unsigned)ops[2]);
+    CHECK(count[TLM_TYPE_STATE] * 7u < count[4] && count[TLM_TYPE_STATE] * 9u > count[4], "STATE at 30 Hz: %u", (unsigned)count[TLM_TYPE_STATE]);
+    CHECK(count[TLM_TYPE_INIT] >= 20u, "INIT: %u", (unsigned)count[TLM_TYPE_INIT]);
+    usbl_reset();
+}
+
 /* ================================================================ no arming */
 static uint8_t s_arm_calls;
 static void motors_arm_cb(uint8_t on) { s_arm_calls = (uint8_t)(s_arm_calls + on); }
@@ -585,8 +640,16 @@ static void test_no_arm(void)
     params_defaults(); test_frame(FRAME_BENCH); core_normal(1u, 0u, 1u); CHECK(!try_to_arm(0u, 2.0f), "calibration alone");
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    (void)argc;
+    if (APP_TLM_REPLAY) {
+        char file[256];
+        snprintf(file, sizeof file, "%s.bin", argv[0]);
+        test_replay(file);
+        printf("replay%s: %d checks, %d failed\n", APP_COMPARE_ORIGINAL ? ", original filter" : "", s_checks, s_fail);
+        return s_fail ? 1 : 0;
+    }
     test_framing();
     test_start_faults();
     test_loop();

@@ -17,13 +17,13 @@
   above it, no new edge ever comes and the loop silently degrades to polling.
   Phase 1 never hit it; enabling BLE, with a slower start-up, did. The reader
   must drain the FIFO below the watermark.
-- **Two millisecond counters are two clocks.** The HAL tick starts at `HAL_Init()`,
+- **Two millisecond counters are two clocks.** A tick of the hardware library starts at the reset,
   the kernel tick at `osKernelStart()`. Frames stamped with one and compared with
   the other looked newer than "now", which the failsafe read as "no silence". The
   host tests used one clock and could not see it. CI now rejects `HAL_GetTick` in
   `App/`, and a stamp from the future counts as a lost link.
 - **The sensor's clock is not the MCU's clock.** The IMU ODR comes from its
-  internal RC oscillator, ~5 % off on this board. The integration step must be
+  internal RC oscillator, ~5 % off on the first sensor measured. The integration step must be
   measured against the MCU crystal over long windows, not assumed and not
   taken from single reads.
 - **Process noise is a model-error budget.** The gyro σ that worked was 150×

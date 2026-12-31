@@ -92,7 +92,7 @@ typedef struct {
     uint16_t calib_count;    /**< calibration samples collected           */
     int8_t   imu_init;       /**< 1 = in progress, 0 = OK, <0 = imu_status_t */
     uint8_t  running;        /**< 1 = filter running                      */
-    /* ---- phase 2: BLE link (all 0 with APP_TLM_BLE = 0) ---- */
+    /* ---- BLE link ---- */
     uint32_t ble_drop;       /**< frames not queued for BLE (link too slow) */
     uint16_t ble_mtu;        /**< ATT_MTU in use                           */
     uint8_t  ble_state;      /* tlm_ble_state_t: 0 off, 1 advertising,

@@ -10,8 +10,8 @@
 
 #define FAST            (IMU_ODR == 1920)
 #define GYRO_PER_STEP   (IMU_ODR / APP_STEP_HZ)
-#define WATERMARK       (4u * GYRO_PER_STEP)          /* FIFO words: an interrupt every 2 steps, as on the STM32WB55 */
-#define SERVICE_MS      4u                           /* flight core, as on the STM32WB55 */
+#define WATERMARK       (4u * GYRO_PER_STEP)          /* FIFO words: an interrupt every 2 steps */
+#define SERVICE_MS      4u                           /* flight core */
 #define FIFO_BURSTS     12u                          /* more than the 512 words of the FIFO */
 #define EDGE_WAIT_MS    10u
 #define SAMPLES_WAIT_MS 20u                          /* first samples after the configuration */
@@ -143,10 +143,10 @@ void imu_app_loop_init(uint8_t no_mag)
     ec.no_mag = no_mag;
     memcpy(ec.mag_map, s_b.mag_map, sizeof ec.mag_map);
     ec.mag_latency_s = SENS_MAG_LATENCY_S;
-    ec.mag_latency_std_s = SENS_MAG_LATENCY_STD_S;
+    ec.mag_latency_std_s = APP_COMPARE_ORIGINAL ? 0.0f : SENS_MAG_LATENCY_STD_S;       /* the original filter does not have it */
     const floop_cfg_t cfg = {
         .imu = &s_imu, .imu_map = s_b.imu_map, .spare = s_b.xfer2 ? &spare : NULL, .est = &ec, .step_hz = APP_STEP_HZ, .watermark_words = WATERMARK,
-        .cycles_hz = s_b.cycles_hz, .service_ms = SERVICE_MS
+        .cycles_hz = s_b.cycles_hz, .service_ms = SERVICE_MS, .trace = APP_TLM_REPLAY
     };
     floop_init(&board, &cfg);
 }

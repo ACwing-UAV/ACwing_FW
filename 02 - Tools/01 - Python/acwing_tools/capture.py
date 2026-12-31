@@ -15,7 +15,7 @@ from .telemetry import decode_status, frame_counts, parse_telemetry, status_diag
 def tlm_capture(port: str, duration: float = 60.0, baud: int = 921600, out_dir: str = ".") -> str:
     """Records the raw telemetry to ``acwing_cap_YYYYMMDD_HHMMSS.bin``, no decoding.
 
-    Used for the comparison with the reference filters (``APP_TLM_REPLAY = 1``):
+    Used for the comparison with the reference filters (firmware built with ``REPLAY=1`` or ``2``):
     at ~44 kB/s a live viewer cannot keep up, while writing bytes to disk costs
     almost nothing. Analyse the file afterwards with ``compare``.
 
@@ -56,8 +56,7 @@ def tlm_capture(port: str, duration: float = 60.0, baud: int = 921600, out_dir: 
         rate2 = (n_tot - n_half) / (duration - t_half)
         print(f"Rate over the second half: {rate2 / 1000:.1f} kB/s (expected ~44 kB/s with REPLAY)")
         if rate2 < 35e3:
-            warnings.warn("Second half below 35 kB/s: REPLAY not enabled, filter not started, or "
-                          f"baud rate different from {baud} (check USART1 in CubeMX).")
+            warnings.warn("Second half below 35 kB/s: firmware built without REPLAY, or filter not started.")
     return path
 
 
@@ -151,8 +150,8 @@ def tlm_sniffer(port: str, baud: int = 921600, duration: float = 3.0, data: byte
         print(f"\n{port}: {nb} bytes")
     if nb == 0:
         print("No bytes. Check: firmware running (green LED blinking?),\n"
-              "right COM port (\"STMicroelectronics STLink Virtual COM Port\"),\n"
-              "USART1 on PB6/PB7, no other program holding the port open.")
+              "right COM port (\"ACwing FC\", the user USB connector, not the ST-LINK),\n"
+              "no other program holding the port open.")
         return None
 
     arr = np.frombuffer(buf, dtype=np.uint8)
@@ -163,22 +162,10 @@ def tlm_sniffer(port: str, baud: int = 921600, duration: float = 3.0, data: byte
     print(f"  STATE: {c['STATE']}   INIT: {c['INIT']}   STATUS: {c['STATUS']}   REPLAY: {c['REPLAY']}")
     print("First bytes: " + " ".join(f"{b:02X}" for b in buf[:24]))
 
-    u = np.unique(arr)
-    if u.size <= 2:
-        print(f"The stream contains only {u.size} distinct byte values "
-              f"({' '.join(f'{b:02X}' for b in u)}): the DMA keeps\n"
-              "sending the same byte. In CubeMX, USART1 -> DMA Settings -> USART1_TX:\n"
-              "tick \"Increment Address\" on Memory (not on Peripheral). Check the\n"
-              "same setting on I2C1_RX.")
-        return None
     if not frames:
-        print("Bytes present but no valid frame: baud rate differs between firmware\n"
-              "and PC (check USART1 in CubeMX), or SYSCLK is not 64 MHz.")
+        print("Bytes present but no valid frame: this is not the telemetry port of the board\n"
+              "(the ST-LINK port of the NUCLEO has only the text console).")
         return None
-    if c["STATUS"] == 1 and nb < 200:
-        print("A single frame: the transmit-complete callback never arrives and the DMA\n"
-              "stays \"busy\". Check the USART1 global interrupt and HAL_UART_TxCpltCallback\n"
-              "-> app_uart_tx_cplt in main.c.")
     st = [fr for fr in frames if fr.type == 3]
     if not st:
         return None

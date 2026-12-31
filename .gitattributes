@@ -1,5 +1,4 @@
-# Line endings: LF in the repository whatever the editor writes (STM32CubeMX on Windows writes CRLF; a regeneration
-# would otherwise turn every touched file into a full-file diff). Checked by 00 - FC_FW/Tests/target/check_cubemx.py.
+# Line endings: LF in the repository whatever the editor writes on Windows (otherwise a saved file becomes a full-file diff).
 * text=auto eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf

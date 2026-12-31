@@ -70,7 +70,7 @@ void     ext_init(const ext_buses_t *buses);
 void     ext_step(uint32_t now_ms);       /**< one 10 ms cycle */
 
 /* ---- RTOS shell (firmware only) ---- */
-void    *ext_sens_start(void);            /**< creates the task (after imu_i2c_bus_init): its osThreadId_t, NULL = no memory */
+void    *ext_sens_start(void);            /**< creates the task: its osThreadId_t, NULL = no memory */
 
 /* ---- readers ---- */
 int      ext_take(ext_sample_t *s);       /**< flight context: 1 if a sample was taken */

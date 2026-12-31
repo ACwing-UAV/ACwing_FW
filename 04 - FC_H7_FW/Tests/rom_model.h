@@ -1,6 +1,6 @@
 /**
  * @file  rom_model.h
- * @brief Model of the STM32WB55 seen from its serial port and its two pins: flash, flag "flash empty", ROM bootloader (AN3155).
+ * @brief Model of the STM32WB5MMG seen from its serial port and its two pins: flash, flag "flash empty", ROM bootloader (AN3155).
  */
 #ifndef ROM_MODEL_H
 #define ROM_MODEL_H

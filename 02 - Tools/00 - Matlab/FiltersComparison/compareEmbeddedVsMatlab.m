@@ -5,7 +5,7 @@ function out = compareEmbeddedVsMatlab(captureFile, doPlot)
 %   out = compareEmbeddedVsMatlab('acwing_cap_YYYYMMDD_HHMMSS.bin')
 %
 %   HOW IT WORKS
-%   For every 240 Hz window the firmware (APP_TLM_REPLAY = 1) records the EXACT
+%   For every 240 Hz window the firmware (built with REPLAY=1 or 2) records the EXACT
 %   inputs passed to the filter (960 Hz angle increments, acc mean, mag
 %   measurement) and the resulting state (q, bias, diag P). Here those inputs are
 %   rearranged into the format of the original iekfAttitude.m:
@@ -78,7 +78,7 @@ if ~isempty(iSt)
 end
 
 iRep = find(types == 4);
-if isempty(iRep), error('No REPLAY packets: firmware built with APP_TLM_REPLAY = 1?'); end
+if isempty(iRep), error('No REPLAY packets: firmware built with REPLAY=1 or 2?'); end
 % last window 0 in the capture = last filter start
 first = 0;
 for k = fliplr(iRep)

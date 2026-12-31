@@ -43,5 +43,5 @@ Details: [ACwing Flow bridge](../firmware/flow-bridge.md),
   on the cable, and it puts SPI timing across a connector.
 - **A flow module with a UART protocol.** The ACwing FC has no free UART pair
   (see the FC pin map).
-- **CubeMX + HAL for the bridge.** It works, but it is heavier for 16 KB, and
+- **ST's code generator and HAL for the bridge.** It works, but it is heavier for 16 KB, and
   it adds nothing for three peripherals.

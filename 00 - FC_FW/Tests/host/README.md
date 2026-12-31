@@ -34,14 +34,16 @@ matching `encode*()`: the bytes must be identical.
 `dshot_test` covers the DShot outputs: frames, timer ticks, DMA words, and the arming, test, command and KILL rules
 against a model of an ESC.
 
+`confirm_test` covers the confirmation of a new firmware after a healthy minute (ADR 0021).
+
 `app_time_test` covers the time of the app in RC and HEARTBEAT: delays, bursts, drift and jumps of the phone clock.
 
 `bridge_test` covers the link between the flight MCU and the BLE bridge (ADR 0016): both ends, with two clocks, on a
 simulated wire that loses, corrupts and cuts frames; KILL, age limits, telemetry window, supervision.
 
-`flight_loop_test` runs the ImuTask of `app_main.c` on the board stubs of `stubs_board/`, with all the modules behind
-it, and compares it with `flight_loop_ref.txt`. After a change that alters the flight on purpose, `make flight_loop_ref`
-writes the reference again: see `03 - Docs/firmware/testing.md`.
+`flight_loop_test` runs the loop of the ImuTask on a simulated board (`floop_board.c`), with all the modules behind
+it, and compares it with `flight_loop_ref.txt`. After a change that alters the flight on purpose,
+`./flight_loop_test --ref flight_loop_ref.txt` writes the reference again: see `03 - Docs/firmware/testing.md`.
 
 `crash_test` flies the flight core on a 6-DOF plant and checks the crash detection both ways: normal and rough flights
 must not stop the motors, crashes and grabs must. `./crash_test -v` prints the margins.

@@ -3,10 +3,10 @@ function [offset, radius] = fitHardIron(logFile)
 %
 %   [offset, radius] = fitHardIron('acwing_log_....mat')
 %
-%   Procedure: firmware with MAG_HARD_IRON = {0,0,0}, start acwingLiveViewer, then
+%   Procedure: drone without a COMPASS calibration, start acwingLiveViewer, then
 %   slowly rotate the board in ALL directions for ~30 s (figure-eight on several
-%   planes). The log holds the field already in the BODY frame (MAG_AXIS_MAP
-%   applied), so the offset can be copied as-is into MAG_HARD_IRON (app_config.h).
+%   planes). The log holds the field already in the BODY frame (BOARD_MAG_MAP
+%   applied), so the offset is the one that the COMPASS calibration must find.
 %   calibMagAxes.m estimates axis map AND hard-iron together and is preferred.
 
 S = load(logFile); m = S.L.mag;
@@ -26,7 +26,7 @@ if any(span < radius)
     warning(['Poor angular coverage (per-axis span %.0f/%.0f/%.0f uT < 2|B|): ' ...
              'rotate the board in more directions.'], span);
 end
-fprintf('\nIn app_config.h:\n#define MAG_HARD_IRON  { %.2ff, %.2ff, %.2ff }\n', offset);
+fprintf('\nThe offset is not in the code: run the COMPASS calibration of the drone.\n');
 
 figure('Name', 'Fit hard-iron', 'Color', 'w');
 plot3(m(1,:), m(2,:), m(3,:), '.', 'MarkerSize', 4); hold on; grid on; axis equal;

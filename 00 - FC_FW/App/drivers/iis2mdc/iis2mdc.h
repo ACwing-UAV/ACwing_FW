@@ -2,8 +2,7 @@
  * @file  iis2mdc.h
  * @brief IIS2MDC magnetometer on a direct I2C bus (the compass of the ACwing GPS board, 7-bit address 0x1E).
  *
- * The LIS2MDL of the bench sits behind the LSM6DSV16X sensor hub and is driven by
- * imu_lsm6dsv16x.c; this driver is for a part on the Qwiic bus. Same register map as the LIS2MDL:
+ * Also the compass of the flight board and the LIS2MDL of an X-NUCLEO-IKS4A1, on I2C2: same register map:
  *
  *   0x4F WHO_AM_I = 0x40
  *   0x60 CFG_REG_A  bit7 temperature compensation, bit5 soft reset, ODR bits 3..2, mode bits 1..0 (00 continuous)

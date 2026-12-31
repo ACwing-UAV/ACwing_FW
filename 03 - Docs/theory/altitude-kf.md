@@ -98,7 +98,7 @@ All updates are scalar, $z = H x + n$, with
 $K = P H^\top / S$, $S = H P H^\top + r$, $x \leftarrow x + K (z - Hx)$ and
 $P \leftarrow P - K H P$.
 
-**Barometer**, 50 Hz. It is read through the IMU sensor hub and arrives in
+**Barometer**, 50 Hz. It is read by its own task and arrives in
 the same FIFO, so it shares the IMU time base.
 
 $$

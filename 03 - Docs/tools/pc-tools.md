@@ -20,10 +20,12 @@ path and prints which `iekfAttitude.m` is in use (it must be the one in
 `FiltersComparison/IEKF_originalVersion`; `compareEmbeddedVsMatlab` warns if
 another copy shadows it).
 
-**Live viewer** (firmware with `APP_TLM_REPLAY = 0`):
+On the NUCLEO-H753ZI the port is the **user USB connector** (CN13), "ACwing FC"; the ST-LINK port has only the text console.
+
+**Live viewer** (normal image, not the one with `REPLAY`):
 
 ```matlab
-L = acwingLiveViewer("serial", "COM6");                 % 921600 baud by default
+L = acwingLiveViewer("serial", "COM6");                
 L = acwingLiveViewer("serial", "COM6", 921600, "C:\logs") % choose the log folder
 L = acwingLiveViewer("ble");                            % BLE, board found automatically
 ```
@@ -58,14 +60,13 @@ acwing-tools sniff COM6                   # byte-level link check
 The Python viewer shows the same panel and writes the same `.mat` log (variable
 `L`) and raw `.bin`. Logs are interchangeable between MATLAB and Python.
 
-**Flight logs** from the drone's log flash, over the FC USB port (a CDC
-virtual COM port: on the Nucleo bench, the USB_USER connector):
+**Flight logs** from the microSD card of the drone, over the FC USB port:
 
 ```bash
 acwing-tools log list --port COM7                     # logs on the drone
 acwing-tools log get --port COM7 --out-dir logs       # all -> acwing_flight_<id>.bin
 acwing-tools log decode logs/acwing_flight_00003.bin --csv out --mat out
-acwing-tools log split ACWING.LOG --out-dir logs      # microSD card of the STM32H743 board
+acwing-tools log split ACWING.LOG --out-dir logs      # file copied from the card
 acwing-tools log get --ble                            # last flight over Bluetooth
 ```
 

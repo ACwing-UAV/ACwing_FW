@@ -1,18 +1,17 @@
 # Repository structure
 
-The repository has five numbered top-level folders: the firmwares
-(flight controller, ACwing Flow bridge, start-up of the STM32H743), the PC tools and the documentation
-assets. Names follow the ACwing convention of the
-hardware repository: `ACwing_<part>_<what>` (CubeIDE project `ACwing_FC_FW`,
+The repository has six numbered top-level folders: the firmwares
+(shared flight code, STM32H743, Bluetooth module, ACwing Flow bridge), the PC tools and the documentation. Names follow the ACwing convention of the
+hardware repository: `ACwing_<part>_<what>` (firmware `ACwing_FC_H7`,
 Python package `acwing_tools`, MATLAB viewer `acwingLiveViewer`, logs
 `acwing_log_*`). Names of the filter itself (`iekf.c`, `iekfAttitude.m`, …)
 keep the name of the algorithm.
 
 ```
 ACwing_FW/
-├── 00 - FC_FW/                     STM32CubeIDE project of the flight-controller firmware (import this folder)
-│   ├── App/                        application code, hardware-independent where possible
-│   │   ├── app/                    app_main (FreeRTOS tasks, IRQ glue), app_config.h (ALL parameters),
+├── 00 - FC_FW/                     shared code of the flight controller, independent of the chip: no project of its own
+│   ├── App/                        application code, no HAL
+│   │   ├── app/                    app_config.h (compile-time parameters),
 │   │   │                           flight_loop (the loop of the ImuTask, no HAL and no RTOS; with flow_tof, sample_clock),
 │   │   │                           est_pipeline (multi-rate attitude estimation), tlm_build (telemetry frames),
 │   │   │                           app_task (protocol v2: commands, params, flash, v2 frames), params,
@@ -27,38 +26,26 @@ ACwing_FW/
 │   │   ├── control/                fc_*.c (flight core: arming, modes, TAKEOFF/LAND/HOLD, failsafes), alt_ctrl (height
 │   │   │                           loop), calib_mgr (calibrations), checks (pre-flight), battery (estimator:
 │   │   │                           cells, level, state of charge, time left), control hooks (weak,
-│   │   │                           empty), motor PWM (disabled)
+│   │   │                           empty)
 │   │   ├── log/                    flight log: log_format.h (on-flash format), log_store (sector ring),
 │   │   │                           log_queue (producer rings), log_feed (record builders), log_flash_ram
 │   │   ├── drivers/                chip drivers, portable (bus given as function pointers, host-testable):
-│   │   │                           sensor_bus.h, imu_lsm6dsv16x (IMU, sensor hub with compass and barometer,
-│   │   │                           FIFO parser), vl53l1x (ToF), flow_bridge (ACwing Flow)
-│   │   ├── bsp/                    board support, tied to the STM32WB55 + HAL/RTOS: imu_i2c (HAL I²C + DMA
-│   │   │                           binding, bus lock), ble_tlm_svc (GATT service + TX thread on STM32_WPAN),
-│   │   │                           cfg_flash_wb (flash pages shared with CPU2), ext_i2c (HAL binding of the
-│   │   │                           Qwiic devices for the vl53l1x / flow_bridge drivers), usb_cdc + usb/ (USB CDC device: usbd_conf, descriptors;
-│   │   │                           usb_cdc and usbd_glue are shared with the STM32H743)
-│   │   ├── telemetry/              frame format and CRC (telemetry.h), UART + DMA transport;
+│   │   │                           sensor_bus.h, imu_lsm6dsv16x (IMU, FIFO parser), iis2mdc (compass),
+│   │   │                           vl53l1x (ToF), flow_bridge (ACwing Flow), ublox and teseo (GNSS), rc (radio receivers)
+│   │   ├── bsp/usb/                USB CDC device: configuration and descriptors
+│   │   ├── telemetry/              frame format and CRC (telemetry.h);
 │   │   │                           tlm_ble: BLE queues HI/LO + link state; proto_v2 (app protocol ids and
 │   │   │                           layouts), app_link (CMD receive side), app_time (delay of the
 │   │   │                           frames of the app), ack_cache, usb_link (USB byte
 │   │   │                           stream), bridge_* (link H7 <-> BLE bridge, ADR 0016), spsc
 │   │   │                           (all host-testable)
-│   │   └── third_party/            ST lsm6dsv16x-pid driver (BSD-3),
-│   │                               ST USB device library 2.11.6 (st_usb, SLA0044) and the HAL PCD/USB
-│   │                               and LL ADC files (st_hal_usb_adc, BSD-3), kept out of CubeMX's reach
-│   ├── Core/                       CubeMX-generated: main.c, interrupts, HAL MSP, FreeRTOS config, startup,
-│   │                               radio-core infrastructure (app_entry, hw_timerserver, app_conf.h)
+│   │   └── third_party/            ST lsm6dsv16x-pid driver (BSD-3), ST USB device library 2.11.6 (st_usb, SLA0044)
+│   ├── Boot/                       MCUboot sources, its chip-independent port, development key, public release keys
+│   ├── Drivers/CMSIS, Middlewares/ CMSIS-Core and CMSIS-RTOS2 headers, FreeRTOS 10.6.2
 │   ├── Tests/host/                 host tests (make): flight core, failsafes, TAKEOFF/LAND, altitude filter,
 │   │                               drivers, AppTask protocol, BLE rings; ExtTask end to end with the Flow
 │   │                               bridge logic of 01 - FLOW_FW; battery (power_test); flight log (log_test)
-│   ├── STM32_WPAN/App/             CubeMX-generated BLE application (app_ble.c with our 3 hooks, see BLE telemetry)
-│   ├── Drivers/, Middlewares/      CubeMX-generated: STM32WB HAL, CMSIS, FreeRTOS, ST STM32_WPAN (BLE)
-│   ├── Utilities/                  CubeMX-generated: low-power manager used by STM32_WPAN
-│   ├── ACwing_FC_FW.ioc            CubeMX configuration (pins, clocks, DMA, FreeRTOS, BLE)
-│   ├── ACwing_FC_FW.launch         STM32CubeIDE debug configuration (ST-LINK, SWD)
-│   ├── .project, .cproject, .mxproject, .settings/   STM32CubeIDE project files
-│   └── STM32WB55RGVX_FLASH.ld, ..._RAM.ld   linker scripts
+│   └── Tests/target/               CPU load of the flight loop on an emulated Cortex-M7 (perf_fw.py)
 ├── 01 - FLOW_FW/                   ACwing Flow bridge firmware (STM32C011F4U6): PMW3901 over SPI -> I²C target
 │                                   0x3B; Makefile, CMSIS only, host tests; see its README
 ├── 02 - Tools/                     PC tools (MATLAB and Python, equivalent) and the ACwing Pilot app
@@ -88,16 +75,20 @@ ACwing_FW/
 │   │                               tools, guides, decisions (ADR); renders on GitHub as well
 │   ├── api/                        API reference landing page; Doxygen output goes to api/fc, api/flow
 │   └── requirements.txt            pinned MkDocs versions
-├── 04 - FC_H7_FW/                  firmware of the next flight board (STM32H743): does not fly yet, motors on the bench only;
-│                                   Makefile, compiles the shared App/ of 00 - FC_FW; see its README
-├── 05 - BRIDGE_FW/                 firmware of its Bluetooth module (STM32WB5MMG), not run on hardware yet; Makefile,
-│                                   compiles the ST stack and the GATT service of 00 - FC_FW; see its README
+├── 04 - FC_H7_FW/                  firmware of the flight controller (STM32H743) for the flight board and the NUCLEO-H753ZI;
+│   │                               Makefile, compiles App/ of 00 - FC_FW; see its README
+│   ├── app/, bsp/, board/          tasks; drivers of the peripherals; pins of each board
+│   ├── boot/, release/             bootloader; keys and signed releases
+│   └── Tests/                      host tests, simulated sensors, emulator scripts (Renode)
+├── 05 - BRIDGE_FW/                 firmware of the Bluetooth module (STM32WB5MMG); Makefile; see its README
+│   ├── app/, ble/, bsp/            pipe between phone and serial link; GATT service; clocks and serial port
+│   └── vendor/                     BLE stack of ST and the files it needs
 ├── .github/workflows/docs.yml      CI: Doxygen + mkdocs build --strict, publish to GitHub Pages
 ├── .github/workflows/app-native.yml  CI: Android APK of the app (artifact)
 ├── .github/workflows/app-ios.yml     CI: iOS simulator build, when the Xcode project or the packages change
 ├── mkdocs.yml                      site configuration (navigation, math, Mermaid, link checking)
-├── Doxyfile.fc, Doxyfile.flow      API reference of the two firmwares (Doxygen + Graphviz)
-├── .gitignore                      build outputs (Debug/, Release/, site/, api/fc, api/flow) are not versioned
+├── Doxyfile.fc, Doxyfile.flow      API reference of the firmwares (Doxygen + Graphviz)
+├── .gitignore                      build outputs (site/, api/fc, api/flow) are not versioned
 └── README.md                       short entry point: what ACwing is, how to start, links to this site
 ```
 
@@ -106,7 +97,8 @@ belong to:
 
 | Paths like | Are relative to |
 |---|---|
-| `App/…`, `Core/…`, `ACwing_FC_FW.ioc` | `00 - FC_FW/` |
+| `App/…` | `00 - FC_FW/` |
+| `app/…`, `bsp/…`, `board/…` | `04 - FC_H7_FW/` |
 | `Viewer/…`, `MagCalib/…`, `FiltersComparison/…`, `initPath.m` | `02 - Tools/00 - Matlab/` |
 | `acwing_tools/…`, `tests/…` | `02 - Tools/01 - Python/` |
 

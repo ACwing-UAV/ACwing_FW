@@ -7,13 +7,12 @@
 
 ## Context
 
-The flight firmware runs on an STM32WB55: one chip with the radio and the application. The rev A board designed
-around it is archived and was never built. The next flight board has two MCUs:
+The first design had one MCU for the radio and the flight. It was never built. The flight board has two:
 
 | MCU | Work |
 |---|---|
 | **STM32H743** (Cortex-M7) | sensors, estimators, flight core, motors (DShot to the ESCs), log, USB |
-| **STM32WB5MMG** (module with an STM32WB55 and the antenna) | Bluetooth only |
+| **STM32WB5MMG** (module with its antenna) | Bluetooth only |
 
 They are connected by USART3 with CTS and RTS, `WB_NRST` and `WB_BOOT0`.
 
@@ -26,8 +25,7 @@ asks:
 - test 8: motors off within 0.15 s of a KILL, with the telemetry running;
 - test 10: RC frames held in the bridge for 1 s and then released are dropped.
 
-`App/` was kept free of the HAL and of the RTOS where possible ([ADR 0005](0005-drivers-and-bsp.md)). Compiled for the
-Cortex-M7, all its portable sources pass. Six files still include the HAL or the CMSIS-RTOS2 header.
+`App/` is kept free of the HAL and of the RTOS where possible ([ADR 0005](0005-drivers-and-bsp.md)).
 
 ## Decision
 
@@ -35,15 +33,11 @@ Cortex-M7, all its portable sources pass. Six files still include the HAL or the
 
 | Folder | Content |
 |---|---|
-| `00 - FC_FW/` | unchanged: the CubeIDE project of the WB55 bench, and `App/`, the only copy of the shared code |
-| `04 - FC_H7_FW/` | flight MCU: `bsp/`, one folder per board (NUCLEO-H743, flight board), start-up, linker script, Makefile. It compiles `../00 - FC_FW/App` without its `bsp/` |
-| `05 - BRIDGE_FW/` | bridge: the ST BLE stack and the GATT service of `00 - FC_FW`, built for the WB5MMG |
+| `00 - FC_FW/` | `App/`, the only copy of the shared code |
+| `04 - FC_H7_FW/` | flight MCU: `bsp/`, one folder per board (NUCLEO-H753ZI, flight board), start-up, linker script, Makefile. It compiles `../00 - FC_FW/App` without its `bsp/` |
+| `05 - BRIDGE_FW/` | bridge: the ST BLE stack and the GATT service, built for the WB5MMG |
 
-The files used by both MCUs are in `App/telemetry/bridge_*`. Files for the H7 only do **not** go in `App/`: the
-CubeIDE project of the WB55 compiles everything it finds there.
-
-The CI compiles the portable sources for the Cortex-M7 now (`Tests/target/build_m7.py`), before the H7 project
-exists, so that a new dependency on the WB55 is found in the PR that adds it.
+The files used by both MCUs are in `App/telemetry/bridge_*`. Files for one chip only do **not** go in `App/`.
 
 ### 2. The bridge is a pipe, the flight MCU decides
 
@@ -91,14 +85,12 @@ Two things differ from the first proposal:
 
 ## Consequences
 
-- One copy of the flight code, tested on the PC, for two boards. The WB55 bench keeps working while the H7 starts.
-- The PR that breaks the Cortex-M7 build fails in the CI.
-- A second firmware must be versioned, loaded and updated. [ADR 0015](0015-firmware-and-app-updates.md) covers the
-  WB55 and the Flow board only: its flash map does not apply to the H7, and the update of the bridge through the
-  flight MCU is not designed yet.
+- One copy of the flight code, tested on the PC, for two boards.
+- A second firmware must be versioned, loaded and updated. The flight MCU loads
+  it: [ADR 0023](0023-ble-bridge-update.md).
 - The wire adds at most 0.23 ms to a KILL (calculated).
 - Rules for the two projects that the shared code cannot check: the time of arrival taken in the interrupt, one clock
-  in the flight MCU, the latch read before every motor output. **The last one is open**: the H7 has no motor output yet.
+  in the flight MCU, the latch read before every motor output. The last one is in [DShot](../firmware/dshot.md).
 
 ## Validation
 
@@ -123,8 +115,7 @@ page of the link, the supervision of the real BLE stack.
 
 ## Alternatives considered
 
-- **The H7 in the CubeMX / CubeIDE project of the WB55.** Two HALs in one project, and the checks on the generated
-  files would no longer hold. Rejected.
+- **One project for the two MCUs.** Two HALs and two sets of settings in one build. Rejected.
 - **`App/` moved to the top level now.** Cleaner, but it touches every path of the project, of the CI and of the docs
   while other work is open. It can be done later.
 - **A repository for the bridge.** The two ends of the link would drift apart. Rejected.

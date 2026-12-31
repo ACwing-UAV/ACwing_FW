@@ -23,8 +23,8 @@ clear s
 fprintf('\n%s @ %d baud: %d bytes in %.1f s (%.0f B/s)\n', port, baud, nb, duration, nb/duration);
 if nb == 0
     fprintf(['No bytes. Check: firmware running (green LED blinking?),\n' ...
-             'right COM port ("STMicroelectronics STLink Virtual COM Port"),\n' ...
-             'USART1 on PB6/PB7, no other program holding the port open.\n']);
+             'right COM port ("ACwing FC", the user USB connector, not the ST-LINK),\n' ...
+             'no other program holding the port open.\n']);
     return;
 end
 
@@ -36,23 +36,10 @@ fprintf('  STATE: %d   INIT: %d   STATUS: %d   REPLAY: %d\n', ...
         sum(types==1), sum(types==2), sum(types==3), sum(types==4));
 fprintf('First bytes: %s\n', sprintf('%02X ', buf(1:min(24,end))));
 
-u = unique(buf);
-if numel(u) <= 2
-    fprintf(['The stream contains only %d distinct byte values (%s): the DMA keeps\n' ...
-             'sending the same byte. In CubeMX, USART1 -> DMA Settings -> USART1_TX:\n' ...
-             'tick "Increment Address" on Memory (not on Peripheral). Check the\n' ...
-             'same setting on I2C1_RX.\n'], numel(u), sprintf('%02X ', u));
-    return;
-end
 if isempty(frames)
-    fprintf(['Bytes present but no valid frame: baud rate differs between firmware\n' ...
-             'and MATLAB (check USART1 in CubeMX), or SYSCLK is not 64 MHz.\n']);
+    fprintf(['Bytes present but no valid frame: this is not the telemetry port of the board\n' ...
+             '(the ST-LINK port of the NUCLEO has only the text console).\n']);
     return;
-end
-if sum(types==3) == 1 && nb < 200
-    fprintf(['A single frame: the transmit-complete callback never arrives and the DMA\n' ...
-             'stays "busy". Check the USART1 global interrupt and HAL_UART_TxCpltCallback\n' ...
-             '-> app_uart_tx_cplt in main.c.\n']);
 end
 
 st = frames(find(types == 3, 1, 'last'));

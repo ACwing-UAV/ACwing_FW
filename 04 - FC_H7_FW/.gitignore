@@ -4,6 +4,8 @@ Tests/alarm_test
 Tests/link_test
 Tests/bridge_load_test
 Tests/imu_test_*
+Tests/replay_test*
+Tests/replay_orig_test*
 Tests/motors_test
 Tests/dshot_tim_test
 Tests/esc_uart_test

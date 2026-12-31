@@ -1,6 +1,6 @@
 /*
- * The flight loop as the board runs it: app_start() of app_main.c, then its ImuTask, on a simulated NUCLEO (registers,
- * RTOS and IMU of stubs_board/), with every module of the firmware behind it down to the PWM compare values.
+ * The flight loop on a simulated board (floop_board.c), with every module of the firmware behind it down to the commands of the
+ * motors.
  *
  * Synthetic samples with a fixed seed drive 43 s: static calibration, calibrations applied, arming, take-off, position
  * hold with ToF and flow, RC sticks, saturated gyro, bus errors, an overrun, silent ToF, landing, the IMU lost while
@@ -19,16 +19,12 @@
  *
  * Then two short runs of flight_loop.h alone, with the rates of a board at 960 and at 1920 gyro steps per second.
  *
- * flight_loop_ref.txt comes from the loop before it moved out of app_main.c (`make flight_loop_ref`, see README.md).
+ * After a change that alters the flight on purpose: ./flight_loop_test --ref flight_loop_ref.txt (03 - Docs/firmware/testing.md).
  */
-#include "fault.h"
-#include "main.h"
-#include "cmsis_os2.h"
-#include "task.h"
-#include "app_main.h"
-#include "app_task.h"
+#include "floop_board.h"
+#include "app_config.h"
 #include "app_link.h"
-#include "batt_task.h"
+#include "battery.h"
 #include "test_frame.h"
 #include "est_pipeline.h"
 #include "ext_sens.h"
@@ -36,18 +32,15 @@
 #include "fc_shared.h"
 #include "imu_watch.h"
 #include "log_queue.h"
-#include "log_task.h"
+#include "log_format.h"
 #include "motors.h"
-#include "motor_pwm.h"
 #include "params.h"
 #include "proto_v2.h"
 #include "alt_est.h"
 #include "control_hooks.h"
 #include "crash_detect.h"
-#ifndef FLOOP_OLD
 #include "est_config.h"
 #include "flight_loop.h"
-#endif
 #include <math.h>
 #include <setjmp.h>
 #include <stdio.h>
@@ -111,11 +104,11 @@ static void hash(const void *p, size_t n)
 }
 
 /* i: hashed (order, exact). f and bytes: only in the full trace */
-static void iwdg_poll(void);
+static void feed_poll(void);
 static void put(int kind, const int32_t *i, int ni, const float *f, int nf, const uint8_t *b, size_t nb)
 {
+    if (kind != K_feed) feed_poll();                 /* a feed before this call comes first */
     const uint32_t t = (uint32_t)s_us;
-    if (kind != K_feed) iwdg_poll();                 /* a feed before this call comes first */
     s_n[kind]++; s_total[kind]++;
 #ifdef FLOOP_PERF
     return;                                          /* the record must not count as firmware */
@@ -137,7 +130,7 @@ static void put(int kind, const int32_t *i, int ni, const float *f, int nf, cons
 
 /* ================================================================ last values, for the reference */
 static float      s_alt_dt, s_rate_dt;
-static float      s_q[4], s_omega[3], s_pwm[MOTOR_PWM_OUTPUTS];
+static float      s_q[4], s_omega[3], s_pwm[BD_OUTPUTS];
 static fc_vert_t  s_vert;
 static fsh_est_t  s_pub;
 
@@ -293,7 +286,7 @@ static void sample_acc(double t)
 /* sensor hub at 120 Hz: mag converted at 100 Hz, barometer at 50 Hz, so some words repeat */
 static void sample_hub(double t)
 {
-    static const double hard[3] = { -31.61, -16.44, 26.23 };       /* MAG_HARD_IRON of app_config.h */
+    static const double hard[3] = { -31.61, -16.44, 26.23 };       /* as in floop_board.c */
     static uint8_t mag[6], baro[5];
     static double  tm = -1.0, tb = -1.0;
     if (t >= tm + 0.010) {
@@ -432,12 +425,7 @@ static void script(uint32_t ms)
 }
 
 /* ================================================================ time */
-dwt_stub_t       g_dwt;
-coredebug_stub_t g_coredebug;
-dbgmcu_stub_t    g_dbgmcu;
-uint32_t         SystemCoreClock = 64000000u;
-I2C_HandleTypeDef  hi2c1;
-UART_HandleTypeDef huart1;
+static uint32_t  s_cyccnt;
 static uint32_t  s_ms_done;
 static jmp_buf   s_end;
 static int       s_flag;
@@ -447,13 +435,13 @@ static uint32_t now_ms(void) { return (uint32_t)(s_us * 1e-3); }
 static void set_time(double us)
 {
     s_us = us;
-    g_dwt.CYCCNT = (uint32_t)(uint64_t)(us * 64.0) + 3000000000u;    /* wraps 20 s after the start */
+    s_cyccnt = (uint32_t)(uint64_t)(us * 64.0) + 3000000000u;    /* wraps 20 s after the start */
 }
 
 static void int1_update(void)                        /* level: FIFO at the watermark; the EXTI sees the rising edge */
 {
     const uint8_t lv = (uint8_t)(s_fifo_n >= 4u);
-    if (lv && !s_int1) { REC(irq, 0); app_exti(0x0001u); app_exti(IMU_INT1_Pin); }
+    if (lv && !s_int1) { REC(irq, 0); s_flag = 1; board_irq(); }
     s_int1 = lv;
 }
 
@@ -476,7 +464,7 @@ static void advance(double us)
     set_time(end);
 }
 
-/* the other tasks: they run while the ImuTask waits */
+/* the other tasks: they run while the flight task waits */
 static void others(void)
 {
     while (s_ms_done < now_ms()) script(++s_ms_done);
@@ -484,30 +472,19 @@ static void others(void)
     if (s_us >= T_END * 1e6 && s_next_win < 1e17) longjmp(s_end, 1);
 }
 
-/* ================================================================ registers and RTOS */
-static iwdg_stub_t s_iwdg;
-static void iwdg_poll(void)
-{
-    const uint32_t k = s_iwdg.KR;
-    s_iwdg.KR = 0u;
-    if (k) REC(feed, (int32_t)k);
-}
-iwdg_stub_t *stub_iwdg(void) { iwdg_poll(); return &s_iwdg; }
+/* ================================================================ the hardware of floop_board.c */
+uint32_t bd_now_ms(void) { return now_ms(); }
+uint32_t bd_cycles(void) { return s_cyccnt; }                                /* also the idle time: load 0 % */
+/* recorded at the next call: the register keeps the key until then */
+static uint32_t s_feed;
+static void feed_poll(void) { const uint32_t k = s_feed; s_feed = 0u; if (k) REC(feed, (int32_t)k); }
+void     bd_watchdog(uint32_t key) { feed_poll(); s_feed = key; }
+void     bd_led(void) { REC(led, 1); }
+void     bd_frame(const uint8_t *b, uint16_t n) { REC_B(frame, b, n, n); }
 
-static osThreadFunc_t s_imu_task, s_tlm_task;
-osThreadId_t osThreadNew(osThreadFunc_t f, void *arg, const osThreadAttr_t *a)
+uint8_t bd_wait_irq(uint32_t ms)
 {
-    (void)arg;
-    if (strcmp(a->name, "imu") == 0) { s_imu_task = f; CHECK(a->priority == osPriorityRealtime, "priority"); }
-    if (strcmp(a->name, "tlm") == 0) s_tlm_task = f;
-    return &s_imu_task;
-}
-uint32_t osThreadFlagsSet(osThreadId_t t, uint32_t f) { (void)t; s_flag = 1; return f; }
-
-uint32_t osThreadFlagsWait(uint32_t f, uint32_t opt, uint32_t ms)
-{
-    (void)opt;
-    iwdg_poll();
+    feed_poll();
     others();
     const double end = s_us + ms * 1000.0;
     while (!s_flag && s_us < end) {
@@ -518,61 +495,24 @@ uint32_t osThreadFlagsWait(uint32_t f, uint32_t opt, uint32_t ms)
     const int got = s_flag;
     s_flag = 0;
     REC(wait, (int32_t)ms, got);
-    return got ? f : (osFlagsError | 0x7FFFFFFDu);
+    return (uint8_t)got;
 }
-osStatus_t osDelay(uint32_t ms)
+void bd_delay(uint32_t ms)
 {
-    iwdg_poll();
     REC(delay, (int32_t)ms);
     advance(ms * 1000.0);
     others();
-    return osOK;
 }
-uint32_t osKernelGetTickCount(void) { return now_ms(); }
-
-osMessageQueueId_t osMessageQueueNew(uint32_t n, uint32_t size, const void *a) { (void)n; (void)size; (void)a; return &s_flag; }
-osStatus_t osMessageQueuePut(osMessageQueueId_t q, const void *m, uint8_t p, uint32_t ms)
+void bd_bus(sensor_bus_t *b)
 {
-    (void)q; (void)p; (void)ms;
-    uint16_t len;
-    memcpy(&len, m, sizeof len);
-    REC_B(frame, (const uint8_t *)m + 2, len, len);
-    return osOK;
-}
-osStatus_t osMessageQueueGet(osMessageQueueId_t q, void *m, uint8_t *p, uint32_t ms)
-{
-    (void)q; (void)m; (void)p; (void)ms;
-    longjmp(s_end, 1);                               /* one turn of the TelemetryTask is enough: the STATUS frame */
-}
-
-uint32_t    ulTaskGetIdleRunTimeCounter(void) { return g_dwt.CYCCNT; }      /* load 0 % */
-size_t      xPortGetMinimumEverFreeHeapSize(void) { return 0; }
-UBaseType_t uxTaskGetNumberOfTasks(void) { return 0; }
-UBaseType_t uxTaskGetSystemState(TaskStatus_t *t, UBaseType_t n, uint32_t *r) { (void)t; (void)n; (void)r; return 0; }
-UBaseType_t uxTaskGetStackHighWaterMark(TaskHandle_t t) { (void)t; return 0; }
-const char *pcTaskGetName(TaskHandle_t t) { (void)t; return ""; }
-
-/* ================================================================ board support */
-void     HAL_GPIO_TogglePin(int port, uint16_t pin) { (void)port; REC(led, pin); }
-uint32_t HAL_GetUIDw0(void) { return 1; }
-uint32_t HAL_GetUIDw1(void) { return 2; }
-uint32_t HAL_GetUIDw2(void) { return 3; }
-void imu_i2c_bus_init(I2C_HandleTypeDef *h) { (void)h; }
-void imu_i2c_rx_cplt_isr(I2C_HandleTypeDef *h) { (void)h; }
-void imu_i2c_error_isr(I2C_HandleTypeDef *h) { (void)h; }
-void imu_i2c_make_bus(sensor_bus_t *b, I2C_HandleTypeDef *h, uint8_t a);
-static void bus_delay(uint32_t ms) { (void)osDelay(ms); }
-void imu_i2c_make_bus(sensor_bus_t *b, I2C_HandleTypeDef *h, uint8_t a)
-{
-    (void)a;
     memset(b, 0, sizeof *b);
-    b->handle = h; b->delay_ms = bus_delay;
+    b->delay_ms = bd_delay;
 }
-int  imu_i2c_recover(void) { const int e = s_recover_err > 0 ? s_recover_err-- : 0; REC(i2c_recover, e); return -e; }
-int32_t imu_i2c_read_dma(uint8_t reg, uint8_t *buf, uint16_t len, uint32_t ms)
+int bd_bus_recover(void) { const int e = s_recover_err > 0 ? s_recover_err-- : 0; REC(i2c_recover, e); return -e; }
+int32_t bd_fifo_read(uint8_t *buf, uint16_t len, uint32_t ms)
 {
     const uint32_t w = len / IMU_FIFO_WORD_BYTES;
-    REC(dma, reg, len, (int32_t)ms);
+    REC(dma, IMU_FIFO_REG, len, (int32_t)ms);
     if (s_dma_err > 0) { s_dma_err--; advance(400.0); return -1; }
     advance(s_word_us * w);
     for (uint32_t i = 0; i < w; ++i) memcpy(buf + i * IMU_FIFO_WORD_BYTES, s_fifo[i], IMU_FIFO_WORD_BYTES);
@@ -581,33 +521,8 @@ int32_t imu_i2c_read_dma(uint8_t reg, uint8_t *buf, uint16_t len, uint32_t ms)
     int1_update();
     return 0;
 }
-int  tlm_uart_init(UART_HandleTypeDef *h) { (void)h; return 0; }
-static uint8_t  s_status[128];
-static uint16_t s_status_n;
-int  tlm_uart_send(const uint8_t *b, uint16_t n, uint32_t ms)
-{
-    (void)ms;
-    if (n <= sizeof s_status) { memcpy(s_status, b, n); s_status_n = n; }
-    return 0;
-}
-void tlm_uart_tx_cplt_isr(UART_HandleTypeDef *h) { (void)h; }
-uint32_t tlm_uart_dropped(void) { return 0; }
-int  usb_cdc_init(void) { return -1; }
-void usb_cdc_pump(void) { }
-int app_task_start(const app_task_cfg_t *c) { (void)c;  return 0; }
-void *ext_sens_start(void) { return NULL; }
-void batt_task_start(const batt_task_cfg_t *c);
-void batt_task_start(const batt_task_cfg_t *c) { (void)c; }
-void *log_task_start(const log_task_cfg_t *c);
-void *log_task_start(const log_task_cfg_t *c) { (void)c; return NULL; }
-void motor_pwm_cut(void) { }
-void fault_boot(void) { }
-void fault_bench(void) { }
-void fault_note_armed(uint8_t armed) { (void)armed; }
-uint32_t fault_restart_arg(void) { return 0u; }
-void fault_stop(rst_reason_t r) { printf("fault_stop %d\n", (int)r); abort(); }
-void motor_pwm_start(void) { REC(pwm, -1); }
-void motor_pwm_set(unsigned m, uint32_t cmp)
+void bd_out_start(void) { REC(pwm, -1); }
+void bd_out(unsigned m, uint32_t cmp)
 {
     const float f = (float)cmp;
     s_pwm[m] = f;
@@ -697,13 +612,11 @@ void __wrap_alt_est_predict(alt_est_t *e, float a, float dt)
     s_alt_dt = dt;
     __real_alt_est_predict(e, a, dt);
 }
-#ifndef FLOOP_OLD
 /* not in the reference: the loop it was taken from does not have it */
 static uint32_t s_sat_calls;
 void __real_alt_est_saturated(alt_est_t *e, float a);
 void __wrap_alt_est_saturated(alt_est_t *e, float a);
 void __wrap_alt_est_saturated(alt_est_t *e, float a) { s_sat_calls++; __real_alt_est_saturated(e, a); }
-#endif
 void __real_alt_est_baro(alt_est_t *e, float pa);
 void __wrap_alt_est_baro(alt_est_t *e, float pa);
 void __wrap_alt_est_baro(alt_est_t *e, float pa) { REC_F(alt_baro, &pa, 1, 0); __real_alt_est_baro(e, pa); }
@@ -746,8 +659,8 @@ void __wrap_fc_imu_lost(void);
 void __wrap_fc_imu_lost(void) { REC(imu_lost, 0); __real_fc_imu_lost(); }
 void __real_fsh_est_write(const fsh_est_t *s);
 void __wrap_fsh_est_write(const fsh_est_t *s);
-/* the CPU load is left out, here and in the log: the old loop gave its own share, now it is that of all the tasks
- * (tested in 04 - FC_H7_FW/Tests/test_imu.c). mag_lost: not in the old loop */
+/* the CPU load is left out, here and in the log: it is that of all the tasks
+ * (tested in 04 - FC_H7_FW/Tests/test_imu.c). mag_lost: not in the reference */
 void __wrap_fsh_est_write(const fsh_est_t *s) { s_pub = *s; s_pub.cpu_pct = 0.0f; s_pub.mag_lost = 0u; REC_B(publish, &s_pub, sizeof s_pub, 0); __real_fsh_est_write(s); }
 int __wrap_fsh_cal_push(const cal_sample_t *c);
 int __wrap_fsh_cal_push(const cal_sample_t *c)
@@ -776,28 +689,27 @@ int __wrap_log_q_put(uint8_t src, uint8_t type, const void *p, uint8_t n)
 /* ================================================================ the STATUS frame at the end (counters of the loop) */
 static void check_status(void)
 {
-    if (setjmp(s_end) == 0) s_tlm_task(NULL);
+    uint8_t  frame[128];
+    const int n = (int)board_status(frame, sizeof frame);
     char got[300] = "status ", want[2048] = "";
-    for (int i = 0; i < s_status_n; ++i) sprintf(got + 7 + 2 * i, "%02x", s_status[i]);
+    for (int i = 0; i < n; ++i) sprintf(got + 7 + 2 * i, "%02x", frame[i]);
     if (s_trace)   fprintf(s_trace, "%s\n", got);
     if (s_ref_out) fprintf(s_ref_out, "%s\n", got);
     if (!s_ref_in) return;
     if (fgets(want, sizeof want, s_ref_in)) want[strcspn(want, "\n")] = 0;
-    CHECK(s_status_n > 0u && strcmp(got, want) == 0, "STATUS\n  %s\n  %s", got, want);
+    CHECK(n > 0 && strcmp(got, want) == 0, "STATUS\n  %s\n  %s", got, want);
 }
 
 /* ================================================================ rates of another board */
-#ifndef FLOOP_OLD
-static uint32_t b_cycles(void) { return g_dwt.CYCCNT; }
 static uint8_t  b_wait(uint32_t ms, uint32_t *edge)
 {
     static uint32_t last;
-    const uint8_t got = (uint8_t)((osThreadFlagsWait(1u, 0u, ms) & osFlagsError) == 0u);
-    if (got) last = g_dwt.CYCCNT;
+    const uint8_t got = bd_wait_irq(ms);
+    if (got) last = s_cyccnt;
     *edge = last;
     return got;
 }
-static int32_t  b_read(uint8_t *raw, uint16_t n) { return imu_i2c_read_dma(IMU_FIFO_REG, raw, n, 1); }
+static int32_t  b_read(uint8_t *raw, uint16_t n) { return bd_fifo_read(raw, n, 1); }
 static int32_t  b_restart(void) { return IMU_OK; }
 static uint32_t s_b_feeds;
 static void     b_feed(void) { s_b_feeds++; }
@@ -805,14 +717,14 @@ static void     b_feed(void) { s_b_feeds++; }
 /* gyro steps at step_hz, attitude loop and altitude prediction at 240 Hz, flight core at 250 Hz */
 static void check_rates(uint32_t step_hz)
 {
-    static const floop_board_t board = { .now_ms = osKernelGetTickCount, .cycles = b_cycles, .wait_samples = b_wait,
+    static const floop_board_t board = { .now_ms = bd_now_ms, .cycles = bd_cycles, .wait_samples = b_wait,
                                          .fifo_read = b_read, .imu_restart = b_restart, .wdg_feed = b_feed };
     static imu_t imu;
     memset(&imu, 0, sizeof imu);
     imu.odr_hz = (float)step_hz; imu.g_per_lsb = 0.488e-3f; imu.mag_enabled = 1u; imu.baro_enabled = 1u; imu.baro_slot = 1u;
     est_config_t ec;
     app_est_config(&ec);
-    ec.mag_map[0] = -1.0f; ec.mag_map[4] = ec.mag_map[8] = 1.0f;    /* MAG_AXIS_MAP */
+    ec.mag_map[0] = -1.0f; ec.mag_map[4] = ec.mag_map[8] = 1.0f;    /* as in floop_board.c */
     ec.gyro_per_step = 1u;
     ec.steps_per_acc = (uint8_t)(step_hz / FLOOP_ACC_HZ);
     const floop_cfg_t cfg = { .imu = &imu, .est = &ec, .step_hz = step_hz, .watermark_words = 4u,
@@ -841,15 +753,12 @@ static void check_rates(uint32_t step_hz)
     CHECK(floop_est()->running && fabsf(floop_diag()->odr_hz - (float)s_odr) < 1.0f, "%u: ODR measured %.1f", (unsigned)step_hz,
           (double)floop_diag()->odr_hz);
 }
-#endif
 
 /* ================================================================ main */
 /* what the scenario must have reached, whatever the reference says */
 static void check_scenario(void)
 {
-#ifndef FLOOP_OLD
     CHECK(s_sat_calls >= 3u && s_sat_calls <= 6u, "the 4 ms with a saturated accelerometer reach the altitude filter (%u windows)", (unsigned)s_sat_calls);
-#endif
     for (int k = 0; k < K_COUNT; ++k) CHECK(s_total[k] > 0u, "no %s in the whole run", s_kind[k]);
     CHECK(abs((int)s_total[K_rate_step] - 4 * (int)s_total[K_att_step]) <= 16,
           "4 rate steps per attitude step (%u, %u)", (unsigned)s_total[K_rate_step], (unsigned)s_total[K_att_step]);
@@ -881,9 +790,8 @@ int main(int argc, char **argv)
     s_hash = 2166136261u;
     set_time(0.0);
     host_flash_erase();
-    app_start();
-    CHECK(s_imu_task != NULL, "the ImuTask is created");
-    if (setjmp(s_end) == 0) s_imu_task(NULL);
+    board_start();
+    if (setjmp(s_end) == 0) board_loop();
     s_next_win = 1e18;                                               /* the compared part is over */
     check_scenario();
 #ifdef FLOOP_PERF
@@ -902,10 +810,8 @@ int main(int argc, char **argv)
     if (s_ref_out) fclose(s_ref_out);
     if (s_ref_in) fclose(s_ref_in);
     s_trace = NULL;
-#ifndef FLOOP_OLD
     check_rates(960u);
     check_rates(1920u);
-#endif
     printf("flight loop: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

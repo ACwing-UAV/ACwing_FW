@@ -110,8 +110,8 @@ same samples.
 
 ## Build and flash
 
-Requirement: `arm-none-eabi-gcc`. The one shipped with STM32CubeIDE works:
-add its `bin` folder to `PATH`, or pass `PREFIX=<path>/arm-none-eabi-`.
+Requirement: `arm-none-eabi-gcc`. If it is not in `PATH`, pass
+`PREFIX=<path>/arm-none-eabi-`.
 
 ```
 make                 # build/ACwing_Flow_FW.elf / .bin / .hex
@@ -120,8 +120,8 @@ make test            # host tests
 ```
 
 **SWD connection** on the pads of the board back, named CLK, DIO, GND, RST,
-3V3 (go by the names, not by TP numbers), from an ST-LINK (for example the one on the NUCLEO-WB55,
-with its CN4 jumpers removed). The board can be powered from the Qwiic cable.
+3V3 (go by the names, not by TP numbers), from an ST-LINK (for example the one of the NUCLEO-H753ZI,
+disconnected from the chip of the NUCLEO: UM2407). The board can be powered from the Qwiic cable.
 PA14 is also BOOT0. The SWCLK pull-down keeps it low, so the chip boots from
 flash after the first programming.
 

@@ -13,7 +13,7 @@ seen from a rotating body, changes exactly as the gyroscope says::
 If the magnetometer axes are rotated w.r.t. the gyro axes
 (``mag_body = M mag_sensor``) the relation holds only with the right ``M``.
 All 24 signed permutations are tried (LIS2MDL axes parallel to the LSM6DSV16X
-axes, as on the IKS4A1) and for each the hard-iron ``h`` is solved by least
+axes, as on the X-NUCLEO-IKS4A1) and for each the hard-iron ``h`` is solved by least
 squares::
 
     (I - D') M h = M m_j - D' M m_i
@@ -28,15 +28,15 @@ left-handed, so the right map has determinant -1 (ADR 0029).
 
 Acquisition: live viewer, board still for 2 s, then ~40 s of slow/moderate
 rotations about ALL axes (tilts included), away from metal objects. The log
-holds the field AFTER the ``MAG_AXIS_MAP`` / ``MAG_HARD_IRON`` of the firmware
+holds the field AFTER the ``BOARD_MAG_MAP`` / offset of the firmware
 that recorded it, so either record with identity / 0, or pass the firmware
 values (``map_fw``, ``hard_iron_fw``): the raw field is then reconstructed and
 the printed values are absolute in both cases.
 
 Pitfall: on a log of an already calibrated firmware, ``calib_mag_axes(log)``
 WITHOUT the firmware values returns ~identity and ~0, i.e. the residual
-correction, not the calibration. Pasting it into ``app_config.h`` removes the
-real map and offset and locks the yaw onto a fixed body axis.
+correction, not the calibration. Pasting that map into ``board_pins.h`` removes the
+real one and locks the yaw onto a fixed body axis.
 """
 from __future__ import annotations
 
@@ -94,8 +94,8 @@ def _log(log_or_path):
 
 
 def _map_matrix(map_fw) -> np.ndarray:
-    """``MAG_AXIS_MAP`` as a 3x3 matrix: accepts 3x3 or the 9 values in the
-    row-major order of app_config.h."""
+    """``BOARD_MAG_MAP`` as a 3x3 matrix: accepts 3x3 or the 9 values in the
+    row-major order of board_pins.h."""
     M = np.asarray(map_fw, float)
     return M.reshape(3, 3) if M.size == 9 else M
 
@@ -104,7 +104,7 @@ def calib_mag_axes(log, gap_sec: float = 0.2, verbose: bool = True,
                    map_fw=None, hard_iron_fw=None, dip: float = DIP_DEG) -> Struct:
     """Magnetometer axis map + hard-iron from a viewer log (path or loaded Struct).
 
-    ``map_fw`` / ``hard_iron_fw``: ``MAG_AXIS_MAP`` / ``MAG_HARD_IRON`` of the
+    ``map_fw`` / ``hard_iron_fw``: ``BOARD_MAG_MAP`` / offset of the
     firmware that recorded the log (default identity / 0). With them the raw
     sensor field is reconstructed (``raw = M_fw' (m + h_fw)``), so a log of an
     already calibrated firmware can be used without re-flashing.
@@ -126,7 +126,7 @@ def calib_mag_axes(log, gap_sec: float = 0.2, verbose: bool = True,
     m = np.asarray(L.mag, float)
     if map_fw is None and hard_iron_fw is None:
         if verbose:
-            print("Assuming the log was recorded with MAG_AXIS_MAP = identity, MAG_HARD_IRON = 0.\n"
+            print("Assuming the log was recorded with BOARD_MAG_MAP = identity, offset = 0.\n"
                   "Otherwise pass them: calib_mag_axes(log, map_fw=..., hard_iron_fw=...).")
     else:
         Mfw = np.eye(3) if map_fw is None else _map_matrix(map_fw)
@@ -202,18 +202,19 @@ def calib_mag_axes(log, gap_sec: float = 0.2, verbose: bool = True,
         print(Mb)
         print(f"dip of the field: {seen:.0f} deg measured, {dip:.0f} expected; determinant of M: {np.linalg.det(Mb):+.0f}")
         print("offset hard-iron (body frame): {:.2f} {:.2f} {:.2f} uT".format(*h_body))
-        print("\nIn app_config.h:")
+        print("\nIn board_pins.h of the board (04 - FC_H7_FW/board):")
         rows = [", ".join(f"{v:.1f}f" for v in Mb[r]) for r in range(3)]
-        print("#define MAG_AXIS_MAP   { " + ",   ".join(rows) + " }")
-        print("#define MAG_HARD_IRON  {{ {:.2f}f, {:.2f}f, {:.2f}f }}".format(*h_body))
+        print("#define BOARD_MAG_MAP  { " + ",   ".join(rows) + " }")
+        print("The offset is not in the code: run the COMPASS calibration, it must find about "
+              "{:.2f} {:.2f} {:.2f} uT.".format(*h_body))
     return Struct(M=Mb, hardIronBody=h_body, residuals=res, ratio=ratio, dip=seen)
 
 
 def fit_hard_iron(log, do_plot: bool = True, show: bool = True, verbose: bool = True):
     """Hard-iron offset by least-squares sphere fit. Returns ``(offset, radius)``.
 
-    The log holds the field already in the BODY frame (``MAG_AXIS_MAP``
-    applied), so the offset can be copied as-is into ``MAG_HARD_IRON``.
+    The log holds the field already in the BODY frame (``BOARD_MAG_MAP``
+    applied), so the offset is the one of the COMPASS calibration.
     ``calib_mag_axes`` estimates axis map AND hard-iron and is preferred.
     """
     L = _log(log)
@@ -232,7 +233,7 @@ def fit_hard_iron(log, do_plot: bool = True, show: bool = True, verbose: bool = 
         warnings.warn("Poor angular coverage (per-axis span {:.0f}/{:.0f}/{:.0f} uT < 2|B|): "
                       "rotate the board in more directions.".format(*span))
     if verbose:
-        print("\nIn app_config.h:\n#define MAG_HARD_IRON  {{ {:.2f}f, {:.2f}f, {:.2f}f }}".format(*offset))
+        print("\nThe offset is not in the code: run the COMPASS calibration of the drone.")
     if do_plot:
         import matplotlib.pyplot as plt
         fig = plt.figure("Fit hard-iron")
@@ -262,7 +263,7 @@ def mag_check(log, hard_iron_fw=None, verbose: bool = True, dip: float = DIP_DEG
     """Is the magnetometer calibration in the firmware still valid? (port of ``magCheck.m``)
 
     Works on an ordinary log of the CURRENT firmware (field after
-    ``MAG_AXIS_MAP`` and ``MAG_HARD_IRON``): board still for 2 s, then ~30 s of
+    ``BOARD_MAG_MAP`` and offset): board still for 2 s, then ~30 s of
     slow rotations about all axes. With a valid calibration the samples lie on a
     sphere centred at 0 (|B| 25-65 uT) and the field direction turns in the body
     frame as the gyro says. A stale hard-iron moves the centre away from 0; when
@@ -343,20 +344,20 @@ def mag_check(log, hard_iron_fw=None, verbose: bool = True, dip: float = DIP_DEG
                "rotate the board about all axes.")
     elif nd > 0.3 * rad or ratio < 0.4 or rad < 20 or rad > 80:
         out.verdict = "hard-iron-mismatch"
-        msg = (f"VERDICT: MAG_HARD_IRON no longer matches the board (offset {nd:.0f} uT "
+        msg = (f"VERDICT: the offset no longer matches the board ({nd:.0f} uT "
                f"vs field {rad:.0f} uT).\n")
         if hard_iron_fw is not None:
             out.newHardIron = np.asarray(hard_iron_fw, float).ravel() + d
-            msg += ("  Corrected value (MAG_AXIS_MAP unchanged):\n"
-                    "  #define MAG_HARD_IRON  {{ {:.2f}f, {:.2f}f, {:.2f}f }}\n".format(*out.newHardIron))
+            msg += ("  Corrected offset (BOARD_MAG_MAP unchanged): "
+                    "{:.2f} {:.2f} {:.2f} uT\n".format(*out.newHardIron))
         else:
-            msg += "  New MAG_HARD_IRON = current MAG_HARD_IRON + [{:.2f} {:.2f} {:.2f}]\n".format(*d)
+            msg += "  New offset = current offset + [{:.2f} {:.2f} {:.2f}]\n".format(*d)
         msg += ("  If the offset moved because something magnetic was brought near the board, "
                 "remove it or\n  recalibrate in the final set-up (calib-mag).")
     elif seen * dip < 0:
         out.verdict = "reversed"
         msg = ("VERDICT: the field points the wrong way: the heading is off by 180 deg.\n  Change every sign of "
-               "MAG_AXIS_MAP and MAG_HARD_IRON (ADR 0029), or run calib-mag again.")
+               "BOARD_MAG_MAP (ADR 0029), then repeat the COMPASS calibration.")
     else:
         out.verdict = "ok"
         msg = f"VERDICT: calibration consistent (residual offset {nd:.1f} uT, |B| {rad:.1f} uT)."

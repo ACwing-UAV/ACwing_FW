@@ -8,7 +8,7 @@
 - S. Madgwick, A. Harrison, R. Vaidyanathan, *Estimation of IMU and MARG
   orientation using a gradient descent algorithm*, ICORR, 2011.
 - ACwing hardware: [ACwing_HW](https://github.com/ACwing-UAV/ACwing_HW)
-  (ACwing FC, ESC 1S, GPS and Flow boards: schematics, pin maps, BoMs).
-- STMicroelectronics: UM3239 (X-NUCLEO-IKS4A1), UM2435 (NUCLEO-WB55),
-  LSM6DSV16X and LIS2MDL datasheets, `lsm6dsv16x-pid` driver, AN5289 (STM32WB
-  BLE).
+  (ACwing FC, ESC, GPS and Flow boards: schematics, pin maps, BoMs).
+- STMicroelectronics: UM2407 (NUCLEO-H753ZI), UM3239 (X-NUCLEO-IKS4A1), RM0433 (STM32H743),
+  LSM6DSV16X, LIS2MDL and IIS2MDC datasheets, `lsm6dsv16x-pid` driver, AN5289 (BLE stack of the
+  STM32WB5MMG), AN3155 (its ROM bootloader).

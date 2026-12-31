@@ -1,6 +1,6 @@
 /**
  * @file  test_bridge_load.c
- * @brief app/bridge_load.c against a model of the STM32WB55 and its ROM bootloader (rom_model.c): supply cut and restart of the
+ * @brief app/bridge_load.c against a model of the STM32WB5MMG and its ROM bootloader (rom_model.c): supply cut and restart of the
  *        flight controller at every ms of a loading.
  */
 #include "bridge_load.h"

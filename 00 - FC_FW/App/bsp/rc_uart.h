@@ -1,7 +1,6 @@
 /**
  * @file  rc_uart.h
- * @brief Receiver UART: reception into a lock-free ring. Built by the STM32H743 (04 - FC_H7_FW/bsp/rc_uart.c); the
- *        NUCLEO-WB55 has no receiver.
+ * @brief Receiver UART: reception into a lock-free ring: 04 - FC_H7_FW/bsp/rc_uart.c.
  *
  * The DMA is the only producer, the RcTask the only consumer. Not run on hardware yet.
  */
