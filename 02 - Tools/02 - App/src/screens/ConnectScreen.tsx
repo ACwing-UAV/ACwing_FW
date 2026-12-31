@@ -3,6 +3,10 @@ import { useT } from "../i18n";
 import { drone } from "../link/drone";
 import { bleAvailable, pickBleDrone } from "../link/bleTransport";
 import { LinkError } from "../link/transport";
+import { connectUsb } from "../link/connectUsb";
+import { onTheGround } from "../link/groundLink";
+import { usbAvailable } from "../link/serialTransport";
+import { linkName } from "../ui/linkName";
 import { SimTransport } from "../sim/simTransport";
 import { appSettings } from "../settings/appSettings";
 import { APP_VERSION } from "../settings/version";
@@ -47,7 +51,8 @@ export function ConnectScreen() {
   const s = useDrone();
   const vp = useViewport();
   const run = useCommand();
-  const [tab, setTab] = useState<"ble" | "usb" | "wifi">("ble");
+  const [tab, setTab] = useState<"ble" | "usb" | "wifi">(() => (onTheGround(s) ? "usb" : "ble"));
+  const ground = onTheGround(s);
   const [busy, setBusy] = useState(false);
   const ble = bleAvailable();
   const connected = s.link === "connected" || s.link === "lost" || s.link === "reconnecting";
@@ -65,6 +70,16 @@ export function ConnectScreen() {
         console.warn("connect:", e);                       // the browser's text stays in the console
         toast(t("connect.failed"), "error");
       }
+    } finally {
+      setBusy(false);
+    }
+  };
+  const connectCable = async (sim: boolean) => {
+    setBusy(true);
+    try {
+      await connectUsb(sim);
+    } catch (e) {
+      toast(t(e instanceof LinkError && e.code === "notFound" ? "logs.err.noPort" : "logs.err.usbOpen"), "warn");
     } finally {
       setBusy(false);
     }
@@ -108,7 +123,7 @@ export function ConnectScreen() {
             <b>{caps.name || s.deviceName}</b>
             <span className="small muted">
               {caps.model === Model.OUTDOOR ? t("about.outdoor") : t("about.indoor")} · fw {caps.fw.join(".")}
-              {s.rssi !== null ? ` · ${s.rssi} dBm` : ""}{s.transport === "sim" ? ` · ${t("connect.simulator")}` : ""}
+              {s.rssi !== null ? ` · ${s.rssi} dBm` : ""}{s.transport === "sim" || ground ? ` · ${linkName(s.transport, t)}` : ""}
             </span>
           </div>
           <span className="small" style={{ color: s.link === "connected" ? "var(--ok)" : "var(--warn)", fontWeight: 600 }}>
@@ -118,7 +133,7 @@ export function ConnectScreen() {
       ) : tab === "ble" ? (
         <>
           {!ble.ok && <div className="banner warn">{t("connect.noWebBluetooth")}</div>}
-          {s.dropped && (
+          {s.dropped && s.dropped.kind !== "usb" && (
             <button className="btn primary big" disabled={busy} onClick={reconnect}>
               <Icon name="bt" /> {t("link.reconnectTo", { name: s.dropped.name })}
             </button>
@@ -128,11 +143,15 @@ export function ConnectScreen() {
           </button>
           <p className="small muted" style={{ margin: 0, lineHeight: 1.45 }}>{t("connect.bleHint")}</p>
         </>
+      ) : tab === "usb" ? (
+        <>
+          {usbAvailable()
+            ? <button className="btn primary big" disabled={busy} onClick={() => connectCable(false)}><Icon name="usb" /> {t("logs.connectUsb")}</button>
+            : <div className="banner warn">{t("ground.noUsb")}</div>}
+          <p className="small muted" style={{ margin: 0, lineHeight: 1.45 }}>{t("ground.hint")}</p>
+        </>
       ) : (
-        <div className="banner" style={{ alignItems: "center" }}>
-          <span style={{ flex: 1 }}>{tab === "usb" ? t("connect.usbSoon") : t("connect.wifiSoon")}</span>
-          {tab === "usb" && <a className="btn small" href="#/logs">{t("logs.title")}</a>}
-        </div>
+        <div className="banner">{t("connect.wifiSoon")}</div>
       )}
       {connected && <NewFirmware />}
       {!connected && (
@@ -141,6 +160,7 @@ export function ConnectScreen() {
           <div className="btn-row">
             <button className="btn" disabled={busy} onClick={() => connectSim("outdoor")}><Icon name="sim" /> {t("connect.simOutdoor")}</button>
             <button className="btn" disabled={busy} onClick={() => connectSim("indoor")}><Icon name="sim" /> {t("connect.simIndoor")}</button>
+            {tab === "usb" && <button className="btn" disabled={busy} onClick={() => connectCable(true)}><Icon name="sim" /> {t("fw.simUsb")}</button>}
           </div>
         </div>
       )}
@@ -172,7 +192,16 @@ export function ConnectScreen() {
       {s.battMonitorLostAt !== null && <div className="banner crit" role="alert">{t("connect.battMonitorLost")}</div>}
       {caps && !(caps.sensors & SENSOR.GNSS) && <span className="small muted">{t("connect.indoorNote")}</span>}
       <span style={{ flex: 1 }} />
-      {armed ? (
+      {ground ? (
+        <>
+          <div className="banner">{t("ground.noFlight")}</div>
+          <div className="btn-row">
+            <a className="btn" href="#/telemetry">{t("telemetry.title")}</a>
+            <a className="btn" href="#/settings/calibration">{t("calib.title")}</a>
+            <a className="btn" href="#/logs">{t("logs.title")}</a>
+          </div>
+        </>
+      ) : armed ? (
         <SlideToConfirm armed label={t("cockpit.slideToDisarm")} aria={t("cockpit.slideToDisarmAria")} onConfirm={() => run(drone.disarm())} />
       ) : caps && drone.indoorRules ? (
         <a className="btn primary big" href="#/preflight">{t("preflight.go")}</a>
@@ -180,10 +209,10 @@ export function ConnectScreen() {
         <SlideToConfirm label={t("connect.slideToArm")} aria={t("connect.slideToArmAria")}
           onConfirm={async () => { const ok = await run(drone.arm()); if (ok) go("cockpit"); return ok; }} />
       )}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between", flexWrap: "wrap" }}>
+      {!ground && <div style={{ display: "flex", alignItems: "center", gap: 12, justifyContent: "space-between", flexWrap: "wrap" }}>
         <span className="small muted" style={{ flex: "1 1 220px" }}>{caps && drone.indoorRules ? t("preflight.goHint") : t("connect.armHint")}</span>
         <a className="btn" href="#/cockpit">{t("connect.openCockpit")}</a>
-      </div>
+      </div>}
     </section>
   );
 

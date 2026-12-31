@@ -143,13 +143,22 @@ const es: Translation = {
     weakDo: "Enlace débil: hueco de {s} s. Acércate.",
     badDo: "Enlace crítico: hueco de {s} s. Aterriza.",
   },
+  /** the session over the USB cable */
+  ground: {
+    hint: "Solo para la preparación: telemetría, ajustes, calibraciones, registros de vuelo y firmware. Para volar, usa Bluetooth.",
+    noUsb: "El USB funciona en Chrome o Edge en un ordenador. En este dispositivo usa Bluetooth.",
+    noFlight: "Conectado con el cable: desde aquí no se puede armar el dron. Para volar, desconéctalo y conéctate por Bluetooth.",
+    noMotors: "La prueba de motores no es posible por USB: desconecta el cable y usa Bluetooth.",
+    armedTitle: "Los motores están armados",
+    armedBody: "El cable no puede pararlos. Usa la app por Bluetooth, o la emisora.",
+  },
   connect: {
     title: "Conecta tu dron", type: "Tipo de conexión", bluetooth: "Bluetooth", usb: "USB", wifi: "Wi‑Fi",
     search: "Buscar drones", searching: "Buscando…", simulator: "Simulador", simOutdoor: "Dron de exterior (GPS)",
     simIndoor: "Dron de interior (sin GPS)", nearby: "Drones cercanos", connectBtn: "Conectar",
     bleHint: "El Bluetooth funciona en PC, Mac, tabletas y teléfonos. El USB es para configuración y actualizaciones de firmware.",
     noWebBluetooth: "Este navegador no puede usar Bluetooth. Usa Chrome o Edge en PC, Mac o Android, o la app ACwing Pilot en iPhone y iPad.",
-    usbSoon: "Hoy por USB el dron entrega sus registros de vuelo; volar por USB llegará más adelante.", wifiSoon: "El puente Wi‑Fi en tierra es un módulo opcional, aún no disponible.",
+    wifiSoon: "El puente Wi‑Fi en tierra es un módulo opcional, aún no disponible.",
     failed: "Error de conexión. Inténtalo de nuevo.", noReply: "{name} no responde. Comprueba que esté encendido e inténtalo de nuevo.", cancelled: "Ningún dron seleccionado",
     preflight: "Comprobaciones previas al vuelo", okCount: "{ok} / {total} OK", slideToArm: "Desliza para armar", slideToArmAria: "Desliza para armar los motores",
     armHint: "Solo se arma con todas las comprobaciones en verde y el acelerador al mínimo.", openCockpit: "Abrir cabina",

@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useRoute, useSettings } from "./ui/hooks";
+import { useDrone, useRoute, useSettings } from "./ui/hooks";
 import { Toasts } from "./ui/kit";
 import { FlightWatch } from "./preflight/FlightWatch";
 import { PreflightScreen } from "./preflight/PreflightScreen";
@@ -14,12 +14,14 @@ import { FirmwareScreen } from "./screens/FirmwareScreen";
 import { LogsScreen } from "./screens/LogsScreen";
 import { CalibRoute } from "./calib/wizards";
 import { KillOverlay } from "./ui/KillOverlay";
+import { GroundLinkNotice } from "./ui/GroundLinkNotice";
 import { LinkWatcher } from "./link/LinkWatcher";
 import { appLife } from "./link/appLife";
 import { guardFlight } from "./link/flightGuard";
 import { withGripLoss } from "./input/gripLoss";
 import { attachBackButton } from "./input/backButton";
 import { drone } from "./link/drone";
+import { needsFlightLink, onTheGround } from "./link/groundLink";
 
 /** Tells the link that the page draws. With the page hidden or frozen, or the app gone after an error, it stops, and
  *  with it RC and HEARTBEAT (rcGate.ts). */
@@ -40,6 +42,7 @@ export function App() {
   useEffect(() => guardFlight(drone, withGripLoss(appLife())), []);
   useEffect(() => attachBackButton(), []);
   const [page, arg, arg2] = useRoute();
+  const ground = onTheGround(useDrone());
   const st = useSettings();
   useEffect(() => {
     document.documentElement.dataset.theme = st.theme;
@@ -48,7 +51,7 @@ export function App() {
   }, [st.theme, st.lang]);
 
   let screen;
-  switch (page) {
+  switch (ground && needsFlightLink(page, arg) ? "connect" : page) {
     case "cockpit": screen = <CockpitScreen />; break;
     case "preflight": screen = <PreflightScreen />; break;
     case "telemetry": screen = <TelemetryScreen />; break;
@@ -67,7 +70,7 @@ export function App() {
       <MapKeeper />
       <FlightWatch />
       <Toasts />
-      <KillOverlay />
+      {ground ? <GroundLinkNotice /> : <KillOverlay />}
     </>
   );
 }

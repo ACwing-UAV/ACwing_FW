@@ -1,4 +1,4 @@
-/** A byte pipe to one drone: BLE, USB (flight log only today), simulator for development. */
+/** A byte pipe to one drone: BLE, USB (never flies: groundLink.ts), simulator for development. */
 export interface Transport {
   readonly kind: "ble" | "sim" | "usb";
   readonly deviceName: string;

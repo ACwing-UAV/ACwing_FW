@@ -23,6 +23,7 @@ import { decodeFrame, quatToEuler, type AckMsg, type CapsMsg, type FlightMsg, ty
 import { Cmd, type RcInput } from "../protocol/commands";
 import { FT, OP, AckResult, SENSOR, PARAM_BY_ID, PARAM_BY_KEY, EventCode, Reason, ArmState, AutoAction, FF, InputSource } from "../protocol/ids";
 import type { Transport } from "./transport";
+import { linkCarries, onTheGround } from "./groundLink";
 import { neutral, RcGate } from "./rcGate";
 import { REPEATS, REPEAT_MS, type GuardedDrone } from "./flightGuard";
 import { WriteLane } from "./writeLane";
@@ -80,7 +81,7 @@ export interface DroneState {
   /** history for the charts: one sample every 500 ms, last 2 min */
   history: { t: number; alt: number; vz: number; vbat: number; current: number }[];
   /** the link closed and did not come back within RECONNECT_MS: the app goes back to the connect screen */
-  dropped: { name: string; at: number } | null;
+  dropped: { name: string; at: number; kind: Transport["kind"] | null } | null;
   /** the motor stop under way (killSwitch.ts) */
   kill: KillState;
   /** may the app fly, or does the pilot have to take control back first (controlLease.ts) */
@@ -377,10 +378,10 @@ export class Drone implements GuardedDrone {
 
   /** the link did not come back: end of the session, and say which drone was lost */
   private async drop() {
-    const name = this.s.caps?.name || this.s.deviceName;
+    const name = this.s.caps?.name || this.s.deviceName, kind = this.s.transport;
     this.killSwitch.giveUp();
     await this.disconnect();
-    this.set({ dropped: { name, at: Date.now() } });
+    this.set({ dropped: { name, at: Date.now(), kind } });
   }
 
   /* ---- receive ---- */
@@ -472,7 +473,12 @@ export class Drone implements GuardedDrone {
   }
 
   private fire(bytes: Uint8Array) {
-    this.lane?.push(bytes);
+    if (this.carries(bytes[0])) this.lane?.push(bytes);
+  }
+
+  /** false: a flight command, and the session goes over the cable */
+  private carries(op: number) {
+    return linkCarries(this.s.transport, op);
   }
 
   /** Takes back the orders that a stop makes pointless: no repetition, and out of the lane if they still wait there. */
@@ -511,7 +517,7 @@ export class Drone implements GuardedDrone {
   private keepAlive() {
     if (this.muted || !this.transport || this.s.link === "idle" || this.s.link === "reconnecting") return;
     this.tick++;
-    if (this.rc) {
+    if (this.rc && !onTheGround(this.s)) {
       const rc = this.gate ? this.gate.rc() : this.rc;
       if (!rc) return;                                           // held back: silence, not a HEARTBEAT
       this.lease.beforeSend();
@@ -569,8 +575,9 @@ export class Drone implements GuardedDrone {
   /** Writes a command without waiting for its ACK (the caller listens with onFrame). Returns the seq used. */
   sendRaw(build: (seq: number) => Uint8Array): number {
     if (!this.online()) throw new CommandError("offline", 0);
-    const seq = this.nextSeq();
-    this.fire(build(seq));
+    const seq = this.nextSeq(), bytes = build(seq);
+    if (!this.carries(bytes[0])) throw new CommandError(AckResult.REJECTED, Reason.NOT_OVER_USB);
+    this.fire(bytes);
     return seq;
   }
 
@@ -586,6 +593,7 @@ export class Drone implements GuardedDrone {
     const seq = this.nextSeq();
     const bytes = build(seq);
     const key = `${bytes[0]}:${seq}`;
+    if (!this.carries(bytes[0])) return Promise.reject(new CommandError(AckResult.REJECTED, Reason.NOT_OVER_USB));
     if (this.killSwitch.active && START_ORDERS.has(bytes[0])) return Promise.reject(new CommandError("superseded", 0));
     const undone = UNDONE_BY[bytes[0]];
     if (undone) this.supersede(undone);
@@ -615,11 +623,12 @@ export class Drone implements GuardedDrone {
   rth = () => this.send((s) => Cmd.rth(s));
   hold = () => this.send((s) => Cmd.hold(s));
   /** Motor stop: sent until the drone confirms, also after a reconnection (killSwitch.ts). See `kill` in the state and
-   *  onKillEnd(). Without a session there is no drone to stop: it ends as notSent at once. */
+   *  onKillEnd(). Without a session, or over the cable, there is no way to the motors: it ends as notSent at once. */
   kill = () => {
     this.supersede(UNDONE_BY[OP.KILL]);
-    this.killSwitch.press(!!this.lane);
-    if (!this.transport) this.killSwitch.giveUp();
+    const way = !!this.transport && !onTheGround(this.s);
+    this.killSwitch.press(way && !!this.lane);
+    if (!way) this.killSwitch.giveUp();
   };
   /** "Cancel stop": only while the KILL waits for the link. Once it is being sent it goes on. */
   cancelKill = () => { if (this.killSwitch.waitingUntil) this.killSwitch.cancel(); };

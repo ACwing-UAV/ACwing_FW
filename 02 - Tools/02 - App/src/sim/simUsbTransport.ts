@@ -1,8 +1,8 @@
 /**
  * Simulated USB link to the FC (HANDOVER_APP.md §8): the drone's CDC port,
- * which today serves only the flight-log commands. Commands arrive wrapped in
- * CMD frames (0x20); answers leave as LOG_ENTRY / LOG_DATA / ACK frames, cut
- * in pieces like a USB read.
+ * which carries everything but the flight commands (ADR 0009). Commands arrive
+ * wrapped in CMD frames (0x20); telemetry and answers leave cut in pieces like
+ * a USB read.
  *
  * It talks to the same SimDrone as the BLE simulator when one is connected
  * (same logs), otherwise to its own drone, which it then ticks itself.
@@ -25,7 +25,11 @@ export class SimUsbTransport implements Transport {
     this.drone = drone ?? lastSimDrone() ?? new SimDrone(model);
   }
 
-  async open(onData: (chunk: Uint8Array) => void) {
+  private onClose: ((reason: string) => void) | null = null;
+
+  async open(onData: (chunk: Uint8Array) => void, onClose?: (reason: string) => void) {
+    this.onClose = onClose ?? null;
+    this.drone.usbSession(true);
     this.last = performance.now();
     this.timer = setInterval(() => {
       const now = performance.now();
@@ -54,7 +58,16 @@ export class SimUsbTransport implements Transport {
     }, 2);
   }
 
+  /** Tests: the cable is pulled. */
+  unplug() {
+    const gone = this.onClose;
+    void this.close();
+    gone?.("unplugged");
+  }
+
   async close() {
+    if (this.timer) this.drone.usbSession(false);
+    this.onClose = null;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
   }

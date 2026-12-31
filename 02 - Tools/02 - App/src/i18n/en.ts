@@ -141,13 +141,22 @@ const en = {
     weakDo: "Link weak: gap {s} s. Come closer.",
     badDo: "Link failing: gap {s} s. Land now.",
   },
+  /** the session over the USB cable */
+  ground: {
+    hint: "Setup only: telemetry, settings, calibrations, flight logs and firmware. To fly, use Bluetooth.",
+    noUsb: "USB works in Chrome or Edge on a computer. On this device use Bluetooth.",
+    noFlight: "Connected with the cable: the drone cannot be armed from here. To fly, unplug it and connect over Bluetooth.",
+    noMotors: "The motor test is not possible over USB: unplug the cable and use Bluetooth.",
+    armedTitle: "The motors are armed",
+    armedBody: "The cable cannot stop them. Use the app over Bluetooth, or the radio.",
+  },
   connect: {
     title: "Connect your drone", type: "Connection type", bluetooth: "Bluetooth", usb: "USB", wifi: "Wi‑Fi",
     search: "Search for drones", searching: "Searching…", simulator: "Simulator", simOutdoor: "Outdoor drone (GPS)",
     simIndoor: "Indoor drone (no GPS)", nearby: "Drones nearby", connectBtn: "Connect",
     bleHint: "Bluetooth works on PC, Mac, tablets and phones. USB is for setup and firmware updates.",
     noWebBluetooth: "This browser cannot use Bluetooth. Use Chrome or Edge on PC, Mac or Android, or the ACwing Pilot app on iPhone and iPad.",
-    usbSoon: "Over USB the drone serves its flight logs today; flying over USB will come later.", wifiSoon: "The Wi‑Fi ground bridge is an optional module, not available yet.",
+    wifiSoon: "The Wi‑Fi ground bridge is an optional module, not available yet.",
     failed: "Connection failed. Try again.", noReply: "{name} does not answer. Check that it is on, then try again.", cancelled: "No drone selected",
     preflight: "Pre‑flight checks", okCount: "{ok} / {total} OK", slideToArm: "Slide to arm", slideToArmAria: "Slide to arm the motors",
     armHint: "Arms only when every check is green and throttle is at minimum.", openCockpit: "Open cockpit",
