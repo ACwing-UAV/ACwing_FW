@@ -24,11 +24,10 @@ static imu_t           s_imu, s_imu2;
 static imu_spi_t       s_spi, s_spi2;
 static uint8_t         s_id, s_up2;
 
-/* compass and barometer are on their own bus (sens_app.h), not behind the IMU: no sensor hub */
 #define CONFIG(part_32g) { \
     .odr = FAST ? IMU_ODR_1920HZ : IMU_ODR_960HZ, .watermark_words = WATERMARK, \
     .gy_lpf1_bw = APP_GY_LPF1_BW, .xl_lpf2_enable = APP_XL_LPF2_ENABLE, .xl_lpf2_bw = APP_XL_LPF2_BW, \
-    .xl_32g = (part_32g), .mag_enable = 0, .mag_fast = 0, .baro_enable = 0 }
+    .xl_32g = (part_32g) }
 static const imu_config_t s_cfg = CONFIG(0), s_cfg2 = CONFIG(1);
 
 uint8_t imu_app_id(void) { return s_id; }

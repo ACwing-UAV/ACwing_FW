@@ -6,12 +6,15 @@
 #define FLOOP_BOARD_H
 
 #include <stdint.h>
+#include "imu_lsm6dsv16x.h"
 #include "sensor_bus.h"
 #include "telemetry.h"
 
 #define BD_OUTPUTS    4u           /**< motor outputs of the simulated board */
 #define BD_PWM_TOP    1999u        /**< command 0..1 -> 0..BD_PWM_TOP */
 #define BD_CPU_HZ     64000000u    /**< cycle counter; the reference was recorded with it */
+#define BD_MAG_AGE_S      (0.5f / 120.0f)          /**< compass read at 120 Hz: 0 to 8.3 ms old */
+#define BD_MAG_AGE_STD_S  (0.288675f / 120.0f)     /**< 1/sqrt(12) */
 
 void   board_start(void);                                    /**< modules, configuration, flight core */
 void   board_loop(void);                                     /**< the flight task: never returns */
@@ -27,6 +30,7 @@ void     bd_led(void);
 void     bd_bus(sensor_bus_t *bus);
 int      bd_bus_recover(void);
 int32_t  bd_fifo_read(uint8_t *raw, uint16_t len, uint32_t timeout_ms);
+size_t   bd_events(imu_event_t *ev, size_t cap);              /**< new samples of the compass and of the barometer */
 void     bd_frame(const uint8_t *frame, uint16_t len);
 void     bd_out_start(void);
 void     bd_out(unsigned output, uint32_t cmp);

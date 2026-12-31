@@ -1177,8 +1177,8 @@ export class SimDrone {
   private emitStatus() {
     this.emit(FT.STATUS, M.encodeStatus({
       uptimeMs: Math.round(this.t * 1000), irqCount: Math.round(this.t * 480), busErr: 0, fifoOvr: 0, tlmDrop: 0, uartDrop: 0,
-      procCycMax: 18000, nGyro: Math.round(this.t * 960), nAcc: Math.round(this.t * 960), nMag: Math.round(this.t * 100), nMagDup: 0,
-      nShNack: 0, wordsMax: 6, calibCount: 480, imuInit: 0, running: 1, bleDrop: 0, bleMtu: 247, bleState: 3, bleErr: 0,
+      procCycMax: 18000, nGyro: Math.round(this.t * 960), nAcc: Math.round(this.t * 960), nMag: Math.round(this.t * 100),
+      wordsMax: 6, calibCount: 480, imuInit: 0, running: 1, bleDrop: 0, bleMtu: 247, bleState: 3, bleErr: 0,
     }));
   }
 

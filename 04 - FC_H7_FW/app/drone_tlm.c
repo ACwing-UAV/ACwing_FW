@@ -77,7 +77,6 @@ static void send_status(uint32_t now, int8_t imu, uint32_t irq_count)
     st.fifo_ovr = d->fifo_ovr;
     st.proc_cyc_max = d->proc_cyc_max;
     st.n_gyro = d->n_gyro; st.n_acc = d->n_acc; st.n_mag = d->n_mag;
-    st.n_mag_dup = d->n_mag_dup; st.n_sh_nack = d->n_sh_nack;
     st.words_max = (uint16_t)d->words_max;
     st.calib_count = (uint16_t)e->cal.n;
     st.imu_init = imu;

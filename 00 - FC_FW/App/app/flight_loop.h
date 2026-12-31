@@ -81,7 +81,7 @@ typedef struct {
     uint32_t drain_reads;                     /**< immediate re-reads (INT1 edge recovery)                   */
     uint32_t words_max;
     uint32_t proc_cyc_last, proc_cyc_max;     /**< cycles of est_process, control and motors included        */
-    uint32_t n_gyro, n_acc, n_mag, n_mag_dup, n_sh_nack;   /**< FIFO words by type                           */
+    uint32_t n_gyro, n_acc, n_mag;           /**< samples; n_mag: of the compass that gives the heading */
     uint32_t n_spare, spare_err;              /**< second IMU: gyro samples, failed reads                         */
     float    odr_hz;                          /**< IMU sample rate measured against the MCU clock            */
 } floop_diag_t;
