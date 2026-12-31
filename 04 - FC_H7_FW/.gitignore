@@ -1,5 +1,6 @@
 build/
 Tests/watch_test
+Tests/alarm_test
 Tests/link_test
 Tests/bridge_load_test
 Tests/imu_test_*
