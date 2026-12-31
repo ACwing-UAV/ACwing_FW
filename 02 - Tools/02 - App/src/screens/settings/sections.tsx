@@ -3,6 +3,7 @@ import { landsAloneIndoors } from "../../link/landsAlone";
 import { useState } from "react";
 import { LANGS, translate, useT, type Lang } from "../../i18n";
 import { drone } from "../../link/drone";
+import { APP_VERSION } from "../../settings/version";
 import { appSettings } from "../../settings/appSettings";
 import { CalType, CheckId, PARAM_BY_KEY, SENSOR, Model } from "../../protocol/ids";
 import { useDrone, useSettings, useViewport } from "../../ui/hooks";
@@ -62,7 +63,7 @@ export function General() {
           <Row label={t("map.inCockpit")} hint={<>{t("map.inCockpitHint")} <a href="#/map">{t("map.offline")}</a></>}><Switch label={t("map.inCockpit")} checked={st.map} onChange={(v) => appSettings.set({ map: v })} /></Row>
           {s.caps && (
             <Row label={<label htmlFor="dname">{t("general.droneName")}</label>}>
-              <input id="dname" className="input" style={{ width: 180 }} maxLength={16} defaultValue={s.caps.name} key={s.caps.name}
+              <input id="dname" className="input" style={{ width: 180 }} maxLength={15} defaultValue={s.caps.name} key={s.caps.name}
                 onBlur={(e) => e.target.value.trim() && e.target.value !== s.caps!.name && run(drone.setName(e.target.value.trim()))} />
             </Row>
           )}
@@ -487,7 +488,7 @@ export function About() {
           <ParamSelect k="logMode" hint={t("about.logModeHint")} />
           {has(SENSOR.FLASH_LOG) && <Row label={t("about.logUsed")}><span className="value">{s.system ? `${s.system.logPct}%` : "–"}</span></Row>}
           <Row label={t("about.logsOnDrone")} hint={t("logs.aboutHint")}><a className="btn small" href="#/logs"><Icon name="download" size={16} />{t("about.download")}</a></Row>
-          <Row label={t("about.app")}><span className="value">v0.1.0</span></Row>
+          <Row label={t("about.app")}><span className="value">v{APP_VERSION}</span></Row>
           <Row label={t("about.reset")}><button className="btn small" style={{ borderColor: "var(--crit)", color: "var(--crit-text)" }} disabled={!c} onClick={() => setAsk(true)}>{t("about.resetBtn")}</button></Row>
         </section>
       </div>

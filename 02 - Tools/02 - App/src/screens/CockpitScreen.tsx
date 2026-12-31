@@ -6,7 +6,7 @@ import { ArmState, AutoAction, FlightMode, InputSource, SENSOR, BattWarn, FS, FF
 import { attachKeyboard, gamepad, keyboardAxes, sticksToAxes, ThrottleArbiter, toRc } from "../input/controls";
 import { go, useDrone, useSettings, useViewport } from "../ui/hooks";
 import { Icon, Mark } from "../ui/icons";
-import { HoldButton, SlideToConfirm, useCommand } from "../ui/kit";
+import { HoldButton, SlideToConfirm, toast, useCommand } from "../ui/kit";
 import { onGripLoss } from "../input/gripLoss";
 import { BatteryIcon, HeadingTape, HorizonBackdrop, Hud, MiniCompass, Stick } from "../ui/flightWidgets";
 import { CockpitArm } from "../preflight/ArmGate";
@@ -85,6 +85,11 @@ export function CockpitScreen() {
   // Entering ACRO / ANGLE in the air the stick goes to the centre, not to the bottom: in these modes
   // it is the collective (firmware: thrust = (stick + 1) / 2), and the bottom would cut the motors.
   const throttleIsLeft = st.stickMode === 2;
+  // the sticks as they are now, for the RC frames: known at once, not at the next render
+  const sticks = useRef<{ left: XY; right: XY }>({ left: { x: 0, y: 0 }, right: { x: 0, y: 0 } });
+  const moveLeft = (v: XY) => { sticks.current.left = v; setLeft(v); };
+  const moveRight = (v: XY) => { sticks.current.right = v; setRight(v); };
+  const moveThrottle = (y: number) => (throttleIsLeft ? moveLeft({ ...sticks.current.left, y }) : moveRight({ ...sticks.current.right, y }));
   const prevHold = useRef(holdMode);
   const inAirRef = useRef(inAir);
   inAirRef.current = inAir;
@@ -97,33 +102,42 @@ export function CockpitScreen() {
     if (prevHold.current !== holdMode) {
       prevHold.current = holdMode;
       const y = restThr();
-      if (throttleIsLeft) setLeft((v) => ({ ...v, y }));
-      else setRight((v) => ({ ...v, y }));
+      moveThrottle(y);
       thrArb.current.reset(y);          // keyboard and gamepad start from the same place, not from their own rest
     }
   }, [holdMode, throttleIsLeft]);
   useEffect(() => {
     // cockpit opened again in flight (from Settings) in ACRO / ANGLE: the centre too, the bottom would cut the motors
     const y = restThr();
-    if (!holdMode) (throttleIsLeft ? setLeft : setRight)((v) => ({ ...v, y }));
+    if (!holdMode) moveThrottle(y);
     thrArb.current.reset(y);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** the throttle of every source at rest, the touch stick too, from this frame on */
+  const restAll = () => {
+    const y = restThr();
+    moveThrottle(y);
+    thrArb.current.reset(y);
+    drone.restRc(y * 1000);
+  };
+
   useEffect(() => { if (paused) thrArb.current.reset(restThr()); }, [!!paused]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // stream RC at 25 Hz while the cockpit is open: read here at every drawn frame, sent by the link timer (rcGate.ts)
-  const latest = useRef({ left, right });
-  latest.current = { left, right };
   useEffect(() => {
     let raf = 0;
     let tPrev = 0;
     const loop = (t: number) => {
       const dt = tPrev ? (t - tPrev) / 1000 : 0;
       tPrev = t;
-      const touch = sticksToAxes(latest.current.left, latest.current.right, appMode());
       const g = gamepad();
       const pad = g ? sticksToAxes(g.left, g.right, appMode()) : null;
+      if (thrArb.current.padGone(pad && pad.throttle)) {
+        restAllRef.current();
+        if (drone.gamepadLost()) toast(tRef.current("cockpit.padLost"), "warn");
+      }
+      const touch = sticksToAxes(sticks.current.left, sticks.current.right, appMode());      // after restAll()
       const keys = keyboardAxes();
       const thr = thrArb.current.step(touch.throttle, pad ? pad.throttle : null, keys.throttle, holdRef.current, dt);
       drone.setRc(toRc(pad ? [touch, pad, keys] : [touch, keys], currentSettings(), thr), restThr() * 1000);
@@ -153,6 +167,10 @@ export function CockpitScreen() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const restAllRef = useRef(restAll);
+  restAllRef.current = restAll;
+  const tRef = useRef(t);
+  tRef.current = t;
   const settingsRef = useRef(st);
   settingsRef.current = st;
   const appMode = () => settingsRef.current.stickMode;
@@ -201,11 +219,11 @@ export function CockpitScreen() {
   const stickSize = stickSizeOf(vp);
   const throttleTags = { top: t("cockpit.up"), bottom: t("cockpit.down") };
   const leftStick = (
-    <Stick size={stickSize} value={left} onChange={setLeft} locked={!!paused} onTouch={setTouchL} label={st.stickMode === 2 ? t("cockpit.leftStick") : t("cockpit.leftStickM1")}
+    <Stick size={stickSize} value={left} onChange={moveLeft} locked={!!paused} onTouch={setTouchL} label={st.stickMode === 2 ? t("cockpit.leftStick") : t("cockpit.leftStickM1")}
       springY={!throttleIsLeft || holdMode} restY={throttleIsLeft ? restThr() : 0} tags={throttleIsLeft ? throttleTags : { top: t("cockpit.fwd") }} />
   );
   const rightStick = (
-    <Stick size={stickSize} value={right} onChange={setRight} locked={!!paused} onTouch={setTouchR} label={st.stickMode === 2 ? t("cockpit.rightStick") : t("cockpit.rightStickM1")}
+    <Stick size={stickSize} value={right} onChange={moveRight} locked={!!paused} onTouch={setTouchR} label={st.stickMode === 2 ? t("cockpit.rightStick") : t("cockpit.rightStickM1")}
       springY={throttleIsLeft || holdMode} restY={throttleIsLeft ? 0 : restThr()} tags={throttleIsLeft ? { top: t("cockpit.fwd") } : throttleTags} />
   );
 

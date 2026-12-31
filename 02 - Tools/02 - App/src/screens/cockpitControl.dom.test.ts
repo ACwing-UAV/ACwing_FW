@@ -216,6 +216,50 @@ describe("no RC keeps an old deflection", () => {
   });
 });
 
+describe("the gamepad goes away (battery empty, Bluetooth lost, unplugged)", () => {
+  type Air = { auto: AutoAction; alt: number; inAir: boolean };
+  const air = () => link.drone as unknown as Air;
+  const send = (p: Promise<unknown>, ms: number) => Promise.all([p, run(ms)]);
+  let axes: number[] | null;
+  beforeEach(() => {
+    axes = [0, 0, 0, 0];
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { getGamepads: () => (axes ? [{ connected: true, id: "pad", axes }] : []) }));
+  });
+
+  it("while it flies in ANGLE: neutral and hover, not the touch stick left at the bottom", async () => {
+    await send(drone.setMode(FlightMode.ANGLE), 300);
+    expect(sim().rc.throttle).toBe(-1000);                       // on the ground: the collective at the bottom
+    await send(drone.arm(), 200);
+    axes![1] = -0.3;
+    await run(4000);
+    expect(air().inAir).toBe(true);
+    const h = air().alt;
+    axes = null;
+    const seen: number[] = [];
+    for (let i = 0; i < 20; i++) { await run(20); seen.push(sim().rc.throttle); }
+    expect(seen.filter((v) => v < 0)).toEqual([]);                 // not even for one frame
+    expect(sim().rc.throttle).toBe(0);
+    expect(air().auto).toBe(AutoAction.HOLD);
+    expect(host.textContent).toContain("Gamepad lost");
+    await run(4000);
+    expect(air().auto).toBe(AutoAction.HOLD);
+    expect(air().alt).toBeGreaterThan(h - 0.5);
+    await deflect();                                              // the touch sticks take over
+    expect(air().auto).toBe(AutoAction.NONE);
+    await run(8000);                                              // the notice goes away
+  });
+
+  it("plugged in but not used: nothing changes for who flies with the touch sticks", async () => {
+    await send(drone.arm(), 200);
+    await send(drone.takeoff(1.2), 5000);
+    await send(drone.setMode(FlightMode.ANGLE), 300);
+    axes = null;
+    await run(500);
+    expect(air().auto).toBe(AutoAction.NONE);
+    expect(host.textContent).not.toContain("Gamepad lost");
+  });
+});
+
 describe("HoldButton (D8)", () => {
   let box: HTMLElement, r: Root, held: ReturnType<typeof vi.fn<() => void>>;
   const btn = () => box.querySelector("button")!;
