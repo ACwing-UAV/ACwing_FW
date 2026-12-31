@@ -174,7 +174,7 @@ static void set_up_normal(void)
     fc_init(&c);
     fc_set_ground_info(1u, 0u, 0u);
     (void)params_set(g_param_def[P_FLIGHT_AREA].id, 2.0f, &why);
-    test_frame(FRAME_BENCH);
+    test_frame();
 }
 static void dispatch(void)
 {

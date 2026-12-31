@@ -337,7 +337,7 @@ static void test_task(void)
     log_flash_ram_init(&s_rf, s_ram, sizeof s_ram);
     appl_reset();
     params_defaults();
-    test_frame(FRAME_BENCH);
+    test_frame();
     { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor, this drone has no ToF */
     const fc_config_t fcc = { PV2_S_IMU, 4, 0, NULL, NULL, logf_event, 0, NULL, NULL, NULL };
     fc_init(&fcc);
@@ -521,7 +521,7 @@ static void test_ble(void)
     appl_reset();
     tlm_ble_reset();
     params_defaults();
-    test_frame(FRAME_BENCH);
+    test_frame();
     { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor, this drone has no ToF */
     { uint8_t why; params_set(50, 0.0f, &why); }
     const fc_config_t fcc = { PV2_S_IMU, 4, 0, NULL, NULL, logf_event, 0, NULL, NULL, NULL };

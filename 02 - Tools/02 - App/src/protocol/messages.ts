@@ -238,7 +238,7 @@ export function encodeNav(m: NavMsg): Uint8Array {
 
 /** 0x09 MOTORS – 1 + 4·n B, 5 Hz. */
 export interface MotorMsg {
-  rpm: number | null; // u16, 0xFFFF = n/a (brushed motors without telemetry)
+  rpm: number | null; // u16, 0xFFFF = n/a (no telemetry of the ESC)
   tempC: number | null; // i8, -128 = n/a
   outPct: number; // u8, commanded output 0..100
 }

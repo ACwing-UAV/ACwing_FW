@@ -221,7 +221,7 @@ static void bt_setup(uint16_t sensors)
 {
     appl_reset();
     params_defaults();
-    test_frame(FRAME_BENCH);
+    test_frame();
     { uint8_t why; (void)params_set(34, 2.0f, &why); }    /* flightArea: outdoor. The indoor rules (no ToF: no ARM) have their own test */
     const fc_config_t c = { sensors, 4, 0, NULL, NULL, on_event, 1, NULL, NULL, NULL };
     fc_init(&c);

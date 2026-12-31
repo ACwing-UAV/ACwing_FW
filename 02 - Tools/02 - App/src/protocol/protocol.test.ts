@@ -66,7 +66,7 @@ describe("round trips", () => {
     near(d.velNed[1], -5.8, 1e-9);
   });
 
-  it("MOTORS for brushed motors without telemetry", () => {
+  it("MOTORS without telemetry of the ESCs", () => {
     const m = { motors: [{ rpm: null, tempC: null, outPct: 55 }, { rpm: 11240, tempC: 41, outPct: 56 }] };
     expect(M.decodeMotors(M.encodeMotors(m))).toEqual(m);
   });

@@ -509,7 +509,6 @@ export function BatteryWizard() {
       <h2>{steps[0]}</h2>
       <p>{t("calib.battery.intro")}</p>
       <div className="card" style={{ flexDirection: "row", justifyContent: "space-between" }}><span className="muted">{t("calib.battery.scaleV")}</span><span className="num">{d ? `${d.scaleV.toFixed(1)}${num(meter) > 0 ? ` → ${(d.scaleV * num(meter) / d.vbatV).toFixed(1)}` : ""}` : "–"}</span></div>
-      {cells === 1 && <span className="small muted">{t("calib.battery.indoorNote")}</span>}
       <span className="grow" />
       <div className="btn-row end"><button className="btn primary big" disabled={!(num(meter) > 0)} onClick={() => run(drone.calSetRef(CalType.BATTERY, 0, num(meter)))}>{t("calib.battery.applyContinue")}</button></div>
     </>
@@ -548,7 +547,7 @@ export function MotorsWizard() {
   const [c2, setC2] = useState(false);
   const [sel, setSel] = useState(1);
   const [ok, setOk] = useState<Record<number, boolean>>({});
-  const [wrong, setWrong] = useState<Record<number, boolean>>({});   // turns the wrong way, brushed: wires to swap
+  const [wrong, setWrong] = useState<Record<number, boolean>>({});   // turns the wrong way: wires to swap
   const [finished, setFinished] = useState(false);
   const d = cal?.data as D<"motors"> | undefined;
   const motors = LAYOUTS[s.caps?.frame ?? FrameType.QUAD_X] ?? LAYOUTS[FrameType.QUAD_X];
@@ -563,8 +562,8 @@ export function MotorsWizard() {
   };
   const stateOf = (m: number) => (d?.spinning && d.motor === m ? "spinning" : wrong[m] ? "wrongWay" : rev(m) ? "reversed" : ok[m] ? "ok" : "notTested");
   const color = (st: string) => (st === "spinning" ? "var(--accent)" : st === "ok" ? "var(--ok)" : st === "reversed" || st === "wrongWay" ? "var(--warn)" : "var(--muted)");
-  // "No": ESC motors are reversed by the drone; brushed motors turn one way only (FIXED_DIRECTION): the motor is
-  // marked and the toast says to swap its wires
+  // "No": a drone that cannot turn the motor round answers FIXED_DIRECTION: the motor is marked and the toast says
+  // to swap two of its wires
   const reverse = (m: number) => {
     const p = drone.motorReverse(m);
     p.then(() => setWrong({ ...wrong, [m]: false }), (e: unknown) => {
@@ -655,7 +654,7 @@ export function MotorsWizard() {
   ) : (
     <>
       <h2>{steps[2]}</h2>
-      <p>{t(Object.values(wrong).some(Boolean) ? "calib.motors.hintBrushed" : "calib.motors.hint")}</p>
+      <p>{t(Object.values(wrong).some(Boolean) ? "calib.motors.hintWires" : "calib.motors.hint")}</p>
       <span className="grow" />
       <div className="btn-row end">
         <button className="btn big" onClick={() => setFinished(false)}>{t("calib.motors.testAgain")}</button>

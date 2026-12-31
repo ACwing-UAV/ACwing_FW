@@ -123,7 +123,8 @@ then yaw, then the collective is moved (airmode).
 
 ## Brushed motor dynamics
 
-The 8520 coreless motors are driven by low-side PWM: duty $u \in [0,1]$ on a
+Most host tests still simulate a light 1S quadcopter with 8520 coreless motors, the vehicle this model was first
+written for. It is not flown any more; the frame that flies is the Mech B1, below. Its motors are driven by low-side PWM: duty $u \in [0,1]$ on a
 1S battery of voltage $V_{bat}$ (4.2 → ~3.3 V during a flight).
 
 - The electrical time constant is negligible against the mechanical one.
