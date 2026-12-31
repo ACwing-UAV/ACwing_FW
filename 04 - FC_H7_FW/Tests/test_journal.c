@@ -9,6 +9,14 @@
 static int s_fail, s_pass;
 #define CHECK(c, ...) do { if (c) s_pass++; else if (s_fail++ < 20) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
+static uint32_t crc32(const void *data, uint32_t len)
+{
+    const uint8_t *p = (const uint8_t *)data;
+    uint32_t c = 0xFFFFFFFFu;
+    while (len--) { c ^= *p++; for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u))); }
+    return ~c;
+}
+
 #define LEN 100u                                              /* small records: 1 + 4 flash words */
 
 /* record n: every byte depends on n */
@@ -166,7 +174,7 @@ static void test_stray_words(void)
 {
     uint8_t blank[LEN];
     memset(blank, 0xFF, sizeof blank);
-    uint32_t h[8] = { 0x314A4341u, 1u, LEN, 1000u, cfg_crc32(blank, LEN), 0u, 0u, 0u };     /* only its own CRC is wrong */
+    uint32_t h[8] = { 0x314A4341u, 1u, LEN, 1000u, crc32(blank, LEN), 0u, 0u, 0u };     /* only its own CRC is wrong */
     fm_new();
     CHECK(append_n(1u) == 0 && nvm_program(slot_of(2u), h) == 0, "header with a wrong CRC");
     CHECK(nvm_program(slot_of(3u) + 64u, h) == 0, "data without a header");
@@ -207,10 +215,10 @@ static int cfg_is(uint32_t n)
     cfg_image_t want, got;
     image_n(&want, n);
     if (cfg_load(&got) != 0 || got.version != CFG_VERSION) return 0;
-    want.magic = got.magic; want.version = got.version; want.size = got.size; want.seq = got.seq; want.crc = got.crc;
+    want.magic = got.magic; want.version = got.version; want.size = got.size; want.seq = got.seq;
     return memcmp(&want, &got, sizeof got) == 0;
 }
-static int cfg_save_n(uint32_t n) { cfg_image_t im; image_n(&im, n); return cfg_save(&im); }
+static int cfg_save_n(uint32_t n) { cfg_image_t im; image_n(&im, n); im.seq = n - 1u; return cfg_save(&im); }
 
 static int cfg_save_cut(uint32_t n, uint32_t step, fm_cut_t kind)
 {
@@ -249,7 +257,6 @@ static uint32_t test_cfg_store(void)
         CHECK(cfg_save_n(n) == 0 && cfg_is(n), "image %u", n);
     }
     CHECK(cfg_load(&im) == 0 && im.seq == 200u, "sequence of cfg_store");
-    CHECK(cfg_flash_page(-1) == NULL && cfg_flash_page(CFG_PAGES) == NULL && cfg_flash_write(CFG_PAGES, &im, 4u) == -1, "bad page");
     fm_damage(slot_of(200u) + 64u);
     CHECK(cfg_is(199u), "newest image damaged: the one before");
     CHECK(cfg_save_n(201u) == 0 && cfg_is(201u), "and saved again");
@@ -263,8 +270,8 @@ static void test_sequence_wrap(void)
     uint32_t h[8] = { 0x314A4341u, 1u, LEN, 0xFFFFFFFEu, 0u, 0u, 0u, 0u }, w[8];
     fm_new();
     fill(b, LEN, 1u);
-    h[4] = cfg_crc32(b, LEN);
-    h[7] = cfg_crc32(h, 28u);
+    h[4] = crc32(b, LEN);
+    h[7] = crc32(h, 28u);
     (void)nvm_program(0u, h);
     for (uint32_t i = 0; i < LEN; i += 32u) {
         memset(w, 0xFF, sizeof w);

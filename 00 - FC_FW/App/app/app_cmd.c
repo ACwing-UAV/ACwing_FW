@@ -20,6 +20,15 @@ static uint32_t s_pend_t;
 static log_msg_t s_logmsg;
 static uint8_t s_big[4u + 255u + 2u];     /* for frames longer than APP_FRAME_CAP */
 
+/* 15 bytes, cut between two characters (UTF-8), and a zero */
+static void set_name(char dst[16], const uint8_t *p, uint8_t n)
+{
+    uint8_t k = n;
+    if (k > 15u) for (k = 15u; k > 0u && (p[k] & 0xC0u) == 0x80u; --k) { }
+    memset(dst, 0, 16u);
+    memcpy(dst, p, k);
+}
+
 static void local_cmd(uint8_t op, uint8_t seq, const uint8_t *p, uint8_t plen, uint32_t now)
 {
     if (app_param_cmd(op, seq, p, plen, now) || app_cal_cmd(op, seq, p, plen, now)) return;
@@ -62,8 +71,7 @@ static void local_cmd(uint8_t op, uint8_t seq, const uint8_t *p, uint8_t plen, u
         if (app_armed()) { app_ack(op, seq, PV2_ACK_REJECTED, PV2_R_ARMED); return; }
         if (plen < 1u) { app_ack(op, seq, PV2_ACK_INVALID, PV2_R_NONE); return; }
         cfg_image_t *im = app_image_begin();
-        memset(im->name, 0, sizeof im->name);
-        memcpy(im->name, p, plen > 16u ? 16u : plen);
+        set_name(im->name, p, plen);
         if (app_image_commit() != 0) { app_ack(op, seq, PV2_ACK_REJECTED, PV2_R_NONE); return; }
         app_ack(op, seq, PV2_ACK_OK, PV2_R_NONE);
         app_send_caps();

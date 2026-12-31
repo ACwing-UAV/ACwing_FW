@@ -122,6 +122,7 @@ static void test_store(void)
     for (uint32_t k = 0; k < 100; ++k) put_att(50000 + k * 20);
     log_close();
     CHECK(log_count() == 2 && log_entry(1)->id == 2, "second log id 2");
+    CHECK(log_used_pct() == ((7u + log_entry(1)->nsect) * 100u + 128u) / 256u, "used: %u %%", log_used_pct());
 
     /* power loss: records in the RAM page are lost, the rest is readable */
     CHECK(log_open(60000) == 0, "open 3");

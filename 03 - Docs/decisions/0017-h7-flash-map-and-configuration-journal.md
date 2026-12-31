@@ -59,11 +59,14 @@ The map must leave room for MCUboot on this chip.
 
 **A power loss at any point costs at most the record being written.** The save before it stays valid.
 
-### 3. `cfg_store.c` does not change
+### 3. `cfg_store.c` on the journal
 
-`app/cfg_flash.c` gives it its two pages: they are the newest records with id 0 and id 1, copied to RAM. Format, CRC,
-migrations and API do not depend on the chip. The journal is in
-`04 - FC_H7_FW`, because only this chip uses it (ADR 0016).
+One save is one record; its id is the version of the image. After a firmware update that raises the version and is taken
+back by the bootloader, the older firmware still finds its own images. `app/cfg_flash.c` is the whole link between the two.
+The journal is in `04 - FC_H7_FW`, because only this chip uses it (ADR 0016).
+
+Until firmware 0.50.3 `cfg_store.c` was the one of earlier prototypes, unchanged: it had two pages, its own CRC and its own
+sequence number on top of those of the journal, and two copies of the image in RAM. The two protections did the same work.
 
 ### 4. Hardware access
 
