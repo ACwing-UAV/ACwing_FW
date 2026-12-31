@@ -3,6 +3,7 @@
 - **Status:** Accepted (2026-12-26); in firmware 0.38.0, tested in simulation only
 - **Date:** 2026-12-26
 - **Extends:** [ADR 0014](0014-gnss-input.md), which chose the GPS compass as the primary one
+- **Corrected by:** [ADR 0029](0029-left-handed-compass.md): the direction of the sensor z in the mounting table is wrong
 
 ## Context
 

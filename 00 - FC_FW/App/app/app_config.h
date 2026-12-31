@@ -102,17 +102,17 @@
 #define APP_COMPARE_ORIGINAL   0
 
 /* ---------------- magnetometer -> body (LSM6DSV16X frame) ----------------
- * Calibration of 2026-10-07 (calibMagAxes.m on the board): LIS2MDL axes rotated
- * by 180 deg about x w.r.t. the LSM6DSV16X (y and z flipped).
+ * The axes of the LIS2MDL are left-handed, so the determinant is -1: x backward, y left, z up (ADR 0029). Until 0.49.1 the
+ * matrix and the offset had the opposite sign, from a tool that tried only right-handed ones: heading 180 deg off.
  * Large hard-iron (~194 uT, ~4x the Earth field): recalibrate whenever anything
  * near the sensor changes (cables, battery, screws, motors). */
-#define MAG_AXIS_MAP   { 1.0f, 0.0f, 0.0f,   0.0f, -1.0f, 0.0f,   0.0f, 0.0f, -1.0f }
-#define MAG_HARD_IRON  { 31.61f, 16.44f, -26.23f }   /**< uT, body frame */
+#define MAG_AXIS_MAP   { -1.0f, 0.0f, 0.0f,   0.0f, 1.0f, 0.0f,   0.0f, 0.0f, 1.0f }
+#define MAG_HARD_IRON  { -31.61f, -16.44f, 26.23f }   /**< uT, body frame */
 /* IIS2MDC of the GPS board -> body (x forward, y left, z up), board mounted with the chevrons to the front. Rev A and rev C,
- * from the layout and the data sheet: bottom side, 0 deg, so x to the right, y forward, z up. On rev B the layout has it
- * turned by 180 deg: { 0, -1, 0,  1, 0, 0,  0, 0, 1 }. */
+ * from the layout: bottom side, 0 deg, so x to the right, y forward, and z down because the axes are left-handed (ADR 0029).
+ * On rev B the layout has it turned by 180 deg: { 0, -1, 0,  1, 0, 0,  0, 0, -1 }. */
 #ifndef APP_GPS_MAG_MAP
-#define APP_GPS_MAG_MAP { 0.0f, 1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, 1.0f }
+#define APP_GPS_MAG_MAP { 0.0f, 1.0f, 0.0f,   -1.0f, 0.0f, 0.0f,   0.0f, 0.0f, -1.0f }
 #endif
 /** Age of a sample when the estimator uses it: 0 to 10 ms for the ExtTask, 0 to 4 ms for the flight loop, 1 ms on the bus */
 #define APP_GPS_MAG_LATENCY_S      0.008f

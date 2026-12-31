@@ -67,7 +67,7 @@ account that can write in the repository.
 A new drone needs both files, with the debugger:
 
 ```bash
-STM32_Programmer_CLI -c port=SWD mode=UR -w ACwing-bootloader-fc_b-0.47.0.bin 0x08000000 -v -w ACwing-FC-fc_b-0.47.0.signed.bin 0x08020000 -v -rst
+STM32_Programmer_CLI -c port=SWD mode=UR -w ACwing-bootloader-fc_a-0.47.0.bin 0x08000000 -v -w ACwing-FC-fc_a-0.47.0.signed.bin 0x08020000 -v -rst
 ```
 
 After that the updates come from the app.

@@ -45,7 +45,7 @@ def copy(source, target, **files):
 
 
 def make_release(table):
-    r = subprocess.run(["make", "-j4", "release", "BOARD=fc_b", "KEY_RELEASE=" + table], cwd=TOP, capture_output=True, text=True)
+    r = subprocess.run(["make", "-j4", "release", "BOARD=fc_a", "KEY_RELEASE=" + table], cwd=TOP, capture_output=True, text=True)
     if r.returncode:
         sys.exit(r.stdout[-2000:] + r.stderr[-2000:])
 

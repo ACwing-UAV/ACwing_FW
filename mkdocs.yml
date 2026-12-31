@@ -113,6 +113,7 @@ nav:
       - decisions/0026-position-from-the-gnss.md
       - decisions/0027-return-to-home.md
       - decisions/0028-app-map.md
+      - decisions/0029-left-handed-compass.md
   - Project:
       - Lessons learned: project/lessons-learned.md
       - Roadmap: project/roadmap.md

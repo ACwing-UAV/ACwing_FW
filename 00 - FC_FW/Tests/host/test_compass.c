@@ -107,16 +107,16 @@ static void one_step(void)
     s_en = 2u;
     if (d.t >= d.next_fc) {
         d.next_fc += 0.01;
-        if (d.fc.on) {                                         /* LIS2MDL of the bench: x along the body, y and z inverted */
+        if (d.fc.on) {                                         /* LIS2MDL of the bench: left-handed, x backward, y left, z up */
             double b[3]; field(&d.fc, b);
-            s_e[s_en++] = (imu_event_t){ .type = IMU_EV_MAG, .v = { (float)b[0], (float)-b[1], (float)-b[2] } };
+            s_e[s_en++] = (imu_event_t){ .type = IMU_EV_MAG, .v = { (float)-b[0], (float)b[1], (float)b[2] } };
         }
     }
     if (d.t >= d.next_gps) {
         d.next_gps += 0.02;
-        if (d.gps.on) {                                        /* bottom side of the GPS board: x right, y front, z up */
+        if (d.gps.on) {                                        /* bottom side of the GPS board: x right, y front, z down (left-handed) */
             double b[3]; field(&d.gps, b);
-            const double sens[3] = { -b[1], b[0], b[2] };
+            const double sens[3] = { -b[1], b[0], -b[2] };
             ext_sample_t x; memset(&x, 0, sizeof x);
             x.kind = EXT_MAG; x.t_ms = now_ms();
             for (int i = 0; i < 3; ++i) x.mag[i] = (int16_t)lround(sens[i] * 10.0 / IIS2MDC_MG_PER_LSB);

@@ -44,6 +44,7 @@ enum {
     P_MOTOR_OUT1, P_MOTOR_OUT2, P_MOTOR_OUT3, P_MOTOR_OUT4, P_MOTOR_OUT5, P_MOTOR_OUT6, P_MOTOR_OUT7, P_MOTOR_OUT8,
     P_MOTOR_POLES,             /* magnets of the rotor: electrical -> mechanical rpm (control/esc_tlm.h) */
     P_BATT_CRIT_ACT,           /* critical battery: 1 land, 2 return to home (ADR 0027) */
+    P_RC_KILL_SW,              /* KILL switch of the radio: 0 off, 1 AUX3, 2 AUX4 (control/rc_switches.h) */
     PARAM_COUNT
 };
 

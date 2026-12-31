@@ -11,6 +11,7 @@
 | Only STATUS frames | filter never started: `statusDiagnosis` (IMU init, no INT1, no mag from hub, board moving during calibration) |
 | HardFault ~2 s after reset | unaligned float write into a packed telemetry struct ([Telemetry protocol](../firmware/telemetry.md)) |
 | Attitude "converges slowly" in the viewer | viewer lagging: check the *lag* field; disable REPLAY or use `tlmCapture` |
+| Yaw off by 180° | every sign of the compass map is reversed: `mag-check` says it → [Magnetometer calibration](../tools/mag-calibration.md) |
 | Yaw moves when tilting | wrong `MAG_AXIS_MAP` / hard-iron → [Magnetometer calibration](../tools/mag-calibration.md) |
 | `iekfAttitude` not found | run `initPath.m` (in `02 - Tools/00 - Matlab`) |
 | Build errors with paths that no longer exist, after moving or re-cloning the project | stale makefiles in the local `Debug/` folder: delete it (or *Project → Clean*), re-import `00 - FC_FW` and build again |

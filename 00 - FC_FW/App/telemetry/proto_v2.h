@@ -115,7 +115,8 @@ enum {
     PV2_R_NO_FRAME = 26,        /**< ARM, LAUNCH: no frame profile chosen, or no number of cells (control/frame.h)   */
     PV2_R_MOTOR_LAYOUT = 27,    /**< ARM, MOTOR_TEST, PARAM_SET: layout or outputs not possible, restart needed, or an ESC lost */
     PV2_R_FW_UPDATE = 28,       /**< a firmware update is running: only its commands, KILL, DISARM and the reads       */
-    PV2_R_FW_UNCONFIRMED = 29   /**< FW_BEGIN: the running firmware is on trial and still needs the previous one       */
+    PV2_R_FW_UNCONFIRMED = 29,  /**< FW_BEGIN: the running firmware is on trial and still needs the previous one       */
+    PV2_R_RADIO_KILL = 30       /**< ARM, LAUNCH: the KILL switch of the radio is on (parameter rcKillSw)               */
 };
 
 /* ---------------- enums and bit masks ---------------- */

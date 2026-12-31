@@ -24,15 +24,15 @@ battery.
 Code in `04 - FC_H7_FW`: `bsp/adc_meas.c` (converters), `app/cur_sum.c` (zeros and sum), `app/batt_board.c` (BattTask). Host tests
 only: `batt_test`.
 
-| Signal | FC rev B | Notes |
+| Signal | ACwing FC rev A | Notes |
 |---|---|---|
 | VBAT | PA5 = ADC1_INP19, 100k/10k | after the fuse and the input switch of the board |
 | Current of ESC A, B | PC4 = ADC1_INP4, PC5 = ADC1_INP8 | 10 kΩ and 10 nF each |
 | VREFINT | ADC3 | on this chip ADC1 does not reach it |
 
 - 16 bits, mean of 16, every 20 ms; 2.4 ms per sample, nobody waits for it.
-- **Gain of the current sensors:** `BOARD_CUR_V_PER_A`, 16 mV/A as in the specification of the ACwing 4-in-1 ESC, which is not built
-  yet. For another ESC write its own value: one BATTERY calibration corrects at most a factor of 2.
+- **Gain of the current sensors:** `BOARD_CUR_V_PER_A`, 15 mV/A as in the specification of the ACwing 4-in-1 ESC rev A (INA240A3, 0.3 mΩ), which
+  is not built yet. For another ESC write its own value: one BATTERY calibration corrects at most a factor of 2.
 - **Zeros.** Each sensor has its own offset, up to about 1.3 A. After 1 s with all the motors still, the zero follows the sensor
   ($\tau$ = 1 s); from ARM, or from a motor test, it is fixed.
 - **Two ESCs.** The battery monitor uses the sum. `batt_board_esc()` also gives each current by itself, 20 ms old at most: to see an
@@ -41,6 +41,10 @@ only: `batt_test`.
   and there is no time left. The other ESC keeps its own current.
 - **Limits.** The current of the electronics at rest goes into the zero, if it passes through the sensor of ESC A. An offset below
   0 V cannot be seen.
+- **Current that reads low.** The supply current of the flight controller lifts its ground through the contact of the ESC cable, above
+  the ground of the sensor: 0.7 to 2.5 A less, by calculation. At rest the pin is then below 0 V and reads 0. When the zero is
+  0 V, `BOARD_CUR_HIDDEN_A` (1.6 A, the middle, never measured) is added to every reading above 0. To be corrected with a clamp
+  meter at 0, 5 and 20 A.
 
 ## Tasks and signals
 

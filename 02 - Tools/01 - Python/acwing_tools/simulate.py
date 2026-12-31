@@ -53,14 +53,14 @@ def synthetic_stream(duration=40.0, axis_map=None, hard_iron=(30.0, -12.0, 55.0)
                      state_decim=1, ble=None) -> bytes:
     """Returns the bytes of a telemetry stream (see the module docstring).
 
-    ``axis_map``: ``mag_body = M mag_sensor`` (default: 180 deg about x, as on
+    ``axis_map``: ``mag_body = M mag_sensor`` (default: left-handed, as on
     the IKS4A1). ``hard_iron``: offset in the body frame [uT].
     ``state_decim``: one STATE every N samples (BLE sends 240/4 = 60 Hz).
     ``ble``: ``(state, mtu, drop, err)`` for 62-byte STATUS frames (phase 2);
     ``None`` = 54-byte phase-1 STATUS.
     """
     rng = np.random.default_rng(seed)
-    M = np.diag([1.0, -1.0, -1.0]) if axis_map is None else np.asarray(axis_map, float)
+    M = np.diag([-1.0, 1.0, 1.0]) if axis_map is None else np.asarray(axis_map, float)
     h = np.asarray(hard_iron, float)
     B = np.asarray(field, float)
     b = np.asarray(gyro_bias, float)

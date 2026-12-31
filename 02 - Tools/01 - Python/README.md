@@ -112,8 +112,8 @@ argument is taken as an option.
 | `capture PORT [--duration 60] [--out-dir DIR]` | Raw bytes to `acwing_cap_*.bin`, no decoding: for `APP_TLM_REPLAY = 1` (~44 kB/s). Reports the rate over the second half (~44 kB/s expected). |
 | `sniff PORT [--duration 3]` / `sniff --file FILE.bin` | Bytes → frames → STATUS → diagnosis of the first broken link (no bytes, stuck DMA, wrong baud rate, IMU, interrupt, FIFO, sensor hub, calibration). |
 | `compare FILE.bin [--no-plot]` | Embedded vs reference filters ([validation](../../03%20-%20Docs/tools/validation.md)). Exit code 0 = MATCH, 1 = DIVERGE, 2 = unusable capture. |
-| `calib-mag LOG.mat [--gap 0.2] [--map M] [--hard-iron H]` | Magnetometer axis map + hard-iron ([magnetometer calibration](../../03%20-%20Docs/tools/mag-calibration.md)); prints the two `#define` lines for `app_config.h`. `--map`/`--hard-iron`: values of the firmware that recorded the log (default identity / 0); the result is always absolute. |
-| `mag-check LOG.mat [--hard-iron H]` | Is the current calibration still valid? Sphere fit of the logged field and rotation consistency with the gyro; prints the corrected `MAG_HARD_IRON` if needed. |
+| `calib-mag LOG.mat [--gap 0.2] [--map M] [--hard-iron H] [--dip 60]` | Magnetometer axis map + hard-iron ([magnetometer calibration](../../03%20-%20Docs/tools/mag-calibration.md)); prints the two `#define` lines for `app_config.h`. `--map`/`--hard-iron`: values of the firmware that recorded the log (default identity / 0); the result is always absolute. `--dip`: angle of the Earth field below the horizon, it gives the sign of the map (negative in the southern hemisphere). |
+| `mag-check LOG.mat [--hard-iron H] [--dip 60]` | Is the current calibration still valid? Sphere fit of the logged field and rotation consistency with the gyro, sign of the field; prints the corrected `MAG_HARD_IRON` if needed. |
 | `fit-hard-iron LOG.mat [--no-plot]` | Sphere fit of the hard-iron offset, with a 3D plot. |
 | `info FILE` | Summary of a `.bin` (frames per type, last STATUS diagnosis) or a `.mat` log. |
 | `cmd send NAME [ARGS] --port P \| --ble [NAME] [--seq N] [--repeat K]` | Sends one protocol v2 command from the PC and prints its ACK (result, reason) and the answers (PARAM, EVENT, CALIB). Names: `arm`, `disarm`, `takeoff 1.5`, `kill`, `mode 2`, `param-get logMode`, `param-set logMode 2`, `cal-start gyro`, `cal-abort`, `motor-test 1 10 500`, `request caps`, `stream-rates 2 0 0 0 0`, `rc T Y P R`… or `raw OP HEX…` for any bytes. `--seq` fixes the sequence number, `--repeat` sends it K times with the same seq. |
@@ -153,14 +153,14 @@ works on them. Use USB for `capture` and `compare`.
 1. Record ~40 s of rotations about all axes with the viewer.
 2. Run, passing the values of the firmware that recorded the log:
    ```bash
-   acwing-tools calib-mag acwing_log_YYYYMMDD_HHMMSS.mat --map 1,0,0,0,-1,0,0,0,-1 --hard-iron 100.31,-0.56,-166.07
+   acwing-tools calib-mag acwing_log_YYYYMMDD_HHMMSS.mat --map=-1,0,0,0,1,0,0,0,1 --hard-iron=-31.61,-16.44,26.23
    ```
    If that firmware had the identity map and zero offset, omit both options.
    Do not omit them on a calibrated firmware: the result would be the residual
    correction (≈ identity, ≈ 0), not the calibration.
 3. To check an existing calibration without re-flashing:
    ```bash
-   acwing-tools mag-check acwing_log_YYYYMMDD_HHMMSS.mat --hard-iron 100.31,-0.56,-166.07
+   acwing-tools mag-check acwing_log_YYYYMMDD_HHMMSS.mat --hard-iron=-31.61,-16.44,26.23
    ```
 
 **Embedded-vs-reference validation** ([page](../../03%20-%20Docs/tools/validation.md)):

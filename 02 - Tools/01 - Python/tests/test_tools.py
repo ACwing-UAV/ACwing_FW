@@ -1,10 +1,11 @@
 """Viewer (headless replay), log I/O, magnetometer calibration, sniffer, CLI."""
 import numpy as np
+import pytest
 
 from acwing_tools.__main__ import main
 from acwing_tools.capture import tlm_sniffer
 from acwing_tools.logio import load_log, save_log
-from acwing_tools.magcalib import calib_mag_axes, fit_hard_iron, signed_permutations
+from acwing_tools.magcalib import calib_mag_axes, fit_hard_iron, mag_check, signed_permutations
 from acwing_tools.serial_io import FileSource
 from acwing_tools.simulate import write_stream
 from acwing_tools.viewer import LiveViewer
@@ -39,13 +40,36 @@ def test_log_roundtrip(tmp_path):
 
 
 def test_calib_mag_axes_recovers_map_and_offset(tmp_path):
-    M = np.array([[0.0, 1, 0], [-1, 0, 0], [0, 0, 1]])
+    M = np.array([[0.0, 1, 0], [-1, 0, 0], [0, 0, -1]])          # left-handed, as the real sensor
     _, L, _ = _replay_log(tmp_path, duration=40.0, axis_map=M, hard_iron=(-20.0, 35.0, 8.0))
     out = calib_mag_axes(L, verbose=False)
     assert len(signed_permutations()) == 24
     assert np.array_equal(out.M, M)
     assert np.allclose(out.hardIronBody, [-20, 35, 8], atol=0.2)
     assert out.ratio > 3
+    assert abs(out.dip - np.degrees(np.arctan2(40, 20))) < 3
+
+
+def test_sign_of_the_field(tmp_path):
+    """M and -M fit the gyro equally well: gravity and the hemisphere decide (ADR 0029)."""
+    M = np.diag([-1.0, 1.0, 1.0])
+    _, L, _ = _replay_log(tmp_path, duration=40.0, axis_map=M, hard_iron=(-20.0, 35.0, 8.0))
+    with pytest.warns(UserWarning, match="determinant"):           # the wrong hemisphere: the opposite map, and a warning
+        out = calib_mag_axes(L, verbose=False, dip=-60)
+    assert np.array_equal(out.M, -M) and np.allclose(out.hardIronBody, [20, -35, -8], atol=0.2)
+    # a log of firmware 0.49, which had every sign reversed, gives the right absolute values
+    raw = L.mag.copy()
+    L.mag = -M @ raw - np.array([[20.0], [-35.0], [-8.0]])
+    out = calib_mag_axes(L, verbose=False, map_fw=(-M).ravel(), hard_iron_fw=[20, -35, -8])
+    assert np.array_equal(out.M, M) and np.allclose(out.hardIronBody, [-20, 35, 8], atol=0.2)
+    assert mag_check(L, verbose=False).verdict == "reversed"
+    L.mag = M @ raw - np.array([[-20.0], [35.0], [8.0]])
+    assert mag_check(L, verbose=False).verdict == "ok"
+    # southern hemisphere
+    _, L, _ = _replay_log(tmp_path, duration=40.0, axis_map=M, field=(20.0, 0.0, 40.0))
+    assert np.array_equal(calib_mag_axes(L, verbose=False, dip=-60).M, M)
+    with pytest.raises(ValueError):
+        calib_mag_axes(L, verbose=False, dip=0)
 
 
 def test_fit_hard_iron_on_body_frame_log(tmp_path):
@@ -70,7 +94,6 @@ def test_mag_check_detects_stale_hard_iron(tmp_path):
     """Log of a firmware whose MAG_HARD_IRON no longer matches: the residual offset
     must be found and the corrected value must be the absolute one. Same numbers as
     00 - Matlab/MagCalib/magCheck.m on the same log (checked in Octave)."""
-    from acwing_tools.magcalib import mag_check
     hi_true = np.array([30.0, -12.0, 55.0])
     _, L, _ = _replay_log(tmp_path, duration=40.0, axis_map=np.eye(3), hard_iron=tuple(hi_true))
     fw = np.array([5.0, 0.0, 0.0])                     # stale value in the firmware

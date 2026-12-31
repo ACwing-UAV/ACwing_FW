@@ -20,6 +20,12 @@ squares::
 
 The ``M`` with the smallest residual wins, and must win by a clear margin.
 
+The gyro cannot tell a field from its opposite: ``M`` and ``-M`` have the same
+residual, so the 24 rotations stand for all the 48 maps. The sign comes from
+gravity: the field of the Earth points down in the northern hemisphere (dip
+> 0) and up in the southern one. The axes of the LIS2MDL / IIS2MDC are
+left-handed, so the right map has determinant -1 (ADR 0029).
+
 Acquisition: live viewer, board still for 2 s, then ~40 s of slow/moderate
 rotations about ALL axes (tilts included), away from metal objects. The log
 holds the field AFTER the ``MAG_AXIS_MAP`` / ``MAG_HARD_IRON`` of the firmware
@@ -59,6 +65,27 @@ def signed_permutations():
     return out
 
 
+DIP_DEG = 60.0      # Italy: 57 (south) to 63 (north); negative in the southern hemisphere
+DIP_MIN = 10.0      # closer to the magnetic equator gravity does not tell the sign
+
+
+def measured_dip(m, acc) -> float:
+    """Angle of the field below the horizon [deg], mean over the samples.
+    ``m``, ``acc``: 3xN in body axes; ``acc`` points up at rest, in slow
+    rotations its mean error is small."""
+    ok = np.all(np.isfinite(m), axis=0) & (np.linalg.norm(acc, axis=0) > 0.5)
+    m, acc = m[:, ok], acc[:, ok]
+    up = np.sum(m * acc, axis=0) / (np.linalg.norm(m, axis=0) * np.linalg.norm(acc, axis=0))
+    return float(-np.degrees(np.arcsin(np.clip(np.mean(up), -1, 1))))
+
+
+def _check_dip(dip) -> float:
+    if not DIP_MIN <= abs(dip) <= 90:
+        raise ValueError(f"dip {dip:g} deg: the sign of the field needs {DIP_MIN:g} to 90 deg, "
+                         "negative in the southern hemisphere.")
+    return float(dip)
+
+
 def _log(log_or_path):
     """Accepts a path to a ``.mat`` log or an already loaded log Struct."""
     if isinstance(log_or_path, dict):
@@ -74,7 +101,7 @@ def _map_matrix(map_fw) -> np.ndarray:
 
 
 def calib_mag_axes(log, gap_sec: float = 0.2, verbose: bool = True,
-                   map_fw=None, hard_iron_fw=None) -> Struct:
+                   map_fw=None, hard_iron_fw=None, dip: float = DIP_DEG) -> Struct:
     """Magnetometer axis map + hard-iron from a viewer log (path or loaded Struct).
 
     ``map_fw`` / ``hard_iron_fw``: ``MAG_AXIS_MAP`` / ``MAG_HARD_IRON`` of the
@@ -82,10 +109,16 @@ def calib_mag_axes(log, gap_sec: float = 0.2, verbose: bool = True,
     sensor field is reconstructed (``raw = M_fw' (m + h_fw)``), so a log of an
     already calibrated firmware can be used without re-flashing.
 
+    ``dip``: angle of the Earth field below the horizon where the log was
+    recorded [deg], negative in the southern hemisphere. Its sign chooses
+    between ``M`` and ``-M``; the value is only compared with the measured one.
+
     Returns a Struct with ``M`` (3x3, ``mag_body = M mag_sensor``),
-    ``hardIronBody`` (3,), ``residuals`` (24, sorted) and ``ratio`` (second
-    best / best residual: should be well above 2). Both are absolute.
+    ``hardIronBody`` (3,), ``residuals`` (24, sorted), ``ratio`` (second
+    best / best residual, ``-M`` left out: should be well above 2) and ``dip``
+    (measured). ``M`` and ``hardIronBody`` are absolute.
     """
+    dip = _check_dip(dip)
     L = _log(log)
     N = L.seq.size
     b = np.asarray(L.init.b0, float) if L.init else L.bias[:, 0]
@@ -146,8 +179,19 @@ def calib_mag_axes(log, gap_sec: float = 0.2, verbose: bool = True,
     h_body = Mb @ hs[order[0]]
     ratio = res[1] / res[0]
 
+    # M or -M: the field must point down in the north, up in the south
+    seen = measured_dip(Mb @ m[:, idx] - h_body[:, None], np.asarray(L.acc, float)[:, idx])
+    if seen * dip < 0:
+        Mb, h_body, seen = 0.0 - Mb, -h_body, -seen           # 0 - M: no "-0" in the printed lines
+    if abs(seen) < DIP_MIN or abs(seen - dip) > 15:
+        warnings.warn(f"The measured dip is {seen:.0f} deg, {dip:.0f} expected: metal near the board, too fast "
+                      "rotations or a wrong dip. The sign of the map is not certain.")
+    if np.linalg.det(Mb) > 0:
+        warnings.warn("The map has determinant +1, but the axes of the LIS2MDL / IIS2MDC are left-handed (-1): "
+                      "check the hemisphere (dip) and the values of the firmware that recorded the log.")
+
     if verbose:
-        print("\nResidual (uT) of the best 4 hypotheses out of 24:")
+        print("\nResidual (uT) of the best 4 hypotheses out of 24 (each with its opposite):")
         for k in range(4):
             print(f"  {k + 1}) {res[k]:.2f}")
     if ratio < 2:
@@ -156,12 +200,13 @@ def calib_mag_axes(log, gap_sec: float = 0.2, verbose: bool = True,
     if verbose:
         print("\nmag_body = M * mag_sensor, with\nM =")
         print(Mb)
+        print(f"dip of the field: {seen:.0f} deg measured, {dip:.0f} expected; determinant of M: {np.linalg.det(Mb):+.0f}")
         print("offset hard-iron (body frame): {:.2f} {:.2f} {:.2f} uT".format(*h_body))
         print("\nIn app_config.h:")
-        rows = [", ".join(f"{v:g}f" for v in Mb[r]) for r in range(3)]
+        rows = [", ".join(f"{v:.1f}f" for v in Mb[r]) for r in range(3)]
         print("#define MAG_AXIS_MAP   { " + ",   ".join(rows) + " }")
         print("#define MAG_HARD_IRON  {{ {:.2f}f, {:.2f}f, {:.2f}f }}".format(*h_body))
-    return Struct(M=Mb, hardIronBody=h_body, residuals=res, ratio=ratio)
+    return Struct(M=Mb, hardIronBody=h_body, residuals=res, ratio=ratio, dip=seen)
 
 
 def fit_hard_iron(log, do_plot: bool = True, show: bool = True, verbose: bool = True):
@@ -213,7 +258,7 @@ def _logm3(R) -> np.ndarray:
     return v / 2 if a < 1e-9 else a / (2 * np.sin(a)) * v
 
 
-def mag_check(log, hard_iron_fw=None, verbose: bool = True) -> Struct:
+def mag_check(log, hard_iron_fw=None, verbose: bool = True, dip: float = DIP_DEG) -> Struct:
     """Is the magnetometer calibration in the firmware still valid? (port of ``magCheck.m``)
 
     Works on an ordinary log of the CURRENT firmware (field after
@@ -227,9 +272,12 @@ def mag_check(log, hard_iron_fw=None, verbose: bool = True) -> Struct:
     Returns a Struct with ``residualOffset`` (3,), ``B``, ``ratio`` (field
     rotation / gyro rotation), ``normMean``, ``gyroAngle``, ``magAngle`` [rad],
     ``newHardIron`` (current + residual, if ``hard_iron_fw`` is given) and
-    ``verdict``: ``'ok'``, ``'hard-iron-mismatch'``, ``'no-data'`` (field
-    constant while rotating: no new LIS2MDL data) or ``'no-rotation'``.
+    ``dip`` (measured, after the residual offset) and ``verdict``: ``'ok'``,
+    ``'hard-iron-mismatch'``, ``'reversed'`` (field opposite to the expected
+    dip: heading off by 180 deg), ``'no-data'`` (field constant while
+    rotating: no new LIS2MDL data) or ``'no-rotation'``.
     """
+    dip = _check_dip(dip)
     L = _log(log)
     m = np.asarray(L.mag, float)
     ok = np.all(np.isfinite(m), axis=0)
@@ -276,9 +324,13 @@ def mag_check(log, hard_iron_fw=None, verbose: bool = True) -> Struct:
               f"{np.degrees(mag_ang):.0f} deg (ratio {ratio:.2f}; 0.5-1 expected, "
               "rotations about the field do not move it)")
 
+    seen = measured_dip(m - d[:, None], np.asarray(L.acc, float))
+    if verbose:
+        print(f"dip             : {seen:.0f} deg measured, {dip:.0f} expected")
+
     # 3) verdict (same thresholds as magCheck.m)
     out = Struct(residualOffset=d, B=rad, ratio=ratio, normMean=float(nrm.mean()),
-                 gyroAngle=gyro_ang, magAngle=mag_ang, newHardIron=None, verdict="")
+                 gyroAngle=gyro_ang, magAngle=mag_ang, dip=seen, newHardIron=None, verdict="")
     nd = float(np.linalg.norm(d))
     if np.max(np.std(mo, axis=1, ddof=1)) < 1 and gyro_ang > np.pi:
         out.verdict = "no-data"
@@ -301,6 +353,10 @@ def mag_check(log, hard_iron_fw=None, verbose: bool = True) -> Struct:
             msg += "  New MAG_HARD_IRON = current MAG_HARD_IRON + [{:.2f} {:.2f} {:.2f}]\n".format(*d)
         msg += ("  If the offset moved because something magnetic was brought near the board, "
                 "remove it or\n  recalibrate in the final set-up (calib-mag).")
+    elif seen * dip < 0:
+        out.verdict = "reversed"
+        msg = ("VERDICT: the field points the wrong way: the heading is off by 180 deg.\n  Change every sign of "
+               "MAG_AXIS_MAP and MAG_HARD_IRON (ADR 0029), or run calib-mag again.")
     else:
         out.verdict = "ok"
         msg = f"VERDICT: calibration consistent (residual offset {nd:.1f} uT, |B| {rad:.1f} uT)."

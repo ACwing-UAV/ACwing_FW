@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Signs an image of the STM32H743 for its bootloader: the layout of the slots and the name of the board (ADR 0021).
 
-  sign.py --key key.pem --board fc_b --version 0.47.0 in.bin out.signed.bin
+  sign.py --key key.pem --board fc_a --version 0.47.0 in.bin out.signed.bin
 
 A key with a password: imgtool asks for it, or it takes the one in RELEASE_KEY_PASSWORD (release.yml)."""
 import argparse

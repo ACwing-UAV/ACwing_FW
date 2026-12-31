@@ -17,7 +17,7 @@ the arbitration between the radio and the app and the radio failsafe (HANDOVER_F
 
 ## Wiring
 
-**ACwing FC rev B (STM32H743):** UART4, PD0 → connector **J5** (1 GND, 2 5 V, 3 output of the receiver, 4 not used).
+**ACwing FC rev A (STM32H743):** UART4, PD0 → connector **J5** (1 GND, 2 5 V, 3 output of the receiver, 4 not used).
 
 **NUCLEO-H753ZI bench:** the same pin, D67 ([wiring](https://github.com/ACwing-UAV/ACwing_FW/blob/main/04%20-%20FC_H7_FW/README.md#radio-receiver-on-the-nucleo)).
 
@@ -69,9 +69,10 @@ how many positions each switch has (`auxPos`).
 | Channel | Use | Parameter |
 |---|---|---|
 | AUX1 | arm switch: off → on arms (if seen off before), on → off disarms on the ground, kills in the air | `rcArmSwKill` (102) |
+| AUX3 or AUX4 | [KILL switch](#kill-switch) | `rcKillSw` (121), **off by default** |
 | AUX2 | flight mode, 3 positions (2-position: low/high) | `rcModeMap` (103), **off by default** |
 
-Edges only, acting only while the radio has control; refusals are EVENT 9 (HANDOVER_FW §6, §11).
+Arm and mode switches: edges only, acting only while the radio has control; refusals are EVENT 9 (HANDOVER_FW §6, §11).
 
 ```mermaid
 flowchart LR
@@ -80,10 +81,25 @@ flowchart LR
   ARB -->|sticks| FC["fc_core setpoints"]
   ARB -->|radio in control| SW["rc_switches<br/>edges"]
   RX --> SW
+  RX -->|KILL switch, whoever flies| FC
   SW -->|ARM / DISARM / KILL / SET_MODE<br/>no ACK, EVENT 9 if refused| FC
   ARB -->|radio in control| RFS["radio_fs<br/>failsafe"]
   RFS --> FC
 ```
+
+### KILL switch
+
+**Set it before the first flights** (`rcKillSw` = 1 for AUX3, 2 for AUX4): one movement to high stops the motors, also while the app
+flies, as long as the radio is linked. It is a second way to stop the drone, independent of Bluetooth.
+
+- It takes 3 frames in a row, 30 to 60 ms: a damaged frame of a protocol without a checksum (SBUS) stops nothing.
+- Moved while the link was down, it acts when the link is back.
+- While it is high the drone does not arm (reason 30). High since the first frame, with the drone in flight, it does nothing until it
+  has been low: a radio switched on late does not stop the drone.
+- **Set the failsafe of the receiver to "no pulses".** One that sends a preset with this channel high stops the motors when the link is lost.
+
+Without it there is the arm switch: off → on → off. Two movements, and the first gives the control to the radio, with its throttle at
+the bottom.
 
 ## Link state
 
@@ -103,11 +119,11 @@ SNR, packet rate, transmitter power), CHECKS item 6 (WARN below 70 % or with the
 
 ## Tests
 
-`make rc_test`: the STICKS procedure and scales, the switches (edges, switch on at power-up, take-over, link loss,
+`make rc_test`: the STICKS procedure and scales, the KILL switch, the other switches (edges, switch on at power-up, take-over, link loss,
 kill, mode maps), each parser on frames built as the receivers send them (CRSF CRC, SBUS flags and resync after noise,
 i-BUS checksum, DSMX 2048 and DSM2 1024 with the frame gap), the channel maps, the scales, failsafe, staleness,
 SBUS link quality, the restart after a pause. `host_test` feeds a CRSF receiver to the AppTask: CAPS, SYSTEM and
-CHECKS item 6, and runs the switches through the flight core (arm, disarm, kill, refusals as EVENT 9, mode maps).
+CHECKS item 6, and runs the switches through the flight core (arm, disarm, kill, KILL switch with the app flying, refusals as EVENT 9, mode maps).
 `power_test` runs the STICKS calibration through the CALIB protocol and the v2 → v3 image migration. The UART
 binding (`rc_uart.c` of the STM32H743) has **not been run on hardware**. It has a test on a model of the registers:
 `rc_uart_test` in `04 - FC_H7_FW/Tests` (settings of the four protocols, ring, errors, one i-BUS frame up to the sticks).

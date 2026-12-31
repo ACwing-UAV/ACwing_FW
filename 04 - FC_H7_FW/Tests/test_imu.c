@@ -13,6 +13,7 @@
 #include "tlm_ble.h"
 #include "ext_sens.h"
 #include "no_arm.h"
+#include "app_config.h"
 #include "board_pins.h"
 #include "calib_mgr.h"
 #include "fc_core.h"
@@ -239,8 +240,29 @@ static void pose(double roll, double pitch, double yaw)     /* deg, body FLU ove
     const double field[3] = { 22.0, 0.0, -42.0 };           /* uT: north and down */
     double m[3] = { 0, 0, 0 };
     for (int i = 0; i < 3; ++i) { m[0] += fwd[i]*field[i]; m[1] += left[i]*field[i]; m[2] += up[i]*field[i]; }
-    g_m.acc_g[0] = (float)-left[2]; g_m.acc_g[1] = (float)fwd[2]; g_m.acc_g[2] = (float)up[2];
-    s_x.mag_ut[0] = (float)-m[1]; s_x.mag_ut[1] = (float)-m[0]; s_x.mag_ut[2] = (float)-m[2];
+    g_m.acc_g[0] = (float)left[2]; g_m.acc_g[1] = (float)fwd[2]; g_m.acc_g[2] = (float)-up[2];      /* U5: left, forward, down */
+    s_x.mag_ut[0] = (float)-m[1]; s_x.mag_ut[1] = (float)-m[0]; s_x.mag_ut[2] = (float)m[2];     /* U8: right, back, up */
+}
+
+static float det(const float m[9])
+{
+    return m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]);
+}
+
+/* the bench test of the hardware handover: what each IMU reads (g) with that side of the board up */
+static void test_board_matrices(void)
+{
+    static const float imu[2][9] = { BOARD_IMU_MAP, BOARD_IMU2_MAP }, mag[9] = BOARD_MAG_MAP, bench[9] = MAG_AXIS_MAP, gps[9] = APP_GPS_MAG_MAP;
+    static const float read[2][3][3] = { { { 0, 0, -1 }, { 0, 1, 0 }, { -1, 0, 0 } }, { { 0, 0, -1 }, { 1, 0, 0 }, { 0, 1, 0 } } };
+    static const float body[3][3] = { { 0, 0, 1 }, { 1, 0, 0 }, { 0, -1, 0 } };                /* flat, front up, right side up */
+    for (unsigned u = 0; u < 2u; ++u) {
+        CHECK(det(imu[u]) == 1.0f, "IMU%u: right-handed", u + 1u);
+        for (unsigned p = 0; p < 3u; ++p) for (unsigned i = 0; i < 3u; ++i) {
+            const float v = imu[u][3u*i] * read[u][p][0] + imu[u][3u*i + 1u] * read[u][p][1] + imu[u][3u*i + 2u] * read[u][p][2];
+            CHECK(v == body[p][i], "IMU%u, position %u, axis %u: %.0f", u + 1u, p, i, (double)v);
+        }
+    }
+    CHECK(det(mag) == -1.0f && det(bench) == -1.0f && det(gps) == -1.0f, "the axes of the compass are left-handed");
 }
 
 static void test_flight_board_axes(void)
@@ -263,13 +285,13 @@ static void test_flight_board_axes(void)
         CHECK(e.sensors == (PV2_S_IMU | PV2_S_MAG_FC | PV2_S_BARO) && e.baro_pa == 98000u, "sensors %x, %u Pa", e.sensors, (unsigned)e.baro_pa);
         CHECK(e.mag_interf_pct < 2.0f, "field not disturbed: %.1f %%", (double)e.mag_interf_pct);
     }
-    /* nose up: a turn to the left about the right hand, sensor x. Compass still while it turns: gyro only */
+    /* nose up: a turn to the left about the right hand, minus sensor x. Compass still while it turns: gyro only */
     set_up();
     s_x.on = 1u; s_x.pa = 98000.0f;
     pose(0, 0, 0);
     loop_begin();
     loop_for(4.0);
-    for (unsigned k = 0; k < 100u; ++k) { g_m.gyro_dps[0] = 30.0f; pose(0, -0.3 * k, 0); loop_for(0.01); }
+    for (unsigned k = 0; k < 100u; ++k) { g_m.gyro_dps[0] = -30.0f; pose(0, -0.3 * k, 0); loop_for(0.01); }
     g_m.gyro_dps[0] = 0.0f;
     euler(&roll, &pitch, &yaw);
     CHECK(fabsf(pitch + 30.0f) < 1.5f && fabsf(roll) < 1.0f && fabsf(yaw) < 1.5f, "gyro axes: %.2f %.2f %.2f", (double)roll, (double)pitch, (double)yaw);
@@ -569,6 +591,7 @@ int main(void)
     test_start_faults();
     test_loop();
     test_turn();
+    test_board_matrices();
     test_flight_board_axes();
     test_moving_start();
     test_unplugged();
