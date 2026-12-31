@@ -116,7 +116,7 @@ export const logsSession = {
       await port.open(() => {
         usbPort = null;
         abort?.abort();
-        set({ usb: { ...s.usb, open: false, entries: [], error: "logs.err.unplugged" } });
+        set({ usb: { ...s.usb, open: false, entries: [], busy: false, erasing: false, error: "logs.err.unplugged" } });
       });
     } catch {
       set({ usb: { ...s.usb, error: "logs.err.usbOpen" } });

@@ -266,7 +266,7 @@ measures the battery; CAPS.cells carries the cell count.
   removed), BattTask signals, every failsafe (events and order, LAND,
   override, EMERGENCY lock, link loss during the landing, KILL), the
   heartbeat, the calibration (through calib_mgr and through the protocol),
-  CHECKS, the POWER frame and the migration of the flash image. The POWER and
+  CHECKS, the POWER frame and the configuration image. The POWER and
   CALIB frames it produces are decoded by the app's own decoders.
 - **On the bench.** NUCLEO-H753ZI with a bench supply through the divider: lower the supply slowly through 3.6 / 3.5 / 3.3 V per
   cell and watch EVENT 30 / 31 / 32 in the app.

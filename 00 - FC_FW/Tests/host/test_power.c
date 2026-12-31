@@ -822,185 +822,37 @@ static void test_power_frame(void)
 }
 
 /* ================================================================== */
-/* version 1 image, as firmware 0.4.0 wrote it */
-typedef struct {
-    float off[3], scale[3]; float roll, pitch; float bias[3]; float hi[3], cscale[3];
-    uint8_t rev, pad[3]; uint32_t done;
-} cal_v1_t;
-typedef struct {
-    uint32_t magic; uint16_t version, size; uint32_t seq;
-    float params[24]; char name[16]; cal_v1_t cal, bak; uint32_t bak_mask; uint32_t crc;
-} img_v1_t;
-extern const void *cfg_flash_page(int p);
-extern int cfg_flash_write(int p, const void *d, uint32_t len);
+extern int cfg_flash_write(uint8_t id, const void *d, uint32_t len);
 
-static void test_migration(void)
+static void test_image(void)
 {
-    host_flash_erase();
-    img_v1_t v1; memset(&v1, 0, sizeof v1);
-    v1.magic = CFG_MAGIC; v1.version = 1; v1.size = sizeof v1; v1.seq = 7;
-    for (int i = 0; i < 24; ++i) v1.params[i] = g_param_def[i].def;
-    v1.params[P_TAKEOFF_ALT] = 1.7f;
-    v1.params[P_BATT_CRIT] = 3.45f;
-    memcpy(v1.name, "Bench", 5);
-    v1.cal.off[0] = 0.01f; v1.cal.bias[2] = -0.002f; v1.cal.hi[1] = 12.5f; v1.cal.cscale[0] = 1.02f;
-    v1.cal.rev = 5; v1.cal.done = 0x0F;
-    v1.bak_mask = 4;
-    v1.crc = cfg_crc32(&v1, offsetof(img_v1_t, crc));
-    (void)cfg_flash_write(0, &v1, sizeof v1);
-
-    cfg_image_t img;
-    CHECK(cfg_load(&img) == 0, "v1 image loaded");
+    static cfg_image_t img, got;
     float v[PARAM_COUNT];
-    cfg_params_get(&img, v);
-    CHECK(v[P_TAKEOFF_ALT] == 1.7f && v[P_BATT_CRIT] == 3.45f && v[P_LOG_MODE] == g_param_def[P_LOG_MODE].def &&
-          v[P_BATT_CAPACITY] == 0.0f, "parameters kept, new ones default");
-    CHECK(!strcmp(img.name, "Bench") && img.cal.accel.off[0] == 0.01f && img.cal.gyro.bias[2] == -0.002f &&
-          img.cal.compass.hi[1] == 12.5f && img.cal.compass.scale[0] == 1.02f && img.cal.motors.rev_mask == 5 &&
-          img.cal.done_mask == 0x0F && img.bak_mask == 4, "name and calibrations kept");
-    CHECK(img.cal.battery.scale_v == 110.0f && img.cal.battery.scale_i == 1.0f, "battery scales default");
-    /* next save writes version 2 on the other page, read back as v2 */
-    CHECK(cfg_save(&img) == 0, "save v2");
-    cfg_image_t img2;
-    CHECK(cfg_load(&img2) == 0 && img2.version == CFG_VERSION && img2.seq == 8 && !strcmp(img2.name, "Bench"),
-          "reload v2 (seq %u)", (unsigned)img2.seq);
-    /* an id the firmware does not know is ignored, a missing one takes its default */
-    img2.params[3].id = 999;
-    cfg_params_get(&img2, v);
-    CHECK(v[P_MAX_TILT] == g_param_def[P_MAX_TILT].def, "unknown id ignored, missing -> default");
-}
-
-/* version 2 image, as firmware 0.5-0.7.0 wrote it: cal_set_t without the sticks */
-typedef struct {
-    cal_accel_t accel; cal_level_t level; cal_gyro_t gyro; cal_compass_t compass; cal_motors_t motors;
-    cal_battery_t battery; uint32_t done_mask;
-} cal_v2_t;
-typedef struct {
-    uint32_t magic; uint16_t version, size; uint32_t seq;
-    cfg_param_t params[48]; char name[16]; cal_v2_t cal, bak; uint32_t bak_mask;
-    float batt_used_mah, batt_used_scale_i; uint8_t reserved[56]; uint32_t crc;
-} img_v2_t;
-
-static void test_migration_v2(void)
-{
     host_flash_erase();
-    static img_v2_t v2; memset(&v2, 0, sizeof v2);
-    v2.magic = CFG_MAGIC; v2.version = 2; v2.size = sizeof v2; v2.seq = 41;
-    v2.params[0].id = g_param_def[P_TAKEOFF_ALT].id; v2.params[0].value = 1.3f;
-    memcpy(v2.name, "Old", 3);
-    v2.cal.accel.off[1] = -0.02f; v2.cal.battery.scale_v = 108.0f; v2.cal.battery.scale_i = 0.97f;
-    v2.cal.done_mask = 0x2F; v2.bak.gyro.bias[0] = 0.003f; v2.bak_mask = 2;
-    v2.batt_used_mah = 123.0f; v2.batt_used_scale_i = 0.97f;
-    v2.crc = cfg_crc32(&v2, offsetof(img_v2_t, crc));
-    (void)cfg_flash_write(1, &v2, sizeof v2);
-
-    static cfg_image_t img;
-    CHECK(cfg_load(&img) == 0 && img.seq == 41, "v2 image loaded");
-    float v[PARAM_COUNT];
-    cfg_params_get(&img, v);
-    CHECK(v[P_TAKEOFF_ALT] == 1.3f && !strcmp(img.name, "Old"), "v2 parameters and name kept");
-    CHECK(img.cal.accel.off[1] == -0.02f && img.cal.battery.scale_v == 108.0f && img.cal.battery.scale_i == 0.97f &&
-          img.cal.done_mask == 0x2F && img.bak.gyro.bias[0] == 0.003f && img.bak_mask == 2, "v2 calibrations kept");
-    CHECK(img.batt_used_mah == 123.0f && img.batt_used_scale_i == 0.97f, "v2 last flight kept");
-    CHECK(img.cal.sticks.max[0] == 0 && !(img.cal.done_mask & (1u << (PV2_CAL_STICKS - 1))), "sticks not calibrated");
-    CHECK(cfg_save(&img) == 0, "save the current version");
-    static cfg_image_t img2;
-    CHECK(cfg_load(&img2) == 0 && img2.version == CFG_VERSION && img2.seq == 42 && img2.cal.battery.scale_v == 108.0f,
-          "reload the current version (seq %u)", (unsigned)img2.seq);
-}
-
-/* calibrations of versions 3 and 4: one compass */
-typedef struct {
-    cal_accel_t accel; cal_level_t level; cal_gyro_t gyro; cal_compass_t compass; cal_motors_t motors;
-    cal_battery_t battery; uint32_t done_mask; cal_sticks_t sticks;
-} cal_v4_t;
-
-/* version 3 image, as firmware 0.8-0.9 wrote it: 48 parameter slots, 56 reserved bytes */
-typedef struct {
-    uint32_t magic; uint16_t version, size; uint32_t seq;
-    cfg_param_t params[48]; char name[16]; cal_v4_t cal, bak; uint32_t bak_mask;
-    float batt_used_mah, batt_used_scale_i; uint8_t reserved[56]; uint32_t crc;
-} img_v3_t;
-
-static void test_migration_v3(void)
-{
-    host_flash_erase();
-    static img_v3_t v3; memset(&v3, 0, sizeof v3);
-    v3.magic = CFG_MAGIC; v3.version = 3; v3.size = sizeof v3; v3.seq = 90;
-    v3.params[0].id = g_param_def[P_TAKEOFF_ALT].id; v3.params[0].value = 2.1f;
-    v3.params[47].id = g_param_def[P_RC_MODE_MAP].id; v3.params[47].value = 2.0f;   /* the last v3 slot */
-    memcpy(v3.name, "Three", 5);
-    v3.cal.sticks.centre[1] = 1496; v3.cal.sticks.max[0] = 1990; v3.cal.sticks.aux_pos[1] = 3;
-    v3.cal.done_mask = 0xFF; v3.bak.accel.off[2] = 0.03f; v3.bak_mask = 1;
-    v3.batt_used_mah = 210.0f; v3.batt_used_scale_i = 1.05f;
-    v3.crc = cfg_crc32(&v3, offsetof(img_v3_t, crc));
-    (void)cfg_flash_write(0, &v3, sizeof v3);
-
-    static cfg_image_t img;
-    CHECK(sizeof(img_v3_t) == 708u, "test layout of version 3 (%u)", (unsigned)sizeof(img_v3_t));
-    CHECK(cfg_load(&img) == 0 && img.seq == 90, "v3 image loaded");
-    float v[PARAM_COUNT];
-    cfg_params_get(&img, v);
-    CHECK(v[P_TAKEOFF_ALT] == 2.1f && v[P_RC_MODE_MAP] == 2.0f && v[P_HOVER_THR] == g_param_def[P_HOVER_THR].def,
-          "v3 parameters kept (the last slot too), missing ones default");
-    int empty = 1;
-    for (unsigned k = 48; k < CFG_PARAM_SLOTS; ++k) if (img.params[k].id) empty = 0;
-    CHECK(empty, "the new slots are empty");
-    CHECK(!strcmp(img.name, "Three") && img.cal.sticks.centre[1] == 1496 && img.cal.sticks.max[0] == 1990 &&
-          img.cal.sticks.aux_pos[1] == 3 && img.cal.done_mask == 0xFF && img.bak.accel.off[2] == 0.03f &&
-          img.bak_mask == 1 && img.cal.compass_done == CAL_COMPASS_FC && img.cal.compass_gps.scale[1] == 1.0f, "v3 name and calibrations kept");
-    CHECK(img.batt_used_mah == 210.0f && img.batt_used_scale_i == 1.05f, "v3 last flight kept");
-    /* every parameter fits, then a save writes the version of today and reads back */
+    CHECK(cfg_load(&got) == -1, "nothing saved");
+    memset(&img, 0, sizeof img);
+    for (int i = 0; i < PARAM_COUNT; ++i) v[i] = g_param_def[i].def;
+    v[P_TAKEOFF_ALT] = 1.7f;
     cfg_params_put(&img, v);
-    CHECK(cfg_save(&img) == 0, "save");
-    static cfg_image_t img2;
-    CHECK(cfg_load(&img2) == 0 && img2.version == CFG_VERSION && img2.seq == 91 && img2.cal.sticks.centre[1] == 1496,
-          "reload (seq %u)", (unsigned)img2.seq);
-    cfg_params_get(&img2, v);
-    CHECK(v[P_RC_MODE_MAP] == 2.0f, "parameters after the save");
-}
-
-/* version 4 image, as firmware 0.10-0.37 wrote it: one compass, 128 reserved bytes */
-typedef struct {
-    uint32_t magic; uint16_t version, size; uint32_t seq;
-    cfg_param_t params[128]; char name[16]; cal_v4_t cal, bak; uint32_t bak_mask;
-    float batt_used_mah, batt_used_scale_i; uint8_t reserved[128]; uint32_t crc;
-} img_v4_t;
-
-static void test_migration_v4(void)
-{
-    static img_v4_t v4;
-    static cfg_image_t img, img2;
-    const uint32_t compass = 1u << (PV2_CAL_COMPASS - 1u);
-    CHECK(sizeof(img_v4_t) == 1420u, "test layout of version 4 (%u)", (unsigned)sizeof(img_v4_t));
-    for (int with = 0; with < 2; ++with) {
-        host_flash_erase();
-        memset(&v4, 0, sizeof v4);
-        v4.magic = CFG_MAGIC; v4.version = 4; v4.size = sizeof v4; v4.seq = 300;
-        v4.params[0].id = g_param_def[P_TAKEOFF_ALT].id; v4.params[0].value = 2.1f;
-        v4.params[127].id = g_param_def[P_RC_MODE_MAP].id; v4.params[127].value = 2.0f;
-        memcpy(v4.name, "Four", 4);
-        v4.cal.accel.off[0] = 0.01f; v4.cal.compass.hi[2] = -7.5f; v4.cal.compass.scale[1] = 1.04f;
-        v4.cal.battery.scale_v = 109.0f; v4.cal.sticks.max[0] = 1990; v4.cal.sticks.aux_pos[1] = 3;
-        v4.cal.done_mask = with ? 0xFFu : (0xFFu & ~compass);
-        v4.bak.compass.hi[0] = 3.0f; v4.bak.sticks.centre[1] = 1496; v4.bak.done_mask = compass; v4.bak_mask = compass;
-        v4.batt_used_mah = 210.0f; v4.batt_used_scale_i = 1.05f;
-        v4.crc = cfg_crc32(&v4, offsetof(img_v4_t, crc));
-        (void)cfg_flash_write(0, &v4, sizeof v4);
-
-        CHECK(cfg_load(&img) == 0 && img.seq == 300, "v4 image loaded");
-        CHECK(img.params[0].value == 2.1f && img.params[127].value == 2.0f && !strcmp(img.name, "Four"), "parameters and name");
-        CHECK(img.cal.accel.off[0] == 0.01f && img.cal.compass.hi[2] == -7.5f && img.cal.compass.scale[1] == 1.04f &&
-              img.cal.battery.scale_v == 109.0f && img.cal.sticks.max[0] == 1990 && img.cal.sticks.aux_pos[1] == 3 &&
-              img.cal.done_mask == v4.cal.done_mask, "calibrations");
-        CHECK(img.bak.compass.hi[0] == 3.0f && img.bak.sticks.centre[1] == 1496 && img.bak_mask == compass && img.bak.compass_done == CAL_COMPASS_FC, "previous calibrations");
-        CHECK(img.batt_used_mah == 210.0f && img.batt_used_scale_i == 1.05f, "last flight");
-        CHECK(img.cal.compass_done == (with ? CAL_COMPASS_FC : 0u), "done: the FC compass, %u", img.cal.compass_done);
-        CHECK(img.cal.compass_gps.hi[0] == 0.0f && img.cal.compass_gps.scale[0] == 1.0f && img.cal.compass_gps.scale[2] == 1.0f, "GPS compass: no correction");
-        img.cal.compass_gps.hi[1] = 6.0f; img.cal.compass_done |= CAL_COMPASS_GPS;
-        CHECK(cfg_save(&img) == 0 && cfg_load(&img2) == 0 && img2.version == CFG_VERSION && img2.seq == 301, "saved as version 5");
-        CHECK(img2.cal.compass_gps.hi[1] == 6.0f && (img2.cal.compass_done & CAL_COMPASS_GPS) && img2.params[127].value == 2.0f, "and read back");
+    memcpy(img.name, "Bench", 5);
+    img.cal.compass_gps.hi[1] = 6.0f;
+    CHECK(cfg_save(&img) == 0 && cfg_save(&img) == 0, "saved twice");
+    CHECK(cfg_load(&got) == 0 && got.seq == 2u && memcmp(&img, &got, sizeof got) == 0, "read back, second save");
+    /* an id the firmware does not know is ignored, a missing one takes its default */
+    got.params[3].id = 999;
+    cfg_params_get(&got, v);
+    CHECK(v[P_TAKEOFF_ALT] == 1.7f && v[P_MAX_TILT] == g_param_def[P_MAX_TILT].def, "unknown id ignored, missing -> default");
+    /* a record that is not an image of this version */
+    for (int k = 0; k < 3; ++k) {
+        got = img;
+        if (k == 0) got.magic ^= 1u; else if (k == 1) got.version++; else got.size--;
+        (void)cfg_flash_write(CFG_VERSION, &got, sizeof got);
+        CHECK(cfg_load(&got) == -1, "refused, %d", k);
     }
+    (void)cfg_flash_write(CFG_VERSION, &img, sizeof img - 4u);
+    CHECK(cfg_load(&got) == -1, "too short");
+    (void)cfg_flash_write(CFG_VERSION + 1u, &img, sizeof img);
+    CHECK(cfg_load(&got) == -1, "of a newer firmware");
 }
 
 int main(void)
@@ -1013,10 +865,7 @@ int main(void)
     test_check_compass();
     test_imu_check();
     test_power_frame();
-    test_migration();
-    test_migration_v2();
-    test_migration_v3();
-    test_migration_v4();
+    test_image();
     printf("power: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

@@ -73,11 +73,15 @@ export class ThrottleArbiter {
 
   reset(y: number) { this.key = y; this.out = y; this.lastTouch = NaN; this.source = "touch"; }
 
+  /** Before step(): the gamepad that drives has just gone. The touch stick may lie at the bottom since the ground: the
+   *  screen puts every source at rest (reset) instead of falling back on it. */
+  padGone(pad: number | null) { return this.source === "pad" && pad === null; }
+
   /** touch, pad: -1..1 (pad null without a gamepad); keyDir: W - S; hold: ALT_HOLD / POS_HOLD; dt in s */
   step(touch: number, pad: number | null, keyDir: number, hold: boolean, dt: number): number {
     if (!Number.isNaN(this.lastTouch) && Math.abs(touch - this.lastTouch) > TOUCH_EPS) this.source = "touch";
     this.lastTouch = touch;
-    if (pad === null) { this.lastPad = NaN; if (this.source === "pad") this.source = "touch"; }
+    if (pad === null) { this.lastPad = NaN; if (this.source === "pad") this.source = "touch"; }   // the screen resets it: padGone()
     else {
       if (!Number.isNaN(this.lastPad) && Math.abs(pad - this.lastPad) > PAD_EPS) this.source = "pad";
       this.lastPad = pad;

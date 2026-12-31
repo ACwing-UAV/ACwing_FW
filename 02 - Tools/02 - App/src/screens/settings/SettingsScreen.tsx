@@ -4,6 +4,7 @@ import { Model } from "../../protocol/ids";
 import { useDrone, useSettings, useViewport } from "../../ui/hooks";
 import { Icon, Mark } from "../../ui/icons";
 import { Dot } from "../../ui/kit";
+import { APP_VERSION } from "../../settings/version";
 import { SaveBar } from "./params";
 import { About, Alerts, Calibration, Connection, Controls, General, Safety, calibStatus, calibTypes } from "./sections";
 
@@ -65,7 +66,7 @@ export function SettingsScreen({ section }: { section?: string }) {
                 </a>
               ))}
             </nav>
-            <span className="small muted" style={{ textAlign: "center" }}>ACwing Pilot v0.1.0</span>
+            <span className="small muted" style={{ textAlign: "center" }}>ACwing Pilot v{APP_VERSION}</span>
           </main>
         </div>
       );

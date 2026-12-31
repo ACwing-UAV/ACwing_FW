@@ -169,6 +169,7 @@ const it: Translation = {
     flightMode: "Modalità di volo", flight: "Volo", autoTakeoff: "Decollo auto", launch: "Lancio a mano", launchHold: "tieni premuto per iniziare", launchReady: "Lancialo verso l’alto dal palmo aperto · mano sotto il drone, mai sopra le eliche", flip: "Flip", flipHold: "tieni premuto per il flip", flipFwd: "avanti", flipBack: "indietro", flipLeft: "sinistra", flipRight: "destra", autoLand: "Atterraggio auto", rth: "RTH", rthLong: "Ritorno a casa",
     rotateHint: "Ruota il telefono in orizzontale per volare. Fino ad allora gli stick touch restano al centro.",
     centreSticks: "Comando in pausa: centra gli stick per riprendere",
+    padLost: "Gamepad perso: il drone è in hover. Muovi gli stick sullo schermo per continuare",
     pause: "Pausa / hover", land: "Atterra", rthShort: "Home", hover: "Hover", killConfirm: "Fermare i motori in volo? Il drone cadrà.",
     killYes: "Ferma i motori", relAlt: "Quota relativa", vSpeed: "Velocità verticale", gSpeed: "Velocità al suolo", home: "Home",
     homeDetail: "rotta {brg}°", motorsRpm: "Motori (RPM)", motorsOut: "Motori (uscita)", avgCell: "Cella media", used: "Consumati",
