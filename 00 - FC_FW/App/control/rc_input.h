@@ -4,7 +4,7 @@
  *
  * Bytes from the receiver UART (RcTask) -> the parser of the selected protocol (drivers/rc) -> sticks in the same
  * scale as the app's RC command (-1000..1000; throttle -1000 = stick bottom), AUX channels in us, link statistics.
- * The state is published with a sequence counter: any task reads a consistent copy with rc_input_read().
+ * The state is published as a latest value (latest.h): any task reads a whole copy with rc_input_read().
  *
  * Protocols (parameter rcProtocol) and the receivers that use them:
  *   1 CRSF  ExpressLRS (any brand), TBS Crossfire / Tracer                       420 kbaud 8N1

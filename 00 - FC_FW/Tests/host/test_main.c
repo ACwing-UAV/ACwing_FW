@@ -2030,8 +2030,9 @@ static void test_app(void)
     now = 1000;
     const float hi[3] = { 0, 0, 0 };
     (void)app_task_boot(hi);
+    fsh_est_t e;
     {
-        fsh_est_t e; memset(&e, 0, sizeof e);
+        memset(&e, 0, sizeof e);
         e.imu_ok = 1; e.running = 1; e.alt_valid = 1; e.q[0] = 1; e.flow_q = 0xFF; e.tof_mm = 0xFFFF;
         e.sensors = PV2_S_IMU | PV2_S_MAG_FC | PV2_S_BARO; e.baro_pa = 101000;
         e.att_unc_deg = 0.5f; e.loop_hz = 240;
@@ -2099,6 +2100,7 @@ static void test_app(void)
     /* the saved value survives a reboot */
     params_defaults();
     (void)app_task_boot(hi);
+    fsh_est_write(&e);
     { fsh_apply_t x; while (fsh_apply_take(&x)) {} }
     CHECK(PARAM(P_TAKEOFF_ALT) == 1.5f, "param from flash (%.2f)", PARAM(P_TAKEOFF_ALT));
     app_init(&ac);

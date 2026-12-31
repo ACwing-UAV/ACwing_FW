@@ -82,7 +82,7 @@ void batt_step(float pin_v, float cur_pin_v, uint32_t dt_ms, uint8_t armed, cons
 /** state as computed by the last step (same context) */
 const batt_state_t *batt_state(void);
 
-/** seqlock snapshot for other tasks; keeps *out on a race */
+/** latest state, for any task (latest.h); all zero before the first one */
 void batt_read(batt_state_t *out);
 
 /** LiPo open-circuit voltage → state of charge 0…1 (exposed for the tests) */

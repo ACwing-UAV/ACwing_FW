@@ -17,7 +17,7 @@ typedef struct {
     uint32_t ms;            /**< time of the sample */
 } esc_current_t;
 
-/** 0 = *out written; -1 = no sample yet, or caught during a write: keep the one before. From any task, never waits. */
+/** 0 = *out written; -1 = no sample yet. From any task. */
 int batt_board_esc(esc_current_t *out);
 
 /** One line on the console */

@@ -5,7 +5,7 @@
 #include "battery.h"
 #include "clampf.h"
 #include "proto_v2.h"
-#include "spsc.h"
+#include "latest.h"
 #include <math.h>
 #include <string.h>
 
@@ -30,8 +30,7 @@ static uint32_t     s_wn, s_wms;
 static float        s_pv, s_pi;
 static uint8_t      s_have_pw;
 
-static volatile uint32_t s_seq;
-static batt_state_t      s_pub;
+LATEST_DEFINE(s_pub, batt_state_t);
 
 /* LiPo open-circuit voltage per cell, 0…100 % in 5 % steps */
 static const float k_ocv[21] = {
@@ -68,8 +67,7 @@ void batt_init(const batt_cfg_t *cfg)
     s_have_anchor = s_have_f = 0u;
     s_soc_anchor = s_used_anchor = s_i_slow = 0.0f;
     s_wv = s_wi = 0.0f; s_wn = s_wms = 0u; s_have_pw = 0u;
-    s_seq = 0u;
-    s_pub = s;
+    latest_put(&s_pub, &s);
 }
 
 void batt_set_scales(float sv, float si)
@@ -81,26 +79,9 @@ void batt_set_scales(float sv, float si)
 void batt_get_cfg(batt_cfg_t *out) { *out = s_cfg; }
 const batt_state_t *batt_state(void) { return &s; }
 
-void batt_read(batt_state_t *out)
-{
-    for (int tries = 0; tries < 8; ++tries) {
-        const uint32_t s0 = s_seq;
-        if (s0 & 1u) continue;
-        SPSC_BARRIER();
-        batt_state_t v = s_pub;
-        SPSC_BARRIER();
-        if (s_seq == s0) { *out = v; return; }
-    }
-}
+void batt_read(batt_state_t *out) { (void)latest_get(&s_pub, out); }
 
-static void publish(void)
-{
-    s_seq++;
-    SPSC_BARRIER();
-    s_pub = s;
-    SPSC_BARRIER();
-    s_seq++;
-}
+static void publish(void) { latest_put(&s_pub, &s); }
 
 static void lost_battery(void)
 {

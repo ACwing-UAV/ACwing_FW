@@ -9,7 +9,7 @@
  * in later), polled every 10 ms, declared lost after 50 consecutive bus
  * errors or without samples, and every new sample is handed to the flight-control context
  * through a lock-free SPSC queue (ext_take). The GNSS solution is a
- * latest-value slot instead (seqlock, ext_gnss_read): 5 Hz, only the newest
+ * latest-value slot instead (ext_gnss_read): 5 Hz, only the newest
  * fix matters. A device whose bus has no read function is not fitted.
  * The firmware of the flow bridge is loaded from here too, one bus transaction for each cycle (flow_load.h). The
  * bus bindings are in bsp/ext_i2c.h, one for each board; the RTOS task shell is at the end of ext_sens.c.

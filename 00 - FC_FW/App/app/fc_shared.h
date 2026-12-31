@@ -2,7 +2,7 @@
  * @file  fc_shared.h
  * @brief Data exchanged between the flight context (ImuTask) and the AppTask.
  *
- *   ImuTask -> AppTask  estimator / vertical state   (seqlock, never blocks)
+ *   ImuTask -> AppTask  estimator / vertical state   (latest value)
  *   ImuTask -> AppTask  calibration samples          (SPSC, only on request)
  *   AppTask -> ImuTask  calibration to apply         (SPSC)
  *
@@ -44,7 +44,7 @@ typedef struct {
 } fsh_est_t;
 
 void fsh_est_write(const fsh_est_t *s);     /**< ImuTask */
-void fsh_est_read(fsh_est_t *out);          /**< AppTask: keeps *out on a race */
+void fsh_est_read(fsh_est_t *out);          /**< any task (latest.h) */
 
 /** calibration samples (ImuTask -> AppTask) */
 extern volatile uint8_t g_fsh_cal_want;     /**< AppTask: 1 while samples are needed */

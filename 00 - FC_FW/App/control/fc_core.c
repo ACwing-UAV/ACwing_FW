@@ -4,7 +4,7 @@
  *        reference: the app simulator src/sim/simDrone.ts (exec(), stepFlight()).
  */
 #include "fc_int.h"
-#include "spsc.h"
+#include "latest.h"
 #include "rc_switches.h"
 
 volatile uint8_t g_fc_dbg_in_air;
@@ -19,8 +19,8 @@ fc_ctx_t    fc;
 fc_config_t g_fc_cfg;
 
 /* ---- published snapshot ---- */
-static volatile uint32_t s_snap_seq;
-static fc_state_t        s_snap;
+static fc_state_t s_snap;                       /* being filled */
+LATEST_DEFINE(s_state, fc_state_t);
 
 void fc_init(const fc_config_t *cfg)
 {
@@ -82,18 +82,7 @@ int fc_post(const fc_cmd_t *c)            { return spsc_push(&s_cmdq, c); }
 int fc_take_result(fc_res_t *r)           { return spsc_pop(&s_resq, r); }
 int fc_take_event(fc_event_t *e)          { return spsc_pop(&s_evq, e); }
 
-void fc_snapshot(fc_state_t *out)
-{
-    for (int tries = 0; tries < 8; ++tries) {
-        const uint32_t s0 = s_snap_seq;
-        if (s0 & 1u) continue;
-        SPSC_BARRIER();
-        fc_state_t v = s_snap;
-        SPSC_BARRIER();
-        if (s_snap_seq == s0) { *out = v; return; }
-    }
-    /* writer kept busy (cannot happen at 250 Hz): leave *out unchanged */
-}
+void fc_snapshot(fc_state_t *out) { (void)latest_get(&s_state, out); }
 
 /* ---- the AppTask, which carries the commands of the app ---- */
 void fc_app_alive(uint32_t now) { fc.app_ms = now; SPSC_BARRIER(); fc.app_ever = 1u; }
@@ -104,6 +93,8 @@ uint8_t fc_app_stuck(uint32_t now)
 {
     return (uint8_t)(!fc.armed && !fc.test_motor && fci_app_task_silence(now) > FC_APP_STUCK_MS);
 }
+
+uint8_t fc_armed(void) { return fc.armed; }
 
 /* ================================================================ the ImuTask */
 void fc_setpoint(fc_setpoint_t *out)  { *out = fc.sp; }
@@ -173,8 +164,6 @@ static void publish_home(void)
 
 static void publish(void)
 {
-    s_snap_seq++;
-    SPSC_BARRIER();
     s_snap.armed = fc.armed; s_snap.mode = fc.mode; s_snap.autom = fc.autom;
     s_snap.failsafe = fc.failsafe; s_snap.in_air = fc.in_air;
     s_snap.input = fc.radio_ctrl ? PV2_INPUT_ELRS : ((fc.silence < FC_FS_SHORT_MS) ? PV2_INPUT_APP : PV2_INPUT_NONE);
@@ -197,8 +186,7 @@ static void publish(void)
     s_snap.hover_sd = hover_track_sd();
     s_snap.hover_nis = hover_track_nis();
     memcpy(s_snap.stick, fc.stick, sizeof fc.stick);
-    SPSC_BARRIER();
-    s_snap_seq++;
+    latest_put(&s_state, &s_snap);
 }
 
 /* ================================================================ one step */

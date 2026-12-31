@@ -62,7 +62,7 @@ Decisions already taken with the owner:
 
 ### 3. The solution is a latest-value slot, the compass goes into the queue
 
-- NAV-PVT goes into a seqlock slot (`ext_gnss_read`), with its reception time and a counter. Only the newest fix
+- NAV-PVT goes into a latest-value slot (`ext_gnss_read`), with its reception time and a counter. Only the newest fix
   matters, and the AppTask and the future estimator read it on their own schedule.
 - The IIS2MDC samples (50 Hz, raw, sensor axes) go into the existing SPSC queue as `EXT_MAG`. Each sample keeps its
   time for the fusion in step 2. Until then the flight context drops them.

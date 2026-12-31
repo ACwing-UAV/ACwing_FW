@@ -8,16 +8,15 @@
 #include "console.h"
 #include "cur_sum.h"
 #include "fc_core.h"
+#include "latest.h"
 #include "motor_select.h"
-#include "spsc.h"
 #include "cmsis_os2.h"
 #include <string.h>
 
 static cur_sum_t s_cur;
 static uint8_t   s_adc_ok;
 static volatile float s_vref;                         /* for the console */
-static volatile uint32_t s_esc_seq;                   /* odd: being written; 0: never */
-static esc_current_t s_esc;
+LATEST_DEFINE(s_esc, esc_current_t);
 
 static uint8_t motors_still(void)
 {
@@ -31,25 +30,12 @@ static void publish_escs(uint32_t now)
 {
     batt_cfg_t c;
     batt_get_cfg(&c);
-    s_esc_seq++;
-    SPSC_BARRIER();
-    for (unsigned i = 0; i < 2u; ++i) s_esc.amps[i] = s_cur.esc[i] / c.sens_v_per_a * c.scale_i;
-    s_esc.ms = now;
-    SPSC_BARRIER();
-    s_esc_seq++;
+    const float k = c.scale_i / c.sens_v_per_a;
+    const esc_current_t e = { .amps = { s_cur.esc[0] * k, s_cur.esc[1] * k }, .ms = now };
+    latest_put(&s_esc, &e);
 }
 
-int batt_board_esc(esc_current_t *out)
-{
-    const uint32_t n = s_esc_seq;
-    if (!n || (n & 1u)) return -1;
-    SPSC_BARRIER();
-    const esc_current_t v = s_esc;
-    SPSC_BARRIER();
-    if (s_esc_seq != n) return -1;
-    *out = v;
-    return 0;
-}
+int batt_board_esc(esc_current_t *out) { return latest_get(&s_esc, out) ? 0 : -1; }
 
 /* once per step of the battery task */
 static int read_pins(float *vbat, float *cur)
@@ -91,7 +77,7 @@ void batt_board_report(void)
     batt_state_t b;
     memset(&b, 0, sizeof b);
     batt_read(&b);
-    console_str(!s_adc_ok ? "battery ADC FAILED" : !s_esc_seq ? "battery NO SAMPLES" : b.present ? "battery ok" : "battery none");
+    console_str(!s_adc_ok ? "battery ADC FAILED" : !s_esc.n ? "battery NO SAMPLES" : b.present ? "battery ok" : "battery none");
     console_kv("mv", (uint32_t)(b.vbat * 1000.0f));
     console_kv("cells", b.cells);
     console_kv("level", b.level);
