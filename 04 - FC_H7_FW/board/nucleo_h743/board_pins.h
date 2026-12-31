@@ -22,7 +22,8 @@
 #define BOARD_CH_CUR_A      10u            /**< A1: PC4 and PC5 of the FC are pins of the Ethernet chip */
 #define BOARD_CH_CUR_B      5u             /**< A3 */
 #define BOARD_CUR_V_PER_A   0.015f
-#define BOARD_CUR_HIDDEN_A  0.0f
+#define BOARD_CUR_ZERO_MAX_V 0.040f        /**< no bias resistor */
+#define BOARD_CUR_FULL_V    3.2f
 
 /** 3x3 by rows, axes of the sensor -> body. The body is the IMU of the breakout board. Compass: the one of an X-NUCLEO-IKS4A1
  *  mounted like the IMU of an X-NUCLEO-IKS4A1 (left-handed axes, ADR 0029) */
