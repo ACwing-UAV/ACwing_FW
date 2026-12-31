@@ -5,7 +5,7 @@ APP  = ../../App
 FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_failsafe.c fc_gnss.c fc_home.c rth.c dist_fence.c fc_air.c fc_ref.c fc_manoeuvre.c fc_motors.c spin_watch.c motor_fault.c esc_tlm.c)
 SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/ack_cache.c \
        $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/app/restart.c $(APP)/telemetry/tlm_ble.c \
-       $(APP)/app/params.c $(APP)/app/cfg_store.c $(APP)/app/fc_shared.c $(APP)/app/app_task.c \
+       $(APP)/app/params.c $(APP)/app/cfg_store.c $(APP)/app/fc_shared.c $(addprefix $(APP)/app/,app_task.c app_tx.c app_frames.c app_param.c app_image.c app_cal.c app_cmd.c) \
        $(FC) $(APP)/control/calib_mgr.c $(APP)/control/cal_compass.c $(APP)/control/cal_motors.c $(APP)/control/checks.c \
        $(APP)/control/battery.c $(APP)/app/batt_task.c $(APP)/log/log_queue.c $(APP)/log/log_feed.c \
        $(APP)/log/log_store.c $(APP)/app/log_task.c $(APP)/telemetry/usb_link.c \

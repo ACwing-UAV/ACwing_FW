@@ -27,7 +27,7 @@ JRN    = test_journal.c flash_model.c ../app/journal.c ../app/cfg_flash.c \
 LINK    = test_link.c rom_model.c ../app/bridge_app.c ../app/bridge_load.c ../app/no_arm.c ../app/fw_update.c \
           $(addprefix $(APP)/telemetry/,bridge_link.c bridge_fc.c bridge_sup.c bridge_tx.c bridge_wb.c tlm_ble.c telemetry.c proto_v2.c \
             app_link.c app_time.c ack_cache.c usb_link.c) \
-          $(addprefix $(APP)/app/,app_task.c params.c cfg_store.c fc_shared.c batt_task.c ctrl_loop.c imu_watch.c gnss_nav.c boot_confirm.c log_task.c) \
+          $(addprefix $(APP)/app/,app_task.c app_tx.c app_frames.c app_param.c app_image.c app_cal.c app_cmd.c params.c cfg_store.c fc_shared.c batt_task.c ctrl_loop.c imu_watch.c gnss_nav.c boot_confirm.c log_task.c) \
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/heading_watch/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 

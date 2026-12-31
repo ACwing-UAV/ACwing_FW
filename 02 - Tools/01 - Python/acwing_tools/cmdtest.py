@@ -67,7 +67,7 @@ FT_NAMES = {v: k.upper() for k, v in FT.items()}
 CAL = {"accel": 1, "level": 2, "gyro": 3, "compass": 4, "flow": 5, "battery": 6, "motors": 7, "sticks": 8}
 #: ops that answer with no ACK
 NO_ACK = (OP["heartbeat"], OP["rc"])
-#: ops the firmware never takes over USB (app_task.c usb_allowed, ADR 0009); log ops go to the LogTask
+#: ops the firmware never takes over USB (app_cmd.c usb_allowed, ADR 0009); log ops go to the LogTask
 USB_ALLOWED = {OP[k] for k in ("param-get", "param-set", "param-save", "param-defaults", "param-list",
                                "cal-start", "cal-capture", "cal-abort", "cal-save", "cal-restore",
                                "cal-set-ref", "stream-rates", "request", "set-name", "set-time",

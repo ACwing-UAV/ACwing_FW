@@ -9,7 +9,9 @@ Protocol v2 only **adds** frames `0x05…0x0F` and commands `≥ 0x10` on the GA
 service of [BLE telemetry](ble.md). The phase-2 frames, the legacy commands
 and the PC tools are unchanged; the PC tools ignore the new frame types.
 
-The code is in `App/app/app_task.c` (dispatcher, frames, flash), in
+The code is in `App/app/`: `app_task.c` (start, one step, streams, link in control), `app_cmd.c` (dispatcher),
+`app_frames.c`, `app_tx.c` (ACK, events), `app_param.c`, `app_cal.c`, `app_image.c` (flash); their shared state is in
+`app_int.h`. Then in
 `App/telemetry/` (`proto_v2`, `app_link`, `ack_cache`, `tlm_ble`) and in the
 [flight core](flight-core.md).
 
