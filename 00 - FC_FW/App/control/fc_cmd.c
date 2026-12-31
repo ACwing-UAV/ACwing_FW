@@ -254,6 +254,8 @@ void fci_commands(uint32_t now, uint8_t est_running)
 /* the radio switches (rc_switches.c) as flight-core commands, executed as the app ones */
 void fci_radio_switches(uint32_t now, uint8_t est_running)
 {
+    /* no radio since power-on, or since its settings changed: nothing to remember. The usual case, 250 times a second */
+    if (fc.radio.frames == 0u) { rsw_init(); fc.radio_kill = 0u; return; }
     const rsw_in_t in = { fc.radio.valid, fc.radio_ctrl, fc.radio_took, fc.radio.aux_us[0], fc.radio.aux_us[1],
                           fc.armed, fc.in_air, (uint8_t)(PARAM(P_RC_ARM_SW_KILL) > 0.5f),
                           (uint8_t)(PARAM(P_RC_MODE_MAP) + 0.5f),

@@ -1558,9 +1558,12 @@ static void test_radio_switches(void)
     radio_run(500, -1000, 0, 1000, 1, NULL);
     r = post(PV2_OP_ARM, 2, (const uint8_t[]){ 0xA5, 0x5A }, 2, NULL);
     CHECK(r.result == PV2_ACK_REJECTED && r.reason == PV2_R_RADIO_KILL, "still on: no arming (%u %u)", r.result, r.reason);
+    rc_input_init();                                       /* the receiver is taken away: the switch does not stay on */
+    for (int k = 0; k < 10; ++k) { now += 4; heartbeat(); fc_service(now, 1, NULL); }
+    r = post(PV2_OP_ARM, 3, (const uint8_t[]){ 0xA5, 0x5A }, 2, NULL);
+    CHECK(r.reason != PV2_R_RADIO_KILL, "no receiver any more: the switch does not refuse (%u %u)", r.result, r.reason);
     { uint8_t why; (void)params_set(121, 0.0f, &why); }
-    s_aux3 = 1500; radio_run(100, -1000, 0, 1000, 1, NULL);
-    rc_input_init();
+    s_aux3 = 1500;
 }
 
 /* ------------------------------------------------------------ hand launch through the flight core (ADR 0011) */
