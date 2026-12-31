@@ -4,6 +4,7 @@
 #include "log_board.h"
 #include "app_task.h"
 #include "board_pins.h"
+#include "board_rev.h"
 #include "console.h"
 #include "ext_sens.h"
 #include "fault.h"
@@ -39,7 +40,7 @@ static void raw_init(void)
     static const float map[2][9] = { BOARD_IMU_MAP, BOARD_IMU2_MAP };
     const uint16_t gyro = (uint16_t)(IMU_GYRO_MDPS_LSB * 100.0f);
     raw_info_t i = {
-        .fw = { APP_FW_MAJOR, APP_FW_MINOR, APP_FW_PATCH }, .hw_rev = BOARD_HW_REV, .cycles_hz = SystemCoreClock, .odr_hz = IMU_ODR,
+        .fw = { APP_FW_MAJOR, APP_FW_MINOR, APP_FW_PATCH }, .hw_rev = board_rev(), .cycles_hz = SystemCoreClock, .odr_hz = IMU_ODR,
         .gyro_udps = { gyro, gyro }, .acc_ug = { 488u, 976u },
     };
     uint8_t gy, xl;
@@ -54,7 +55,7 @@ void log_board_start(osThreadId_t *id)
 {
     static const sd_hw_t hw = { start, sdmmc_full_speed, cmd, sdmmc_read, sdmmc_write, delay_ms, osKernelGetTickCount };
     const log_task_cfg_t c = {
-        .hw_rev = BOARD_HW_REV, .fw = { APP_FW_MAJOR, APP_FW_MINOR, APP_FW_PATCH }, .sensors = sensors,
+        .hw_rev = board_rev(), .fw = { APP_FW_MAJOR, APP_FW_MINOR, APP_FW_PATCH }, .sensors = sensors,
         .open = log_file_open, .present = sd_present, .usb_pump = usb_board_pump,
         .other = raw_log_step,
     };

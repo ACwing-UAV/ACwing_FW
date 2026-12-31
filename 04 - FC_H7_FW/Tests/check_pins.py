@@ -6,6 +6,7 @@
   - the copy has not been edited here (SHA-256 below);
   - every alternate function is the one of ST's pin data (pin_af.csv), and so are the ADC channels of the NUCLEO;
   - the ADC channels of the driver (BOARD_CH_*) are the ones of the table;
+  - the three revision pins (bsp/board_rev.h) are not connected on this revision;
   - no pin is used twice; the motor outputs are low, the sensor chip selects high, the bridge boot pin low in the safe
     state. On the NUCLEO every motor pin is an input with a pull-down until the timers start, and none is PA1 or PA7, which
     the Ethernet PHY drives.
@@ -54,6 +55,19 @@ def check_map(t, err):
         if want[net] != t[net][:2]:
             err.append(f"{net}: pin map {want[net]}, board_pins.h {t[net][:2]}")
     return len(want)
+
+
+def check_rev(t, err):
+    """The revision pins must be free in the pin map: a net on one of them would change the letter of the board."""
+    with open(os.path.join(BOARD, "fc_a", "board_pins.h"), encoding="utf-8") as f:
+        m = re.search(r"^#define BOARD_REV_PORT\s+GPIO([A-H]).*\n#define BOARD_REV_PIN\s+(\d+)u", f.read(), re.M)
+    if not m:
+        sys.exit("fc_a: BOARD_REV_PORT and BOARD_REV_PIN not found")
+    with open(os.path.join(BOARD, "fc_a", "ACwing_FC_pinmap.md"), encoding="utf-8") as f:
+        free = re.search(r"^\*\*Not connected.*$", f.read(), re.M)[0]
+    for p in (f"P{m[1]}{int(m[2]) + i}" for i in range(3)):
+        if not re.search(rf"\b{p} \(", free) or p in [v[0] for v in t.values()]:
+            err.append(f"fc_a: {p} is a revision pin and must be open on rev A")
 
 
 def check_af(name, t, err):
@@ -106,6 +120,7 @@ def main():
     check_board("fc_a", fc, n_fc, err)
     check_board("nucleo_h743", nu, n_nu, err)
     nets = check_map(fc, err)
+    check_rev(fc, err)
     n_af = check_af("fc_a", fc, err) + check_af("nucleo_h743", nu, err)
     check_adc("fc_a", fc, err)
     check_adc("nucleo_h743", nu, err)

@@ -4,7 +4,7 @@
 #include "pilot.h"
 #include "app_task.h"
 #include "batt_board.h"
-#include "board_pins.h"
+#include "board_rev.h"
 #if MCUBOOT
 #include "boot_slot.h"
 #include "fw_board.h"
@@ -37,7 +37,7 @@ void pilot_start(void (*mem_health)(uint16_t *heap, uint16_t *stack, char task[4
     const volatile uint32_t *const uid = (const volatile uint32_t *)UID_BASE;
     app_task_cfg_t c;
     memset(&c, 0, sizeof c);
-    c.hw_rev = BOARD_HW_REV;
+    c.hw_rev = board_rev();
     c.motor_outputs = OUTPUTS;
     c.n_motors = ml_now()->layout->n;
     c.motors_built = MOTORS_ENABLE;

@@ -239,7 +239,7 @@ const de: Translation = {
     14: "Wert außerhalb des Bereichs", 15: "unbekannte Einstellung", 16: "Sensor nicht verbaut",
     17: "ein USB-Kabel zu einem Computer ist angeschlossen, bitte abziehen", 18: "über USB nicht erlaubt (Bodenverbindung)", 19: "ein anderes Gerät steuert die Einstellungen", 20: "zu wenig Schub jetzt (Akku oder Gewicht)", 21: "Motorausgänge in dieser Firmware deaktiviert (MOTORS_ENABLE = 0)", 22: "Die Drohne kann einen Motor nicht umkehren, also zwei beliebige seiner drei Drähte tauschen",
     23: "in Innenräumen nicht erlaubt (Einstellungen, Sicherheit, Flugbereich)", 24: "Innenflug braucht den ToF‑Höhensensor, er antwortet nicht", 25: "das Bluetooth‑Modul der Drohne antwortet nicht", 26: "wähle den Rahmen der Drohne (Einstellungen, Steuerung) und prüfe die Zellenzahl des Akkus (Einstellungen, Sicherheit)", 27: "die Motoranordnung oder ihre Ausgänge sind an dieser Drohne nicht möglich oder wurden geändert; speichern und neu starten",
-    28: "ein Firmware‑Update läuft", 29: "die Firmware ist noch auf Probe, warte eine Minute", 30: "der KILL-Schalter der Funke ist an"
+    28: "ein Firmware‑Update läuft", 29: "die Firmware ist noch auf Probe, warte eine Minute", 30: "der KILL-Schalter der Funke ist an", 31: "diese Firmware ist für eine andere Revision der Platine"
   },
   cmdError: { rejected: "Nicht ausgeführt: {why}", timeout: "Keine Antwort von der Drohne", offline: "Nicht verbunden", other: "Die Drohne hat den Befehl abgelehnt" },
   settings: {

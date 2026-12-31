@@ -239,7 +239,7 @@ const fr: Translation = {
     14: "valeur hors plage", 15: "réglage inconnu", 16: "capteur absent",
     17: "un câble USB vers un ordinateur est branché, débranchez-le", 18: "interdit via USB (liaison sol)", 19: "un autre appareil contrôle les réglages", 20: "poussée insuffisante maintenant (batterie ou masse)", 21: "sorties moteurs désactivées dans ce firmware (MOTORS_ENABLE = 0)", 22: "le drone ne peut pas inverser un moteur, donc échangez deux de ses trois fils, au choix",
     23: "interdit en intérieur (Réglages, Sécurité, Zone de vol)", 24: "le vol en intérieur exige le capteur de hauteur ToF, qui ne répond pas", 25: "le module Bluetooth du drone ne répond pas", 26: "choisissez le châssis du drone (Réglages, Commandes) et vérifiez le nombre d’éléments de la batterie (Réglages, Sécurité)", 27: "la disposition des moteurs ou leurs sorties ne sont pas possibles sur ce drone, ou elles ont changé ; enregistrez et redémarrez‑le",
-    28: "une mise à jour du firmware est en cours", 29: "le firmware est encore à l’essai, attendez une minute", 30: "l’interrupteur KILL de la radio est actif"
+    28: "une mise à jour du firmware est en cours", 29: "le firmware est encore à l’essai, attendez une minute", 30: "l’interrupteur KILL de la radio est actif", 31: "ce firmware est pour une autre révision de la carte"
   },
   cmdError: { rejected: "Non effectué : {why}", timeout: "Pas de réponse du drone", offline: "Non connecté", other: "Le drone a refusé la commande" },
   settings: {

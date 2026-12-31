@@ -10,6 +10,7 @@ Tests/motors_test*
 Tests/dshot_tim_test
 Tests/esc_uart_test
 Tests/rc_uart_test
+Tests/board_rev_test
 Tests/restart_test
 Tests/batt_test
 Tests/sens_test

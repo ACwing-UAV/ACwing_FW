@@ -12,7 +12,9 @@
 #define BOARD_HSE_HZ        16000000u      /**< crystal */
 #define BOARD_HSE_BYPASS    0
 #define BOARD_CONSOLE       0              /**< USART3 goes to the BLE bridge: no text there */
-#define BOARD_HW_REV        'A'            /**< letter shown by the app */
+#define BOARD_HW_REV        'A'            /**< revision this image is for; the board says its own: board_rev.h */
+#define BOARD_REV_PORT      GPIOE          /**< PE7, PE8, PE9: open on rev A */
+#define BOARD_REV_PIN       7u
 #define BOARD_LINK_USART    3              /**< to the BLE bridge */
 
 #define BOARD_CH_VBAT       19u            /**< channels of ADC1; the divider is 100k/10k */

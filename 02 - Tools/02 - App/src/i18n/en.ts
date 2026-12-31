@@ -237,7 +237,7 @@ const en = {
     14: "value out of range", 15: "unknown setting", 16: "sensor not fitted",
     17: "a USB cable to a computer is connected, unplug it", 18: "not allowed over USB (ground link)", 19: "another device has control of the settings", 20: "not enough thrust now (battery or weight)", 21: "motor outputs disabled in this firmware (MOTORS_ENABLE = 0)", 22: "the drone cannot turn a motor round, so swap any two of its three wires",
     23: "not allowed indoors (Settings, Safety, Flight area)", 24: "indoor flight needs the ToF height sensor, and it does not answer", 25: "the Bluetooth module of the drone does not answer", 26: "choose the frame of the drone (Settings, Controls) and check the number of battery cells (Settings, Safety)", 27: "the motor layout or its outputs are not possible on this drone, or they changed; save and restart it",
-    28: "a firmware update is running", 29: "the firmware is still on trial, wait a minute", 30: "the KILL switch of the radio is on"
+    28: "a firmware update is running", 29: "the firmware is still on trial, wait a minute", 30: "the KILL switch of the radio is on", 31: "this firmware is for another revision of the board"
   },
   cmdError: { rejected: "Not done: {why}", timeout: "No answer from the drone", offline: "Not connected", other: "The drone refused the command" },
   settings: {

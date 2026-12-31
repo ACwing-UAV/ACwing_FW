@@ -31,7 +31,7 @@ LINK    = test_link.c rom_model.c ../app/bridge_app.c ../app/bridge_load.c ../ap
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/heading_watch/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 
-run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test motors_test_960 motors_test_1920 dshot_tim_test esc_uart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test raw_log_test boot_test fw_update_test
+run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test motors_test_960 motors_test_1920 dshot_tim_test esc_uart_test board_rev_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test raw_log_test boot_test fw_update_test
 	./watch_test
 	./alarm_test
 	./journal_test
@@ -45,6 +45,7 @@ run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 
 	./motors_test_1920
 	./dshot_tim_test
 	./esc_uart_test
+	./board_rev_test
 	./rc_uart_test
 	./restart_test
 	./batt_test
@@ -81,6 +82,9 @@ dshot_tim_test: test_dshot_tim.c ../bsp/dshot_tim.c $(wildcard ../bsp/*.h stubs_
 esc_uart_test: test_esc_uart.c ../bsp/esc_uart.c ../bsp/dma_ring.c $(wildcard ../bsp/*.h stubs_core/*.h) ../board/fc_a/board_pins.h $(APP)/control/esc_tlm.h
 	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_a \
 	  -I../vendor/cmsis_device_h7/Include -I$(APP)/control test_esc_uart.c ../bsp/esc_uart.c ../bsp/dma_ring.c -o $@
+board_rev_test: test_board_rev.c ../bsp/board_rev.c ../bsp/board_rev.h $(wildcard stubs_core/*.h) ../board/fc_a/board_pins.h
+	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_a \
+	  -I../vendor/cmsis_device_h7/Include test_board_rev.c ../bsp/board_rev.c -o $@
 rc_uart_test: test_rc_uart.c ../bsp/rc_uart.c ../bsp/dma_ring.c $(wildcard ../bsp/*.h stubs_core/*.h $(APP)/drivers/rc/*) ../board/fc_a/board_pins.h $(wildcard $(APP)/control/rc_input.*) $(APP)/bsp/rc_uart.h
 	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_a \
 	  -I../vendor/cmsis_device_h7/Include $(addprefix -I$(APP)/,control drivers/rc telemetry bsp) test_rc_uart.c ../bsp/rc_uart.c ../bsp/dma_ring.c \
@@ -135,5 +139,5 @@ fw_update_test: boot_test $(FWU_OWN) $(wildcard *.h ../app/*.h ../bsp/*.h)
 	  $(FWU_OWN) $(FWU_MCB) -Wl,--gc-sections -o $@
 clean:
 	rm -rf build
-	rm -f watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test replay_test.bin replay_orig_test.bin motors_test_960 motors_test_1920 dshot_tim_test esc_uart_test rc_uart_test restart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test raw_log_test boot_test fw_update_test
+	rm -f watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test replay_test.bin replay_orig_test.bin motors_test_960 motors_test_1920 dshot_tim_test esc_uart_test rc_uart_test board_rev_test restart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test raw_log_test boot_test fw_update_test
 .PHONY: run clean

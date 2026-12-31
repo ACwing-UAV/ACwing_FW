@@ -249,6 +249,7 @@ described in
 | PARAM | 122 rawLog (0 off, 1 armed, 2 always) | [raw record of the IMUs](logging.md#raw-record-of-the-imus), listed with CAPS FLASH_LOG (0.52.0) |
 | PARAM | 123 baroTempCo, Pa/°C | [drift of the barometer](sensors.md#drift-of-the-barometer-with-temperature), listed with CAPS BARO (0.54.0) |
 | ACK reason | 30 RADIO_KILL | ARM, LAUNCH, MOTOR_TEST: that switch is on |
+| ACK reason | 31 WRONG_BOARD | ARM, LAUNCH, TAKEOFF, MOTOR_TEST: [firmware for another revision of the board](h7.md#revision-of-the-board) (0.55.0) |
 | ACK reason | 28 FW_UPDATE | an update is running: only its commands, KILL, DISARM and the reads |
 | ACK reason | 29 FW_UNCONFIRMED | FW_BEGIN: the running firmware is still on trial |
 | ACK reason | 27 MOTOR_LAYOUT | layout or outputs not possible on this board, or changed and not restarted |
