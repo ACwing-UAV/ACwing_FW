@@ -54,6 +54,8 @@ typedef struct {
     const log_flash_t *(*open)(void);
     /** with open: asked every LOG_OPEN_MS while nothing is recorded; 0 = the memory is gone */
     uint8_t  (*present)(void);
+    /** another record on the same memory, called at the end of every step; may be NULL */
+    void     (*other)(uint32_t now_ms, uint8_t armed);
 } log_task_cfg_t;
 
 /** a log command received over BLE (op, seq, arguments as written by the app) */

@@ -5,7 +5,7 @@
  * | Memory | Reached by | Cache | Use |
  * |---|---|---|---|
  * | DTCM 128 KB | CPU only (not DMA1, DMA2) | – | stacks, heap, all normal variables |
- * | AXI SRAM 480 KB | every DMA but BDMA | yes | large data; the CPU owns the cache maintenance |
+ * | AXI SRAM 480 KB | every DMA but BDMA | yes | MEM_LARGE, not cleared: large data of the CPU alone (raw_log.c) |
  * | AXI SRAM, last 32 KB | the same, SDMMC1 too | **no** | MEM_DMA_AXI (free) |
  * | D2 SRAM 288 KB | DMA1, DMA2 | **no** | MEM_DMA_D2 (serial ports, SPI, I2C1, I2C2, timers) |
  * | SRAM4 64 KB | BDMA | **no** | MEM_DMA_D3 (I2C4, ADC3) |
@@ -20,6 +20,7 @@
 #include <stdint.h>
 
 #define MEM_DMA_D2   __attribute__((section(".dma_d2"),  aligned(32)))
+#define MEM_LARGE    __attribute__((section(".large"),   aligned(32)))
 #define MEM_DMA_AXI  __attribute__((section(".dma_axi"), aligned(32)))
 #define MEM_DMA_D3   __attribute__((section(".dma_d3"),  aligned(32)))
 

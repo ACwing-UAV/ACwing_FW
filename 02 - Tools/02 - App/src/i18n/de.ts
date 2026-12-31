@@ -274,7 +274,7 @@ const de: Translation = {
     frame: "Rahmen", motorMax: "Höchster Motorbefehl", motorPoles: "Magnete der Motoren",
     hoverThr: "Schwebeschub",
     rateP: "Roll/Nick-Rate P", rateI: "Roll/Nick-Rate I", rateD: "Roll/Nick-Rate D", yawP: "Gier-Rate P", yawI: "Gier-Rate I", attP: "Winkel P", gyroLpf: "Gyro-Tiefpass", dtermLpf: "D-Term-Tiefpass", gyroNotch: "Gyro-Notch", motorIdle: "Motor-Leerlauf", thrCurve: "Schubkurve", flowScale: "Skalierung optischer Fluss",
-    battCapacity: "Kapazität", battCells: "Zellen", logMode: "Fluglog",
+    battCapacity: "Kapazität", battCells: "Zellen", logMode: "Fluglog", rawLog: "Vibrationsaufzeichnung",
     takeoffAlt: "Starthöhe", landSpeed: "Landegeschwindigkeit", autoDisarm: "Automatisch sichern nach der Landung", maxTilt: "Max. Neigung",
     maxYawRate: "Max. Gierrate", maxClimb: "Max. Steigen / Sinken", maxHSpeed: "Max. Horizontalgeschwindigkeit", beginner: "Anfängermodus",
     fsAppShort: "App‑Verbindung 1 s verloren", fsAppLong: "App‑Verbindung verloren: nach dem Schweben", fsHoverTime: "Längstes Schweben ohne Verbindung", fsRadio: "ELRS‑Funk verloren", fsGpsLost: "GPS verloren",
@@ -414,6 +414,7 @@ const de: Translation = {
   },
   about: {
     logUsed: "Fluglog‑Speicher belegt", logModeHint: "Im Speicher der Drohne aufgezeichnet; Download unter Fluglogs",
+    rawLogHint: "Rohdaten beider Bewegungssensoren in ACWING.RAW auf der Speicherkarte (128 MB). Nur zum Prüfen der Vibrationen nötig; wirkt ab dem nächsten Flug",
     firmware: "Firmware", fc: "Flugcontroller", serial: "Seriennummer", installed: "Installiert", update: "Firmware aktualisieren",
     updateHint: "Neue Firmware kommt über Bluetooth oder USB.", hardware: "Erkannte Hardware",
     hardwareHint: "Bei jeder Verbindung von der Drohne gelesen. Die App zeigt nur, was diese Drohne hat: ohne GPS entfällt die Karte.",

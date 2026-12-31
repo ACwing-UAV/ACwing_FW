@@ -3,7 +3,7 @@
  * @brief A microSD card as blocks of 512 bytes: start of the card, one block at a time, wait while it is busy.
  *
  * No registers and no RTOS (Tests/test_log_card.c); the board gives the functions of sd_hw_t. One data line at 12.5 MHz: the log
- * needs 4 kB/s and the USB port 1 MB/s at most, so four lines would only add wires that can fail.
+ * needs 4 kB/s, the raw record of the IMUs 75 kB/s and the USB port 1 MB/s at most, so four lines would only add wires that can fail.
  * After an error the card is gone: every call fails at once until sd_open() starts it again.
  */
 #ifndef SD_CARD_H
@@ -29,6 +29,7 @@ typedef struct {
 
 void     sd_init(const sd_hw_t *hw);
 int32_t  sd_open(void);                                       /**< 0 = a card is ready. Without a card it returns at once */
+uint32_t sd_starts(void);                                     /**< changes at every sd_open(): block numbers kept from before are no longer valid */
 uint32_t sd_id(void);                                         /**< tells one card from another */
 uint8_t  sd_present(void);                                    /**< asks the card */
 int32_t  sd_read(uint32_t block, uint8_t *d);

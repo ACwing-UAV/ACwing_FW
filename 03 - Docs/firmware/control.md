@@ -313,7 +313,8 @@ at once, armed too, and shown in the app under Settings › Controls › Flight 
 
 1. Props off, armed on the bench: the motor outputs (MOTORS frame) react to the tilt with the right signs.
 2. Tethered hover: raise `rateP` until a slight oscillation, then back by 30 %; `rateD` against the overshoot.
-3. Set `gyroNotch` to the motor-noise peak of the flight log if the gyro is noisy.
+3. Set `gyroNotch` to the motor-noise peak if the gyro is noisy. Take it from the [raw record](logging.md#raw-record-of-the-imus): the flight log
+   has 50 Hz and cannot show it.
 
 ## Tests
 

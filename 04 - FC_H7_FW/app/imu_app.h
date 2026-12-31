@@ -41,6 +41,7 @@ typedef struct {
     void     (*on_state)(const est_t *e);     /**< telemetry, as in floop_board_t; may be NULL */
     void     (*on_init)(const est_t *e);
     size_t   (*more_events)(imu_event_t *ev, size_t cap);   /**< compass and barometer, see floop_board_t      */
+    void     (*raw)(uint8_t imu, const uint8_t *fifo, uint16_t words, uint32_t cyc);      /**< see floop_board_t; may be NULL */
     const float *imu_map, *mag_map;            /**< 3x3 by rows, axes of each sensor -> body FLU (board_pins.h) */
     /* second IMU, an LSM6DSV32X on its own bus: a spare (App/app/imu_spare.h). xfer2 NULL: none */
     imu_spi_xfer_fn xfer2;
@@ -59,6 +60,7 @@ imu_link_t imu_app_start_spare(void);
 /** Sensor started: flight loop ready, floop_step() may be called. no_mag: est_config_t.no_mag, a bench without a compass */
 void imu_app_loop_init(uint8_t no_mag);
 
+void imu_app_filters(uint8_t *gy_lpf1, uint8_t *xl_lpf2);      /**< codes of the filters written into the sensors */
 uint8_t imu_app_id(void);                      /**< last WHO_AM_I read: 0x70 = LSM6DSV16X, 0xFF = nothing connected */
 
 #endif /* IMU_APP_H */

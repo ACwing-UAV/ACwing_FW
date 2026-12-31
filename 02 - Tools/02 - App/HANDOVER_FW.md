@@ -832,6 +832,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 112–119 | motorOut1 … motorOut8 | 0 | 0 | 8 | – | output of M1 … M8: 1–4 ESC A, 5–8 ESC B. All 0 = default of the layout. Read at start-up — firmware 0.30.0 |
 | 120 | motorPoles | 14 | 2 | 40 | – | magnets of the rotor: rpm shown = electrical speed / (motorPoles / 2); listed with CAPS ESC_TLM — firmware 0.40.0 |
 | 121 | rcKillSw | 0 | 0 | 2 | enum | KILL switch of the radio (§6): 0 off, 1 AUX3, 2 AUX4 — firmware 0.50.0 |
+| 122 | rawLog | 0 | 0 | 2 | enum | raw record of both IMUs in `ACWING.RAW`: 0 off, 1 each flight, 2 always; read while disarmed (FLASH_LOG models) — firmware 0.52.0 |
 
 The loop gains (90–95) are in **normalised thrust per motor**: a roll torque of 0.1 raises the left motors and lowers
 the right ones by 0.1 of the maximum thrust. The mixer compensates the battery and the thrust curve, so the gains do
