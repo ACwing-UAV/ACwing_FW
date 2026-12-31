@@ -12,6 +12,7 @@ power_frames.bin
 log_sample.bin
 motor_sample.bin
 nav_sample.bin
+temp_sample.bin
 iekf_test
 cov_test
 link_test
@@ -42,4 +43,5 @@ app_time_test
 flow_test
 failsafe_test
 imu_spare_test
+board_temp_test
 confirm_test

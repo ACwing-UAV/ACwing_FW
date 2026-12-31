@@ -5,6 +5,7 @@
 #include "flight_loop.h"
 #include "alt_est.h"
 #include "batt_task.h"
+#include "board_temp.h"
 #include "compass_sel.h"
 #include "app_config.h"
 #include "control_hooks.h"
@@ -71,7 +72,7 @@ static struct {
     uint16_t acc_clip;                       /* SYSTEM.accClip: since arm */
     uint8_t  acc_sat;                        /* accelerometer windows that may hold a saturated sample */
     uint8_t  gyro_sat;                       /* a gyro axis saturated since the last fc_service (launch) */
-    float    baro_temp;
+    btemp_t  temp;                           /* IMUs and barometer (board_temp.h) */
     uint8_t  was_armed;
     float    gps_mag[3];                     /* last sample of the GPS compass, uT, axes of the sensor */
     uint8_t  gps_mag_new;                    /* it still has to go to the estimator */
@@ -81,7 +82,7 @@ static struct {
     float    loop_hz, cpu_pct;
     uint8_t  backlog;                        /* the second IMU took over: old samples in its FIFO */
     uint32_t spare_ms;                       /* last restart of the second IMU */
-    uint32_t pub_ms, log50_ms, log20_ms, log10_ms;
+    uint32_t pub_ms, log50_ms, log20_ms, log10_ms, log1s_ms;
 } s;
 
 const volatile floop_diag_t *floop_diag(void) { return &s_diag; }
@@ -142,6 +143,7 @@ static void cal_sample(const est_t *e, const float q[4])
     cal_compasses(e, &c);
     memcpy(c.q, q, sizeof c.q);
     c.running = e->running;
+    c.temp_c = btemp_shown(&s.temp);
     (void)fsh_cal_push(&c);
 }
 
@@ -243,7 +245,7 @@ static void correct_events(imu_event_t *ev, size_t n)
         switch (ev[j].type) {
         case IMU_EV_GYRO: correct_gyro(ev[j].v); break;
         case IMU_EV_ACC:  correct_acc(ev[j].v);  break;
-        case IMU_EV_BARO: alt_est_baro(&s_alt, ev[j].v[0]); s.baro_temp = ev[j].v[1]; break;
+        case IMU_EV_BARO: alt_est_baro(&s_alt, btemp_baro(&s.temp, ev[j].v[0], ev[j].v[1], PARAM(P_BARO_TEMP_CO))); break;
         default: break;
         }
     }
@@ -402,7 +404,21 @@ static float cpu_pct(uint32_t dt_ms)             /* all tasks and interrupts, or
     return free_part < 1.0f ? 100.0f * (1.0f - free_part) : 0.0f;
 }
 
-/* loop rate and CPU over 1 s windows */
+static void read_temperature(uint8_t which, imu_t *imu, uint8_t up)
+{
+    float c = 0.0f;
+    const uint8_t ok = (uint8_t)(up && imu_temperature(imu, &c) == IMU_OK);
+    btemp_imu(&s.temp, which, ok, c);
+}
+
+/* a sensor that failed is not asked: each try could cost a time-out to the loop */
+static void temperatures(void)
+{
+    read_temperature(0u, s_cfg.imu, (uint8_t)(s.imu_ok && !s_isp.flying));
+    if (s_cfg.spare) read_temperature(1u, s_cfg.spare->imu, s_isp.up);
+}
+
+/* loop rate, CPU and temperatures over 1 s windows */
 static void statistics(uint32_t now)
 {
     if ((now - s.stat_ms) < 1000u) return;
@@ -410,6 +426,7 @@ static void statistics(uint32_t now)
     const uint32_t from = (s_est.win_count < s.stat_win) ? 0u : s.stat_win;      /* the estimator restarted: it counts from 0 */
     s.loop_hz = (float)(s_est.win_count - from) * 1000.0f / (float)dtw;
     s.cpu_pct = cpu_pct(dtw);
+    temperatures();
     s.stat_win = s_est.win_count; s.stat_ms = now; s.cpu_cyc = 0u;
 }
 
@@ -434,7 +451,7 @@ static void publish_attitude(fsh_est_t *o)
     o->loop_hz = s.loop_hz;
     o->jitter_us = s_clk.jitter_us;
     o->cpu_pct = s.cpu_pct;
-    o->imu_temp_c = s.baro_temp;                     /* the board temperature next to the IMU */
+    o->imu_temp_c = btemp_shown(&s.temp);
 }
 
 static void publish_vertical(fsh_est_t *o)
@@ -476,7 +493,7 @@ static void log_motors(uint32_t now)
     if (fc_motors(&m)) logf_motors(now, &m, (uint8_t)(PARAM(P_MOTOR_POLES) + 0.5f));
 }
 
-/* flight log: 50 Hz attitude and vertical, 20 Hz motors, 10 Hz flight state and estimator (records are queued only while a log is
+/* flight log: 50 Hz attitude and vertical, 20 Hz motors, 1 Hz temperatures, 10 Hz flight state and estimator (records are queued only while a log is
  * open, see log_feed.h) */
 static void log_records(uint32_t now, const float q[4], const fc_vert_t *v, const fc_setpoint_t *sp)
 {
@@ -485,6 +502,7 @@ static void log_records(uint32_t now, const float q[4], const fc_vert_t *v, cons
         logf_att(now, q, s_est.omega, s_est.acc_mean);
         logf_vert(now, v, sp, s_ft.tof_mm, baro_pa());
     }
+    if (logf_due(&s.log1s_ms, now, 1000u)) logf_temp(now, &s.temp);
     if (logf_due(&s.log20_ms, now, 50u)) log_motors(now);
     if (logf_due(&s.log10_ms, now, 100u)) {
         logf_nav(now, &s_gp, v);
@@ -775,6 +793,7 @@ void floop_init(const floop_board_t *board, const floop_cfg_t *cfg)
     s_fc_latency[1] = s_ec.mag_latency_std_s;
     csel_init(&s_cs, s_fc_map, s_gps_map, s_ec.no_mag);
     memset(&s, 0, sizeof s);
+    btemp_init(&s.temp);
     isp_init(&s_isp, 0u, 0u, 0u);
     memset(&s_calset, 0, sizeof s_calset);
     s.wait_ms = WAIT_MS;

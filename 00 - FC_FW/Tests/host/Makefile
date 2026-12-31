@@ -37,7 +37,7 @@ EXT_SRC = $(APP)/app/ext_sens.c $(APP)/drivers/vl53l1x/vl53l1x.c $(APP)/drivers/
           "$(FLOW)/Core/Src/bridge.c" test_ext.c
 
 PWR_SRC = $(filter-out test_main.c,$(SRC)) test_power.c
-LOG_SRC = $(filter-out test_main.c,$(SRC)) \
+LOG_SRC = $(filter-out test_main.c,$(SRC)) $(APP)/app/board_temp.c \
           $(APP)/log/log_flash_ram.c $(APP)/log/log_nav.c \
           $(APP)/filters/heading_watch/heading_watch.c test_log.c
 LINK_SRC = $(filter-out test_main.c,$(SRC)) $(APP)/log/log_flash_ram.c test_link.c
@@ -89,7 +89,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test return_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test rate_dt_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test gnss_pos_test corner_test corner6_test
+run: host_test return_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test rate_dt_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test board_temp_test gnss_pos_test corner_test corner6_test
 	./host_test
 	./ext_test
 	./flow_load_test
@@ -121,6 +121,7 @@ run: host_test return_test ext_test flow_load_test gnss_test teseo_test confirm_
 	./motor_out_test
 	./esc_tlm_test
 	./imu_spare_test
+	./board_temp_test
 	./failsafe_test
 	./gnss_pos_test
 	./return_test
@@ -133,13 +134,13 @@ FLOOP_SRC  = $(filter-out test_main.c $(APP)/control/motors.c,$(SRC)) $(filter-o
              $(FLOOP_NEW) $(APP)/app/tlm_build.c $(APP)/log/log_flash_ram.c $(APP)/drivers/imu_lsm6dsv16x/imu_lsm6dsv16x.c \
              $(APP)/third_party/st_lsm6dsv16x/lsm6dsv16x_reg.c floop_board.c test_flight_loop.c
 FLOOP_INC  = $(INC) $(IEKF_INC)
-FLOOP_WRAP = imu_init imu_fifo_level lsm6dsv16x_xl_data_rate_set lsm6dsv16x_gy_data_rate_set est_init est_process \
+FLOOP_WRAP = imu_init imu_fifo_level imu_temperature lsm6dsv16x_xl_data_rate_set lsm6dsv16x_gy_data_rate_set est_init est_process \
              ctrl_attitude_step ctrl_rate_step alt_est_predict alt_est_saturated alt_est_baro alt_est_tof fc_service fc_vector_hold ctrl_service \
              fc_raise_event fc_imu_lost fsh_est_write fsh_cal_push batt_read log_q_put cd_step
 FLOOP_CC   = $(CC) $(CFLAGS) -DMOTORS_ENABLE=1 $(FLOOP_INC)
 FLOOP_LD   = $(addprefix -Wl$(comma)--wrap=,$(FLOOP_WRAP)) -lm
 comma      = ,
-FLOOP_NEW  = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c compass_sel.c imu_spare.c) $(GPOS)
+FLOOP_NEW  = $(addprefix $(APP)/app/,flight_loop.c board_temp.c flow_tof.c sample_clock.c compass_sel.c imu_spare.c) $(GPOS)
 flight_loop_test: $(FLOOP_SRC) floop_board.h $(wildcard $(APP)/*/*.h)
 	$(FLOOP_CC) $(FLOOP_SRC) $(FLOOP_LD) -o $@
 flight_loop_lists:                                  # for Tests/target/perf_fw.py
@@ -195,7 +196,11 @@ IMU_SPARE_SRC = $(APP)/app/imu_spare.c test_imu_spare.c
 imu_spare_test: $(IMU_SPARE_SRC) $(APP)/app/imu_spare.h
 	$(CC) $(CFLAGS) $(INC) $(IMU_SPARE_SRC) -lm -o $@
 
-COMPASS_SRC = $(filter-out test_iekf.c,$(IEKF_SRC)) $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c compass_sel.c imu_spare.c imu_watch.c fc_shared.c params.c) \
+BTEMP_SRC = $(APP)/app/board_temp.c $(APP)/filters/altitude_kf/alt_est.c test_board_temp.c
+board_temp_test: $(BTEMP_SRC) $(APP)/app/board_temp.h
+	$(CC) $(CFLAGS) $(INC) $(BTEMP_SRC) -lm -o $@
+
+COMPASS_SRC = $(filter-out test_iekf.c,$(IEKF_SRC)) $(addprefix $(APP)/app/,flight_loop.c board_temp.c flow_tof.c sample_clock.c compass_sel.c imu_spare.c imu_watch.c fc_shared.c params.c) \
               $(addprefix $(APP)/control/,calib_mgr.c cal_compass.c cal_motors.c cal_sticks.c) $(APP)/filters/altitude_kf/alt_est.c \
               $(APP)/log/log_queue.c $(APP)/log/log_feed.c $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(GPOS) test_compass.c
 compass_test: $(COMPASS_SRC) $(wildcard $(APP)/*/*.h $(APP)/*/*/*.h)

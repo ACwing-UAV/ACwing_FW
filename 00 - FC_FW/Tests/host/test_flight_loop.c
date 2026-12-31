@@ -569,6 +569,8 @@ int32_t __wrap_imu_fifo_level(imu_t *imu, uint16_t *w)
     REC(level, *w);
     return IMU_OK;
 }
+int32_t __wrap_imu_temperature(imu_t *imu, float *degc);
+int32_t __wrap_imu_temperature(imu_t *imu, float *degc) { (void)imu; *degc = 41.5f; return IMU_OK; }
 int32_t __wrap_lsm6dsv16x_xl_data_rate_set(const stmdev_ctx_t *c, lsm6dsv16x_data_rate_t r);
 int32_t __wrap_lsm6dsv16x_xl_data_rate_set(const stmdev_ctx_t *c, lsm6dsv16x_data_rate_t r) { (void)c; REC(imu_off, 0, r); return 0; }
 int32_t __wrap_lsm6dsv16x_gy_data_rate_set(const stmdev_ctx_t *c, lsm6dsv16x_data_rate_t r);

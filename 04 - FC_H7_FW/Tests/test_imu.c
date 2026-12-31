@@ -200,6 +200,7 @@ static void test_loop(void)
     check_attitude(20.0f, -10.0f, "at rest");
     const volatile floop_diag_t *d = floop_diag();
     const uint32_t g0 = d->n_gyro, err0 = d->bus_err, ovr0 = d->fifo_ovr;
+    g_m.temp_c = -3.5f;
     loop_for(5.0);
     fsh_est_t e;
     fsh_est_read(&e);
@@ -207,6 +208,7 @@ static void test_loop(void)
     CHECK(fabsf(d->odr_hz - (float)g_m.odr_hz) < 1.0f, "rate measured %.1f", (double)d->odr_hz);
     CHECK(fabsf(e.cpu_pct - 25.0f) < 0.1f, "CPU load of all the tasks %.2f", (double)e.cpu_pct);
     CHECK(fabsf(e.loop_hz - 240.0f * 0.985f) < 1.5f, "attitude loop %.1f Hz", (double)e.loop_hz);
+    CHECK(fabsf(e.imu_temp_c + 3.5f) < 0.01f, "temperature of the IMU %.2f", (double)e.imu_temp_c);
     CHECK(d->bus_err == err0 && d->fifo_ovr == ovr0 && s_lost == 0u, "no errors");
     CHECK(s_gap_us < 10000.0, "%.0f us without a report", s_gap_us);
 }

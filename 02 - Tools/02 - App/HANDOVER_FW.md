@@ -237,7 +237,7 @@ the mixer applies while armed (0 when disarmed, the test output during MOTOR_TES
 | 8 | u16 | loopHz | measured control loop rate |
 | 10 | u16 | jitter | µs |
 | 12 | u8 | log | flash log used % |
-| 13 | i16 | imuTemp | c°C |
+| 13 | i16 | imuTemp | c°C, of the first IMU (firmware 0.54; before, and without an answer: the barometer) |
 | 15 | u16 | vibration | mg RMS |
 | 17 | u16 | accClip | count since arm |
 | 19 | u16 | attUnc | cdeg, 1σ attitude uncertainty from the estimator |
@@ -833,6 +833,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 120 | motorPoles | 14 | 2 | 40 | – | magnets of the rotor: rpm shown = electrical speed / (motorPoles / 2); listed with CAPS ESC_TLM — firmware 0.40.0 |
 | 121 | rcKillSw | 0 | 0 | 2 | enum | KILL switch of the radio (§6): 0 off, 1 AUX3, 2 AUX4 — firmware 0.50.0 |
 | 122 | rawLog | 0 | 0 | 2 | enum | raw record of both IMUs in `ACWING.RAW`: 0 off, 1 each flight, 2 always; read while disarmed (FLASH_LOG models) — firmware 0.52.0 |
+| 123 | baroTempCo | 0 | −1 | 1 | Pa/°C | drift of the barometer with its temperature, measured on each board (`acwing-tools baro-temp`; BARO models) — firmware 0.54.0 |
 
 The loop gains (90–95) are in **normalised thrust per motor**: a roll torque of 0.1 raises the left motors and lowers
 the right ones by 0.1 of the maximum thrust. The mixer compensates the battery and the thrust curve, so the gains do

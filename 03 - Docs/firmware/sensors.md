@@ -130,6 +130,25 @@ The same logic runs on the **models with and without GNSS**. Only the mode
 entered at the end of the takeoff changes: POS_HOLD with a horizontal position
 source (the flow; the GNSS once the estimator fuses it), ALT_HOLD otherwise.
 
+## Drift of the barometer with temperature
+
+The data sheet of the LPS22DF gives ±0.45 Pa/°C: up to 9 Pa, 0.75 m, over a warm-up of 20 °C. It matters without the ToF: outdoors
+above its range, or with the sensor covered. **The sign belongs to the single part**, so a fixed value would double the error on
+half of the boards. `baroTempCo` (id 123) is 0 from the factory and is measured on each board:
+
+1. Settings › Flight log on *always*. Let the board cool down to the temperature of the room.
+2. Power it on, still, propellers off, doors and windows closed, no fan. Leave it for 20 minutes.
+3. Download the log, then `acwing-tools baro-temp acwing_flight_<id>.bin`. It separates the drift from the weather, which goes on when
+   the board is already warm, and refuses a warm-up that is too small or a pressure that moved too much.
+4. Do it twice. Set the value only if the two agree within 0.1 Pa/°C.
+
+The firmware (`app/board_temp.c`) takes away the drift from the first sample on, step by step: a new value makes no jump in the
+height. It does not correct the air that the propellers move, which can be larger.
+
+The log also has the temperature of **both IMUs**, once per second. The bias of a gyroscope moves by about 0.006 °/s per °C (data
+sheet): indoors, without a compass, it becomes a drift of the heading that nothing corrects in flight. The
+app shows the temperature of the first IMU, or of the barometer when the IMU does not answer.
+
 ## Optical flow below its minimum height
 
 The flow sensor works from 80 mm
