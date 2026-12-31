@@ -33,6 +33,7 @@ static void power_on(dev_t *d)
     d->next_us = g_m.us;
     d->boot_us = g_m.us + 10000.0;           /* no access before the end of the boot */
 }
+uint8_t imu_model_ctrl8(void) { return s_dev[0].reg[LSM6DSV16X_CTRL8]; }
 void imu_model_power_on(void)  { power_on(&s_dev[0]); }
 void imu_model2_power_on(void) { power_on(&s_dev[1]); }
 

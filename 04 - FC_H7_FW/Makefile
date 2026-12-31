@@ -1,7 +1,7 @@
 # ACwing FC firmware for the STM32H743 (it does not fly yet)
 #   make BOARD=nucleo_h743      build/nucleo_h743/ACwing_FC_H7.elf .bin, with the FLASH and RAM report
 #   make BOARD=fc_a             the flight board (default)
-#   make IMU_ODR=1920 ...       IMU samples at 1920 Hz instead of 960 (app/imu_app.h); its own folder in build/
+#   make IMU_ODR=960 ...        IMU samples at 960 or 1920 Hz (app/imu_app.h). Flight board 1920, NUCLEO 960; the other one has its own folder in build/
 #   make BOARD=... REPLAY=1     every call of the attitude filter to the PC over USB, for the comparison with MATLAB; REPLAY=2: without
 #                               our extensions of the filter (03 - Docs/tools/validation.md)
 #   make BOARD=... FLASH_TEST=1 the same with the test of the configuration flash at every start: IT ERASES THE CONFIGURATION
@@ -15,7 +15,9 @@
 BOARD  ?= fc_a
 PREFIX ?= arm-none-eabi-
 CC      = $(PREFIX)gcc
-IMU_ODR ?= 960
+# 1920 on the flight board: the two samples of a step average the vibration near 960 Hz, which would fold onto 0-90 Hz
+ODR_OF_BOARD = $(if $(filter fc_a,$(BOARD)),1920,960)
+IMU_ODR ?= $(ODR_OF_BOARD)
 FLASH_TEST ?= 0
 REPLAY ?= 0
 MOTORS_ENABLE ?= 0
@@ -24,7 +26,7 @@ RELEASE ?= 0
 # battery monitor: always on the flight board; on the NUCLEO only with a divider wired, or it reads open pins
 BATT_ENABLE ?= $(if $(filter fc_a,$(BOARD)),1,0)
 comma = ,
-BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)$(if $(filter-out 0,$(REPLAY)),_replay$(REPLAY))$(if $(filter 1,$(MOTORS_ENABLE)),_motors)$(if $(filter nucleo_h7431,$(BOARD)$(BATT_ENABLE)),_batt)$(if $(filter 1,$(MCUBOOT)),_boot)$(if $(filter 1,$(RELEASE)),_release)
+BUILD   = build/$(BOARD)$(if $(filter-out $(ODR_OF_BOARD),$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)$(if $(filter-out 0,$(REPLAY)),_replay$(REPLAY))$(if $(filter 1,$(MOTORS_ENABLE)),_motors)$(if $(filter nucleo_h7431,$(BOARD)$(BATT_ENABLE)),_batt)$(if $(filter 1,$(MCUBOOT)),_boot)$(if $(filter 1,$(RELEASE)),_release)
 ELF     = $(BUILD)/ACwing_FC_H7.elf
 
 # The shared code. The folder names have spaces, which make cannot handle: a link without spaces inside build/
@@ -181,6 +183,7 @@ check: pins host
 	$(MAKE) BOARD=nucleo_h743
 	$(MAKE) BOARD=fc_a
 	$(MAKE) BOARD=nucleo_h743 IMU_ODR=1920
+	$(MAKE) BOARD=fc_a IMU_ODR=960
 	$(MAKE) BOARD=nucleo_h743 FLASH_TEST=1
 	$(MAKE) BOARD=nucleo_h743 REPLAY=2
 	$(MAKE) BOARD=nucleo_h743 MOTORS_ENABLE=1

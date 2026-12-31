@@ -8,7 +8,7 @@ optical flow is a direct measurement, not a filter state ([Control loops](contro
 
 ```mermaid
 flowchart LR
-  IMU["LSM6DSV16X<br/>gyro + acc 960 Hz"] --> IEKF["Attitude IEKF<br/>R, b_g<br/>960 / 240 Hz"]
+  IMU["LSM6DSV16X<br/>gyro + acc 1920 Hz"] --> IEKF["Attitude IEKF<br/>R, b_g<br/>960 / 240 Hz"]
   MAG["IIS2MDC 50 Hz"] --> IEKF
   IEKF -->|"q, ω − b_g"| CTRL["tilt + rate loops"]
   IEKF -->|"q"| AKF["Altitude KF (linear)<br/>h, v, b_baro, b_acc<br/>240 Hz"]

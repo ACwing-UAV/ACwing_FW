@@ -17,6 +17,7 @@
 #define SAMPLES_WAIT_MS 20u                          /* first samples after the configuration */
 
 _Static_assert(APP_STEP_HZ / APP_STEPS_PER_ACC == FLOOP_ACC_HZ, "accelerometer window rate of the flight loop");
+_Static_assert(APP_XL_LPF2_BW == LSM6DSV16X_XL_STRONG && APP_GY_LPF1_BW == LSM6DSV16X_GY_LIGHT, "other filters: choose the ones for 1920 Hz again (imu_app.h)");
 _Static_assert(IMU_FIFO_MAX_WORDS * IMU_FIFO_WORD_BYTES == IMU_SPI_MAX, "the burst of the driver fits one transaction");
 
 static imu_app_board_t s_b;
@@ -26,7 +27,7 @@ static uint8_t         s_id, s_up2;
 
 #define CONFIG(part_32g) { \
     .odr = FAST ? IMU_ODR_1920HZ : IMU_ODR_960HZ, .watermark_words = WATERMARK, \
-    .gy_lpf1_bw = APP_GY_LPF1_BW, .xl_lpf2_enable = APP_XL_LPF2_ENABLE, .xl_lpf2_bw = APP_XL_LPF2_BW, \
+    .gy_lpf1_bw = APP_GY_LPF1_BW, .xl_lpf2_enable = APP_XL_LPF2_ENABLE, .xl_lpf2_bw = IMU_XL_LPF2_BW, \
     .xl_32g = (part_32g) }
 static const imu_config_t s_cfg = CONFIG(0), s_cfg2 = CONFIG(1);
 

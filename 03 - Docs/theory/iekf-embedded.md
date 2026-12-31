@@ -7,7 +7,7 @@ float32, with the real sensors. The code is in `App/filters/iekf/` and
 
 ```mermaid
 flowchart LR
-  FIFO["LSM6DSV16X FIFO<br/>gyro + acc 960 Hz"] --> G["gyro samples<br/>Δθ = Σ ω Δt<br/>(Δt measured)"]
+  FIFO["LSM6DSV16X FIFO<br/>gyro + acc 1920 Hz"] --> G["gyro samples<br/>Δθ = Σ ω Δt<br/>(Δt measured)"]
   G --> P["propagation<br/>R ← R Exp(Δθ − b h)<br/>960 Hz"]
   P --> RATE["ctrl_rate_step()"]
   FIFO --> AW["accwin: acc samples<br/>rotated to a common frame"]
@@ -26,7 +26,7 @@ LSM6DSV16X FIFO encoded byte by byte).
 
 | Function | Rate |
 |---|---|
-| Gyro + acc sampling (FIFO) | 960 Hz (1920 Hz with `IMU_ODR=1920`) |
+| Gyro + acc sampling (FIFO) | 1920 Hz on the flight board, 960 Hz on the NUCLEO (`IMU_ODR`); two samples make a step |
 | FIFO-threshold interrupt → propagation, `ctrl_rate_step()` | 960 Hz |
 | Accelerometer update, `ctrl_attitude_step()`, telemetry | 240 Hz |
 | Magnetometer update (50 Hz) | on new data |

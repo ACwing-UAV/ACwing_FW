@@ -11,13 +11,23 @@
 #include "flight_loop.h"
 #include "imu_spi.h"
 
-/** IMU sample rate: 960, 1920 for a trial (make IMU_ODR=1920). In both cases the rate loop runs at
- *  960 Hz and the attitude at 240 Hz: with 1920 two gyro samples make one step. */
+/** IMU sample rate: 1920 on the flight board, 960 on the NUCLEO (Makefile). In both cases the rate loop runs at 960 Hz and the
+ *  attitude at 240 Hz: with 1920 two gyro samples make one step.
+ *
+ *  Filters of the sensor. Gyroscope: LPF1 GY_LIGHT in both, 149 Hz at 960 and 155 Hz at 1920 (data sheet, table 64). Delay in
+ *  the band of the loops: 2.9 ms at 960; 2.6 ms at 1920, and 0.26 ms for the mean of two samples. Accelerometer: LPF2 is a
+ *  fraction of the rate, so its code changes: 9.6 Hz in both. */
 #ifndef IMU_ODR
 #define IMU_ODR 960
 #endif
 #if IMU_ODR != 960 && IMU_ODR != 1920
 #error "IMU_ODR: 960 or 1920"
+#endif
+
+#if IMU_ODR == 1920
+#define IMU_XL_LPF2_BW LSM6DSV16X_XL_VERY_STRONG      /**< ODR / 200 */
+#else
+#define IMU_XL_LPF2_BW APP_XL_LPF2_BW                 /**< ODR / 100 */
 #endif
 
 typedef enum {
