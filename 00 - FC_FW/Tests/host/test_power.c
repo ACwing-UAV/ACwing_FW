@@ -663,6 +663,28 @@ static void test_check_compass(void)
     }
 }
 
+/* CHECKS item 6: quality of the link, and a receiver without a KILL switch (firmware 0.51) */
+static void test_radio_check(void)
+{
+    const struct { uint8_t ever, valid, lq, kill, st; int16_t val; } t[] = {
+        { 0, 0, 0, 0, PV2_CK_NA, 0 },         { 1, 1, 100, 1, PV2_CK_OK, 100 },  { 1, 1, 0xFF, 1, PV2_CK_OK, 100 },
+        { 1, 1, 69, 1, PV2_CK_WARN, 69 },     { 1, 0, 90, 1, PV2_CK_WARN, 0 },
+        { 1, 1, 100, 0, PV2_CK_WARN, 100 | PV2_CHKV_RADIO_NO_KILL }, { 1, 0, 90, 0, PV2_CK_WARN, PV2_CHKV_RADIO_NO_KILL },
+    };
+    for (unsigned k = 0; k < sizeof t / sizeof t[0]; ++k) {
+        checks_in_t in; memset(&in, 0, sizeof in);
+        in.frame_ok = in.imu_ok = in.est_running = 1u;
+        in.cal_done_mask = 0xFFu;
+        in.rc_ever = t[k].ever; in.rc_valid = t[k].valid; in.rc_lq = t[k].lq; in.rc_kill = t[k].kill;
+        pv2_check_t it[PV2_CHECKS_MAX]; uint8_t ready, bf;
+        const uint8_t n = checks_build(&in, it, &ready, &bf);
+        for (uint8_t j = 0; j < n; ++j) {
+            int16_t v; memcpy(&v, &it[j].value, 2);
+            if (it[j].id == PV2_CHK_RADIO) CHECK(it[j].state == t[k].st && v == t[k].val && ready, "radio %u: state %u value %d", k, it[j].state, v);
+        }
+    }
+}
+
 /* CHECKS item 2: the second IMU (firmware 0.43) */
 static void test_imu_check(void)
 {
@@ -864,6 +886,7 @@ int main(void)
     test_checks();
     test_check_compass();
     test_imu_check();
+    test_radio_check();
     test_power_frame();
     test_image();
     printf("power: %d passed, %d failed\n", s_pass, s_fail);

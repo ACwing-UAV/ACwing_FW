@@ -1527,7 +1527,7 @@ export class SimDrone {
       { id: CheckId.GNSS, state: gnss ? CheckState.OK : CheckState.NA, value: gnss ? 14 : 0 },
       { id: CheckId.HOME, state: gnss ? (this.homeSet ? CheckState.OK : CheckState.WARN) : CheckState.NA, value: 12 },
       { id: CheckId.FLOW, state: this.sensors & SENSOR.FLOW ? CheckState.OK : CheckState.NA, value: 82 },
-      { id: CheckId.RADIO, state: this.elrsLinked ? CheckState.OK : CheckState.NA, value: this.elrsLinked ? 100 : 0 },
+      { id: CheckId.RADIO, state: !this.elrsLinked ? CheckState.NA : this.p("rcKillSw") ? CheckState.OK : CheckState.WARN, value: !this.elrsLinked ? 0 : this.p("rcKillSw") ? 100 : 0x100 | 100 },
       { id: CheckId.EKF, state: CheckState.OK, value: 0 },
       { id: CheckId.FAILSAFE, state: CheckState.OK, value: Math.round(this.p(gnss ? "gfMaxDist" : "gfMaxAlt")) },
       // 10 throttle low on the active input (§7.1), as checks.c: only RC younger than 0.5 s counts

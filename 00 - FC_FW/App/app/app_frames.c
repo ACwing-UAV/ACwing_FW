@@ -273,6 +273,7 @@ static void build_checks(pv2_check_t *it, uint8_t *n)
         memset(&rc, 0, sizeof rc);
         in.rc_ever = rc_input_read(&rc);
         in.rc_valid = rc.valid; in.rc_lq = rc.link.lq;
+        in.rc_kill = (uint8_t)(PARAM(P_RC_KILL_SW) > 0.5f);
     }
     *n = checks_build(&in, it, &app.ready, &app.batt_fail);
 }
