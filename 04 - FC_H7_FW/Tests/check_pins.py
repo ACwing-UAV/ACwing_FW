@@ -14,7 +14,7 @@ import csv, hashlib, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOARD = os.path.join(HERE, "..", "board")
-CSV_SHA256 = "02289c574ab64d1e31d8a909ec164b52e8835662ae2efafc1021b2ac3cd62dd6"    # with LF; commit in README.md
+CSV_SHA256 = "97121cb9286540e07aa7b50d2aa836bdc3ed82e5a334d75f60349defd0ee6f40"    # with LF; commit in README.md
 NO_PERIPHERAL = {"UART6_TX": "USART6_TX", "UART6_RX": "USART6_RX"}     # the map names them only in the column "use"
 LINE = re.compile(r"^\s*X\((\w+),\s*([A-H]),\s*(\d+),\s*([\w-]+),\s*(\w+),\s*(\w+)\)")
 
