@@ -43,6 +43,7 @@ typedef struct {
     uint8_t  frame_ok;         /**< frame_ready() (item 13, FAIL with value 0)      */
     uint8_t  rc_ever, rc_valid;/**< RC receiver seen / link up (item 6)             */
     uint8_t  rc_lq;            /**< link quality %, 0xFF = n/a (link up = 100)      */
+    uint8_t  rc_kill;          /**< a channel is the KILL switch (param rcKillSw)     */
     /* GNSS (items 4, 5) */
     uint8_t  gnss_fix;         /**< NAV fix code 0 / 2 / 3 of a fresh solution (0 if stale) */
     uint8_t  gnss_sats;

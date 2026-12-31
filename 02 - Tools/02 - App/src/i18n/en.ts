@@ -156,7 +156,7 @@ const en = {
   },
   checks: {
     imuUsed: "the main IMU stopped in flight; restart the drone", imuDiffer: "the two IMUs disagree", imuNoSpare: "the second IMU gives no data, no spare",
-    compassDiffer: "the two compasses disagree", compassLost: "no data", noBattery: "No battery (USB power)", battMonitor: "Battery monitor stopped", thrustNeeded: "{p}% of the thrust to hover", noFrame: "Choose the frame and check the battery cells", layoutBad: "Motor outputs: missing, used twice or not on this board", layoutRestart: "Motor layout changed: save and restart the drone", layoutEsc: "An ESC stopped in flight: check the ESC and its wiring, then disconnect the battery", layoutMotor: "A motor stopped in flight: check the motor, the ESC and the wiring, then disconnect the battery",
+    noKillSw: "no KILL switch chosen", compassDiffer: "the two compasses disagree", compassLost: "no data", noBattery: "No battery (USB power)", battMonitor: "Battery monitor stopped", thrustNeeded: "{p}% of the thrust to hover", noFrame: "Choose the frame and check the battery cells", layoutBad: "Motor outputs: missing, used twice or not on this board", layoutRestart: "Motor layout changed: save and restart the drone", layoutEsc: "An ESC stopped in flight: check the ESC and its wiring, then disconnect the battery", layoutMotor: "A motor stopped in flight: check the motor, the ESC and the wiring, then disconnect the battery",
     1: "Battery", 2: "IMU & level", 3: "Compass", 4: "GNSS", 5: "Home set", 6: "ELRS radio", 7: "EKF status",
     8: "Max altitude", 9: "Optical flow", 10: "Throttle low", 11: "Calibration", 12: "USB unplugged", 13: "Thrust margin",
     state: { 0: "OK", 1: "Check", 2: "Not ready", 3: "n/a" },

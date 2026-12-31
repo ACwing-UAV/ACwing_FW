@@ -2301,7 +2301,17 @@ static void test_app(void)
         CHECK(caps_radio, "receiver seen: CAPS radio bit");
         CHECK(lq == 88 && rssi == -62, "SYSTEM lq %d rssi %d from the CRSF link statistics", lq, rssi);
         CHECK(sys_len == 31 && heap == 0xFFFF && stk == 0xFFFF, "SYSTEM 31 B; memory health n/a without an RTOS (len %d)", sys_len);
-        CHECK(item6 == PV2_CK_OK && val6 == 88, "CHECKS 6 radio OK, LQ %d", val6);
+        CHECK(item6 == PV2_CK_WARN && val6 == (88 | PV2_CHKV_RADIO_NO_KILL), "CHECKS 6 without a KILL switch: %d, value %d", item6, val6);
+        uint8_t why;
+        f0 = s_nf;
+        CHECK(params_set(121u, 1.0f, &why) == PV2_ACK_OK, "rcKillSw");
+        app_run(1200, &v, 1);
+        for (int i = f0; i < s_nf; ++i) {
+            if (s_f[i].type != PV2_FT_CHECKS) continue;
+            for (uint8_t k = 0; k < s_f[i].p[1]; ++k) if (s_f[i].p[2 + 4 * k] == PV2_CHK_RADIO) { item6 = s_f[i].p[3 + 4 * k]; int16_t vv; memcpy(&vv, &s_f[i].p[4 + 4 * k], 2); val6 = vv; }
+        }
+        CHECK(!(val6 & PV2_CHKV_RADIO_NO_KILL), "CHECKS 6 with a KILL switch: value %d", val6);
+        (void)params_set(121u, 0.0f, &why);
         rc_input_init();                                       /* no receiver for the following tests */
     }
 }
