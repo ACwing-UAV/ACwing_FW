@@ -4,7 +4,7 @@
  *
  * Sensor drivers include NEITHER HAL nor RTOS: they only receive these
  * function pointers. The same library therefore runs on STM32 (HAL binding,
- * see bsp/imu_i2c.c), on another MCU, or on a PC with a simulated bus.
+ * see 04 - FC_H7_FW/app/imu_spi.c), on another MCU, or on a PC with a simulated bus.
  */
 #ifndef SENSOR_BUS_H
 #define SENSOR_BUS_H

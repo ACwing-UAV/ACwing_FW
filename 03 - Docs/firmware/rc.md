@@ -21,8 +21,6 @@ the arbitration between the radio and the app and the radio failsafe (HANDOVER_F
 
 **NUCLEO-H753ZI bench:** the same pin, D67 ([wiring](https://github.com/ACwing-UAV/ACwing_FW/blob/main/04%20-%20FC_H7_FW/README.md#radio-receiver-on-the-nucleo)).
 
-**NUCLEO-WB55 bench:** no receiver. Its USART1 is the ST-LINK virtual COM port, with the PC telemetry.
-
 ## Protocols (parameter `rcProtocol`, 100)
 
 | Value | Protocol | Serial | Receivers (examples) |

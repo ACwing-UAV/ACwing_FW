@@ -1,4 +1,4 @@
-/* Start-up of the performance image on the emulated Cortex-M4F / M7 (QEMU mps2-an386, mps2-an500): vectors, FPU, newlib. */
+/* Start-up of the performance image on the emulated Cortex-M7 (QEMU mps2-an500): vectors, FPU, newlib. */
 #include <stdint.h>
 extern uint32_t _stack_top;
 extern void _start(void);

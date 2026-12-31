@@ -1,6 +1,6 @@
 # Link to the BLE bridge
 
-On the next flight board the flight firmware runs on an **STM32H743**, which has no radio. A second MCU, the module
+The flight firmware runs on an **STM32H743**, which has no radio. A second MCU, the module
 **STM32WB5MMG**, carries the Bluetooth connection with the phone. This page describes the serial link between the
 two. Why it is made this way: [ADR 0016](../decisions/0016-h7-and-ble-bridge.md).
 

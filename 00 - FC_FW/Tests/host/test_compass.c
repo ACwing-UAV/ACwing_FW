@@ -166,7 +166,7 @@ static void power_on(uint8_t no_fc)
     static imu_t imu;
     static const floop_board_t board = { .now_ms = now_ms, .cycles = cycles, .wait_samples = wait_samples, .fifo_read = fifo_read,
                                          .imu_restart = imu_restart, .wdg_feed = feed, .on_init = on_init };
-    static const float fc_map[9] = MAG_AXIS_MAP;
+    static const float fc_map[9] = { -1.0f, 0.0f, 0.0f,   0.0f, 1.0f, 0.0f,   0.0f, 0.0f, 1.0f };
     est_config_t ec;
     app_est_config(&ec);
     ec.gyro_per_step = 1u;

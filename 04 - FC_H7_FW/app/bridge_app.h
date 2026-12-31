@@ -3,7 +3,7 @@
  * @brief The flight end of the link to the BLE bridge, joined to the shared code: app_link.h (commands), tlm_ble.h
  *        (telemetry), and the supervision of the bridge (F3, F4 of HANDOVER_INDOOR).
  *
- * To the rest of the firmware the bridge looks like the BLE stack of the STM32WB55: same state, MTU and queues. No STATUS
+ * To the rest of the firmware the bridge looks like a BLE stack on the same chip: same state, MTU and queues. No STATUS
  * from the bridge for 0.5 s: state OFF, no arming, a reset at most every 3 s. That does not tell app_link that the phone
  * is gone: the landing depends on the silence of the phone only (F1).
  *

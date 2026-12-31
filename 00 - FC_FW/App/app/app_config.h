@@ -1,8 +1,7 @@
 /**
  * @file  app_config.h
- * @brief Phase-1 configuration: P-NUCLEO-WB55 (NUCLEO-WB55RG) + X-NUCLEO-IKS4A1
- *        in Mode 3 (LSM6DSV16X is the sensor-hub master, LIS2MDL sits behind it).
- *        Every tunable parameter of the application lives here.
+ * @brief Configuration of the shared flight code: rates and filters of the IMU, estimator, axes of the compasses, Bluetooth
+ *        telemetry. What belongs to one board is in 04 - FC_H7_FW/board/.
  */
 #ifndef APP_CONFIG_H
 #define APP_CONFIG_H
@@ -10,11 +9,7 @@
 #define DEG2RAD_F 0.017453292519943295f
 
 /* ---------------- IMU ---------------- */
-/* Bring-up: 960 Hz with I2C at 400 kHz. 1920 Hz requires Fast-mode Plus (1 MHz);
- * try it only after checking the bus edges with an oscilloscope: the IKS4A1 has
- * level translators and 4k7 pull-ups. The pipeline adapts automatically. */
 #define APP_IMU_ODR            IMU_ODR_960HZ
-#define APP_IMU_WATERMARK      4u      /**< FIFO words: 2 gyro + 2 acc -> IRQ at 960 Hz */
 #define APP_GY_LPF1_BW         LSM6DSV16X_GY_LIGHT    /**< gyro anti-alias filter: to be tuned */
 #define APP_XL_LPF2_ENABLE     1
 #define APP_XL_LPF2_BW         LSM6DSV16X_XL_STRONG
@@ -99,15 +94,16 @@
  *     original up to float32 precision: this proves that the C code implements
  *     the equations validated in MATLAB.
  * 0 = full configuration: the comparison quantifies the effect of the extensions. */
+#ifndef APP_COMPARE_ORIGINAL            /* REPLAY=2 of 04 - FC_H7_FW */
 #define APP_COMPARE_ORIGINAL   0
+#endif
+/* 1 = every call of the filter goes to the PC over USB (REPLAY frames, 03 - Docs/tools/validation.md): REPLAY=1 or 2 of 04 - FC_H7_FW */
+#ifndef APP_TLM_REPLAY
+#define APP_TLM_REPLAY         0
+#endif
 
-/* ---------------- magnetometer -> body (LSM6DSV16X frame) ----------------
- * The axes of the LIS2MDL are left-handed, so the determinant is -1: x backward, y left, z up (ADR 0029). Until 0.49.1 the
- * matrix and the offset had the opposite sign, from a tool that tried only right-handed ones: heading 180 deg off.
- * Large hard-iron (~194 uT, ~4x the Earth field): recalibrate whenever anything
- * near the sensor changes (cables, battery, screws, motors). */
-#define MAG_AXIS_MAP   { -1.0f, 0.0f, 0.0f,   0.0f, 1.0f, 0.0f,   0.0f, 0.0f, 1.0f }
-#define MAG_HARD_IRON  { -31.61f, -16.44f, 26.23f }   /**< uT, body frame */
+/* ---------------- compass of the GPS board -> body ----------------
+ * The matrices of the other sensors are in board_pins.h of each board. */
 /* IIS2MDC of the GPS board -> body (x forward, y left, z up), board mounted with the chevrons to the front. Rev A and rev C,
  * from the layout: bottom side, 0 deg, so x to the right, y forward, and z down because the axes are left-handed (ADR 0029).
  * On rev B the layout has it turned by 180 deg: { 0, -1, 0,  1, 0, 0,  0, 0, -1 }. */
@@ -117,22 +113,8 @@
 /** Age of a sample when the estimator uses it: 0 to 10 ms for the ExtTask, 0 to 4 ms for the flight loop, 1 ms on the bus */
 #define APP_GPS_MAG_LATENCY_S      0.008f
 #define APP_GPS_MAG_LATENCY_STD_S  0.0031f
-/* ---------------- telemetry (phase 1: ST-LINK virtual COM port) ---------------- */
-#define APP_TLM_DECIMATION     1u      /**< 1 = every acc update (240 Hz), ~18.5 kB/s */
-#define APP_TLM_DECIM_REPLAY   8u      /* with REPLAY on, STATE drops to 30 Hz:
-                                          REPLAY already carries q and bias at 240 Hz */
-#define APP_TLM_TX_TIMEOUT_MS  20u     /**< max wait for the UART DMA before dropping */
-#define APP_INIT_EVERY_N       480u    /**< repeat INIT ~once per second (2 frames per window) */
-#define APP_TLM_REPLAY         0       /* 1 only for the MATLAB comparison: raises the
-                                          telemetry from ~19 to ~44 kB/s, too much for
-                                          the real-time viewer -> record with
-                                          tlmCapture.m and analyse offline */
-
-/* ---------------- telemetry over BLE (phase 2, see 03 - Docs/firmware/ble.md) ----------------
- * Same frames as the UART, as a byte stream on a GATT notification. The UART
- * keeps working unchanged (REPLAY and comparison stay USB-only). */
-#define APP_TLM_BLE            1       /* 1 once STM32_WPAN (BLE) is enabled in CubeMX
-                                          and the CPU2 wireless stack is flashed      */
+/* ---------------- telemetry over Bluetooth (03 - Docs/firmware/ble.md) ----------------
+ * Same frames as on the USB link, as a byte stream on a GATT notification. */
 #define APP_BLE_STATE_DECIM    4u      /* STATE over BLE: 240/4 = 60 Hz (~5.4 kB/s in
                                           total with STATUS and INIT). Changeable at run
                                           time with the CMD characteristic.            */
@@ -142,7 +124,6 @@
 #define APP_BLE_CONN_INT_MAX   24u     /**< x1.25 ms = 30 ms (iOS: max >= min + 15 ms)   */
 #define APP_BLE_SUPERV_TIMEOUT 400u    /**< x10 ms   = 4 s                               */
 /* ---------------- ACwing Pilot protocol v2 ---------------- */
-#define APP_HW_REV        'N'     /**< CAPS hwRev: NUCLEO-WB55 + IKS4A1 bench */
 /* ACwing Flow: PMW3901 counts -> body axes (frame C2: board t forward, s left).
  * To be confirmed on the first build (FLOW_TOF calibration, "match"). */
 #define APP_FLOW_SIGN_X   (1.0f)
@@ -152,22 +133,8 @@
  * (no velocity, no POS_HOLD, no FLOW_LOST failsafe); usable again 20 mm above. */
 #define APP_FLOW_MIN_H    0.08f
 
-/* ---------------- flight log (LogTask) ---------------- */
-/* the bench has no log memory: RAM, lost at power-off. 0 = no log */
-#define APP_LOG_FLASH       1
-#define APP_LOG_RAM_KB      48u        /**< RAM log on the bench: ~14 s at ~3.4 kB/s     */
-
-/* ---------------- USB device (CDC: ground link, ADR 0009) ---------------- */
-#define APP_USB_CDC         1          /**< NUCLEO-WB55: USB_USER connector (CN1)       */
-/* The USB link carries the flight log, parameters, calibrations and telemetry,
- * never flight commands; ARM, TAKEOFF and MOTOR_TEST are refused while a USB
- * host is connected. With a program on the port it also gets the PC telemetry
- * (STATE, INIT, STATUS, and REPLAY when enabled) that the UART carries. */
-#define APP_USB_TLM         1
-
 /* ---------------- RC receiver (RcTask, drivers/rc, control/rc_input) ---------------- */
-/* The bench has no receiver: its USART1 is the ST-LINK virtual COM port (PC telemetry). */
-#ifndef APP_RC_UART                          /* the STM32H743 gives 1 in its Makefile: UART4, 04 - FC_H7_FW/bsp/rc_uart.c */
+#ifndef APP_RC_UART                          /* 1 from the Makefile of 04 - FC_H7_FW: UART4. 0: host tests without a port */
 #define APP_RC_UART         0
 #endif
 

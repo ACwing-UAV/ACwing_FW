@@ -31,7 +31,7 @@ flight is reset as before, never loaded. Two attempts for each start of the flig
 
 1. `WB_BOOT0` high, reset. The port goes to 115200 baud with even parity. CTS and RTS are released: on the bridge they are also the USB pins,
    where its bootloader looks for a PC.
-2. The chip must say that it is an STM32WB55 (0x495).
+2. The chip must say that it is the one of the module (0x495).
 3. Comparison up to the first difference.
 4. Erase of the pages of the image only, 4 KB each. **The radio stack at the top of the flash is never touched**, nor are the option bytes.
 5. Blocks of 256 bytes, each one read back. The first block, with the vectors, goes last: a program loaded half way never starts.
@@ -56,7 +56,6 @@ About 10 s estimated: 7 to 8 s are the serial port.
   flow board.
 - To change the bridge, raise the version in `bridge_version.h`: with the same number the flight controller sees no difference.
 - With the debugger on the bridge, a firmware of another version is overwritten by the flight controller.
-- On the NUCLEO boards one more wire is needed, on the boot pin. Without it the two attempts fail and the link works as before.
 
 ## Validation
 

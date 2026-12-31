@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Instructions of the flight loop on an emulated Cortex-M4F (QEMU), and a budget for them.
+"""Instructions of the flight loop on an emulated Cortex-M7 (QEMU), and a budget for them.
 
 The flight of Tests/host/test_flight_loop.c (43 s: calibration, take-off, position hold, landing, IMU lost) runs with the
 firmware modules compiled for the target at a given optimization level. Two blocks are counted:
@@ -8,7 +8,7 @@ firmware modules compiled for the target at a given optimization level. Two bloc
 QEMU counts instructions, not cycles: wait states, cache and FPU latency are not in the numbers. They compare two builds
 and catch a regression; the CPU load is measured on the board (SYSTEM.cpu, STATUS proc_cyc_max).
 
-  python3 perf_fw.py                    -O2, as the Release configuration, checked against the budget (CI)
+  python3 perf_fw.py                    -O2, as the firmware, checked against the budget (CI)
   python3 perf_fw.py --opt=-Os --no-budget
 """
 import argparse, os, re, subprocess, sys, tempfile
@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 HOST = os.path.join(ROOT, "Tests", "host")
-CPU = ["-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]
+CPU = ["-mcpu=cortex-m7", "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard"]      # as 04 - FC_H7_FW/Makefile
 # mean instructions per second of flight, all calls of the block; about 10 % above the present value
 BUDGET = {"est_process": 3.0, "fc_service": 0.65}
 
@@ -38,10 +38,10 @@ def build(opt, tmp, extra, prof):
         full = os.path.normpath(os.path.join(HOST, src))
         sim = not full.startswith(app)
         obj = os.path.join(tmp, os.path.basename(src) + ".o")
-        flags = ["-O2", "-DHOST_TEST"] if sim else [opt] + extra + ([] if src.endswith("app_main.c") else ["-DHOST_TEST"])
+        flags = ["-O2", "-DHOST_TEST"] if sim else [opt] + extra + ["-DHOST_TEST"]
         subprocess.run(base + flags + ["-c", full, "-o", obj], check=True)
         return obj
-    srcs = l["SRC"] + ["../../App/app/app_main.c", "../target/perf/start.c"]
+    srcs = l["SRC"] + ["../target/perf/start.c"]
     with ThreadPoolExecutor(os.cpu_count() or 2) as ex:
         objs = list(ex.map(one, srcs))
     elf = os.path.join(tmp, "perf.elf")
@@ -51,7 +51,7 @@ def build(opt, tmp, extra, prof):
 
 
 def run(elf):
-    r = subprocess.run(["qemu-system-arm", "-M", "mps2-an386", "-nographic", "-monitor", "none", "-serial", "none",
+    r = subprocess.run(["qemu-system-arm", "-M", "mps2-an500", "-nographic", "-monitor", "none", "-serial", "none",
                         "-icount", "shift=6", "-semihosting-config", "enable=on,target=native", "-kernel", elf],
                        capture_output=True, text=True, timeout=900, cwd=HOST, stdin=subprocess.DEVNULL)
     txt = r.stdout + r.stderr

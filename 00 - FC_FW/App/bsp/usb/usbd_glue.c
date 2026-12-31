@@ -1,9 +1,8 @@
 /**
  * @file  usbd_glue.c
- * @brief Calls between the ST USB device library and ST's PCD driver, the same
- *        for the STM32WB55 and the STM32H743. The parts that depend on the
- *        chip (clock, interrupt, packet memory: USBD_LL_Init()) are in
- *        usbd_conf.c and in 04 - FC_H7_FW/bsp/usb_otg.c.
+ * @brief Calls between the ST USB device library and ST's PCD driver. The parts
+ *        that depend on the chip (clock, interrupt, packet memory:
+ *        USBD_LL_Init()) are in 04 - FC_H7_FW/bsp/usb_otg.c.
  *
  * USBD_LL_Transmit() is the only call that comes from a task too (the pump of
  * usb_cdc.c): see USBD_IRQ_OFF in usbd_conf.h.

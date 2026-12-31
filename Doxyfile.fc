@@ -2,7 +2,7 @@
 #   doxygen Doxyfile.fc      -> 03 - Docs/api/fc/index.html (not versioned)
 # The CI builds it before the MkDocs site, which links to it (api/index.md).
 PROJECT_NAME           = "ACwing FC firmware"
-PROJECT_BRIEF          = "STM32WB55: attitude IEKF, altitude Kalman filter, flight core, protocol v2"
+PROJECT_BRIEF          = "STM32H743: attitude IEKF, altitude Kalman filter, flight core, protocol v2"
 PROJECT_LOGO           = "03 - Docs/api/doxygen/acwing_mark_48.png"
 OUTPUT_DIRECTORY       = "03 - Docs/api"
 HTML_OUTPUT            = fc
@@ -14,12 +14,18 @@ INPUT                  = "03 - Docs/api/doxygen/fc_main.md" \
                          "00 - FC_FW/App/telemetry" \
                          "00 - FC_FW/App/log" \
                          "00 - FC_FW/App/drivers" \
-                         "00 - FC_FW/App/bsp"
+                         "00 - FC_FW/App/bsp" \
+                         "04 - FC_H7_FW/app" \
+                         "04 - FC_H7_FW/bsp" \
+                         "04 - FC_H7_FW/board" \
+                         "05 - BRIDGE_FW/app" \
+                         "05 - BRIDGE_FW/ble" \
+                         "05 - BRIDGE_FW/bsp"
 USE_MDFILE_AS_MAINPAGE = "03 - Docs/api/doxygen/fc_main.md"
 FILE_PATTERNS          = *.c *.h
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */third_party/*
-STRIP_FROM_PATH        = "00 - FC_FW/App"
+STRIP_FROM_PATH        = "00 - FC_FW/App" "04 - FC_H7_FW" .
 FULL_PATH_NAMES        = YES
 
 OPTIMIZE_OUTPUT_FOR_C  = YES
@@ -40,7 +46,7 @@ TYPEDEF_HIDES_STRUCT   = YES
 ENABLE_PREPROCESSING   = YES
 MACRO_EXPANSION        = YES
 EXPAND_ONLY_PREDEF     = YES
-PREDEFINED             = STM32WB55xx USE_HAL_DRIVER "__attribute__(x)=" "__STATIC_INLINE=static inline"
+PREDEFINED             = STM32H743xx "__attribute__(x)=" "__STATIC_INLINE=static inline"
 SEARCH_INCLUDES        = NO
 
 HAVE_DOT               = YES

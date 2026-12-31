@@ -1,2 +1,1 @@
 # Functions of App/ that have no code for the STM32H743 yet (checked by Tests/check_unbound.py).
-# app_main.c and tlm_uart.c are not compiled at all: they include the HAL of the STM32WB55.

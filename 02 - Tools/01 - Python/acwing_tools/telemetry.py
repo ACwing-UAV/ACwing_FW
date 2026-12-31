@@ -170,7 +170,7 @@ def decode_status(p: bytes) -> Struct:
     return Struct(
         uptime_s=u[0] / 1000.0,
         irq_count=u[1], bus_err=u[2], fifo_ovr=u[3],
-        tlm_drop=u[4], uart_drop=u[5], proc_us_max=u[6] / 64.0,    # SYSCLK 64 MHz
+        tlm_drop=u[4], uart_drop=u[5], proc_us_max=u[6] / 400.0,   # CPU at 400 MHz
         n_gyro=u[7], n_acc=u[8], n_mag=u[9], n_mag_dup=u[10], n_sh_nack=u[11],
         words_max=w[0], calib_count=w[1],
         imu_init=float(np.int8(p[52])),
@@ -221,31 +221,29 @@ def decode_replay(p: bytes) -> Struct:
 
 
 _IMU_CODES = {
-    -1: "I2C bus error towards the LSM6DSV16X (pins PB8/PB9, power, jumpers)",
-    -2: "wrong LSM6DSV16X WHO_AM_I (address 0x6B? right board?)",
-    -3: "LIS2MDL does not answer through the sensor hub (J4/J5 not in Mode 3?)",
-    -4: "sensor-hub timeout (J4/J5 in Mode 3? LIS2MDL powered?)",
+    -1: "bus error towards the LSM6DSV16X (wires, power)",
+    -2: "wrong LSM6DSV16X WHO_AM_I (right sensor?)",
+    -3: "compass behind the IMU does not answer",
+    -4: "time-out of the compass behind the IMU",
     -5: "invalid arguments",
 }
 
 
 def status_diagnosis(S) -> str:
     """Translates a STATUS packet into the first broken link of the chain
-    IMU -> interrupt -> I2C/DMA -> FIFO -> sensor hub -> calibration -> filter."""
+    IMU -> interrupt -> bus -> FIFO -> compass -> calibration -> filter."""
     if S.imu_init == 1:
         return "IMU: initialisation in progress or stuck"
     if S.imu_init < 0:
         return "IMU: " + _IMU_CODES.get(int(S.imu_init), f"error {int(S.imu_init)}")
     if S.irq_count == 0:
-        return ("IMU OK but no INT1 interrupts: PA15/EXTI15, label IMU_INT1, "
-                "NVIC EXTI15_10, debug = Serial Wire")
+        return "IMU OK but no INT1 interrupts: INT1 wire (PE0)"
     if S.bus_err > 0 and S.n_gyro == 0:
-        return ("Interrupts OK but FIFO reads fail: DMA I2C1_RX, I2C1 event/error "
-                "interrupts, HAL_I2C_MemRxCpltCallback")
+        return "Interrupts OK but FIFO reads fail: wires of the SPI"
     if S.n_gyro == 0:
         return "Reads OK but no gyro data in the FIFO: FIFO configuration"
     if S.n_mag == 0:
-        return "Gyro/acc OK but no mag data from the sensor hub: Mode 3 (J4/J5 on 5-6), n_sh_nack"
+        return "Gyro/acc OK but no compass data: compass on I2C2 (PB10, PB11)"
     if not S.running:
         return (f"Data OK, calibration {int(S.calib_count)}/100: keep the board STILL "
                 "(restarts if it moves)")

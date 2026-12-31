@@ -58,7 +58,8 @@ Before the ACwing rename the package was `iekf_tools` and the command
 you installed the package under its old name, uninstall it first:
 `pip uninstall iekf-tools`, then run `pip install -e .`.
 
-The board appears as **"STMicroelectronics STLink Virtual COM Port"**:
+The board appears as **"ACwing FC"**, a virtual COM port, on its own USB connector. On the NUCLEO-H753ZI that is the user USB
+connector (CN13): the ST-LINK connector has only the text console.
 - **Windows**: `COMx`;
 - **Linux**: `/dev/ttyACMx`. Add your user to the `dialout` group if the port
   cannot be opened.
@@ -105,15 +106,15 @@ argument is taken as an option.
 | Command | What it does |
 |---|---|
 | `viewer PORT [--baud 921600] [--log-dir DIR]` | Live 3D board + triad in the NWU frame. Text panel: roll/pitch/yaw, packet rate, lost packets, display lag, bias, flags, calibration. Writes `acwing_log_*.mat` (every 10 s and on exit) and the raw `acwing_log_*.bin`. Stop by closing the window or with Ctrl+C: the log is saved in both cases. |
-| `viewer --ble [NAME_OR_ADDRESS] [--decim 4]` | Same viewer over BLE (needs `bleak`). Without a name, the strongest board advertising `ACwFC` is used (`IEKF…` and `STM32WB`, the names of older firmware, are recognised too). `--decim N`: STATE every N acc updates (4 = 60 Hz, 8 = 30 Hz), written to the CMD characteristic. The panel adds a `BLE:` line (state, MTU, drops, notifications). |
+| `viewer --ble [NAME_OR_ADDRESS] [--decim 4]` | Same viewer over BLE (needs `bleak`). Without a name, the strongest board advertising `ACwFC` is used (`IEKF…`, the name of older firmware, is recognised too). `--decim N`: STATE every N acc updates (4 = 60 Hz, 8 = 30 Hz), written to the CMD characteristic. The panel adds a `BLE:` line (state, MTU, drops, notifications). |
 | `scan [--timeout 5]` | Lists the BLE devices advertising, ACwing boards marked. |
 | `capture --ble [NAME] [--duration 30] [--decim 4]` | Records the BLE stream to `acwing_ble_*.bin` without graphics and prints every 2 s the notifications/s, kB/s, STATE/s, lag and the firmware BLE fields. Use it to tell a slow link from a slow viewer. |
 | `viewer --replay FILE.bin [--rate B/s]` | Same viewer fed by a recorded capture (default 19 kB/s ≈ real time; `--rate 0` = as fast as possible). |
-| `capture PORT [--duration 60] [--out-dir DIR]` | Raw bytes to `acwing_cap_*.bin`, no decoding: for `APP_TLM_REPLAY = 1` (~44 kB/s). Reports the rate over the second half (~44 kB/s expected). |
-| `sniff PORT [--duration 3]` / `sniff --file FILE.bin` | Bytes → frames → STATUS → diagnosis of the first broken link (no bytes, stuck DMA, wrong baud rate, IMU, interrupt, FIFO, sensor hub, calibration). |
+| `capture PORT [--duration 60] [--out-dir DIR]` | Raw bytes to `acwing_cap_*.bin`, no decoding: for a firmware built with `REPLAY=1` or `2` (~44 kB/s). Reports the rate over the second half (~44 kB/s expected). |
+| `sniff PORT [--duration 3]` / `sniff --file FILE.bin` | Bytes → frames → STATUS → diagnosis of the first broken link (no bytes, wrong port, IMU, interrupt, FIFO, compass, calibration). |
 | `compare FILE.bin [--no-plot]` | Embedded vs reference filters ([validation](../../03%20-%20Docs/tools/validation.md)). Exit code 0 = MATCH, 1 = DIVERGE, 2 = unusable capture. |
-| `calib-mag LOG.mat [--gap 0.2] [--map M] [--hard-iron H] [--dip 60]` | Magnetometer axis map + hard-iron ([magnetometer calibration](../../03%20-%20Docs/tools/mag-calibration.md)); prints the two `#define` lines for `app_config.h`. `--map`/`--hard-iron`: values of the firmware that recorded the log (default identity / 0); the result is always absolute. `--dip`: angle of the Earth field below the horizon, it gives the sign of the map (negative in the southern hemisphere). |
-| `mag-check LOG.mat [--hard-iron H] [--dip 60]` | Is the current calibration still valid? Sphere fit of the logged field and rotation consistency with the gyro, sign of the field; prints the corrected `MAG_HARD_IRON` if needed. |
+| `calib-mag LOG.mat [--gap 0.2] [--map M] [--hard-iron H] [--dip 60]` | Magnetometer axis map + hard-iron ([magnetometer calibration](../../03%20-%20Docs/tools/mag-calibration.md)); prints the `#define` line of the map for `board_pins.h` and the offset that the COMPASS calibration must find. `--map`/`--hard-iron`: values of the firmware that recorded the log (default identity / 0); the result is always absolute. `--dip`: angle of the Earth field below the horizon, it gives the sign of the map (negative in the southern hemisphere). |
+| `mag-check LOG.mat [--hard-iron H] [--dip 60]` | Is the current calibration still valid? Sphere fit of the logged field and rotation consistency with the gyro, sign of the field; prints the corrected offset if needed. |
 | `fit-hard-iron LOG.mat [--no-plot]` | Sphere fit of the hard-iron offset, with a 3D plot. |
 | `info FILE` | Summary of a `.bin` (frames per type, last STATUS diagnosis) or a `.mat` log. |
 | `cmd send NAME [ARGS] --port P \| --ble [NAME] [--seq N] [--repeat K]` | Sends one protocol v2 command from the PC and prints its ACK (result, reason) and the answers (PARAM, EVENT, CALIB). Names: `arm`, `disarm`, `takeoff 1.5`, `kill`, `mode 2`, `param-get logMode`, `param-set logMode 2`, `cal-start gyro`, `cal-abort`, `motor-test 1 10 500`, `request caps`, `stream-rates 2 0 0 0 0`, `rc T Y P R`… or `raw OP HEX…` for any bytes. `--seq` fixes the sequence number, `--repeat` sends it K times with the same seq. |
@@ -126,13 +127,13 @@ argument is taken as an option.
 
 These follow the [PC tools](../../03%20-%20Docs/tools/pc-tools.md), [magnetometer calibration](../../03%20-%20Docs/tools/mag-calibration.md) and [validation](../../03%20-%20Docs/tools/validation.md) pages step by step; only the commands change.
 
-**Live view** (firmware with `APP_TLM_REPLAY = 0`):
+**Live view**:
 
 ```bash
 acwing-tools viewer COM6              # start, THEN reset the board and keep it still 2-4 s
 ```
 
-**Live view over BLE** (firmware with `APP_TLM_BLE 1`, see [BLE telemetry](../../03%20-%20Docs/firmware/ble.md)):
+**Live view over BLE** (flight board only: the NUCLEO has no Bluetooth, see [BLE telemetry](../../03%20-%20Docs/firmware/ble.md)):
 
 ```bash
 acwing-tools scan                     # the board must be listed (disconnect any phone first)
@@ -164,7 +165,7 @@ works on them. Use USB for `capture` and `compare`.
    ```
 
 **Embedded-vs-reference validation** ([page](../../03%20-%20Docs/tools/validation.md)):
-1. Flash with `APP_TLM_REPLAY 1`, and `APP_COMPARE_ORIGINAL` 1 or 0.
+1. Build and flash with `REPLAY=2` (original filter) or `REPLAY=1` (full filter): `make -C "04 - FC_H7_FW" flash BOARD=nucleo_h743 REPLAY=2`.
 2. Record and compare:
    ```bash
    acwing-tools capture COM6 --duration 60      # then reset the board immediately

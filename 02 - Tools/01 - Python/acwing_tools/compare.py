@@ -1,6 +1,6 @@
 """Embedded filter vs MATLAB/Python reference (port of ``compareEmbeddedVsMatlab.m``).
 
-For every 240 Hz window the firmware (``APP_TLM_REPLAY = 1``) records the
+For every 240 Hz window the firmware (built with ``REPLAY=1`` or ``2``) records the
 EXACT inputs passed to the filter (960 Hz angle increments, acc mean, mag
 measurement) and the resulting state (q, bias, diag P). Here those inputs are
 rearranged into the batch format of the original filter:
@@ -77,7 +77,7 @@ def compare_embedded(capture_file, do_plot: bool = True, show: bool = True) -> S
 
     i_rep = np.flatnonzero(types == 4)
     if i_rep.size == 0:
-        raise CompareError("No REPLAY packets: firmware built with APP_TLM_REPLAY = 1?")
+        raise CompareError("No REPLAY packets: firmware built with REPLAY=1 or 2?")
     first = -1
     for k in i_rep[::-1]:                       # last window 0 = last filter start
         if decode_replay(frames[k].payload).win == 0:

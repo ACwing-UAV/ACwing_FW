@@ -13,7 +13,7 @@ right, y into the screen and z up.
   frames, STATE decimated) or a recorded ``.bin`` (``replay``), so the viewer
   also runs without the board.
 
-With ``APP_TLM_REPLAY = 1`` (~44 kB/s) use ``capture`` instead.
+With firmware built with ``REPLAY`` (~44 kB/s) use ``capture`` instead.
 """
 from __future__ import annotations
 

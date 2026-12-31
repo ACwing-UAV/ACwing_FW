@@ -11,7 +11,7 @@
  *   - the pre-flight checks and the ground information for the flight core.
  *
  * Nothing in here is on the flight path: the flight core (ImuTask) keeps
- * flying and runs the failsafes if this task, BLE or the CPU2 stall.
+ * flying and runs the failsafes if this task, the USB or the Bluetooth bridge stall.
  * Every frame goes to the high-priority BLE ring (tlm_ble_push_hi).
  */
 #ifndef APP_TASK_H
@@ -40,7 +40,7 @@ typedef struct {
 } app_fw_t;
 
 typedef struct {
-    char     hw_rev;              /**< CAPS hwRev: 'N' NUCLEO bench, 'A' ACwing FC rev A */
+    char     hw_rev;              /**< CAPS hwRev: 'N' NUCLEO-H753ZI, 'A' ACwing FC rev A */
     uint8_t  n_motors;
     uint8_t  motor_outputs;      /**< outputs of the board: a layout with more motors is refused (0 = 4) */
     uint8_t  motors_built;

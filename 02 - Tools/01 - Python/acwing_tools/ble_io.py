@@ -45,9 +45,8 @@ CMD_SEND_INIT = 0x01
 CMD_STATE_DECIM = 0x02
 
 #: advertised names recognised as an ACwing board: "ACwFC" (current firmware), "IEKF..."
-#: (firmware before the rename), "STM32WB" (CubeMX default name)
+#: (firmware before the rename)
 BOARD_NAME_PREFIXES = ("ACw", "IEKF")
-BOARD_NAMES = ("STM32WB",)
 
 
 def _bleak():
@@ -60,10 +59,10 @@ def _bleak():
 
 
 def is_board_name(name: Optional[str]) -> bool:
-    """True for the names the firmware may advertise (ACw..., IEKF..., or the CubeMX default)."""
+    """True for the names the firmware may advertise (ACw... or IEKF...)."""
     if not name:
         return False
-    return name.startswith(BOARD_NAME_PREFIXES) or name in BOARD_NAMES
+    return name.startswith(BOARD_NAME_PREFIXES)
 
 
 def pick_board(devices: Iterable[Tuple[str, str, int]], target: str = "") -> Optional[Tuple[str, str, int]]:
@@ -153,7 +152,7 @@ def _ble_worker(target, decim, scan_timeout, conn, stop_evt, cmd_q, fake_stream=
         dev = pick_board(devs, target)
         if dev is None:
             seen = ", ".join(f'"{n}" {a}' for n, a, _ in devs if n) or "none with a name"
-            what = f'"{target}"' if target else 'a board named "ACwFC", "IEKF..." or "STM32WB"'
+            what = f'"{target}"' if target else 'a board named "ACwFC" or "IEKF..."'
             conn.send(("error", f"BLE: {what} not found (devices seen: {seen}). Is it advertising "
                                 "(USB viewer: \"BLE: advertising\")? Is a phone connected to it?"))
             return
@@ -389,7 +388,7 @@ class BleSource:
         dev = pick_board(devs, target)
         if dev is None:
             seen = ", ".join(f'"{n}" {a}' for n, a, _ in devs if n) or "none with a name"
-            what = f'"{target}"' if target else 'a board named "ACwFC", "IEKF..." or "STM32WB"'
+            what = f'"{target}"' if target else 'a board named "ACwFC" or "IEKF..."'
             raise RuntimeError(f"BLE: {what} not found (devices seen: {seen}). Is it advertising "
                                "(USB viewer: \"BLE: advertising\")? Is a phone connected to it?")
         return dev

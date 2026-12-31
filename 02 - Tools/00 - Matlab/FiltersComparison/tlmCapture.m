@@ -4,7 +4,7 @@ function binFile = tlmCapture(port, duration, baud, outDir)
 %   binFile = tlmCapture("COM6", 60)            % 60 s at 921600 baud
 %   binFile = tlmCapture("COM6", 60, 921600, "C:\path")
 %
-%   Used for the comparison with the original MATLAB filter (APP_TLM_REPLAY = 1):
+%   Used for the comparison with the original MATLAB filter (firmware built with REPLAY=1 or 2):
 %   at ~44 kB/s the real-time viewer cannot keep up, while writing the bytes to
 %   disk costs almost nothing. The file is analysed afterwards:
 %       compareEmbeddedVsMatlab(binFile)
@@ -53,7 +53,6 @@ fprintf('Done: %d bytes (%.1f kB/s on average).\n  compareEmbeddedVsMatlab(''%s'
 rate2 = (nTot - nHalf) / (duration - tHalf);
 fprintf('Rate over the second half: %.1f kB/s (expected ~44 kB/s with REPLAY)\n', rate2/1000);
 if rate2 < 35e3
-    warning(['Second half below 35 kB/s: REPLAY not enabled, filter not started, or ' ...
-             'baud rate different from %d (check USART1 in CubeMX).'], baud);
+    warning('Second half below 35 kB/s: firmware built without REPLAY, or filter not started.');
 end
 end

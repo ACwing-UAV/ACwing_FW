@@ -59,7 +59,7 @@ def test_decode_state_init_status():
     assert S.uptime_s == 2.5 and S.running == 1 and S.calib_count == 100
     assert status_diagnosis(S).startswith("Filter running")
     S.imu_init = -3
-    assert "sensor hub" in status_diagnosis(S)
+    assert "compass" in status_diagnosis(S)
 
 
 def test_decode_replay():

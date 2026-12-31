@@ -17,11 +17,11 @@ the tests that run without a board, and what each one proves.
 | Link to the BLE bridge | same `make` (`bridge_test`) | 136 | both ends of the H7 ↔ WB5MMG link ([page](bridge-link.md)) on a wire that loses, corrupts and cuts frames: KILL with the queue full and no window, age limits with two clocks, frames held for 1 s, telemetry window, reset limit of the supervision |
 | DShot outputs | same `make` (`dshot_test`) | 108 | frames against published values, timer ticks, DMA words read back as an ESC does, ARM after 4 s of stops, then 1.5 s, one-shot frames, KILL, motor test, commands, telemetry bit ([page](dshot.md)) |
 | Telemetry of the ESCs | same `make` (`esc_tlm_test`) | 189 | the ten bytes, four ESCs on one wire (late, silent, wrong, noise), a motor that does not turn, a hot ESC ([page](dshot.md#telemetry-of-the-escs)) |
-| Flight loop | same `make` (`flight_loop_test`) | 142 | the ImuTask of `app_main.c` on a simulated board, down to the PWM values: 43 s with take-off, position hold, landing, bus errors, a FIFO overrun, the IMU lost and found. Order, times and rates of every call against a reference taken from the loop before it was moved ([below](#flight-loop)); the loop alone at 960 and 1920 gyro steps/s |
+| Confirmation of a new firmware | same `make` (`confirm_test`) | 9 | 60 s of IMU and estimate without a break, never while armed, a failed write tried again ([Bootloader](h7.md#bootloader)) |
+| Flight loop | same `make` (`flight_loop_test`) | 140 | the loop of the ImuTask on a simulated board, down to the motor values: 43 s with take-off, position hold, landing, bus errors, a FIFO overrun, the IMU lost and found. Order, times and rates of every call against a reference taken from the loop before it was moved ([below](#flight-loop)); the loop alone at 960 and 1920 gyro steps/s |
 | Optical flow | same `make` (`flow_test`) | 40 | from the raw counts of a geometric camera to the ground speed: slides at three heights, tilts in place, `flowScale`; the position hold on it with four sizes of a count ([page](sensors.md#from-counts-to-speed)) |
 | Attitude IEKF, cold start | same `make` (`iekf_test`) | 32 | the production estimator pipeline (`app_est_config()`) re-initialised 30°–179° off, static and moving, with and without the tangential innovation ([Cold start](../theory/iekf-embedded.md#cold-start-and-re-initialisation)) |
 | Attitude IEKF, covariance | same `make` (`cov_test`) | 4 | the 3×3 block algebra against the full matrices in double precision: 20,000 random steps, 10 min of filter, P symmetric and positive |
-| I²C bus of the IMU | same `make` (`i2c_test`) | 23 | `bsp/imu_i2c.c` on a simulated HAL: a DMA read that never ends or does not start restarts the bus under its lock, and the next read is good |
 | Heading without the magnetometer | same `make` (`heading_test`) | 34 | the production estimator pipeline with the indoor hold: 10 min of flight with a disturbed field, DISARM, a wrong heading and gyro bias at ARM, ARM at rest or in the hand; position hold with a heading that is wrong, drifts or swings ([Heading indoors](flight-core.md#heading-indoors)) |
 | Two IMUs | same `make` (`imu_spare_test`); whole loop in `motors_test` of the STM32H743 | 55 | takeover (silent, frozen, only armed, once), limits of the comparison, difference learnt and not learnt from a wrong sensor ([rule](sensors.md#two-imus)) |
 | Two compasses | same `make` (`compass_test`) | 239 | the real flight loop and estimator on a simulated drone with two compasses: which one is chosen, axes, comparison, one that stops in flight (no jump, 8° between the two), one that cannot be trusted, both lost, indoors, a calibration of both with one movement ([Two compasses](sensors.md#two-compasses)) |
@@ -38,8 +38,7 @@ the tests that run without a board, and what each one proves.
 | Flow bridge | `make test` in `01 - FLOW_FW` | 26 | register map against the FC driver, I²C target protocol, PMW3901 sequences |
 | Frames vs app decoders | `frames.bin` and `power_frames.bin` from the FC host tests, decoded by the app (`src/protocol`) | every v2 frame | byte-for-byte layout of CAPS, FLIGHT, POWER, NAV, MOTORS, SYSTEM, EVENT, PARAM, CALIB (battery too), ACK, CHECKS |
 | Python tools | `pytest` in `02 - Tools/01 - Python` | 61 | parity of the Python filters and parsers with MATLAB; flight-log decoder on a log written by the firmware code (`log_test` → `flightlog_sample.bin`), download client and sender of a firmware against an emulated drone |
-| Instructions of the flight loop | `python3 Tests/target/perf_fw.py` in `00 - FC_FW` | 2 budgets | the flight of `flight_loop_test` compiled for the Cortex-M4F and run in QEMU ([below](#instructions-of-the-flight-loop)) |
-| Portable sources on the Cortex-M7 | `python3 Tests/target/build_m7.py` in `00 - FC_FW` | – | `App/` without `bsp/` compiles for the STM32H743 (ADR 0016) |
+| Instructions of the flight loop | `python3 Tests/target/perf_fw.py` in `00 - FC_FW` | 2 budgets | the flight of `flight_loop_test` compiled for the Cortex-M7 and run in QEMU ([below](#instructions-of-the-flight-loop)) |
 | STM32H743 | `make check` in `04 - FC_H7_FW` | about 111,000 | flight loop on a simulated IMU over SPI at 960 and 1920 Hz (attitude, unplugged sensor, bus errors, no INT1), flight core that cannot arm, no motor output in the image, pin table against the hardware pin map and ST's pin data, flash map against the linker script and MCUboot's rules, both boards built with the shared `App/`, bindings still missing, watchdog rule ([page](h7.md)) |
 | STM32H743 motor outputs | same `make check` (`motors_test`, `dshot_tim_test`, `esc_uart_test`) | 589, 13 840, 18 | from the simulated IMU to eight simulated ESCs: ARM, KILL, motor test, faults, telemetry of the ESCs on five layouts; two IMUs, the first failing in four ways in a turn at 60°/s with the motors on, both lost, second missing or with the wrong scale; the timer, serial port and DMA registers on a model, with a fault at every µs of a frame ([DShot](dshot.md#tests)) |
 | STM32H743 bootloader | same `make check` (`boot_test`, `check_boot_images.py`) | 41, 1,221 power cuts | the real MCUboot on the simulated flash of the chip, power cut at every erase and mark of an exchange, also twice; images of another key or board refused; the signed images of both boards ([ADR 0021](../decisions/0021-h7-bootloader.md#validation)). `./boot_test all`: many more cuts, over a minute |
@@ -48,7 +47,7 @@ the tests that run without a board, and what each one proves.
 | List of the releases | same `make check` (`check_release_list.py`) | – | invented releases: order, drafts left out, files checked |
 | STM32H743 battery | same `make check` (`batt_test`) | 148 | voltages at the pins to battery state, on a model of the registers of ADC1 and ADC3: supply from 3.1 to 3.5 V, zeros, one ESC that stops, missing sensor, ADC dead ([Battery](battery.md#stm32h743)) |
 | Flight end of the link | `make check` in `04 - FC_H7_FW` (`link_test`) | 886 | write of the phone → bridge → H7 → protocol task → flight core → answer: first frames, ARM refused, KILL with the protocol task blocked, bridge silent (reset, no arming, one event each), bridge that does not read, phone gone, bridge with an older firmware, empty, with the boot pin not connected; a whole firmware update over Bluetooth and over USB |
-| Loading of the BLE bridge | same `make check` (`bridge_load_test`) | 3.7 million, almost all on the single bytes | a model of the STM32WB55 and its ROM bootloader: supply cut or flight controller restarted at 1467 moments of a loading, wrong bit, another chip, silence; the radio stack never touched ([ADR 0023](../decisions/0023-ble-bridge-update.md)) |
+| Loading of the BLE bridge | same `make check` (`bridge_load_test`) | 3.7 million, almost all on the single bytes | a model of the STM32WB5MMG and its ROM bootloader: supply cut or flight controller restarted at 1467 moments of a loading, wrong bit, another chip, silence; the radio stack never touched ([ADR 0023](../decisions/0023-ble-bridge-update.md)) |
 | BLE bridge | `make check` in `05 - BRIDGE_FW` | 8886 | the application of the bridge joined to the flight end of the link: BLE thread blocked for 1.6 s, wire stopped at every byte of an RC frame for up to 2 s (no old RC looks fresh, the KILL arrives), telemetry, STATUS; in the linked image, the interrupt vectors and the functions placed in front of the ST stack |
 | STM32H743 barometer and compass | same `make check` (`sens_test`, `imu_test`) | 30, in the row above | both sensors on a simulated bus: missing, unplugged, restarted, bus held low, old samples; attitude and heading of the flight board from the directions in which its parts are soldered ([Barometer and compass](h7.md#barometer-and-compass)) |
 | STM32H743 radio receiver, restart reasons | same `make check` (`rc_uart_test`, `restart_test`) | 28, 15 | port settings of the four protocols, ring, errors, an i-BUS frame up to the sticks; every fault and reset flag to the argument of EVENT 52 |
@@ -56,7 +55,6 @@ the tests that run without a board, and what each one proves.
 | STM32H743 flight log on the microSD card | same `make check` (`log_card_test`) | 3.7 million, almost all on the single transfers | the LogTask, FatFs and the SD protocol on a simulated card: FAT32, FAT16, no format, full card, file in pieces; supply lost at the writes that make the file and at 60 writes of a flight, card pulled out, stuck or with one wrong read; the files of the user never change ([microSD card](logging.md#microsd-card-stm32h743)) |
 | STM32H743 USB | same `make check` (`imu_test`, `motors_test`); the driver in the emulator by hand, `Tests/renode/usb.resc` | in the rows above | telemetry to the PC only with the port open, 240 Hz without gaps; ARM and motor test refused with a PC connected; in the emulator, a simulated PC finds, configures and uses the device ([USB](h7.md#usb)) |
 | STM32H743 configuration in flash | same `make check` (`journal_test`) | 36 935 | journal and `cfg_store.c` on a simulated flash with the rules of the chip: power loss at every write and erase, twice in a row, ECC errors, bad words ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)) |
-| Firmware builds | CubeIDE / `arm-none-eabi-gcc` | – | the FC firmware (include paths and defines from `.cproject`) and the Flow firmware (`make`) |
 
 The C suites build with **AddressSanitizer and UBSan**, so an out-of-bounds
 access or an undefined shift fails the test, not only a wrong value.
@@ -158,42 +156,36 @@ the tangential innovation on and off and the NIS inflation on.
 
 ## Flight loop
 
-`flight_loop_test` calls `app_start()` and runs the ImuTask with the registers, the RTOS and the IMU simulated
-(`stubs_board/`). The motion of the sensors is prescribed, so the test shows whether the code does the same thing, not
+`flight_loop_test` runs the loop of the ImuTask with the clock, the RTOS and the IMU simulated
+(`floop_board.c`). The motion of the sensors is prescribed, so the test shows whether the code does the same thing, not
 whether the drone flies. That motion does not answer the control, like a drone held in a hand, so the test drops the
 answer of the crash detection.
 
 `flight_loop_ref.txt` has one line per half second: the number of calls of each kind, a hash of their order, times and
-integer arguments (compared exactly), and 52 values such as estimate, setpoint and PWM (small tolerance for the C
-library). It comes from the `app_main.c` of commit 135510f, the last one that contained the loop,
-with two changes made by the Makefile: the loop rate after a restart of the estimator, 0 and not 4.28e9 (firmware
-0.20.0), and the magnetometer not used indoors while armed (0.21.0). The simulated board has no GNSS, so the reference
-flight is an indoor flight.
+integer arguments (compared exactly), and 52 values such as estimate, setpoint and motor values (small tolerance for the C
+library). The simulated board has no GNSS, so the reference flight is an indoor flight.
 
 When a change of the flight core, a filter or a parameter alters the flight on purpose, the test fails and the
-reference must be written again:
+reference must be written again. Say in the pull request why it changes:
 
 ```
-make flight_loop_ref      # needs the full Git history
+./flight_loop_test --ref flight_loop_ref.txt
 ```
 
-This runs that old `app_main.c` with the modules of the working tree, writes the reference and requires the same
-record, about 240 000 calls with every float bit by bit, from the current loop. A change of the loop itself does not
-pass it. When that is intended, move `FLOOP_REF` in the Makefile to a commit that contains it.
+To prove that a change of the code alters nothing, compare the full record of the two builds, about 240 000 calls with every
+float bit by bit: `./flight_loop_test --trace FILE` with each of them, then `cmp`.
 
 ## Instructions of the flight loop
 
 `python3 Tests/target/perf_fw.py` (in `00 - FC_FW`, needs `qemu-system-arm`) compiles the sources of `flight_loop_test`
-for the Cortex-M4F at the level of Release and runs its flight of 43 s in the emulator. It prints the instructions of
+for the Cortex-M7 at -O2 and runs its flight of 43 s in the emulator. It prints the instructions of
 `est_process` (filters, control, motor outputs) and of `fc_service` (flight core), and fails above a budget about 10 %
 over the present values. `--profile 30` lists the functions that cost most.
 
 | Millions of instructions per second of flight | `est_process` | `fc_service` |
 |---|---|---|
-| 0.31.0, Release (-Os) | 7.46 | 0.65 |
-| 0.32.0, Release (-O2) | 2.69 | 0.59 |
-| 0.31.0, Debug (-Og) | 8.74 | 0.72 |
-| 0.32.0, Debug (-Og) | 4.31 | 0.72 |
+| today | 2.68 | 0.63 |
+| budget | 3.0 | 0.65 |
 
 The emulator counts instructions, not cycles: flash wait states and the time of the interrupts are not in these numbers.
 They compare two builds. The load of the CPU is `cpu` in the SYSTEM frame, on the board.

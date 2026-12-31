@@ -14,7 +14,6 @@ motor_sample.bin
 nav_sample.bin
 iekf_test
 cov_test
-i2c_test
 link_test
 ctrl_test
 hover_test
@@ -23,17 +22,12 @@ rc_test
 pos_test
 launch_test
 flip_test
-boot_test
-boot_img/
 bridge_test
 vert_test
 dshot_test
 crash_test
 flight_loop_test
-flight_loop_old
-flight_loop_old.c
 flight_loop_*.trace
-flight_loop_main.o
 heading_test
 compass_test
 land_test
@@ -45,3 +39,4 @@ app_time_test
 flow_test
 failsafe_test
 imu_spare_test
+confirm_test

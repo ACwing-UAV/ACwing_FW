@@ -4,7 +4,7 @@
  *        log_format.h).
  *
  * The store works on any memory described by log_flash_t: a file of the
- * microSD card (STM32H743, app/log_file.c of 04 - FC_H7_FW) or a RAM area on the bench
+ * microSD card (STM32H743, app/log_file.c of 04 - FC_H7_FW) or a RAM area in the host tests
  * (log_flash_ram.c). It is used by one task only (the LogTask), so it
  * has no locks. Host-testable.
  *

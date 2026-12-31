@@ -1,4 +1,4 @@
-"""PC tools of the ACwing flight controller (IEKF attitude firmware, STM32WB55).
+"""PC tools of the ACwing flight controller (STM32H743).
 
 Python equivalents of the MATLAB tools in ``02 - Tools/00 - Matlab/``: telemetry parsing and
 decoding, live 3D viewer, raw capture, byte-level sniffer, magnetometer

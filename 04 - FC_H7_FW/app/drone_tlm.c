@@ -12,6 +12,7 @@
 
 #define STATUS_MS 100u
 #define INIT_MS   1000u
+#define USB_STATE_DECIM (APP_TLM_REPLAY ? 8u : 1u)     /* 30 per second with REPLAY, which carries the state too */
 
 static uint8_t           s_init[TLM_FRAME_MAX];
 static volatile uint16_t s_init_len;
@@ -26,12 +27,17 @@ static void send(const uint8_t *f, size_t n, uint32_t now)
     if (usbl_open(now)) (void)usbl_put_frame(USBL_SRC_TLM, f, (uint32_t)n);
 }
 
-/* 240 per second: all of them over USB, the ones that the phone asked for over BLE */
+/* 240 per second: all of them over USB, the ones that the phone asked for over BLE. REPLAY: over USB only */
 void drone_tlm_state(const est_t *e)
 {
     uint8_t f[TLM_FRAME_MAX];
-    const uint8_t ble = (uint8_t)tlm_ble_want_state((uint16_t)(e->step / e->cfg.steps_per_acc));      /* seq of the frame */
-    const uint8_t usb = usbl_open(s_now);
+    const uint16_t seq = (uint16_t)(e->step / e->cfg.steps_per_acc);         /* seq of the frame */
+    const uint8_t ble = (uint8_t)tlm_ble_want_state(seq);
+    const uint8_t open = usbl_open(s_now), usb = (uint8_t)(open && seq % USB_STATE_DECIM == 0u);
+    if (APP_TLM_REPLAY && open) {
+        const size_t r = tlm_build_replay(e, f, sizeof f);
+        if (r) (void)usbl_put_frame(USBL_SRC_TLM, f, (uint32_t)r);
+    }
     if (!ble && !usb) return;
     const size_t n = tlm_build_state(e, f, sizeof f);
     if (!n) return;

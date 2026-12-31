@@ -1,7 +1,11 @@
 # Firmware architecture
 
-The flight-controller firmware (`00 - FC_FW`) runs FreeRTOS on the Cortex-M4F
-core of the STM32WB55. The BLE stack runs on the Cortex-M0+ core (CPU2).
+The flight firmware runs FreeRTOS on the **STM32H743** (Cortex-M7, 400 MHz). Bluetooth is on a second MCU, the module
+**STM32WB5MMG**, reached over a serial link ([Link to the BLE bridge](bridge-link.md)). The shared flight code is in
+`00 - FC_FW/App`, the code of the board in `04 - FC_H7_FW` ([STM32H743 firmware](h7.md)).
+
+**It has never run on hardware.** Priorities, stacks and rates below come from the code, not from a measurement.
+
 This page shows the tasks, the data paths between them and the layering of the
 code. The protocol with the app, the flight core and the sensors have their
 own pages: [ACwing Pilot protocol v2](protocol-v2.md),
@@ -11,81 +15,84 @@ own pages: [ACwing Pilot protocol v2](protocol-v2.md),
 
 ```mermaid
 flowchart TB
-  INT1(["LSM6DSV16X INT1<br/>FIFO threshold, 480 Hz"]) -- "EXTI ISR:<br/>DWT stamp + thread flag" --> IMU
+  INT1(["LSM6DSV16X INT1<br/>FIFO threshold, 480 Hz"]) -- "interrupt:<br/>time stamp + thread flag" --> IMU
 
-  subgraph CPU1["Cortex-M4F · FreeRTOS"]
-    IMU["<b>ImuTask</b> · Realtime<br/>FIFO → IEKF → altitude KF<br/>flight core ~250 Hz<br/><i>feeds the IWDG</i>"]
-    TLM["<b>TelemetryTask</b> · BelowNormal<br/>STATE / INIT / STATUS"]
-    APPT["<b>AppTask</b> · BelowNormal, 5 ms<br/>commands, params, flash,<br/>calibrations, CHECKS, v2 frames"]
-    EXT["<b>ExtTask</b> · BelowNormal, 10 ms<br/>ToF + flow bridge on Qwiic"]
-    BAT["<b>BattTask</b> · Normal, 20 ms<br/>ADC, battery monitor"]
-    LOG["<b>LogTask</b> · Low, 10 ms<br/>flight log, USB commands"]
-    BLETX["<b>BleTxThread</b><br/>GATT notifications"]
+  subgraph CPU["STM32H743 · Cortex-M7 · FreeRTOS"]
+    IMU["<b>imu</b> · Realtime<br/>FIFO → IEKF → altitude KF<br/>flight core ~250 Hz"]
+    LINK["<b>link</b> · High<br/>serial link, supervision<br/>of the bridge"]
+    RC["<b>rc</b> · AboveNormal, 2 ms<br/>radio receiver"]
+    BAT["<b>batt</b> · Normal, 20 ms<br/>battery monitor"]
+    APPT["<b>app</b> · BelowNormal, 5 ms<br/>commands, params, flash,<br/>calibrations, CHECKS, v2 frames"]
+    SENS["<b>sens</b> · BelowNormal, 10 ms<br/>barometer and compass"]
+    EXT["<b>ext</b> · BelowNormal, 10 ms<br/>ToF, flow, GPS on Qwiic"]
+    LOG["<b>log</b> · Low, 10 ms<br/>flight log, USB"]
   end
-  CPU2[["Cortex-M0+ · BLE stack"]]
+  WB[["STM32WB5MMG<br/>BLE bridge"]]
 
-  IMU -- "qTlm (16 frames)" --> TLM
-  TLM -- "LO ring" --> BLETX
-  TLM -- "UART DMA" --> VCP(["ST-LINK VCP → PC"])
-  APPT -- "HI ring" --> BLETX
-  BLETX -- IPCC --> CPU2
-  CPU2 -- "CMD write<br/>(HCI thread)" --> LINK["app_link<br/>time stamp · RC seqlock ·<br/>command SPSC"]
-  LINK -- "silence, RC" --> IMU
-  LINK -- commands --> APPT
+  IMU -- "STATE, INIT, STATUS<br/>(LO ring)" --> LINK
+  APPT -- "HI ring" --> LINK
+  LINK <-- "USART3" --> WB
+  LINK --> AL["app_link<br/>time stamp · RC seqlock ·<br/>command SPSC"]
+  AL -- "silence, RC" --> IMU
+  AL -- commands --> APPT
+  RC -- "sticks, switches" --> IMU
   APPT -- "core commands (SPSC)" --> IMU
   IMU -- "results, events,<br/>state snapshot" --> APPT
   IMU -- "estimator snapshot (seqlock),<br/>calibration samples (SPSC)" --> APPT
   APPT -- "calibration to apply (SPSC)" --> IMU
-  EXT -- "ToF / flow samples (SPSC)" --> IMU
+  SENS -- "newest baro and compass sample" --> IMU
+  EXT -- "ToF / flow samples (SPSC),<br/>GNSS, GPS compass" --> IMU
   BAT -- "level changes (SPSC),<br/>heartbeat" --> IMU
   BAT -- "battery snapshot (seqlock)" --> APPT
   IMU -- "log records (SPSC ring)" --> LOG
   BAT -- "log records (SPSC ring)" --> LOG
-  LOG <-- "USB CDC" --> USB(["PC: acwing-tools log"])
+  IMU -- "telemetry (ring)" --> LOG
+  LOG <-- "USB CDC" --> USB(["PC tools"])
 ```
 
 Every arrow between tasks is either a **lock-free single-producer
 single-consumer queue** (`telemetry/spsc.h`) or a **seqlock snapshot**. No task
 ever waits on another, and nothing in the ImuTask waits on BLE.
 
-| Task | Priority | Stack (peak measured) | Rate | Owns |
+| Task | Priority | Stack | Rate | Owns |
 |---|---|---|---|---|
-| ImuTask | Realtime | 3 KB (1344 B) | IMU interrupt (480 Hz), flight core every 4 ms | IMU, IEKF and altitude filter state, flight state, IWDG |
-| TelemetryTask | BelowNormal | 1 KB (428 B) | queue-driven, STATUS 10 Hz | UART DMA, LO BLE ring producer |
-| AppTask | BelowNormal | 2 KB (832 B) | 5 ms | ACK cache, parameters, flash image, calibration fits, HI BLE ring producer |
-| ExtTask | BelowNormal | 1 KB (356 B) | 10 ms | the Qwiic devices (probe, poll) |
-| BattTask | Normal | 768 B | 20 ms | ADC1, battery estimator ([Battery](battery.md)) |
-| LogTask | Low | 2 KB (1292 B, USB download) | 10 ms (1 ms while downloading) | log flash, log store, USB link ([Flight log](logging.md)) |
-| BleTxThread | (BLE glue) | 1 KB (532 B) | 10 ms flush | BLE ring consumer, notifications |
+| imu | Realtime | 4 KB | IMU interrupt (480 Hz), flight core every 4 ms | IMUs, IEKF and altitude filter state, flight state, motor outputs |
+| link | High | 1 KB | frames of the bridge | USART3, reset of the bridge |
+| sup | High | 512 B | – | watchdog: fed only when every registered task has reported |
+| rc | AboveNormal | 768 B | 2 ms | receiver port, protocol decoder ([RC receiver](rc.md)) |
+| batt | Normal | 768 B | 20 ms | battery estimator ([Battery](battery.md)) |
+| led | Normal | 512 B | – | LEDs and buzzer ([alarms](h7.md#leds-and-buzzer)) |
+| app | BelowNormal | 2 KB | 5 ms | ACK cache, parameters, configuration flash, calibration fits, HI ring producer |
+| sens | BelowNormal | 1 KB | 10 ms | I2C2: barometer, compass |
+| ext | BelowNormal | 1 KB | 10 ms | the Qwiic devices (probe, poll) |
+| log | Low | 2 KB | 10 ms (1 ms while downloading) | microSD card, log store, USB link ([Flight log](logging.md)) |
+| fw | Low | – | during an update | received firmware image ([ADR 0024](../decisions/0024-firmware-transfer.md)) |
+| report | Low | 1 KB | 1 s | text console of the NUCLEO |
 
-Peaks from the STM32CubeIDE FreeRTOS Task List (*Toggle Stack Checking*) on the NUCLEO, after calibrations,
-PARAM_SAVE, a USB log download, the motor test and arming (issue #61); the rule is about twice the peak. The ST BLE
-tasks are sized the same way in the USER CODE of `Core/Inc/app_conf.h`: HCI_USER_EVT 2 KB (636 B), SHCI_USER_EVT
-1.5 KB (740 B), ADV_UPDATE 1 KB (172 B). The Heart Rate task of the CubeMX template is deleted at start
-(`hrs_app.c`, USER CODE): its 2.5 KB go back to the heap. `check_cubemx.py` keeps both after a regeneration.
+The console prints the stack never used by each task: check it on the first board, and keep about twice the peak.
 
 ## One IMU interrupt, step by step
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant ISR as EXTI ISR
+  participant ISR as INT1 interrupt
   participant IMU as ImuTask
   participant EST as est_pipeline
   participant AKF as alt_est
   participant FC as fc_core
-  ISR->>IMU: thread flag (+ DWT time stamp)
-  IMU->>IMU: FIFO level (2 B), DMA burst N×7 B
-  IMU->>IMU: parse tags · apply calibration (gyro bias, acc offset/scale) · baro → alt_est_baro
+  ISR->>IMU: thread flag (+ time stamp)
+  IMU->>IMU: FIFO level (2 B), SPI DMA burst N×7 B
+  IMU->>IMU: parse tags · apply calibration (gyro bias, acc offset/scale) · baro and compass of the sens task
   IMU->>EST: est_process(events, dt measured against the MCU clock)
   loop every gyro step (960 Hz)
     EST->>EST: IEKF propagation · ctrl_rate_step()
   end
   EST->>EST: every 4 steps: acc update · ctrl_attitude_step()
   EST->>AKF: on_state (240 Hz): alt_est_predict(a_z)
-  EST->>EST: mag update when a new sample is in the FIFO
+  EST->>EST: mag update when a new sample has arrived
   IMU->>FC: every 4 ms: calibrations to apply, ToF/flow samples, fc_service()
-  IMU->>IMU: feed the IWDG
+  IMU->>IMU: report to the watchdog
 ```
 
 - `ctrl_rate_step()` runs right after the propagation, **before** the Kalman
@@ -93,15 +100,18 @@ sequenceDiagram
 - The IMU period is measured against the MCU crystal over 2 s windows, as
   explained in [IEKF on the microcontroller](../theory/iekf-embedded.md).
 - After a read that left the FIFO above the watermark, the task reads again
-  at once. INT1 is a level on an edge-triggered EXTI, so this keeps the edges
-  coming (see [Troubleshooting](../guides/troubleshooting.md)).
+  at once. INT1 is a level on an edge-triggered interrupt, so this keeps the
+  edges coming (see [Troubleshooting](../guides/troubleshooting.md)).
 
 ## Code layers
 
 ```mermaid
 flowchart TB
-  subgraph APPL["app/ · tasks and glue"]
-    A1["app_main · app_task · ext_sens · batt_task · log_task<br/>params · cfg_store"]
+  subgraph H7["04 - FC_H7_FW/app · tasks and glue of the board"]
+    A0["main · imu_task · link_task · sens_task · usb_board<br/>motor_out · log_board · journal · fw_update"]
+  end
+  subgraph APPL["00 - FC_FW/App/app · tasks shared by every board"]
+    A1["app_task · ext_sens · batt_task · log_task · rc_task<br/>params · cfg_store"]
   end
   subgraph LOGIC["portable logic (no HAL, no RTOS, host-tested)"]
     L["app/ (portable part)<br/>flight_loop · flow_tof · sample_clock · est_pipeline<br/>ctrl_loop · imu_watch · fc_shared"]
@@ -111,22 +121,20 @@ flowchart TB
     T["telemetry/<br/>proto_v2 · app_link · tlm_ble · ack_cache · usb_link · spsc"]
     D["drivers/<br/>imu_lsm6dsv16x · vl53l1x · flow_bridge"]
   end
-  subgraph BOARD["bsp/ · STM32WB55, HAL, FreeRTOS"]
-    B["imu_i2c · ext_i2c · ble_tlm_svc · cfg_flash_wb<br/>usb_cdc + usb/ (ST USB device)"]
+  subgraph BOARD["04 - FC_H7_FW/bsp · registers of the STM32H743"]
+    B["spi · i2c_bus · dshot_tim · adc_meas · sdmmc · usb_otg<br/>esc_uart · rc_uart · link_uart · clock · watchdog · fault"]
   end
-  HAL[["CubeMX: HAL · FreeRTOS · STM32_WPAN"]]
+  H7 --> APPL
+  H7 --> BOARD
   APPL --> LOGIC
-  APPL --> BOARD
   D -. "bus as function pointers" .-> B
-  BOARD --> HAL
 ```
 
 - The modules in the middle layer can be compiled by any C compiler. That is
   what `00 - FC_FW/Tests/host` does: see [Testing](testing.md).
 - `drivers/` and `bsp/` are separate on purpose: the reasons are in
-  [ADR 0005](../decisions/0005-drivers-and-bsp.md).
-- The flight board (STM32H743) has its own `bsp/` and start-up in `04 - FC_H7_FW`,
-  and uses the logic of `App/` as it is.
+  [ADR 0005](../decisions/0005-drivers-and-bsp.md). `App/bsp` holds only the headers that the board has to implement and
+  the USB CDC device above the driver.
 
 ### The flight loop
 
@@ -142,8 +150,7 @@ flowchart TB
    loop at every accelerometer window. The mixer and the motors are at the end of the rate step (`ctrl_loop.c`).
 
 The board gives it eight functions (`floop_board_t`: clock, cycle counter, wait for the interrupt, burst read, IMU
-restart, watchdog feed, two telemetry callbacks) and its rates (`floop_cfg_t`). `app_main.c` is this board code for the
-WB55. The gyro step rate is free, 960 Hz here; the accelerometer windows stay at 240 Hz (`FLOOP_ACC_HZ`), because the
+restart, watchdog feed, two telemetry callbacks) and its rates (`floop_cfg_t`): `app/imu_app.c` in `04 - FC_H7_FW`. The gyro step rate is free, 960 Hz here; the accelerometer windows stay at 240 Hz (`FLOOP_ACC_HZ`), because the
 low-pass gains of the loop are written for it. The filter constants of `est_config.c` still follow `app_config.h`: a
 board with other rates needs its own values there.
 
@@ -153,61 +160,50 @@ clears reaches `fc_service()` at the next service.
 ## Safety isolation
 
 - **The flight core owns the flight state.** `fc_core.c` runs only in the
-  ImuTask. A stalled BLE stack, CPU2, AppTask or flash write cannot delay a
+  ImuTask. A stalled bridge, AppTask or flash write cannot delay a
   failsafe.
 - **The app-link timer is refreshed only by CMD frames** (RC, HEARTBEAT or any
   command). Each frame stores its arrival time from the kernel tick,
   the clock of the flight core.
   Connection events, notifications and link-layer traffic do not refresh it. A
   GAP disconnection can only start the failsafe earlier.
-- **Watchdog.** IWDG at 0.5 s, fed only by the ImuTask loop and frozen when the
-  debugger halts the core. The flight core is also told "estimate not usable"
-  when no gyro sample has arrived for 50 ms.
-- **AppTask watched** (`fc_app_alive()`, FW 0.27.0). RC and HEARTBEAT arrive in the BLE context, so with a stopped
+- **Watchdog.** 100 ms, fed only when every registered task has reported within its limit. The flight core is also told
+  "estimate not usable" when no gyro sample has arrived for 50 ms.
+- **AppTask watched** (`fc_app_alive()`, FW 0.27.0). RC and HEARTBEAT do not pass through the AppTask, so with a stopped
   AppTask the link looked healthy while LAND and DISARM were no longer executed. Now its silence counts as the silence
   of the app: failsafe in the air, disarm on the ground. Disarmed and silent for 10 s (a flash save takes less) → the
-  IWDG is no longer fed.
+  watchdog is no longer fed.
 - **KILL before the queue** (FW 0.27.0). It is recognised where the frame arrives and executed at the next step of the
   flight core, at most 4 ms later, also with the command queue full or the AppTask stopped.
-- **Faults** (`bsp/fault.c`, FW 0.27.0). The timer goes on making the PWM when the code stops. So a HardFault, an NMI, a
-  failed `configASSERT`, `Error_Handler`, a stack overflow or a task that cannot be created do the same thing: motor
-  pins low as GPIO, a record in RAM (`.noinit`, with a checksum), reset. If one of them happens in the air the drone
+- **Faults** (`bsp/fault.c`). A HardFault, an NMI, a failed `configASSERT`, a stack overflow or a task that cannot be
+  created do the same thing: stop frames to the ESCs, motor pins low, a record in the backup SRAM, reset. If one of them happens in the air the drone
   falls: a CPU that has failed cannot fly it. The next start sends EVENT 52 `FC_RESTARTED` at every connection until
-  the first ARM. The same event tells a watchdog reset, and a reset while armed (supply dip). With a debugger attached
-  the core halts at the place instead of the reset, with the motors already off.
+  the first ARM. The same event tells a watchdog reset, and a reset while armed (supply dip).
 
-  Bench check (props off), in Live Expressions: `g_dbg_fault = 1` makes a real fault in the ImuTask, `g_dbg_app_stop = 1`
-  stops the AppTask.
-- **IMU watch** (`app/imu_watch.c`, FW 0.16.9, #106). No gyro sample for 50 ms means the IMU is lost. On the bench
-  the sensor once stopped for good after I²C errors, and nothing noticed. When the IMU is lost:
+  Bench check (props off), with the debugger: `g_dbg_app_stop = 1` stops the AppTask.
+- **IMU watch** (`app/imu_watch.c`, FW 0.16.9, #106). No gyro sample for 50 ms means the IMU is lost. A sensor once
+  stopped for good after bus errors, and nothing noticed. When the IMU is lost:
   - EVENT 45 `IMU_LOST` (ERROR); CHECKS item IMU goes FAIL;
   - armed → disarm (cause 7 `IMU`): without gyro there is nothing to stabilise with, and the motors must not
     restart mid-air with a re-initialised estimator;
-  - every 250 ms, I²C bus recovery (9 SCL clocks + STOP, peripheral re-init, `imu_i2c_recover`) and IMU re-init;
+  - every 250 ms, SPI and DMA set up again and IMU re-init;
   - samples flowing again for 100 ms → EVENT 46 `IMU_RECOVERED` (arg = outage ms), estimator restarted (~2 s still);
   - samples that come back by themselves, before a re-init has succeeded, do not count: the attitude across the gap is
     unknown, so the re-init and the estimator restart always happen;
-  - disarmed and still lost after 5 s → the IWDG is no longer fed and resets the MCU.
+  - disarmed and still lost after 5 s → the watchdog is no longer fed and resets the MCU.
 
-  On the STM32H743 a second IMU takes over first, after 10 ms and only while armed ([Two IMUs](sensors.md#two-imus)).
-- **One read that never ends** (`bsp/imu_i2c.c`, firmware 0.32.0) restarts the I²C at once, and the next read is good.
-  Before, the HAL stayed busy and every read failed until the watch above: 50 ms, so a single error disarmed the drone.
-- **Flash or armed** (firmware 0.32.0). An erase stops the CPU for some 22 ms. `fc_flash_begin()` gives the internal flash
-  to the AppTask only while disarmed, and ARM and LAUNCH are refused until `fc_flash_end()`.
+  A second IMU takes over first, after 10 ms and only while armed ([Two IMUs](sensors.md#two-imus)).
+- **One read that never ends**: every wait on the bus has a limit, and the next read starts from a clean bus.
+- **Flash or armed** (firmware 0.32.0). `fc_flash_begin()` gives the configuration flash to the AppTask only while disarmed,
+  and ARM and LAUNCH are refused until `fc_flash_end()`.
 
-  Bench check: `g_dbg_imu_off = 1` in Live Expressions switches the IMU off by register.
-- **Bus sharing.** On the bench the ACwing Flow devices share I²C1 with the
-  IMU. Every transaction takes a mutex with priority inheritance, so the
-  ImuTask waits at most for one short expansion transaction, a few hundred
-  microseconds. On the ACwing FC the IMU is on SPI and the lock is
-  uncontended.
+  Bench check: `g_dbg_imu_off = 1` with the debugger switches the IMU off by register.
+- **Separate buses.** The IMU has its own SPI. A hung Qwiic device or barometer delays only its own task.
 - **Flash writes** happen only when disarmed (parameter save, calibration save,
-  name, the charge of the last flight). On the WB55 they are coordinated with CPU2 through the hardware
-  semaphores (`bsp/cfg_flash_wb.c`). The configuration lives in two A/B pages
-  at the top of the flash, with a sequence number and a CRC32.
-
+  name, the charge of the last flight). The code runs from bank 1 and the
+  configuration is in bank 2, so an erase does not stop the CPU ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)).
 - **Battery.** The BattTask measures and signals; the flight core decides.
-  Because the IWDG is fed only by the ImuTask, the flight core watches the
+  The task is not in the watchdog, so the flight core watches the
   BattTask heartbeat and treats a silence over 1 s as "battery unknown"
   ([ADR 0007](../decisions/0007-battery-task.md)).
 - **Log.** Producers write into their own lock-free rings and never wait; a
@@ -216,32 +212,3 @@ clears reaches `fc_service()` at the next service.
 
 The reasoning behind these choices is in
 [ADR 0003](../decisions/0003-flight-core-in-imu-task.md).
-
-## I²C budget
-
-Each interrupt reads about 2 status bytes and about 5 FIFO words (35 B). That
-takes about 1 ms per cycle at 400 kHz, which is fine at 960 Hz but not at
-1920 Hz, and about 0.4 ms at 1 MHz Fast-mode Plus. The DMA frees the CPU, but
-the transfer time is latency on the rate loop. If unexpected FIFO tags appear
-(`ps.unknown`), switch from one burst to word-by-word reads.
-
-## Pin map of the bench (UM3239, UM2435)
-
-| Signal | IKS4A1 | Arduino | STM32WB55 |
-|---|---|---|---|
-| I²C SCL | CN5-10 | D15 | PB8 (I2C1) |
-| I²C SDA | CN5-9 | D14 | PB9 (I2C1) |
-| LSM6DSV16X INT1 | CN9-6 | D5 | PA15 (EXTI15, label `IMU_INT1`) |
-| ST-LINK VCP | — | — | PB6/PB7 (USART1) |
-
-IKS4A1 **Mode 3**: J4 and J5 on 5-6 only. The LIS2MDL and the LPS22DF are then
-behind the LSM6DSV16X sensor hub. PA15 is also JTDI, so debug must be *Serial
-Wire*. The ACwing Flow board, if used on the bench, goes on the same
-I²C1 (D14/D15) with a Qwiic cable.
-
-**Motors (prepared, disabled).** `motors.c` writes the duty through the board binding `bsp/motor_pwm.c`:
-TIM2 CH1–CH4 on PA0–PA3, 64 MHz / 2000 = 32 kHz PWM with 2000 levels. TIM1 is not usable for four motors on the WB55, because its CH4 exists only on PA11 (USB_DM).
-`MOTORS_ENABLE = 0` until a power stage is connected; the CI also builds with 1, so the binding keeps linking. On
-the bench PA0–PA3 are A3, A2, D1, D0 of the Arduino connector. A power stage is required: low-side logic-level
-N-MOSFET, gate resistor, **pull-down on the gate** (it keeps the motor off while the MCU boots or resets, before
-the timer is configured), Schottky freewheeling diode and bulk capacitance.

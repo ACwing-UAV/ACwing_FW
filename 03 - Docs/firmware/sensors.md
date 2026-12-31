@@ -2,31 +2,27 @@
 
 | Source | Part, bus | Driver | Available on |
 |---|---|---|---|
-| Barometer | LPS22DF (X-NUCLEO-IKS4A1), slave 1 of the LSM6DSV16X **sensor hub**, 50 Hz, in the same FIFO | `imu_lsm6dsv16x.c`, model from WHO_AM_I. Optional: if it is missing, the IMU starts without it | bench |
+| Barometer | LPS22DF at 0x5D on I2C2, 50 Hz | `lps22df.c`. Optional: if it is missing, the IMU starts without it | ACwing FC, NUCLEO with an X-NUCLEO-IKS4A1 |
 | ToF height | VL53L1X at 0x29 on the Qwiic bus (ACwing Flow), long mode, 33 ms (30 Hz) | `vl53l1x.c` (from ST's ULD, BSD-3) | ACwing Flow |
 | Optical flow | PMW3901 behind the STM32C011 bridge at 0x3B, 100 Hz motion burst | `flow_bridge.c` on the FC; bridge firmware in [`01 - FLOW_FW`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/01%20-%20FLOW_FW/README.md), same register map (checked by its host test). An unprogrammed bridge leaves FLOW at 0 in CAPS | ACwing Flow |
-| Gyroscope, accelerometer | LSM6DSV16X, I²C1 on the bench (SPI on the ACwing FC), FIFO at 960 Hz nominal: the real rate (its RC oscillator, 916 Hz on the bench board) is seeded from `INTERNAL_FREQ_FINE` at start-up, then measured against the MCU clock | `imu_lsm6dsv16x.c` | bench and FC |
+| Gyroscope, accelerometer | LSM6DSV16X on SPI1, FIFO at 960 Hz nominal: the real rate (its RC oscillator; 916 Hz on the only sensor measured so far) is seeded from `INTERNAL_FREQ_FINE` at start-up, then measured against the MCU clock | `imu_lsm6dsv16x.c` | ACwing FC, NUCLEO with a breakout |
 | Second IMU | LSM6DSV32X on SPI4 of the flight board, same rates, accelerometer ±32 g | `imu_lsm6dsv16x.c` with `xl_32g`; [rule](#two-imus) | ACwing FC |
-| Compass | LIS2MDL (bench) / IIS2MDC (FC), slave 0 of the sensor hub, 100 Hz, in the same FIFO | `imu_lsm6dsv16x.c` | bench and FC |
+| Compass | IIS2MDC (FC) or LIS2MDL (X-NUCLEO-IKS4A1) at 0x1E on I2C2, 50 Hz | `iis2mdc.c` | ACwing FC, NUCLEO |
 | GNSS | u-blox M10 at 0x42 on the Qwiic bus (DDC), UBX only, NAV-PVT at 5 Hz, airborne < 4 g | `drivers/ublox/ubx.c` (parser, builders), `m10.c` (DDC, configuration) | u-blox M10 board |
 | GNSS | Teseo-LIV4F at 0x3A on the Qwiic bus, NMEA and two sentences of ST, 5 Hz | `drivers/teseo`: `nmea.c` (text), `teseo_pvt.c` (solution), `teseo.c` (bus, configuration) | ACwing GPS rev C |
 | GPS compass | IIS2MDC at 0x1E on the Qwiic bus, 50 Hz, offset cancellation, LPF | `drivers/iis2mdc/iis2mdc.c` | ACwing GPS |
 
-On the STM32WB55 the barometer and the compass are read by the **LSM6DSV16X sensor hub** and land
-in the same FIFO as the gyroscope and the accelerometer. They share the IMU time
-base, and the MCU needs no extra bus transaction for them. Sensor bits in CAPS
+Barometer and compass have their own bus and task: [Barometer and compass](h7.md#barometer-and-compass). Sensor bits in CAPS
 are set only for the parts found at run time.
-
-On the STM32H743 they are on their own bus, read by `drivers/lps22df` and `drivers/iis2mdc`: [STM32H743](h7.md#barometer-and-compass).
 
 ## Expansion bus (Qwiic)
 
-The picture is the STM32WB55. The STM32H743 has two ports with the same task: [Qwiic ports](h7.md#qwiic-ports).
+The board has two ports, A and B; any device works on either one ([Qwiic ports](h7.md#qwiic-ports)).
 
 ```mermaid
 flowchart LR
-  subgraph FC["ACwing FC (or the bench, I²C1 D14/D15)"]
-    EXT["ExtTask<br/>app/ext_sens.c"] --> I2C["bsp/ext_i2c.c<br/>HAL + bus lock"]
+  subgraph FC["ACwing FC or NUCLEO"]
+    EXT["ExtTask<br/>app/ext_sens.c"] --> I2C["app/qwiic.c<br/>port of each device"]
   end
   I2C -- "0x29" --> TOF["VL53L1X<br/>direct on the bus"]
   I2C -- "0x3B" --> BR["STM32C011 bridge"] -- SPI --> PMW["PMW3901"]
@@ -35,7 +31,7 @@ flowchart LR
   I2C -- "0x1E" --> MAG["IIS2MDC<br/>ACwing GPS"]
 ```
 
-The ExtTask probes the devices at boot and every 5 s (1 s on the STM32H743) while one is missing, so
+The ExtTask probes the devices at boot and every second while one is missing, so
 the Flow board can be plugged in later; a new sensor bit makes the AppTask send
 CAPS again. It polls them every 10 ms. After 50 consecutive bus errors,
 or 0.5 s in which the ToF or the compass answers without a new sample, a device is declared lost and probed again. Every bridge frame goes up, even
@@ -62,7 +58,7 @@ sequenceDiagram
     X->>G: read 0xFF, up to 2 x 64 B
     G-->>X: ACK-ACK (configured), NAV-PVT
   end
-  Note over X: no ACK and no NAV-PVT in 1 s: VALSET again, 3 times, then lost<br/>no NAV-PVT for 2 s: lost, probed again in 5 s
+  Note over X: no ACK and no NAV-PVT in 1 s: VALSET again, 3 times, then lost<br/>no NAV-PVT for 2 s: lost, probed again
 ```
 
 ### Teseo-LIV4F (GPS board rev C)
@@ -196,7 +192,7 @@ but the last. So `flowScale` (id 109) must be **measured before the first positi
 
 ## Two IMUs
 
-On the STM32H743 the first IMU flies and the second is a spare ([ADR 0020](../decisions/0020-second-imu.md)). `app/imu_spare.c`
+The first IMU flies and the second is a spare ([ADR 0020](../decisions/0020-second-imu.md)). `app/imu_spare.c`
 decides, `app/flight_loop.c` reads both.
 
 | When | What happens | EVENT 59 |

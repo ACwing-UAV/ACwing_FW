@@ -125,7 +125,7 @@ One firmware for every frame:
 - The default outputs of octo X and X8 leave a controllable aircraft without one ESC: [below](#loss-of-one-esc).
 - A control law that sets the thrust of each motor by itself (`ctl_set_motor_thrust()`) works on the quad X only. On another
   layout the motors stop and the drone disarms.
-- Boards: the WB55 has 4 outputs, so quad X only. The STM32H743 has 8, driven only in a [bench image](dshot.md).
+- The STM32H743 has 8 outputs, driven only in a [bench image](dshot.md).
 
 ### Loss of one ESC
 
@@ -298,8 +298,8 @@ by at most 2.8 %; a 1 m/s climb by 0.3 %.
 - **Numbers that are not one** (NaN, infinite; FW 0.27.0). In the gyro, the attitude or the output of the law: motors at
   0 at that step. After 20 steps in a row (21 ms) disarm, cause 9 `CONTROL`, because it is in an integrator and does not
   go away. The inputs are checked too: a limit in the law can turn such a number into a normal one.
-- `MOTORS_ENABLE` = 0 keeps the PWM off on the bench (props off) until the power stage is connected. The outputs are
-  bound in `bsp/motor_pwm.c` (TIM2 CH1–CH4, PA0–PA3, 32 kHz).
+- `MOTORS_ENABLE` = 0, the normal image, has no motor outputs. With 1 they are DShot, in `app/motor_out.c` and `bsp/dshot_tim.c`
+  of `04 - FC_H7_FW` ([DShot](dshot.md)).
 
 ## Tuning
 

@@ -16,8 +16,8 @@ estimator, the calibration, the checks, the failsafes and how to test them.
 
 ## Hardware
 
-The NUCLEO-WB55 bench does not measure the battery: no BattTask, no POWER frame, CHECKS item 1 is N/A and the app hides the
-battery.
+The NUCLEO-H753ZI measures the battery only with a divider wired and `BATT_ENABLE=1`. Without it: no BattTask, no POWER frame,
+CHECKS item 1 is N/A and the app hides the battery.
 
 ### STM32H743
 
@@ -239,9 +239,8 @@ $s_{I,flight}$ = 1. Using the scale of the flight keeps repeated calibrations
 from compounding. A ratio outside 0.5–2 is refused.
 
 !!! note "One flash write per flight"
-    Storing the last flight's charge writes the configuration page at every
-    disarm after a real flight. The two A/B pages are rated 10 000 erase
-    cycles each on the STM32WB55, about 20 000 flights.
+    Storing the last flight's charge adds one record to the configuration journal at every
+    disarm after a real flight ([ADR 0017](../decisions/0017-h7-flash-map-and-configuration-journal.md)).
 
 ## POWER frame
 

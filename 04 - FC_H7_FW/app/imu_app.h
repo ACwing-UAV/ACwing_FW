@@ -11,7 +11,7 @@
 #include "flight_loop.h"
 #include "imu_spi.h"
 
-/** IMU sample rate: 960 as on the STM32WB55, 1920 for a trial (make IMU_ODR=1920). In both cases the rate loop runs at
+/** IMU sample rate: 960, 1920 for a trial (make IMU_ODR=1920). In both cases the rate loop runs at
  *  960 Hz and the attitude at 240 Hz: with 1920 two gyro samples make one step. */
 #ifndef IMU_ODR
 #define IMU_ODR 960

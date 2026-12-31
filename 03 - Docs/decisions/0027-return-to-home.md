@@ -53,8 +53,6 @@ at the limit. So the question is not only how to fly home, but also when to give
 - With `battCritAct` = 2 the empty battery can land the drone on the way. A comparison with `rthEta` needs a measured consumption, which does not exist yet.
 - A limit on the position is as good as the position: with 1 m of error of the receiver the drone was 3.7 m beyond a limit of 50 m, in
   8 m/s of wind.
-- In the images with the bootloader the commands, the arming and the return are compiled for size: a slot of the STM32WB55 is almost
-  full.
 
 ## Rejected
 

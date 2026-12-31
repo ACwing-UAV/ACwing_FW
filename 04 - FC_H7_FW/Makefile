@@ -2,6 +2,8 @@
 #   make BOARD=nucleo_h743      build/nucleo_h743/ACwing_FC_H7.elf .bin, with the FLASH and RAM report
 #   make BOARD=fc_a             the flight board (default)
 #   make IMU_ODR=1920 ...       IMU samples at 1920 Hz instead of 960 (app/imu_app.h); its own folder in build/
+#   make BOARD=... REPLAY=1     every call of the attitude filter to the PC over USB, for the comparison with MATLAB; REPLAY=2: without
+#                               our extensions of the filter (03 - Docs/tools/validation.md)
 #   make BOARD=... FLASH_TEST=1 the same with the test of the configuration flash at every start: IT ERASES THE CONFIGURATION
 #   make check                  pin table against the hardware pin map, flash map, both boards, shared code, host tests
 #   make BOARD=... MOTORS_ENABLE=1  DShot outputs on, it can arm: BENCH ONLY, PROPELLERS OFF (app/with_motors.h)
@@ -15,13 +17,14 @@ PREFIX ?= arm-none-eabi-
 CC      = $(PREFIX)gcc
 IMU_ODR ?= 960
 FLASH_TEST ?= 0
+REPLAY ?= 0
 MOTORS_ENABLE ?= 0
 MCUBOOT ?= 0
 RELEASE ?= 0
 # battery monitor: always on the flight board; on the NUCLEO only with a divider wired, or it reads open pins
 BATT_ENABLE ?= $(if $(filter fc_a,$(BOARD)),1,0)
 comma = ,
-BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)$(if $(filter 1,$(MOTORS_ENABLE)),_motors)$(if $(filter nucleo_h7431,$(BOARD)$(BATT_ENABLE)),_batt)$(if $(filter 1,$(MCUBOOT)),_boot)$(if $(filter 1,$(RELEASE)),_release)
+BUILD   = build/$(BOARD)$(if $(filter-out 960,$(IMU_ODR)),_$(IMU_ODR))$(if $(filter 1,$(FLASH_TEST)),_flashtest)$(if $(filter-out 0,$(REPLAY)),_replay$(REPLAY))$(if $(filter 1,$(MOTORS_ENABLE)),_motors)$(if $(filter nucleo_h7431,$(BOARD)$(BATT_ENABLE)),_batt)$(if $(filter 1,$(MCUBOOT)),_boot)$(if $(filter 1,$(RELEASE)),_release)
 ELF     = $(BUILD)/ACwing_FC_H7.elf
 
 # The shared code. The folder names have spaces, which make cannot handle: a link without spaces inside build/
@@ -37,6 +40,9 @@ endif
 ifeq ($(filter 0 1,$(MOTORS_ENABLE)),)
 $(error MOTORS_ENABLE: 0 or 1)
 endif
+ifeq ($(filter 00 01 10 20,$(REPLAY)$(MOTORS_ENABLE)),)
+$(error REPLAY: 0, 1 or 2, and only without motors)
+endif
 ifeq ($(filter 0 1,$(MCUBOOT)),)
 $(error MCUBOOT: 0 or 1)
 endif
@@ -44,11 +50,10 @@ ifeq ($(filter fc_a1 nucleo_h7430 nucleo_h7431,$(BOARD)$(BATT_ENABLE)),)
 $(error BATT_ENABLE: 0 or 1, and always 1 on the flight board)
 endif
 
-# App/ without: bsp/ and the ST libraries (STM32WB55), two files that include the HAL, and the empty (weak) control
-# functions: the linker would take them from the library and leave out the real ones of ctrl_loop.c. With the motors on,
-# app/motor_out.c takes the place of the PWM of motors.c
-APP_DIRS := $(shell find -L $(APP) -type d -not -path '*/bsp*' -not -path '*/st_usb*' -not -path '*/st_hal*')
-APP_SRC  := $(filter-out %/app_main.c %/tlm_uart.c %/control_hooks.c $(if $(filter 1,$(MOTORS_ENABLE)),%/motors.c),$(sort $(foreach d,$(APP_DIRS),$(wildcard $(d)/*.c))))
+# App/ without: the USB files (USB_SRC below) and the empty (weak) control functions: the linker would take them from the library and leave out the real ones of ctrl_loop.c. With the motors on,
+# app/motor_out.c takes the place of the empty motors.c
+APP_DIRS := $(shell find -L $(APP) -type d -not -path '*/bsp*' -not -path '*/st_usb*')
+APP_SRC  := $(filter-out %/control_hooks.c $(if $(filter 1,$(MOTORS_ENABLE)),%/motors.c),$(sort $(foreach d,$(APP_DIRS),$(wildcard $(d)/*.c))))
 # USB: the device of App/bsp, ST's library, ST's driver for this chip
 USB_SRC   = $(addprefix $(APP)/,bsp/usb_cdc.c bsp/usb/usbd_desc.c bsp/usb/usbd_glue.c third_party/st_usb/Core/Src/usbd_core.c \
               third_party/st_usb/Core/Src/usbd_ctlreq.c third_party/st_usb/Core/Src/usbd_ioreq.c third_party/st_usb/Class/CDC/Src/usbd_cdc.c) \
@@ -78,21 +83,19 @@ FLOW      = build/flow
 $(shell ln -sfn "../../01 - FLOW_FW" $(FLOW))
 FLOW_BIN  = $(FLOW)/build/ACwing_Flow_FW.bin
 FLOW_SRC  = $(wildcard $(FLOW)/Core/*/* $(FLOW)/*.ld $(FLOW)/Makefile)
-# the firmware of the BLE bridge goes inside this one (app/bridge_image.c): the one of the module, or of the NUCLEO-WB55
+# the firmware of the BLE bridge goes inside this one (app/bridge_image.c)
 BRIDGE     = build/bridge
 $(shell ln -sfn "../../05 - BRIDGE_FW" $(BRIDGE))
-BRIDGE_FOR = $(if $(filter fc_a,$(BOARD)),module,nucleo_wb55)
-BRIDGE_BIN = $(BRIDGE)/build/$(BRIDGE_FOR)/ACwing_BRIDGE.bin
+BRIDGE_BIN = $(BRIDGE)/build/module/ACwing_BRIDGE.bin
 ASM       = vendor/cmsis_device_h7/Source/startup_stm32h743xx.s
 
-# rtos/ first: this FreeRTOSConfig.h and not the one of the STM32WB55. App/bsp last: only the interfaces (headers) that
-# the tasks of App/ call; their code for the STM32H743 is still to be written
+# App/bsp last: the interfaces (headers) that the tasks of App/ call
 INC  = -Irtos -Iapp -Ibsp -Iboard/$(BOARD) -Ivendor/cmsis_device_h7/Include -Ivendor/freertos_cm7 -Ivendor/fatfs \
        -I$(FC)/Drivers/CMSIS/Include -I$(FC)/Drivers/CMSIS/RTOS2/Include -I$(RTOS)/include -I$(RTOS)/CMSIS_RTOS_V2 $(addprefix -I,$(APP_DIRS)) -I$(APP)/bsp \
        -Ibsp/usb -Ivendor/st_hal_pcd/Inc -I$(APP)/bsp/usb -I$(APP)/third_party/st_usb/Core/Inc -I$(APP)/third_party/st_usb/Class/CDC/Inc
 MCU  = -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard
 CFLAGS  = $(MCU) -std=gnu11 -O2 -g3 -Wall -ffunction-sections -fdata-sections -MMD -MP \
-          -DSTM32H743xx -DMOTORS_ENABLE=$(MOTORS_ENABLE) -DMOTORS_N=8 -DBATT_ENABLE=$(BATT_ENABLE) -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) -DMCUBOOT=$(MCUBOOT) -DAPP_RC_UART=1 -DUSBL_RX_SIZE=8192u -DUSBL_RX_WHERE='__attribute__((section(".dma_axi")))' $(INC) $(if $(filter 1,$(MCUBOOT)),$(BOOT_FLAGS))
+          -DSTM32H743xx -DMOTORS_ENABLE=$(MOTORS_ENABLE) -DMOTORS_N=8 -DBATT_ENABLE=$(BATT_ENABLE) -DIMU_ODR=$(IMU_ODR) -DFLASH_TEST=$(FLASH_TEST) $(if $(filter-out 0,$(REPLAY)),-DAPP_TLM_REPLAY=1 -DAPP_COMPARE_ORIGINAL=$(if $(filter 2,$(REPLAY)),1,0)) -DMCUBOOT=$(MCUBOOT) -DAPP_RC_UART=1 -DUSBL_RX_SIZE=8192u -DUSBL_RX_WHERE='__attribute__((section(".dma_axi")))' $(INC) $(if $(filter 1,$(MCUBOOT)),$(BOOT_FLAGS))
 OWN_FLAGS = -Wextra -Wno-unused-parameter -Werror
 LDFLAGS = $(MCU) -TSTM32H743xI.ld $(if $(filter 1,$(MCUBOOT)),-Wl$(comma)--defsym=_flash_start=0x08020400) --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections -Wl,-Map=$(ELF:.elf=.map) \
           -Wl,--print-memory-usage -Wl,--no-warn-rwx-segments
@@ -103,7 +106,7 @@ SYS_OBJ = $(patsubst %.c,$(BUILD)/%.o,$(SYS_SRC:$(FC)/%=fc/%)) $(BUILD)/startup.
 
 # Not in the image, or the build fails: motor outputs. The refusal to arm is in app/no_arm.h, with its test. With
 # MOTORS_ENABLE=1 the other way round, and the fault handler must be able to stop the ESCs
-FORBIDDEN = $(if $(filter 1,$(MOTORS_ENABLE)),motor_pwm|no_arm|HAL_TIM,motor_pwm|dshot|mout_|HAL_TIM)
+FORBIDDEN = $(if $(filter 1,$(MOTORS_ENABLE)),no_arm|HAL_TIM,dshot|mout_|HAL_TIM)
 REQUIRED  = $(if $(filter 1,$(MOTORS_ENABLE)),dshot_tim_cut esc_uart_read mout_step mout_refusal,no_arm_ok) sens_take ext_step i2c_bus_read log_file_open sdmmc_write restart_why $(if $(filter 1,$(FLASH_TEST)),,rc_uart_read) usb_cdc_pump bridge_image brl_step flow_image flow_load_step $(if $(filter 1,$(BATT_ENABLE)),adc_meas_read) $(if $(filter 1,$(MCUBOOT)),boot_slot_confirm boot_slot_check fwu_work)
 
 # interrupts of the link and of the USB: a wrong name leaves the empty default handler, and nothing else would say so
@@ -111,16 +114,17 @@ HANDLERS = DMA1_Stream1_IRQHandler DMA1_Stream2_IRQHandler OTG_FS_IRQHandler $(i
 
 all: $(ELF:.elf=.bin) $(if $(filter 1,$(MCUBOOT)),$(ELF:.elf=.signed.bin)) $(BUILD)/unbound.txt $(BUILD)/no_motors.txt
 
+# a warning in the shared code is an error, in the libraries of others it is not
 $(BUILD)/fc/%.o: $(FC)/%.c Makefile
 	@mkdir -p $(@D)
-	@$(CC) $(CFLAGS) -c $< -o $@
+	@$(CC) $(CFLAGS) $(if $(findstring third_party,$<)$(findstring Middlewares,$<),,-Werror) -c $< -o $@
 $(FLOW_BIN): $(FLOW_SRC)
 	@$(MAKE) -C $(FLOW) PREFIX=$(PREFIX)
 $(BUILD)/app/flow_image.o: CFLAGS += -DFLOW_BIN='"$(FLOW_BIN)"'
 $(BUILD)/app/flow_image.o: $(FLOW_BIN)
 # always asked: the other Makefile knows its sources. The file changes only when they do
 $(BRIDGE_BIN): FORCE
-	@$(MAKE) --no-print-directory -s -C $(BRIDGE) BOARD=$(BRIDGE_FOR) PREFIX=$(PREFIX)
+	@$(MAKE) --no-print-directory -s -C $(BRIDGE) PREFIX=$(PREFIX)
 FORCE:
 $(BUILD)/app/bridge_image.o: CFLAGS += -DBRIDGE_BIN='"$(BRIDGE_BIN)"' -I$(BRIDGE)/app
 $(BUILD)/app/bridge_image.o: $(BRIDGE_BIN)
@@ -178,6 +182,7 @@ check: pins host
 	$(MAKE) BOARD=fc_a
 	$(MAKE) BOARD=nucleo_h743 IMU_ODR=1920
 	$(MAKE) BOARD=nucleo_h743 FLASH_TEST=1
+	$(MAKE) BOARD=nucleo_h743 REPLAY=2
 	$(MAKE) BOARD=nucleo_h743 MOTORS_ENABLE=1
 	$(MAKE) BOARD=nucleo_h743 MOTORS_ENABLE=1 BATT_ENABLE=1
 	$(MAKE) BOARD=fc_a MOTORS_ENABLE=1

@@ -9,7 +9,7 @@
  * On a bad CRC everywhere the defaults are used.
  *
  * The flash access is a small backend (cfg_flash_*), implemented for the
- * STM32WB55 in bsp/cfg_flash_wb.c (CPU2-safe) and in RAM by the host test.
+ * STM32H743 in 04 - FC_H7_FW/app/cfg_flash.c and in RAM by the host test.
  */
 #ifndef CFG_STORE_H
 #define CFG_STORE_H

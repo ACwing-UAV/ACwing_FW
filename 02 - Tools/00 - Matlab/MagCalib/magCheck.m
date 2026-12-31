@@ -2,14 +2,14 @@ function out = magCheck(logFile, hardIronFw, dip)
 %MAGCHECK  Is the magnetometer calibration still valid? (diagnosis from a viewer log)
 %
 %   out = magCheck('acwing_log_....mat')
-%   out = magCheck('acwing_log_....mat', [-31.61 -16.44 26.23])   % MAG_HARD_IRON in the firmware
+%   out = magCheck('acwing_log_....mat', [-31.61 -16.44 26.23])   % offset of the drone (COMPASS calibration)
 %   out = magCheck(log, [], -60)   % dip of the field (deg), default 60 = Italy, negative in the south
 %
-%   The log holds the field AFTER MAG_AXIS_MAP and MAG_HARD_IRON (body frame).
+%   The log holds the field AFTER the axis map and the offset (body frame).
 %   With a valid calibration, rotating the board gives:
 %     - |m| about constant (Earth field, 25-65 uT) -> samples on a sphere centred at 0;
 %     - the direction of m turning in the body frame by the same angle as the gyro.
-%   If MAG_HARD_IRON no longer matches the board (a magnet, the motors, a battery or
+%   If the offset no longer matches the board (a magnet, the motors, a battery or
 %   a screwdriver moved near the sensor, or a calibration made in a different place),
 %   the sphere centre moves away from 0. When the offset is much larger than the
 %   Earth field, m stays almost FIXED in the body frame. The filter then keeps the
@@ -77,22 +77,21 @@ elseif gyroAng < pi
             rad2deg(gyroAng));
 elseif norm(d) > 0.3 * rad || ratio < 0.4 || rad < 20 || rad > 80
     out.verdict = 'hard-iron-mismatch';
-    fprintf('\nVERDICT: MAG_HARD_IRON no longer matches the board (offset %.0f uT vs field %.0f uT).\n', ...
+    fprintf('\nVERDICT: the offset no longer matches the board (%.0f uT vs field %.0f uT).\n', ...
             norm(d), rad);
     if ~isempty(hardIronFw)
         h = hardIronFw(:) + d;
         out.newHardIron = h;
-        fprintf('  Corrected value (MAG_AXIS_MAP unchanged):\n');
-        fprintf('  #define MAG_HARD_IRON  { %.2ff, %.2ff, %.2ff }\n', h);
+        fprintf('  Corrected offset (BOARD_MAG_MAP unchanged): %.2f %.2f %.2f uT\n', h);
     else
-        fprintf('  New MAG_HARD_IRON = current MAG_HARD_IRON + [%.2f %.2f %.2f]\n', d);
+        fprintf('  New offset = current offset + [%.2f %.2f %.2f]\n', d);
     end
     fprintf(['  If the offset moved because something magnetic was brought near the board, ' ...
              'remove it or\n  recalibrate in the final set-up (calibMagAxes.m).\n']);
 elseif seen * dip < 0
     out.verdict = 'reversed';
     fprintf(['\nVERDICT: the field points the wrong way: the heading is off by 180 deg.\n  Change every sign of ' ...
-             'MAG_AXIS_MAP and MAG_HARD_IRON (ADR 0029), or run calibMagAxes again.\n']);
+             'BOARD_MAG_MAP (ADR 0029), then repeat the COMPASS calibration.\n']);
 else
     out.verdict = 'ok';
     fprintf('\nVERDICT: calibration consistent (residual offset %.1f uT, |B| %.1f uT).\n', norm(d), rad);

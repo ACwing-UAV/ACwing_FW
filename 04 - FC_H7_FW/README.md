@@ -23,6 +23,7 @@ make BOARD=nucleo_h743 BATT_ENABLE=1 # battery monitor, only with the pins wired
 make IMU_ODR=1920 ...      # IMU samples at 1920 Hz, for a trial (see below)
 make flash BOARD=...       # STM32CubeProgrammer CLI, SWD
 make boot BOARD=...        # the bootloader (boot/)
+make BOARD=... REPLAY=1    # every call of the attitude filter to the PC over USB, for the comparison with MATLAB (2: original filter)
 make BOARD=... MCUBOOT=1   # the image for the bootloader, signed (pip install imgtool==2.5.0)
 make flash BOARD=... MCUBOOT=1   # both of them on the board
 ```
@@ -37,8 +38,7 @@ make flash BOARD=... MCUBOOT=1   # both of them on the board
 | `Tests/` | pin check, flash map check, check of the missing bindings, host tests, simulated IMU, barometer, compass and Flow board, Renode scripts with the simulated sensors and PC |
 
 The shared code is compiled from `../00 - FC_FW/App`, and the FreeRTOS kernel, CMSIS-RTOS2 and CMSIS-Core from
-`../00 - FC_FW`: there is no second copy. Three files of `App/` are left out: `app_main.c` and
-`tlm_uart.c` include the HAL of the STM32WB55, and `control_hooks.c` has empty control functions that the linker would take in
+`../00 - FC_FW`: there is no second copy. One file of `App/` is left out: `control_hooks.c` has empty control functions that the linker would take in
 place of the real ones. The final image contains only the parts of `App/` that the firmware uses. All the rest is
 compiled and linked together as one object, to find what is missing: `unbound.txt` lists the functions that still need
 code for this chip: none today.
@@ -98,7 +98,7 @@ the flight board. **Disconnect the USB cable before wiring.**
   both against the user manual UM2407 and the print on the board before the first power-on.
 - Use 3.3 V, never 5 V. Leave INT2 and the auxiliary pins of the sensor open, unless its data sheet says otherwise.
 - PB3 is also the trace output (SWO) of the ST-LINK: do not enable SWO in the debugger.
-- The X-NUCLEO-IKS4A1 cannot be used here: its IMU is on I2C.
+- The IMU of the X-NUCLEO-IKS4A1 cannot be used here: it is on I2C. Its barometer and compass can (below).
 
 Every second the console gives one line:
 
@@ -282,30 +282,14 @@ One line per second on the console:
 | `thr`, `yaw`, `pitch`, `roll` | −1000 to 1000 |
 | `err` | does not grow: noise, wrong stop or parity bit |
 
-## BLE bridge on the NUCLEO
+## Bluetooth
 
-A **NUCLEO-WB55** with the firmware of `05 - BRIDGE_FW` (`make BOARD=nucleo_wb55`) takes the place of the module. USART3 of the
-NUCLEO-H753ZI is the serial port of the ST-LINK, so here the link is on **USART2**. Eight wires, 10 cm or shorter: 2 Mbaud.
-**Disconnect both USB cables before wiring.** Each board has its own USB supply: connect the grounds, **not** the 3V3.
+**The NUCLEO has no Bluetooth.** The [BLE bridge](../05%20-%20BRIDGE_FW/README.md) is a module of the flight board: until that board is here,
+the NUCLEO talks to a PC over [USB](#usb-on-the-nucleo) and the phone app cannot reach it. On the NUCLEO the console says `NO ANSWER` and
+`resets` grows: that is normal. USART3 is the serial port of the ST-LINK there, so the link of the image for the NUCLEO is on USART2
+(PD3 to PD6), with nothing connected.
 
-| Signal | NUCLEO-H753ZI | NUCLEO-WB55 |
-|---|---|---|
-| H7 sends | PD5, D53 | PA10, D3 |
-| H7 receives | PD6, D52 | PA9, D9 |
-| H7 may send (CTS) | PD3, D55 | PA12, morpho |
-| WB may send | PD4, D54 | PA11, morpho |
-| reset of the bridge | PE4, D57 | NRST |
-| boot pin of the bridge | PE10, D40 | PH3-BOOT0, morpho |
-| ground, two wires | GND | GND |
-
-- PA11 and PA12 are also the user USB connector of the NUCLEO-WB55: leave it free.
-- The labels come from the pin tables of ST's Arduino core. Check them against UM2407 and UM2435 first.
-- The H7 resets the bridge at its start, and every 3 s while it does not answer. **To flash or debug the NUCLEO-WB55, remove
-  the reset wire and the boot wire first.**
-- **The H7 loads the firmware of the bridge by itself** when the version is another one or the bridge does not answer, in about 10 s:
-  [Update of the bridge](../03%20-%20Docs/firmware/bridge-link.md#update-of-the-bridge).
-
-One line per second on the console:
+On the flight board the same values are in `s_b` of `app/bridge_app.c` (debugger):
 
 | Field | Good value |
 |---|---|
@@ -344,12 +328,13 @@ The labels come from the pin table of ST's Arduino core: check them on UM2407. M
 line of the microSD card. PB0 has the green LED of the NUCLEO, which flickers. The signal is 3.3 V, low at rest. Connect the ground of the ESC, and nothing
 else of its supply.
 
-1. **Oscilloscope, no ESC.** Stop frames start by themselves, also without IMU and bridge: 16 pulses of 1.25 µs, 3.33 µs apart. On
-   M1 with a motor test at 10 % some pulses are 2.5 µs.
-2. **ESC and one motor, no propeller, supply limited in current.** The motor test needs the bridge and the app.
+1. **Oscilloscope, no ESC.** Stop frames start by themselves, also without IMU and bridge: 16 pulses of 1.25 µs, 3.33 µs apart.
+   On the flight board, with a motor test at 10 %, some pulses of M1 are 2.5 µs.
+2. **ESC and one motor, no propeller, supply limited in current.** **Only on the flight board:** the motor test needs the
+   bridge and the app, and USB refuses it.
 3. **Telemetry**, wire TLM of the ESC on D19. In the AM32 tool: telemetry at intervals off. The `esc` line must show the motor also when it is
    stopped, with the voltage of the supply; then compare its speed with a tachometer, or with the tone of the motor.
-4. **ARM** needs also the IMU, a frame profile and the outdoor rules: indoors also the ToF, on a Qwiic port.
+4. **ARM**, also on the flight board only, needs the IMU, a frame profile and the outdoor rules: indoors also the ToF, on a Qwiic port.
 
 | Field of the `motors` line | Good value |
 |---|---|

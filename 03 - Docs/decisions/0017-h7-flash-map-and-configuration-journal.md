@@ -6,9 +6,9 @@
 ## Context
 
 The configuration (parameters, name, calibrations: one image of 1420 bytes) is saved by `App/app/cfg_store.c`, which
-writes two pages in turn. On the STM32WB55 a page is 4 KB. The flash of the STM32H743 is different:
+writes two pages in turn. That suits small pages, of about 4 KB. The flash of the STM32H743 is different:
 
-| | STM32WB55 | STM32H743 |
+| | Small pages | STM32H743 |
 |---|---|---|
 | smallest erase | 4 KB, about 25 ms | **128 KB, of the order of seconds** |
 | smallest write | 8 bytes | **32 bytes** ("flash word") with its own ECC, once per erase |
@@ -16,7 +16,7 @@ writes two pages in turn. On the STM32WB55 a page is 4 KB. The flash of the STM3
 | word half written by a power loss | an interrupt (NMI) | reading it gives a **bus fault** |
 
 Two pages of 128 KB erased at every save would work, but every save would take seconds and would wear the flash.
-ADR 0015 covers updates on the STM32WB55 only: the new map must leave room for MCUboot on this chip.
+The map must leave room for MCUboot on this chip.
 
 ## Decision
 
@@ -62,7 +62,7 @@ ADR 0015 covers updates on the STM32WB55 only: the new map must leave room for M
 ### 3. `cfg_store.c` does not change
 
 `app/cfg_flash.c` gives it its two pages: they are the newest records with id 0 and id 1, copied to RAM. Format, CRC,
-migrations and API are the ones of the STM32WB55, whose code and stored data are untouched. The journal is in
+migrations and API do not depend on the chip. The journal is in
 `04 - FC_H7_FW`, because only this chip uses it (ADR 0016).
 
 ### 4. Hardware access

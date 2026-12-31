@@ -5,12 +5,11 @@
 
 ## Context
 
-[ADR 0015](0015-firmware-and-app-updates.md) was written when the flight controller was an STM32WB55. The flight board now has
+[ADR 0015](0015-firmware-and-app-updates.md) was written for one MCU. The flight board has
 two microcontrollers ([ADR 0016](0016-h7-and-ble-bridge.md)), and the flow and GPS boards hang on its Qwiic ports.
 
 | Chip | Flash | How new firmware can get in |
 |---|---|---|
-| STM32WB55, bench | 512 KB for the application | MCUboot, already there (ADR 0015 §1) |
 | **STM32H743**, flight board | 2 MB, sector of 128 KB, words of 32 bytes with an ECC | nothing but the debugger, and ST's ROM bootloader over USB (BOOT button) |
 | STM32WB5MMG, Bluetooth bridge | 1 MB, shared with ST's radio stack | ST's ROM bootloader on USART1: the board connects it to USART3 of the H743, which also drives `WB_NRST` and `WB_BOOT0` |
 | STM32C011, flow board | 16 KB | ST's ROM bootloader on I²C, on the same two pins as the Qwiic cable |
@@ -22,7 +21,7 @@ two microcontrollers ([ADR 0016](0016-h7-and-ble-bridge.md)), and the flow and G
 
 | Chip | Decision |
 |---|---|
-| STM32H743 | **MCUboot**, the same sources and key format as the STM32WB55, with the flash of this chip (below) |
+| STM32H743 | **MCUboot**, with the flash of this chip (below) |
 | STM32WB5MMG | no bootloader of ours. The H743 loads it through the ROM bootloader, from the image inside its own firmware: [ADR 0023](0023-ble-bridge-update.md) |
 | STM32C011 | no room for one. The same, over the Qwiic cable: [ADR 0022](0022-flow-board-update.md) |
 | Teseo-LIV4F | nothing to write. The flight controller could read and show its version |
@@ -40,7 +39,7 @@ again. The H743 has nobody that could do the same for it, so it needs two images
 - **The watchdog runs before the jump** (0.5 s): a new image that stops before it starts its own is taken back too.
 - **An image names its board.** Flight board and NUCLEO have the same chip and different pins, so the wrong image would drive the
   wrong ones. `imgtool --cid h7-<board>` puts the name under the signature and MCUboot refuses any other.
-- The application confirms after 60 s of IMU and attitude estimate running, disarmed (`boot_confirm.c`, the same as on the STM32WB55).
+- The application confirms after 60 s of IMU and attitude estimate running, disarmed (`boot_confirm.c`).
   It is one word in bank 1: the CPU stops for 0.1 to 0.2 ms.
 
 ### 3. A write cut by a power loss
@@ -78,7 +77,6 @@ written again before an erase. MCUboot knows only "written" and "blank". `boot/p
   is asked again.
 - The development key is public: **whoever has the repository can sign an image**. The releases have their own keys and
   a bootloader built with them ([ADR 0025](0025-release-keys.md)), before any drone leaves the bench.
-- The bootloader of the STM32WB55 does not look at the board. If that chip ever flies again, it needs the same check.
 
 ## Validation
 

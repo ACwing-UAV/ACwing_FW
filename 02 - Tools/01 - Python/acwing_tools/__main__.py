@@ -352,7 +352,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("port", nargs="?", help="serial port, e.g. COM6 or /dev/ttyACM0")
     s.add_argument("--ble", nargs="?", const="", metavar="NAME_OR_ADDRESS",
                    help="use BLE instead of the serial port; without a value the board is found "
-                        "automatically (name ACwFC, IEKF... or STM32WB). Needs: pip install bleak")
+                        "automatically (name ACwFC or IEKF...). Needs: pip install bleak")
     s.add_argument("--decim", type=int, default=4,
                    help="BLE only: STATE every N acc updates (default 4 = 60 Hz; 8 = 30 Hz)")
     s.add_argument("--baud", type=int, default=921600)
@@ -384,7 +384,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=_cmd_sniff)
 
     s = sub.add_parser("compare", help="embedded filter vs original/extended reference")
-    s.add_argument("capture", help="raw capture .bin recorded with APP_TLM_REPLAY = 1")
+    s.add_argument("capture", help="raw capture .bin recorded with firmware built with REPLAY=1 or 2")
     s.add_argument("--no-plot", action="store_true")
     s.set_defaults(func=_cmd_compare)
 
@@ -392,17 +392,17 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("log", help="viewer log .mat (MATLAB or Python)")
     s.add_argument("--gap", type=float, default=0.2, help="pair spacing [s] (default 0.2)")
     s.add_argument("--map", metavar="'9 VALUES'",
-                   help="MAG_AXIS_MAP of the firmware that recorded the log (row-major, as in "
-                        "app_config.h); default identity")
+                   help="BOARD_MAG_MAP of the firmware that recorded the log (row-major, as in "
+                        "board_pins.h); default identity")
     s.add_argument("--hard-iron", metavar="'X Y Z'",
-                   help="MAG_HARD_IRON of the firmware that recorded the log [uT]; default 0")
+                   help="offset (COMPASS calibration) of the drone that recorded the log [uT]; default 0")
     _add_dip(s)
     s.set_defaults(func=_cmd_calib)
 
     s = sub.add_parser("mag-check", help="is the firmware magnetometer calibration still valid?")
     s.add_argument("log", help="viewer log .mat recorded with the CURRENT firmware")
     s.add_argument("--hard-iron", metavar="'X Y Z'",
-                   help="current MAG_HARD_IRON [uT]: prints the corrected value")
+                   help="current offset [uT]: prints the corrected value")
     _add_dip(s)
     s.set_defaults(func=_cmd_magcheck)
 

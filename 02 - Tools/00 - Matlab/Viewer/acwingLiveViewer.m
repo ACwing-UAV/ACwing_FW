@@ -1,7 +1,7 @@
 function L = acwingLiveViewer(transport, target, baud, logDir)
 %IEKFLIVEVIEWER  3D triad following, in real time, the attitude estimated by the firmware.
 %
-%   acwingLiveViewer("serial", "COM6")                 % USB (ST-LINK VCP), 921600 baud
+%   acwingLiveViewer("serial", "COM6")                 % USB port of the board
 %   acwingLiveViewer("serial", "/dev/ttyACM0", 460800)
 %   acwingLiveViewer("ble")                            % BLE, board found automatically, 60 Hz
 %   acwingLiveViewer("ble", "ACwFC")            % BLE, by name (or address), 60 Hz
@@ -11,15 +11,14 @@ function L = acwingLiveViewer(transport, target, baud, logDir)
 %   and everything downstream are identical. Over BLE the STATE rate is lower
 %   (3rd argument = decimation, default 4) and REPLAY is never sent.
 %   Automatic discovery picks the first board advertising a name that starts
-%   with "ACw" (ACwFC) or "IEKF" (firmware before the rename), or equals "STM32WB"
-%   (the CubeMX default). blelist lists them all.
+%   with "ACw" (ACwFC) or "IEKF" (firmware before the rename). blelist lists them all.
 %
 %   World frame NWU (x = magnetic north, y = west, z = up), defined by the
 %   firmware through the static calibration: keep the board STILL ~2 s after reset.
 %   View: x to the right, y into the screen, z up.
 %   Start the viewer BEFORE resetting the board if you want the complete log.
 %   Close the figure to stop (with Ctrl+C the last autosave remains, at most
-%   10 s old). With APP_TLM_REPLAY = 1 use tlmCapture.m instead: the viewer
+%   10 s old). With firmware built with REPLAY use tlmCapture.m instead: the viewer
 %   cannot keep up with ~44 kB/s.
 %
 %   LOG: the full file path is printed at start-up. The file is saved every 10 s
@@ -246,11 +245,11 @@ end
 
 % ================================================================== local functions
 function target = findAcwingBoard()
-%FINDACWINGBOARD  Address of the first board advertising "ACw...", "IEKF..." or "STM32WB".
+%FINDACWINGBOARD  Address of the first board advertising "ACw..." or "IEKF...".
 fprintf('Scanning for the board (5 s)...\n');
 T = blelist("Timeout", 5);
 names = string(T.Name);
-k = find(startsWith(names, "ACw") | startsWith(names, "IEKF") | names == "STM32WB", 1);
+k = find(startsWith(names, "ACw") | startsWith(names, "IEKF"), 1);
 if isempty(k)
     disp(T(:, {'Name', 'Address', 'RSSI'}));
     error(['No ACwing board found: is it advertising (USB viewer: "BLE: advertising")? ' ...

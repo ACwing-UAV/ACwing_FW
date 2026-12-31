@@ -1,21 +1,21 @@
 # IEKF on the microcontroller
 
 The filter of [Attitude IEKF](iekf.md) was developed in MATLAB. This page lists
-what had to change, and what was added, to run it on the STM32WB55 at 960 Hz in
+what had to change, and what was added, to run it on a microcontroller at 960 Hz in
 float32, with the real sensors. The code is in `App/filters/iekf/` and
 `App/app/est_pipeline.c`.
 
 ```mermaid
 flowchart LR
-  FIFO["LSM6DSV16X FIFO<br/>gyro + acc 960 Hz,<br/>mag via sensor hub"] --> G["gyro samples<br/>Δθ = Σ ω Δt<br/>(Δt measured)"]
+  FIFO["LSM6DSV16X FIFO<br/>gyro + acc 960 Hz"] --> G["gyro samples<br/>Δθ = Σ ω Δt<br/>(Δt measured)"]
   G --> P["propagation<br/>R ← R Exp(Δθ − b h)<br/>960 Hz"]
   P --> RATE["ctrl_rate_step()"]
   FIFO --> AW["accwin: acc samples<br/>rotated to a common frame"]
   P -. "rotation of each step" .-> AW
   AW -- "every 4 steps" --> AU["acc update<br/>240 Hz, NIS gating,<br/>stillness detector"]
   AU --> ATT["ctrl_attitude_step()<br/>telemetry, altitude KF"]
-  FIFO --> MG["mag sample<br/>age compensated with ω"]
-  MG --> MU["mag update<br/>~100 Hz, dip check"]
+  MAG["IIS2MDC, 50 Hz"] --> MG["mag sample<br/>age compensated with ω"]
+  MG --> MU["mag update<br/>50 Hz, dip check"]
 ```
 
 Each item lists *why* it was needed. Unless stated otherwise all numbers come
@@ -26,10 +26,10 @@ LSM6DSV16X FIFO encoded byte by byte).
 
 | Function | Rate |
 |---|---|
-| Gyro + acc sampling (FIFO) | 960 Hz (1920 Hz with I²C Fast-mode Plus) |
+| Gyro + acc sampling (FIFO) | 960 Hz (1920 Hz with `IMU_ODR=1920`) |
 | FIFO-threshold interrupt → propagation, `ctrl_rate_step()` | 960 Hz |
 | Accelerometer update, `ctrl_attitude_step()`, telemetry | 240 Hz |
-| Magnetometer update (LIS2MDL 100 Hz, sensor hub 120 Hz) | on new data |
+| Magnetometer update (50 Hz) | on new data |
 
 When a propagation step spans several gyro samples, the increments are summed
 without loss of information:
@@ -38,7 +38,7 @@ $$
 \Delta\theta = \sum_i \omega_{m,i}\,\Delta t_i, \qquad \phi = \Delta\theta - \hat b\,h, \qquad \hat R \leftarrow \hat R\,\mathrm{Exp}(\phi).
 $$
 
-$\Delta t$ is **measured** by the MCU (DWT cycle counter between interrupts),
+$\Delta t$ is **measured** by the MCU (cycle counter between interrupts),
 which absorbs the tolerance of the sensor's internal oscillator.
 
 ## Rotation-compensated accelerometer mean (`accwin`)
@@ -74,21 +74,22 @@ $$
 The tilt-compensated magnetometer update assumes a vertical world $z$; with
 "body at $t=0$" and a board that is not perfectly level that assumption fails.
 
-## Magnetometer through the sensor hub, with latency compensation
+## Magnetometer latency compensation
 
-In IKS4A1 Mode 3 the LIS2MDL is behind the LSM6DSV16X and its samples land in
-the same FIFO, time-aligned with gyro and acc. The hub re-reads the LIS2MDL
-faster than its ODR (duplicates discarded), so a new sample has a random age
-$\tau \sim U(0, 1/f_{sh})$. The mean age is compensated by rotating the
+The compass is read by its own task, so a new sample has a random age $\tau$ when the filter uses it: mean $\bar\tau$,
+standard deviation $\sigma_\tau$. The mean age is compensated by rotating the
 measurement forward with the gyro, the random part enters the noise:
 
 $$
 y \leftarrow y - \bar\tau\,(\hat\omega \times y), \qquad
-R_m \leftarrow R_m + \big(\|\hat\omega \times u\|\,\sigma_\tau\big)^2 I,
-\qquad \bar\tau = \tfrac{1}{2f_{sh}},\ \sigma_\tau = \tfrac{1}{\sqrt{12}f_{sh}} .
+R_m \leftarrow R_m + \big(\|\hat\omega \times u\|\,\sigma_\tau\big)^2 I.
 $$
 
-| Magnetometer | Attitude RMSE (fast rotations) |
+On the flight board $\bar\tau$ = 7 ms and $\sigma_\tau$ = 3 ms (`SENS_MAG_LATENCY_S`), calculated and not measured.
+
+The effect in simulation, with a sensor read at a rate $f_{sh}$ close to its output rate, so that $\bar\tau = 1/(2f_{sh})$:
+
+| Magnetometer, output / read rate | Attitude RMSE (fast rotations) |
 |---|---|
 | 50/60 Hz, no compensation | 1.150° |
 | 50/60 Hz, compensated | 0.165° |

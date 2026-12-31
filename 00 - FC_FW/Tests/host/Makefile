@@ -77,21 +77,6 @@ GPOS_SRC = $(filter-out test_esc.c,$(ESC_SRC)) $(GPOS) $(APP)/log/log_queue.c te
 # the same simulation: return to home, largest distance
 RET_SRC = $(filter-out test_gnss_pos.c,$(GPOS_SRC)) test_return.c
 
-BOOT = ../../Boot
-MCB  = $(BOOT)/third_party/mcuboot
-BOOT_SRC = $(BOOT)/port/flash_map.c $(BOOT)/src/keys.c \
-           $(addprefix $(MCB)/boot/bootutil/src/,boot_record.c bootutil_area.c bootutil_find_key.c bootutil_img_hash.c \
-             bootutil_img_security_cnt.c bootutil_loader.c bootutil_misc.c bootutil_public.c caps.c \
-             fault_injection_hardening.c image_ecdsa.c image_validate.c loader.c swap_misc.c swap_move.c tlv.c) \
-           $(addprefix $(MCB)/ext/tinycrypt/lib/source/,ecc.c ecc_dsa.c sha256.c utils.c ecc_platform_specific.c) \
-           $(MCB)/ext/mbedtls-asn1/src/asn1parse.c $(MCB)/ext/mbedtls-asn1/src/platform_util.c \
-           $(APP)/app/boot_confirm.c test_boot.c
-BOOT_INC = -I$(APP)/app -I$(BOOT)/port -I$(MCB)/boot/bootutil/include -I$(MCB)/boot/bootutil/src \
-           -I$(MCB)/ext/tinycrypt/lib/include -I$(MCB)/ext/mbedtls-asn1/include
-BOOT_CFLAGS = -std=gnu11 -O1 -g -Wall -Wno-unused-function -DHOST_TEST -fsanitize=address,undefined \
-              -ffunction-sections -Wl,--gc-sections \
-              -DKEY_C='"$(abspath $(BOOT)/keys/dev_pubkey.c)"' -DMBEDTLS_CONFIG_FILE='"mbedtls/mbedtls_config.h"'
-
 IEKF_SRC = $(APP)/filters/iekf/iekf.c $(APP)/filters/iekf/iekf_cov.c $(APP)/filters/iekf/so3.c $(APP)/filters/iekf/calib.c $(APP)/filters/iekf/accwin.c \
            $(APP)/app/est_pipeline.c $(APP)/app/est_config.c $(APP)/control/control_hooks.c test_iekf.c
 HEAD_SRC = $(filter-out test_iekf.c,$(IEKF_SRC)) $(APP)/control/pos_ctrl.c test_heading.c
@@ -102,19 +87,18 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test return_test ext_test flow_load_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test gnss_pos_test
+run: host_test return_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test gnss_pos_test
 	./host_test
 	./ext_test
 	./flow_load_test
 	./gnss_test
 	./teseo_test
-	./boot_test
+	./confirm_test
 	./power_test
 	./log_test
 	./link_test
 	./iekf_test
 	./cov_test
-	./i2c_test
 	./ctrl_test
 	./pos_test
 	./flow_test
@@ -139,17 +123,11 @@ run: host_test return_test ext_test flow_load_test gnss_test teseo_test boot_tes
 	./bridge_test
 	./app_time_test
 	./flight_loop_test
-# The flight loop as the board runs it: app_main.c (built without HOST_TEST) on the board stubs, every module behind it.
-# FLOOP_REF: commit whose app_main.c still holds the loop; `make flight_loop_ref` runs that file with the modules of
-# this tree, writes flight_loop_ref.txt and checks that both give the same record, bit by bit. Three changes are made in
-# it as in flight_loop.c: the loop rate after a restart of the estimator (firmware 0.20.0), the hold of the magnetometer
-# indoors (0.21.0), the size of a flow count and the sign of its rotation (0.29.0).
-# The battery of the former flight board, which this board never had, is taken out.
-FLOOP_REF  = 135510f
-FLOOP_SRC  = $(filter-out test_main.c,$(SRC)) $(filter-out $(APP)/control/control_hooks.c test_iekf.c,$(IEKF_SRC)) \
+# The flight loop on a simulated board (floop_board.c), every module behind it, against flight_loop_ref.txt
+FLOOP_SRC  = $(filter-out test_main.c $(APP)/control/motors.c,$(SRC)) $(filter-out $(APP)/control/control_hooks.c test_iekf.c,$(IEKF_SRC)) \
              $(FLOOP_NEW) $(APP)/app/tlm_build.c $(APP)/log/log_flash_ram.c $(APP)/drivers/imu_lsm6dsv16x/imu_lsm6dsv16x.c \
-             $(APP)/third_party/st_lsm6dsv16x/lsm6dsv16x_reg.c test_flight_loop.c
-FLOOP_INC  = -Istubs_board $(INC) $(IEKF_INC)
+             $(APP)/third_party/st_lsm6dsv16x/lsm6dsv16x_reg.c floop_board.c test_flight_loop.c
+FLOOP_INC  = $(INC) $(IEKF_INC)
 FLOOP_WRAP = imu_init imu_fifo_level lsm6dsv16x_xl_data_rate_set lsm6dsv16x_gy_data_rate_set est_init est_process \
              ctrl_attitude_step ctrl_rate_step alt_est_predict alt_est_saturated alt_est_baro alt_est_tof fc_service fc_vector_hold ctrl_service \
              fc_raise_event fc_imu_lost fsh_est_write fsh_cal_push batt_read log_q_put cd_step
@@ -157,29 +135,10 @@ FLOOP_CC   = $(CC) $(CFLAGS) -DMOTORS_ENABLE=1 $(FLOOP_INC)
 FLOOP_LD   = $(addprefix -Wl$(comma)--wrap=,$(FLOOP_WRAP)) -lm
 comma      = ,
 FLOOP_NEW  = $(addprefix $(APP)/app/,flight_loop.c flow_tof.c sample_clock.c compass_sel.c imu_spare.c) $(GPOS)
-flight_loop_test: $(FLOOP_SRC) $(APP)/app/app_main.c $(wildcard $(APP)/*/*.h stubs_board/*.h)
-	$(FLOOP_CC) -UHOST_TEST -c $(APP)/app/app_main.c -o flight_loop_main.o
-	$(FLOOP_CC) $(FLOOP_SRC) flight_loop_main.o $(FLOOP_LD) -o $@
+flight_loop_test: $(FLOOP_SRC) floop_board.h $(wildcard $(APP)/*/*.h)
+	$(FLOOP_CC) $(FLOOP_SRC) $(FLOOP_LD) -o $@
 flight_loop_lists:                                  # for Tests/target/perf_fw.py
 	@printf '%s\n' "SRC $(FLOOP_SRC)" "INC $(patsubst -I%,%,$(FLOOP_INC))" "WRAP $(FLOOP_WRAP)"
-flight_loop_ref: flight_loop_test
-	git show $(FLOOP_REF):./$(APP)/app/app_main.c > flight_loop_old.c
-	sed -i 's/s_est.vector_hold = fc_vector_hold();/& est_mag_hold(\&s_est, fc_mag_hold());/' flight_loop_old.c
-	grep -q 'est_mag_hold' flight_loop_old.c
-	sed -i 's/(s_est.win_count - winN)/(s_est.win_count < winN ? s_est.win_count : s_est.win_count - winN)/' flight_loop_old.c
-	grep -q 'win_count < winN' flight_loop_old.c
-	sed -i 's|0.0205f / x.dt_s|0.00205f / x.dt_s|; s|(fx - omega\[1\]) \* h, (fy + omega\[0\]) \* h|(fx + omega[1]) * h, (fy - omega[0]) * h|' flight_loop_old.c
-	sed -i -e '/#include "batt_adc.h"/d' -e 's/APP_BATT_ADC && batt_adc_init() == 0/0/' -e 's/batt && APP_BATT_CURRENT ? PV2_S_CURRENT : 0u/0u/' \
-	       -e '/^    if (batt) {/,/^    }/d' flight_loop_old.c
-	! grep -q 'batt_adc\|APP_BATT' flight_loop_old.c
-	grep -q '0.00205f / x.dt_s' flight_loop_old.c && grep -q 'fx + omega' flight_loop_old.c
-	$(FLOOP_CC) -UHOST_TEST -DAPP_TLM_UART=1 -c flight_loop_old.c -o flight_loop_main.o
-	$(FLOOP_CC) -DFLOOP_OLD $(filter-out $(FLOOP_NEW),$(FLOOP_SRC)) flight_loop_main.o $(FLOOP_LD) -o flight_loop_old
-	./flight_loop_old --ref flight_loop_ref.txt
-	./flight_loop_old --trace flight_loop_old.trace
-	./flight_loop_test --trace flight_loop_new.trace
-	cmp flight_loop_old.trace flight_loop_new.trace && wc -l flight_loop_new.trace
-	./flight_loop_test
 APP_TIME_SRC = $(addprefix $(APP)/telemetry/,app_time.c app_link.c bridge_link.c proto_v2.c telemetry.c) test_app_time.c
 app_time_test: $(APP_TIME_SRC) $(wildcard $(APP)/telemetry/*.h)
 	$(CC) $(CFLAGS) -I$(APP)/telemetry $(APP_TIME_SRC) -o $@
@@ -250,8 +209,6 @@ power_test: $(PWR_SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(PWR_SRC) -lm -o $@
 heading_test: $(HEAD_SRC) $(wildcard $(APP)/app/est_*.h $(APP)/app/app_config.h $(APP)/filters/iekf/*.h $(APP)/control/pos_ctrl.h)
 	$(CC) $(IEKF_CFLAGS) $(IEKF_INC) $(HEAD_SRC) -lm -o $@
-i2c_test: $(APP)/bsp/imu_i2c.c $(APP)/bsp/imu_i2c.h test_i2c.c $(wildcard stubs_i2c/*.h)
-	$(CC) $(CFLAGS) -Istubs_i2c -I$(APP)/bsp -I$(APP)/drivers/common $(APP)/bsp/imu_i2c.c test_i2c.c -o $@
 COV_SRC = $(addprefix $(APP)/filters/iekf/,iekf_cov.c so3.c) test_cov.c
 cov_test: $(COV_SRC) $(APP)/filters/iekf/iekf_cov.h
 	$(CC) $(CFLAGS) -I$(APP)/filters/iekf $(COV_SRC) -lm -o $@
@@ -262,13 +219,12 @@ ext_test:
 flow_load_test: $(APP)/app/ext_sens.c $(APP)/app/ext_sens.h $(wildcard $(APP)/drivers/flow_bridge/*) test_flow_load.c
 	$(CC) $(CFLAGS) $(INC) $(APP)/app/ext_sens.c $(APP)/drivers/vl53l1x/vl53l1x.c $(wildcard $(APP)/drivers/flow_bridge/*.c) \
 	  $(APP)/drivers/ublox/ubx.c $(APP)/drivers/ublox/m10.c $(APP)/drivers/iis2mdc/iis2mdc.c $(TESEO) test_flow_load.c -lm -o $@
-boot_test: $(BOOT_SRC) $(BOOT)/port/acwing_flash_layout.h make_boot_images.sh
-	./make_boot_images.sh
-	$(CC) $(BOOT_CFLAGS) $(BOOT_INC) $(BOOT_SRC) -o $@
+confirm_test: $(APP)/app/boot_confirm.c $(APP)/app/boot_confirm.h test_confirm.c
+	$(CC) $(CFLAGS) -I$(APP)/app $(APP)/app/boot_confirm.c test_confirm.c -o $@
 gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/teseo/*.h $(APP)/drivers/iis2mdc/*.h $(APP)/app/ext_sens.h $(APP)/app/gnss_nav.h)
 	$(CC) $(CFLAGS) $(INC) $(GNSS_SRC) -lm -o $@
 teseo_test: $(TES_SRC) teseo_model.h $(wildcard $(APP)/drivers/teseo/*.h $(APP)/drivers/common/*.h $(APP)/app/*.h)
 	$(CC) $(CFLAGS) $(INC) $(TES_SRC) -lm -o $@
 clean:
-	rm -rf boot_img; rm -f host_test return_test gnss_pos_test layout_test ext_test flow_load_test gnss_test teseo_test boot_test power_test log_test link_test iekf_test cov_test i2c_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_old flight_loop_old.c flight_loop_*.trace flight_loop_main.o vert_test crash_test heading_test compass_test land_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test frames.bin power_frames.bin log_sample.bin
-.PHONY: all run clean ext_test flight_loop_ref
+	rm -f host_test return_test gnss_pos_test layout_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test bridge_test app_time_test flight_loop_test flight_loop_*.trace vert_test crash_test heading_test compass_test land_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test frames.bin power_frames.bin log_sample.bin
+.PHONY: all run clean ext_test

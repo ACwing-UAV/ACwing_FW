@@ -16,7 +16,7 @@
 #define BOARD_HSE_BYPASS    1
 #define BOARD_CONSOLE       1              /**< USART3 on the ST-LINK serial port, 115200 baud */
 #define BOARD_HW_REV        'N'            /**< letter shown by the app: a bench board */
-#define BOARD_LINK_USART    2              /**< to the BLE bridge: a NUCLEO-WB55 */
+#define BOARD_LINK_USART    2              /**< to the BLE bridge, which this board does not have */
 
 #define BOARD_CH_VBAT       19u            /**< ADC1, only with BATT_ENABLE=1: D13, through a 100k/10k divider */
 #define BOARD_CH_CUR_A      10u            /**< A1: PC4 and PC5 of the FC are pins of the Ethernet chip */
@@ -25,7 +25,7 @@
 #define BOARD_CUR_HIDDEN_A  0.0f
 
 /** 3x3 by rows, axes of the sensor -> body. The body is the IMU of the breakout board. Compass: the one of an X-NUCLEO-IKS4A1
- *  mounted like the IMU of an X-NUCLEO-IKS4A1 (MAG_AXIS_MAP of app_config.h; left-handed axes, ADR 0029) */
+ *  mounted like the IMU of an X-NUCLEO-IKS4A1 (left-handed axes, ADR 0029) */
 #define BOARD_IMU_MAP       { 1.0f, 0.0f, 0.0f,   0.0f, 1.0f, 0.0f,   0.0f, 0.0f, 1.0f }
 #define BOARD_IMU2_MAP      BOARD_IMU_MAP  /**< second breakout board, mounted like the first */
 #define BOARD_MAG_MAP       { -1.0f, 0.0f, 0.0f,   0.0f, 1.0f, 0.0f,   0.0f, 0.0f, 1.0f }

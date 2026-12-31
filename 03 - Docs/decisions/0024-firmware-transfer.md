@@ -70,5 +70,4 @@ phone loses the connection for about 10 s more.
 - 8 KB more for the USB port and 8 KB for the received blocks, in the memory for the DMA. One task more, at the lowest priority.
 - **The development key is public.** An image signed with it is accepted by every board with today's bootloader: the key for the releases
   comes before any drone leaves the bench.
-- The STM32WB55 answers UNSUPPORTED.
 - The first update needs the debugger: bootloader and a firmware from 0.46.0.

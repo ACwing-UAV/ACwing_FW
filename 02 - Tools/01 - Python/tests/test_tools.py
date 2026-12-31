@@ -86,12 +86,12 @@ def test_sniffer_and_cli(tmp_path, capsys):
     assert main(["info", sim]) == 0
     assert "STATE 480" in capsys.readouterr().out
     assert main(["sniff", "--file", sim]) == 0
-    assert tlm_sniffer("file", data=b"\xA5" * 300) is None          # stuck DMA diagnosis
-    assert "distinct byte values" in capsys.readouterr().out
+    assert tlm_sniffer("file", data=b"\xA5" * 300) is None          # not the telemetry port
+    assert "no valid frame" in capsys.readouterr().out
 
 
 def test_mag_check_detects_stale_hard_iron(tmp_path):
-    """Log of a firmware whose MAG_HARD_IRON no longer matches: the residual offset
+    """Log of a firmware whose offset no longer matches: the residual offset
     must be found and the corrected value must be the absolute one. Same numbers as
     00 - Matlab/MagCalib/magCheck.m on the same log (checked in Octave)."""
     hi_true = np.array([30.0, -12.0, 55.0])
