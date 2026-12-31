@@ -13,6 +13,7 @@
 #include "alarm.h"
 #include "batt_board.h"
 #include "batt_task.h"
+#include "board_rev.h"
 #include "cfg_store.h"
 #include "clock.h"
 #include "console.h"
@@ -139,6 +140,7 @@ static void report_boot(void)
     console_str("\r\n" BOARD_NAME " boot test, does not fly" MOTORS_NOTE "\r\n");
     console_kv("clock", g_boot.clock);
     console_kv("mhz", SystemCoreClock / 1000000u);
+    console_str(board_rev_ok() ? "" : " IMAGE FOR ANOTHER BOARD, NO MOTORS");
     console_kx("reset", g_boot.reset_flags);
     console_kv("selftest", g_boot.selftest.passed);
     console_kv("iekf_cycles", g_boot.selftest.iekf_cycles);
@@ -268,6 +270,7 @@ int main(void)
     start_info();
     g_boot.clock = clock_init();
     iwdg_start(IWDG_MS);
+    board_rev_read();
     console_init();
     selftest_t st;
     selftest_run(&st);

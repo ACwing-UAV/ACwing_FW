@@ -153,6 +153,7 @@ export enum Reason {
   FW_UPDATE = 28, // firmware 0.46: a firmware update is running
   FW_UNCONFIRMED = 29, // firmware 0.46: the running firmware is still on trial, no update yet
   RADIO_KILL = 30, // firmware 0.50: the KILL switch of the radio is on (rcKillSw)
+  WRONG_BOARD = 31, // firmware 0.55: built for another revision of the board
 }
 
 /** phases of a firmware update on the drone (FW frame) */

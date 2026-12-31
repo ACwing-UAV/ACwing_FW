@@ -230,7 +230,7 @@ const it: Translation = {
     14: "valore fuori intervallo", 15: "impostazione sconosciuta", 16: "sensore non montato",
     17: "cavo USB collegato a un computer, scollegalo", 18: "non consentito via USB (link di terra)", 19: "un altro dispositivo ha il controllo delle impostazioni", 20: "spinta insufficiente ora (batteria o peso)", 21: "uscite motori disabilitate in questo firmware (MOTORS_ENABLE = 0)", 22: "il drone non può invertire un motore, quindi scambia due qualsiasi dei suoi tre fili",
     23: "non consentito indoor (Impostazioni, Sicurezza, Area di volo)", 24: "il volo indoor richiede il sensore di altezza ToF, che non risponde", 25: "il modulo Bluetooth del drone non risponde", 26: "scegli il telaio del drone (Impostazioni, Comandi) e controlla il numero di celle della batteria (Impostazioni, Sicurezza)", 27: "la disposizione dei motori o le loro uscite non sono possibili su questo drone, oppure sono cambiate; salva e riavvialo",
-    28: "è in corso un aggiornamento firmware", 29: "il firmware è ancora in prova, attendi un minuto", 30: "l’interruttore KILL della radio è acceso"
+    28: "è in corso un aggiornamento firmware", 29: "il firmware è ancora in prova, attendi un minuto", 30: "l’interruttore KILL della radio è acceso", 31: "questo firmware è per un’altra revisione della scheda"
   },
   cmdError: { rejected: "Non eseguito: {why}", timeout: "Nessuna risposta dal drone", offline: "Non connesso", other: "Il drone ha rifiutato il comando" },
   settings: {

@@ -142,7 +142,7 @@ All little-endian, packed. `off` = byte offset in the payload.
 |---|---|---|---|
 | 0 | u8 | proto | `2` |
 | 1 | u8×3 | fw major, minor, patch | shown in Settings › Drone & firmware |
-| 4 | u8 | hwRev | one ASCII letter, e.g. `'H'` |
+| 4 | u8 | hwRev | one ASCII letter: `'A'` ACwing FC rev A, `'N'` NUCLEO-H753ZI. From 0.55 the flight board reads it from three pins, so it is the letter of the board, not the one the firmware was built for |
 | 5 | u8 | model | `0` INDOOR, `1` OUTDOOR |
 | 6 | u16 | sensors | bit mask, see below |
 | 8 | u8 | nMotors | 4, 6 or 8 |
@@ -306,7 +306,7 @@ wires of that motor must be swapped; firmware 0.16.4); `23` INDOOR (ACRO, LAUNCH
 apply) and `24` NO_TOF (ARM indoors without a ToF that answers), firmware 0.18.0, `flightArea` in §8; `25` NO_BRIDGE (ARM, LAUNCH, TAKEOFF,
 MOTOR_TEST while the Bluetooth module does not answer), firmware 0.25.0, only on boards with a separate module; `26` NO_FRAME (ARM, LAUNCH: no frame profile chosen, `battCells` 0, or more than
 4.5 V per cell) and `27` MOTOR_LAYOUT (ARM, LAUNCH, MOTOR_TEST, PARAM_SET: motor layout or outputs not possible on this board, or changed and
-not restarted, firmware 0.30.0; or an ESC stopped in the last flight, 0.33.0), `30` RADIO_KILL (0.50.0, §6), `frame` and `motorLayout` in §8. The app translates each reason into the user's language
+not restarted, firmware 0.30.0; or an ESC stopped in the last flight, 0.33.0), `30` RADIO_KILL (0.50.0, §6), `31` WRONG_BOARD (ARM, LAUNCH, TAKEOFF, MOTOR_TEST: firmware built for another revision of the board, 0.55.0), `frame` and `motorLayout` in §8. The app translates each reason into the user's language
 ("Not done: throttle is not at minimum").
 
 ### 0x0F CHECKS (2 + 4·n B)

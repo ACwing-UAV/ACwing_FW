@@ -4,6 +4,7 @@
  */
 #include "with_motors.h"
 #include "batt_board.h"
+#include "board_rev.h"
 #include "bridge_app.h"
 #include "clock.h"
 #include "cmsis_os2.h"
@@ -13,6 +14,7 @@
 #include "mem.h"
 #include "motor_out.h"
 #include "motor_select.h"
+#include "proto_v2.h"
 #include "stm32h7xx.h"
 #include "usb_link.h"
 #include <string.h>
@@ -29,6 +31,10 @@ static uint8_t esc_amps(float amps[2], uint32_t *ms)
     return 1u;
 }
 #endif
+
+/* an image for another revision could drive the wrong pins: the timers are not even started */
+static uint8_t outputs_start(void) { return (uint8_t)(board_rev_ok() && dshot_tim_init(&s_frames, sizeof s_frames) == 0); }
+static uint8_t refusal(uint8_t op)   { return board_rev_ok() ? mout_refusal(op) : PV2_R_WRONG_BOARD; }
 
 static void arm_outputs(uint8_t armed)
 {
@@ -61,14 +67,14 @@ void with_motors_init(uint8_t (*kill_take)(void), void (*on_event)(const fc_even
         .cycles = cycles, .cycles_us = CLOCK_CPU_HZ / 1000000u, .kill_pending = ba_kill_pending, .bridge_ok = ba_healthy,
         .tlm_read = esc_uart_init() == 0 ? esc_uart_read : NULL, .tlm_outputs = outputs_used()
     };
-    mout_init(&port, &s_frames, (uint8_t)(dshot_tim_init(&s_frames, sizeof s_frames) == 0), CLOCK_TIM_HZ);
+    mout_init(&port, &s_frames, outputs_start(), CLOCK_TIM_HZ);
     fc_config_t c;
     memset(&c, 0, sizeof c);
     c.n_motors = ml_now()->layout->n;
     c.motors_built = 1u;
     c.motors_arm = arm_outputs;
     c.motor_test = test_hook;
-    c.board_refusal = mout_refusal;
+    c.board_refusal = refusal;
     c.kill_take = kill_take;
     c.batt_monitor = BATT_ENABLE;
     c.esc_tlm = with_motors_tlm;
