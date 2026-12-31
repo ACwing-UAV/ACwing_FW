@@ -32,18 +32,18 @@ flowchart TB
   IMU -- "STATE, INIT, STATUS<br/>(LO ring)" --> LINK
   APPT -- "HI ring" --> LINK
   LINK <-- "USART3" --> WB
-  LINK --> AL["app_link<br/>time stamp · RC seqlock ·<br/>command SPSC"]
+  LINK --> AL["app_link<br/>time stamp · RC latest value ·<br/>command SPSC"]
   AL -- "silence, RC" --> IMU
   AL -- commands --> APPT
   RC -- "sticks, switches" --> IMU
   APPT -- "core commands (SPSC)" --> IMU
   IMU -- "results, events,<br/>state snapshot" --> APPT
-  IMU -- "estimator snapshot (seqlock),<br/>calibration samples (SPSC)" --> APPT
+  IMU -- "estimator snapshot (latest value),<br/>calibration samples (SPSC)" --> APPT
   APPT -- "calibration to apply (SPSC)" --> IMU
   SENS -- "newest baro and compass sample" --> IMU
   EXT -- "ToF / flow samples (SPSC),<br/>GNSS, GPS compass" --> IMU
   BAT -- "level changes (SPSC),<br/>heartbeat" --> IMU
-  BAT -- "battery snapshot (seqlock)" --> APPT
+  BAT -- "battery snapshot (latest value)" --> APPT
   IMU -- "log records (SPSC ring)" --> LOG
   BAT -- "log records (SPSC ring)" --> LOG
   IMU -- "telemetry (ring)" --> LOG
@@ -51,14 +51,18 @@ flowchart TB
 ```
 
 Every arrow between tasks is either a **lock-free single-producer
-single-consumer queue** (`telemetry/spsc.h`) or a **seqlock snapshot**. No task
+single-consumer queue** (`telemetry/spsc.h`) or a **latest value** (`telemetry/latest.h`). No task
 ever waits on another, and nothing in the ImuTask waits on BLE.
+
+A latest value has two copies: the writer fills the free one, then points to it. The ImuTask interrupts every other task, also in
+the middle of a write, and finds the value before, whole. Until FW 0.50.3 it could find "being written" and no value,
+which the flight core took for a lost radio (found by review and simulation, never seen in flight).
 
 | Task | Priority | Stack | Rate | Owns |
 |---|---|---|---|---|
 | imu | Realtime | 4 KB | IMU interrupt (480 Hz), flight core every 4 ms | IMUs, IEKF and altitude filter state, flight state, motor outputs |
 | link | High | 1 KB | frames of the bridge | USART3, reset of the bridge |
-| sup | High | 512 B | – | watchdog: fed only when every registered task has reported |
+| sup | High | 512 B | – | watchdog: fed while the ImuTask reports in time; disarmed, also LED, report and link |
 | rc | AboveNormal | 768 B | 2 ms | receiver port, protocol decoder ([RC receiver](rc.md)) |
 | batt | Normal | 768 B | 20 ms | battery estimator ([Battery](battery.md)) |
 | led | Normal | 512 B | – | LEDs and buzzer ([alarms](h7.md#leds-and-buzzer)) |

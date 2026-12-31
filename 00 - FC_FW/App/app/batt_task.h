@@ -5,7 +5,7 @@
  * A task of its own, so the battery logic stays out of the flight loop:
  *
  * - every 20 ms it reads the two ADC pins (board binding), runs batt_step()
- *   and publishes the battery state (batt_read(), seqlock);
+ *   and publishes the battery state (batt_read());
  * - when the warning level or the presence changes it **signals the flight
  *   core** with fc_batt_signal() (SPSC queue drained in fc_service());
  * - every step it refreshes the heartbeat (fc_batt_heartbeat()): if the task
@@ -47,7 +47,7 @@ void batt_task_step(uint32_t now_ms);
 /** AppTask -> BattTask: new calibration scales; 0 = queued */
 int  batt_task_post_scales(float scale_v, float scale_i);
 
-/** last flight (any task, seqlock) */
+/** last flight (any task) */
 void batt_task_last_flight(batt_flight_t *out);
 
 #ifndef HOST_TEST

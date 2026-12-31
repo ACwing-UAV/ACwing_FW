@@ -60,7 +60,7 @@ sequenceDiagram
   BT-->>FC: fc_batt_signal(level, cell mV) only on a change (SPSC)
   BT-->>FC: fc_batt_heartbeat(now) every step
   FC->>FC: events 30/31/32, failsafe LAND / RTH, EMERGENCY lock
-  AT->>BT: batt_read() snapshot (seqlock): POWER, CHECKS, CALIB
+  AT->>BT: batt_read() latest value: POWER, CHECKS, CALIB
   AT-->>BT: batt_task_post_scales() after a calibration (SPSC)
   BT-->>LT: LR_POWER record, 10 Hz (log queue)
 ```

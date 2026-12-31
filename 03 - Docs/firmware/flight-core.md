@@ -27,12 +27,12 @@ The order of the calls in `fc_service()` is part of the behaviour: a later fails
 
 ```mermaid
 flowchart LR
-  RC["app_link<br/>RC seqlock, silence"] --> CORE
+  RC["app_link<br/>RC latest value, silence"] --> CORE
   CMD["core commands<br/>(SPSC from AppTask)"] --> CORE
   VERT["fc_vert_t<br/>h, vz, ToF, flow usable,<br/>flow velocity, yaw"] --> CORE
   GROUND["ground info<br/>(CHECKS ready, calibrating)"] --> CORE
   CORE["fc_core<br/>fc_service()"] --> SP["fc_setpoint()<br/>thrust, angles, rates,<br/>pos_hold"]
-  CORE --> SNAP["snapshot (seqlock)<br/>FLIGHT, MOTORS"]
+  CORE --> SNAP["snapshot (latest value)<br/>FLIGHT, MOTORS"]
   CORE --> EV["results, events<br/>(SPSC to AppTask)"]
   CORE --> HOOK["motors_arm(), motor_test()"]
 ```
