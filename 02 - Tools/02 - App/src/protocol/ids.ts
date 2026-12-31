@@ -152,6 +152,7 @@ export enum Reason {
   MOTOR_LAYOUT = 27, // firmware 0.30: motor layout or outputs not possible on this board, or changed and not restarted yet
   FW_UPDATE = 28, // firmware 0.46: a firmware update is running
   FW_UNCONFIRMED = 29, // firmware 0.46: the running firmware is still on trial, no update yet
+  RADIO_KILL = 30, // firmware 0.50: the KILL switch of the radio is on (rcKillSw)
 }
 
 /** phases of a firmware update on the drone (FW frame) */
@@ -437,6 +438,8 @@ export const PARAMS: ParamDef[] = [
   // RC switches (firmware 0.8.0, control/rc_switches.h): arm switch AUX1, mode switch AUX2
   { id: 102, key: "rcArmSwKill", def: 1, min: 0, max: 1, step: 1, options: [1, 0] },
   { id: 103, key: "rcModeMap", def: 0, min: 0, max: 2, step: 1, options: [0, 1, 2] },
+  // KILL switch of the radio on AUX3 or AUX4: it acts whoever flies (firmware 0.50)
+  { id: 121, key: "rcKillSw", def: 0, min: 0, max: 2, step: 1, options: [0, 1, 2] },
   // hand launch (firmware 0.11, ADR 0011)
   { id: 104, key: "launchDrop", def: 0, min: 0, max: 1, step: 1, options: [0, 1] },
   // control law (firmware 0.12, ADR 0013): 0 the default cascade, 1-3 laws registered in the firmware
@@ -482,6 +485,7 @@ export const ACTION = {
   rcProtocol: { 0: "rcNone", 1: "rcCrsf", 2: "rcSbus", 3: "rcIbus", 4: "rcDsm" },
   rcMap: { 0: "mapAetr", 1: "mapTaer" },
   rcArmSwKill: { 0: "swRefused", 1: "swKill" },
+  rcKillSw: { 0: "modeMapOff", 1: "killAux3", 2: "killAux4" },
   rcModeMap: { 0: "modeMapOff", 1: "modeMapHold", 2: "modeMapAcro" },
   launchDrop: { 0: "launchTossOnly", 1: "launchDropToo" },
   ctlLaw: { 0: "ctlLawCascade", 1: "ctlLawUser1", 2: "ctlLawUser2", 3: "ctlLawUser3" },

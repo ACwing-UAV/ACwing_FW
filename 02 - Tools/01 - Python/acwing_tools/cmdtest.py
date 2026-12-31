@@ -59,7 +59,7 @@ REASONS = {
     11: "CALIBRATING", 12: "NOT_CALIBRATING", 13: "NOT_STILL", 14: "OUT_OF_RANGE", 15: "UNKNOWN_PARAM",
     16: "SENSOR_MISSING", 17: "USB_CONNECTED", 18: "NOT_OVER_USB", 19: "OTHER_LINK", 20: "THRUST_LOW",
     21: "MOTORS_DISABLED", 22: "FIXED_DIRECTION", 23: "INDOOR", 24: "NO_TOF", 25: "NO_BRIDGE", 26: "NO_FRAME",
-    27: "MOTOR_LAYOUT", 28: "FW_UPDATE", 29: "FW_UNCONFIRMED",
+    27: "MOTOR_LAYOUT", 28: "FW_UPDATE", 29: "FW_UNCONFIRMED", 30: "RADIO_KILL",
 }
 FT = {"state": 0x01, "init": 0x02, "status": 0x03, "caps": 0x05, "flight": 0x06, "power": 0x07, "nav": 0x08,
       "motors": 0x09, "system": 0x0A, "event": 0x0B, "param": 0x0C, "calib": 0x0D, "ack": 0x0E, "checks": 0x0F}

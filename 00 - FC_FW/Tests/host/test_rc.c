@@ -302,11 +302,45 @@ static void test_cal_sticks(void)
 static rsw_out_t sw(uint8_t link, uint8_t ctrl, uint8_t took, uint16_t a1, uint16_t a2, uint8_t armed, uint8_t air,
                     uint8_t kill, uint8_t map)
 {
-    const rsw_in_t in = { link, ctrl, took, a1, a2, armed, air, kill, map };
+    const rsw_in_t in = { link, ctrl, took, a1, a2, armed, air, kill, map, 0u, 0u };
     rsw_out_t o;
     rsw_step(&in, &o);
     return o;
 }
+/* KILL switch: n frames with the app flying (the flight core runs twice for each frame), how many KILL */
+static uint32_t s_frames;
+static unsigned kill_frames(unsigned n, uint8_t link, uint16_t us, uint8_t *on)
+{
+    unsigned kills = 0;
+    for (unsigned k = 0; k < 2u * n; ++k) {
+        if (k % 2u == 0u) s_frames++;
+        const rsw_in_t in = { link, 0, 0, 1000, 1500, 1, 1, 1, 0, us, s_frames };
+        rsw_out_t o;
+        rsw_step(&in, &o);
+        if (o.action == RSW_KILL) kills++;
+        if (on) *on = o.kill_on;
+    }
+    return kills;
+}
+static void test_kill_switch(void)
+{
+    static const uint16_t aux[4] = { 1, 2, 3, 4 };
+    CHECK(rsw_kill_us(aux, 0) == 0 && rsw_kill_us(aux, 1) == 3 && rsw_kill_us(aux, 2) == 4 && rsw_kill_us(aux, 3) == 0, "off, AUX3, AUX4");
+    uint8_t on = 0;
+    rsw_init();
+    CHECK(kill_frames(20, 1, 2000, &on) == 0 && on, "a radio switched on in flight with the switch high: nothing");
+    CHECK(kill_frames(20, 1, 1000, &on) == 0 && !on, "low");
+    CHECK(kill_frames(RSW_KILL_FRAMES - 1u, 1, 2000, NULL) == 0 && kill_frames(5, 1, 1000, NULL) == 0, "two damaged frames: nothing");
+    CHECK(kill_frames(RSW_KILL_FRAMES - 1u, 1, 2000, NULL) == 0 && kill_frames(1, 1, 2000, NULL) == 1, "high, the app flies: KILL at the third frame");
+    CHECK(kill_frames(50, 1, 2000, &on) == 0 && on, "only once, and it stays on");
+    (void)kill_frames(5, 1, 1000, NULL);
+    CHECK(kill_frames(50, 0, 2000, &on) == 0 && !on, "link lost: nothing");
+    CHECK(kill_frames(5, 1, 2000, NULL) == 1, "moved during the loss: KILL when the link is back");
+    (void)kill_frames(5, 1, 1500, NULL);
+    CHECK(kill_frames(5, 1, 2000, NULL) == 1, "from the middle too");
+    CHECK(kill_frames(5, 1, 0, &on) == 0 && !on && kill_frames(5, 1, 2000, NULL) == 0, "channel not sent, then high: nothing");
+}
+
 static void test_switches(void)
 {
     rsw_init();
@@ -357,6 +391,7 @@ int main(void)
     test_arbitration();
     test_cal_sticks();
     test_switches();
+    test_kill_switch();
     printf("rc: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

@@ -101,6 +101,7 @@ export function Controls() {
           <ParamSelect k="rcProtocol" hint={t("controls.rcProtocolHint")} />
           <ParamSelect k="rcMap" hint={t("controls.rcMapHint")} />
           <ParamSelect k="rcArmSwKill" hint={t("controls.rcArmSwKillHint")} />
+          {(!s.caps || PARAM_BY_KEY.rcKillSw.id in s.params) && <ParamSelect k="rcKillSw" hint={t("controls.rcKillSwHint")} />}
           <ParamSelect k="rcModeMap" hint={t("controls.rcModeMapHint")} />
           <ParamSelect k="launchDrop" hint={t("controls.launchDropHint")} />
           <div className="small muted" style={{ padding: "4px 0 10px" }}>

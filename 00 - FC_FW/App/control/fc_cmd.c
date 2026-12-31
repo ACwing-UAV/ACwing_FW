@@ -146,7 +146,8 @@ static void cmd_kill(const fc_cmd_t *c)
         invalid(c, PV2_R_NONE); return;
     }
     ok(c);
-    if (fc.kill_wait) { fc.kill_wait = 0u; return; }   /* done by fci_kill_latch(); nothing could start since */
+    /* the one of the app is done by fci_kill_latch() already; nothing could start since */
+    if (fc.kill_wait && !fc.exec_radio) { fc.kill_wait = 0u; return; }
     kill_now();
 }
 
@@ -178,6 +179,7 @@ static void cmd_motor_test(const fc_cmd_t *c, uint32_t now)
     const uint16_t ms  = pv2_rd_u16(&p[2]);
     if (p[4] != PV2_PROPS_OFF_MAGIC) { reject(c, PV2_R_PROPS_CONFIRM_MISSING); return; }
     if (fc.armed) { reject(c, PV2_R_ARMED); return; }
+    if (fc.radio_kill) { reject(c, PV2_R_RADIO_KILL); return; }
     if (ml_state() != ML_OK) { reject(c, PV2_R_MOTOR_LAYOUT); return; }
     if (m < 1u || m > g_fc_cfg.n_motors || pct > 20u || ms > 3000u) { invalid(c, PV2_R_OUT_OF_RANGE); return; }
     fci_test_stop();
@@ -254,9 +256,11 @@ void fci_radio_switches(uint32_t now, uint8_t est_running)
 {
     const rsw_in_t in = { fc.radio.valid, fc.radio_ctrl, fc.radio_took, fc.radio.aux_us[0], fc.radio.aux_us[1],
                           fc.armed, fc.in_air, (uint8_t)(PARAM(P_RC_ARM_SW_KILL) > 0.5f),
-                          (uint8_t)(PARAM(P_RC_MODE_MAP) + 0.5f) };
+                          (uint8_t)(PARAM(P_RC_MODE_MAP) + 0.5f),
+                          rsw_kill_us(fc.radio.aux_us, (uint8_t)(PARAM(P_RC_KILL_SW) + 0.5f)), fc.radio.frames };
     rsw_out_t o;
     rsw_step(&in, &o);
+    fc.radio_kill = o.kill_on;
     fc_cmd_t c;
     memset(&c, 0, sizeof c);
     fc.exec_radio = 1u;

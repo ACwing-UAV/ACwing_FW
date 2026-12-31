@@ -252,6 +252,8 @@ described in
 | CAPS | `frame` 3 Y6, 4 X8 | the layout in use; `nMotors` follows it |
 | Command | 0x60 FW_INFO, 0x61 FW_BEGIN, 0x62 FW_DATA, 0x63 FW_APPLY, 0x64 FW_ABORT | firmware update, both links (0.46.0, STM32H743 with the bootloader; otherwise `UNSUPPORTED`). [ADR 0024](../decisions/0024-firmware-transfer.md) |
 | Frame | 0x12 FW, 39 bytes | phase, error, flags (bit 0 confirmed), progress, block u8; room u16; next, size, max, board u32; hash of the image that arrives and of the one that runs, 8 bytes each. Never sent unless asked for |
+| PARAM | 121 rcKillSw | [KILL switch of the radio](rc.md#kill-switch) (0.50.0) |
+| ACK reason | 30 RADIO_KILL | ARM, LAUNCH, MOTOR_TEST: that switch is on |
 | ACK reason | 28 FW_UPDATE | an update is running: only its commands, KILL, DISARM and the reads |
 | ACK reason | 29 FW_UNCONFIRMED | FW_BEGIN: the running firmware is still on trial |
 | ACK reason | 27 MOTOR_LAYOUT | layout or outputs not possible on this board, or changed and not restarted |

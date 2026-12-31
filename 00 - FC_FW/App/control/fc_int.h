@@ -73,6 +73,7 @@ typedef struct {
     ia_sticks_t rc;                         /* sticks of the source in control (input_arb.c) */
     rc_state_t  radio;                      /* last receiver state (switches) */
     uint8_t     radio_ctrl, radio_took;     /* the RC radio has control; it took it on this step */
+    uint8_t     radio_kill;                 /* its KILL switch is on: no arming, no motor test */
     uint32_t    radio_sil;                  /* since the last valid radio frame */
     uint8_t     exec_radio;                 /* the command being executed comes from the radio switches */
     float       stick[4];                   /* throttle, yaw, pitch, roll: -1 .. 1 */

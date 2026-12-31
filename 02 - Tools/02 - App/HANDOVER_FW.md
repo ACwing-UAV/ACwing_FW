@@ -306,7 +306,7 @@ wires of that motor must be swapped; firmware 0.16.4); `23` INDOOR (ACRO, LAUNCH
 apply) and `24` NO_TOF (ARM indoors without a ToF that answers), firmware 0.18.0, `flightArea` in §8; `25` NO_BRIDGE (ARM, LAUNCH, TAKEOFF,
 MOTOR_TEST while the Bluetooth module does not answer), firmware 0.25.0, only on boards with a separate module; `26` NO_FRAME (ARM, LAUNCH: no frame profile chosen, `battCells` 0, or more than
 4.5 V per cell) and `27` MOTOR_LAYOUT (ARM, LAUNCH, MOTOR_TEST, PARAM_SET: motor layout or outputs not possible on this board, or changed and
-not restarted, firmware 0.30.0; or an ESC stopped in the last flight, 0.33.0), `frame` and `motorLayout` in §8. The app translates each reason into the user's language
+not restarted, firmware 0.30.0; or an ESC stopped in the last flight, 0.33.0), `30` RADIO_KILL (0.50.0, §6), `frame` and `motorLayout` in §8. The app translates each reason into the user's language
 ("Not done: throttle is not at minimum").
 
 ### 0x0F CHECKS (2 + 4·n B)
@@ -565,6 +565,12 @@ send no ACK: a refusal is **EVENT 9 WARN RADIO_REFUSED**, arg = `op << 8 | reaso
 | AUX1 | on → off, in the air | KILL with `rcArmSwKill` = 1 (default, as Betaflight); with 0 a DISARM, refused (NOT_LANDED) |
 | AUX2 (modes) | position change, or the radio taking control | SET_MODE from `rcModeMap`: 1 = low ANGLE / mid ALT_HOLD / high POS_HOLD, 2 = ACRO / ANGLE / ALT_HOLD; **0 = off (default)** |
 
+**KILL switch** (`rcKillSw`, firmware 0.50.0): 1 = AUX3, 2 = AUX4, 0 = off (default). To high (> 1700 µs) for 3 frames in a row = KILL,
+**whoever flies**, as long as the link is valid. Moved during a link loss, it acts when the link is back. High since the first frame:
+nothing until it has been low. While high, ARM, LAUNCH and MOTOR_TEST are refused with reason `30` RADIO_KILL.
+
+- The arm switch on takes the control, so off → on → off also stops a drone flown by the app: two movements, with the throttle of the
+  radio in between.
 - The radio taking control with the arm switch off never disarms a drone the app armed (no level is acted on).
 - After a link loss the first valid frame sets the positions again without an edge: a switch moved while the link was
   down does nothing until it is moved again.
@@ -825,6 +831,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 111 | motorLayout | 0 | 0 | 4 | enum | 0 quad X, 1 hexa X, 2 octo X, 3 Y6, 4 X8 (as `CAPS.frame`). Read at start-up: save, then restart. Refused while armed — firmware 0.30.0 |
 | 112–119 | motorOut1 … motorOut8 | 0 | 0 | 8 | – | output of M1 … M8: 1–4 ESC A, 5–8 ESC B. All 0 = default of the layout. Read at start-up — firmware 0.30.0 |
 | 120 | motorPoles | 14 | 2 | 40 | – | magnets of the rotor: rpm shown = electrical speed / (motorPoles / 2); listed with CAPS ESC_TLM — firmware 0.40.0 |
+| 121 | rcKillSw | 0 | 0 | 2 | enum | KILL switch of the radio (§6): 0 off, 1 AUX3, 2 AUX4 — firmware 0.50.0 |
 
 The loop gains (90–95) are in **normalised thrust per motor**: a roll torque of 0.1 raises the left motors and lowers
 the right ones by 0.1 of the maximum thrust. The mixer compensates the battery and the thrust curve, so the gains do
