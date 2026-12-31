@@ -3,12 +3,11 @@
  * @brief Attitude and rate controllers (see att_ctrl.h).
  */
 #include "att_ctrl.h"
+#include "clampf.h"
 #include <math.h>
 #include <string.h>
 
 #define PI_F 3.14159265358979f
-
-static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 /* ------------------------------------------------------------------ biquads (RBJ cookbook) */
 static void passthrough(biquad_t *f) { memset(f, 0, sizeof *f); f->b0 = 1.0f; }

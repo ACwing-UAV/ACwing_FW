@@ -3,6 +3,7 @@
  * @brief Vehicle state, reference, command and law registry behind ctl_api.h (ADR 0013).
  */
 #include "ctl_io.h"
+#include "clampf.h"
 #include "params.h"
 #include <math.h>
 #include <string.h>
@@ -126,19 +127,18 @@ float ctl_get_param(uint16_t id)
 
 /* ------------------------------------------------------------------ ctl_api.h: setters */
 /* not a number stays so: ctrl_loop.c stops the motors on it */
-static float clamp01(float v) { return (v < 0.0f) ? 0.0f : ((v > 1.0f) ? 1.0f : v); }
 
 void ctl_set_thrust_torque(float collective, const float torque[3])
 {
     s_cmd.kind = CTL_CMD_THRUST_TORQUE;
-    s_cmd.collective = clamp01(collective);
+    s_cmd.collective = clampf(collective, 0.0f, 1.0f);
     memcpy(s_cmd.torque, torque, sizeof s_cmd.torque);
 }
 
 void ctl_set_motor_thrust(const float thrust[4])
 {
     s_cmd.kind = CTL_CMD_MOTORS;
-    for (int i = 0; i < 4; ++i) s_cmd.motor[i] = clamp01(thrust[i]);
+    for (int i = 0; i < 4; ++i) s_cmd.motor[i] = clampf(thrust[i], 0.0f, 1.0f);
 }
 
 void ctl_set_status(const ctl_status_t *st) { s_status = *st; }

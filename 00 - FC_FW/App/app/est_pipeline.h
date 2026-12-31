@@ -9,7 +9,7 @@
  *   step  (960 Hz)     : IEKF propagation, accwin_rotate, ctrl_rate_step()
  *   every steps_per_acc: rotated acc mean -> acc update, ctrl_attitude_step(),
  *   steps (240 Hz)       telemetry callback
- *   mag (~50-100 Hz)   : mag update (sample already de-duplicated by the driver)
+ *   mag (50 Hz)        : mag update (sample already de-duplicated by the driver)
  *
  * Before starting it runs the static calibration (calib.c): sigmaAcc/sigmaMag
  * are estimated on the windowed acc mean, i.e. exactly on the quantity that

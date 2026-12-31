@@ -3,12 +3,11 @@
  * @brief Hover-thrust estimate (see hover_est.h).
  */
 #include "hover_est.h"
+#include "clampf.h"
 #include <math.h>
 #include <string.h>
 
 #define G0 9.80665f
-
-static float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 void hover_est_init(hover_est_t *e, float seed)
 {
