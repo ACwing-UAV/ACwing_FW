@@ -31,7 +31,7 @@ LINK    = test_link.c rom_model.c ../app/bridge_app.c ../app/bridge_load.c ../ap
           $(filter-out %/control_hooks.c %/dshot.c %/dshot_out.c,$(wildcard $(APP)/control/*.c)) \
           $(wildcard $(APP)/filters/hover_est/*.c $(APP)/filters/heading_watch/*.c $(APP)/filters/altitude_kf/*.c $(APP)/drivers/rc/*.c $(APP)/log/*.c) $(APP)/drivers/ublox/ubx.c
 
-run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test motors_test dshot_tim_test esc_uart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test raw_log_test boot_test fw_update_test
+run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test motors_test_960 motors_test_1920 dshot_tim_test esc_uart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test raw_log_test boot_test fw_update_test
 	./watch_test
 	./alarm_test
 	./journal_test
@@ -41,7 +41,8 @@ run: watch_test alarm_test journal_test link_test bridge_load_test imu_test_960 
 	./imu_test_1920
 	./replay_test
 	./replay_orig_test
-	./motors_test
+	./motors_test_960
+	./motors_test_1920
 	./dshot_tim_test
 	./esc_uart_test
 	./rc_uart_test
@@ -71,8 +72,8 @@ replay_test: $(IMU) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.
 	$(REPLAY_CC) $(IMU) -lm -o $@
 replay_orig_test: $(IMU) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
 	$(REPLAY_CC) -DAPP_COMPARE_ORIGINAL=1 $(IMU) -lm -o $@
-motors_test: $(MOT) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
-	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=1 -DMOTORS_N=8 -DIMU_ODR=960 -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(MOT) -lm -o $@
+motors_test_%: $(MOT) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
+	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=1 -DMOTORS_N=8 -DIMU_ODR=$* -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(MOT) -lm -o $@
 # registers at their real addresses, which are 32 bits: no-pie keeps the buffers there too
 dshot_tim_test: test_dshot_tim.c ../bsp/dshot_tim.c $(wildcard ../bsp/*.h stubs_core/*.h) ../board/fc_a/board_pins.h
 	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_a \
@@ -134,5 +135,5 @@ fw_update_test: boot_test $(FWU_OWN) $(wildcard *.h ../app/*.h ../bsp/*.h)
 	  $(FWU_OWN) $(FWU_MCB) -Wl,--gc-sections -o $@
 clean:
 	rm -rf build
-	rm -f watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test replay_test.bin replay_orig_test.bin motors_test dshot_tim_test esc_uart_test rc_uart_test restart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test raw_log_test boot_test fw_update_test
+	rm -f watch_test journal_test link_test bridge_load_test imu_test_960 imu_test_1920 replay_test replay_orig_test replay_test.bin replay_orig_test.bin motors_test_960 motors_test_1920 dshot_tim_test esc_uart_test rc_uart_test restart_test rc_uart_test restart_test batt_test sens_test qwiic_test log_card_test raw_log_test boot_test fw_update_test
 .PHONY: run clean

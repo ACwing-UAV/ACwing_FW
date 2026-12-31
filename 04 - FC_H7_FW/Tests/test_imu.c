@@ -108,6 +108,7 @@ static void set_up(void)
 static void loop_begin(void)
 {
     CHECK(imu_app_start() == IMU_LINK_OK, "start");
+    CHECK((imu_model_ctrl8() >> 5) == (IMU_ODR == 1920 ? 5u : 4u), "accelerometer LPF2: 9.6 Hz at every rate");
     imu_app_loop_init(s_no_mag);
     s_in_loop = 1u;
     floop_start();
