@@ -7,6 +7,7 @@
  * Frames: NWU world, FLU body (as the firmware). Flight model: kinematic, with
  * first-order responses – enough for the UI, not for control design.
  */
+import { linkCarries } from "../link/groundLink";
 import { APP_OLD_MS, AppTime } from "./appTime";
 import { packFlightRecord } from "../link/flightRecord";
 import { indoorRules, ROOM_LIMIT } from "../link/indoorRules";
@@ -235,8 +236,19 @@ export class SimDrone {
     return o;
   }
 
+  /** a program has the USB port open: every frame goes there too, CAPS first (app_task.c) */
+  private usbOpen = false;
+  usbSession(open: boolean) {
+    this.usbOpen = open;
+    this.usbOut = [];
+    this.usbAcks.clear();
+    if (open) this.emitCaps();
+  }
+
   private emit(type: number, payload: Uint8Array) {
-    this.out.push(encodeFrame(type, payload));
+    const f = encodeFrame(type, payload);
+    this.out.push(f);
+    if (this.usbOpen) this.usbOut.push(f);
   }
 
   private event(level: number, code: number, text: string, arg = 0) {
@@ -1404,7 +1416,8 @@ export class SimDrone {
     return o;
   }
 
-  /** A CMD frame payload received on the (simulated) USB port: the log commands and the firmware update. */
+  private usbAcks = new Map<string, Uint8Array>();
+  /** A CMD frame payload received on the (simulated) USB port: never a flight command (ADR 0009). */
   usbCommand(payload: Uint8Array) {
     if (payload.length < 2 || this.firmware.off) return;
     if (payload[0] === OP.FW_DATA) return this.firmware.block("usb", payload);
@@ -1416,7 +1429,14 @@ export class SimDrone {
       const [result, reason] = this.firmware.command("usb", op, r, this.armed, this.t);
       return this.logOut("usb", FT.ACK, M.encodeAck({ op, seq, result, reason }));
     }
-    this.logOut("usb", FT.ACK, M.encodeAck({ op, seq, result: AckResult.UNSUPPORTED, reason: Reason.NONE }));
+    const key = `${op}:${seq}`, cached = this.usbAcks.get(key);      // a repetition is not executed twice
+    if (cached) return void this.usbOut.push(cached);
+    const [result, reason] = !linkCarries("usb", op) ? [op < OP.HEARTBEAT ? AckResult.UNSUPPORTED : AckResult.REJECTED, op < OP.HEARTBEAT ? Reason.NONE : Reason.NOT_OVER_USB]
+      : this.firmware.blocks(op) ? [AckResult.REJECTED, Reason.FW_UPDATE] : this.exec(op, r);
+    const ack = encodeFrame(FT.ACK, M.encodeAck({ op, seq, result, reason }));
+    this.usbAcks.set(key, ack);
+    if (this.usbAcks.size > 64) this.usbAcks.delete(this.usbAcks.keys().next().value!);
+    this.usbOut.push(ack);
   }
 
   private logOut(port: LogPortKind, type: number, payload: Uint8Array) {
@@ -1534,8 +1554,7 @@ export class SimDrone {
       { id: CheckId.THROTTLE, state: this.appInput && this.t - this.rcT < 0.5 && this.rc.throttle > (this.mode === FlightMode.ALT_HOLD || this.mode === FlightMode.POS_HOLD ? 100 : -900) ? CheckState.FAIL : CheckState.OK, value: 0 },
       // value: low byte = calibrations required (bit = CalType - 1), high byte = recommended
       { id: CheckId.CALIBRATION, state: this.compassCalibrated ? CheckState.OK : CheckState.WARN, value: this.compassCalibrated ? 0 : (1 << (CalType.COMPASS - 1)) << 8 },
-      // 12 USB: the simulator is never plugged into a computer
-      { id: CheckId.USB, state: CheckState.OK, value: 0 },
+      { id: CheckId.USB, state: this.usbOpen ? CheckState.FAIL : CheckState.OK, value: this.usbOpen ? 1 : 0 },
       // 13 thrust margin (firmware >= 0.7): hover thrust, % of the highest at the present cell voltage; FAIL 0 = no frame profile (0.30)
       this.thrustCheck(cell),
     ];

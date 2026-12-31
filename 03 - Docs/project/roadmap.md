@@ -52,8 +52,9 @@ Each line is one issue with its steps. Nothing of the current firmware has run o
   [`HANDOVER_APP.md`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/02%20-%20Tools/02%20-%20App/HANDOVER_APP.md)
   are written and tested on the simulator: run them against the board. Still
   open: USB in the native Android app.
-- The app on the USB link (Web Serial): telemetry, Settings and Calibration
-  without the flight controls (the firmware side is done, ADR 0009 and
+- The app on the USB link (Web Serial): telemetry, Settings, Calibration and
+  logs without the flight controls are written and tested on the simulator: run
+  them against the board (ADR 0009 and
   [ACwing Pilot protocol v2](../firmware/protocol-v2.md#usb-a-ground-link)).
 - GNSS (ACwing GPS board): input done in 0.15 (M10 on Qwiic, NAV, checks; ADR 0014) and 0.37 (Teseo-LIV4F of the rev C; ADR 0018), and 0.38 (its compass gives the heading; ADR 0019); in 0.48 the horizontal estimator
   with home and magnetic declination, and POS_HOLD outdoors (ADR 0026); in 0.49 RTH and the distance geofence (ADR 0027). The app has the map (ADR 0028). Nothing of it has flown yet.

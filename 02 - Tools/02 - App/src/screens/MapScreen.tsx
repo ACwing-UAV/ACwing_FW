@@ -2,6 +2,7 @@
  * Map page, on the ground: where the drone is or was seen last, and the areas saved for flights without a network.
  *   #/map
  */
+import { homePage } from "../link/groundLink";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { centre, grown, type Bounds, type LatLon } from "../map/geo";
@@ -96,7 +97,7 @@ export function MapScreen() {
   return (
     <div className="page map-page">
       <header className="topbar">
-        <a className="btn icon" href={connected ? "#/cockpit" : "#/connect"} aria-label={t("common.back")}><Icon name="back" /></a>
+        <a className="btn icon" href={homePage(s)} aria-label={t("common.back")}><Icon name="back" /></a>
         <h1>{t("map.title")}</h1>
         <span className="spacer" />
         {here && <button className="btn" disabled={state !== "ready"} onClick={() => view.current?.look(here, 17)}><Icon name="target" size={18} />{t("map.toDrone")}</button>}

@@ -143,13 +143,22 @@ const de: Translation = {
     weakDo: "Verbindung schwach: {s} s Lücke. Näher ran.",
     badDo: "Verbindung kritisch: {s} s Lücke. Landen.",
   },
+  /** the session over the USB cable */
+  ground: {
+    hint: "Nur zur Vorbereitung: Telemetrie, Einstellungen, Kalibrierungen, Fluglogs und Firmware. Zum Fliegen Bluetooth verwenden.",
+    noUsb: "USB funktioniert in Chrome oder Edge auf einem Computer. Auf diesem Gerät Bluetooth verwenden.",
+    noFlight: "Über das Kabel verbunden: Die Drohne lässt sich von hier nicht scharf schalten. Zum Fliegen abziehen und über Bluetooth verbinden.",
+    noMotors: "Der Motortest ist über USB nicht möglich: Kabel abziehen und Bluetooth verwenden.",
+    armedTitle: "Die Motoren sind scharf",
+    armedBody: "Das Kabel kann sie nicht stoppen. Verwende die App über Bluetooth oder die Fernsteuerung.",
+  },
   connect: {
     title: "Drohne verbinden", type: "Verbindungsart", bluetooth: "Bluetooth", usb: "USB", wifi: "WLAN",
     search: "Nach Drohnen suchen", searching: "Suche…", simulator: "Simulator", simOutdoor: "Outdoor‑Drohne (GPS)",
     simIndoor: "Indoor‑Drohne (ohne GPS)", nearby: "Drohnen in der Nähe", connectBtn: "Verbinden",
     bleHint: "Bluetooth funktioniert auf PC, Mac, Tablets und Smartphones. USB dient zur Einrichtung und für Firmware‑Updates.",
     noWebBluetooth: "Dieser Browser kann kein Bluetooth nutzen. Verwende Chrome oder Edge auf PC, Mac oder Android oder die App ACwing Pilot auf iPhone und iPad.",
-    usbSoon: "Über USB liefert die Drohne heute ihre Fluglogs; Fliegen über USB kommt später.", wifiSoon: "Die WLAN‑Bodenbrücke ist ein optionales Modul und noch nicht verfügbar.",
+    wifiSoon: "Die WLAN‑Bodenbrücke ist ein optionales Modul und noch nicht verfügbar.",
     failed: "Verbindung fehlgeschlagen. Bitte erneut versuchen.", noReply: "{name} antwortet nicht. Prüfe, ob sie eingeschaltet ist, und versuche es erneut.", cancelled: "Keine Drohne ausgewählt",
     preflight: "Vorflugkontrollen", okCount: "{ok} / {total} OK", slideToArm: "Zum Scharfschalten wischen", slideToArmAria: "Wischen, um die Motoren scharfzuschalten",
     armHint: "Schaltet nur scharf, wenn alle Kontrollen grün sind und Gas auf Minimum steht.", openCockpit: "Cockpit öffnen",

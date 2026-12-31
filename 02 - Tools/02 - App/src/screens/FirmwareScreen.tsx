@@ -2,6 +2,7 @@
  * Firmware update (#/firmware, ADR 0024): take a release or choose a signed file, send it over Bluetooth or USB, follow it until the new
  * firmware has confirmed itself. The work is in fwupdate/session.ts and goes on when this screen is closed.
  */
+import { onTheGround } from "../link/groundLink";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "../i18n";
 import { logsSession } from "../log/session";
@@ -186,7 +187,7 @@ export function FirmwareScreen() {
                 {batteryLow && <div className="banner warn">{t("fw.battery", { n: Math.round(s.power!.pct) })}</div>}
                 {!connected && <span className="small muted">{t("fw.connect")}</span>}
                 <div className="btn-row">
-                  <button className="btn primary" disabled={!connected || armed || tooOld || downloading} onClick={() => setAsk("ble")}><Icon name="bt" size={18} />{t("fw.overBt")}</button>
+                  <button className="btn primary" disabled={!connected || onTheGround(s) || armed || tooOld || downloading} onClick={() => setAsk("ble")}><Icon name="bt" size={18} />{t("fw.overBt")}</button>
                   {usb && <button className="btn" disabled={armed || downloading} onClick={() => setAsk("usb")}><Icon name="usb" size={18} />{t("fw.overUsb")}</button>}
                   {sim && <button className="btn" disabled={armed || downloading} onClick={() => setAsk("simUsb")}><Icon name="sim" size={18} />{t("fw.simUsb")}</button>}
                 </div>

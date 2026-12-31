@@ -6,6 +6,7 @@
  *   #/logs/last       list, and download the last flight at once (from the cockpit)
  *   #/logs/view/<key> viewer of a stored log
  */
+import { onTheGround } from "../link/groundLink";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Capacitor } from "@capacitor/core";
 import { useT } from "../i18n";
@@ -98,6 +99,7 @@ function LogsList({ autoLast }: { autoLast: boolean }) {
   const caps = s.caps;
   const connected = s.link === "connected" && !!caps;
   const armed = s.flight?.arm === ArmState.ARMED;
+  const ground = onTheGround(s);
   const hasFlash = !!caps && !!(caps.sensors & SENSOR.FLASH_LOG);
   const running = L.job?.state === "running";
   const ios = Capacitor.getPlatform() === "ios";
@@ -262,11 +264,11 @@ function LogsList({ autoLast }: { autoLast: boolean }) {
         {L.job && <JobPanel job={L.job} />}
         {vp.wide ? (
           <div className="grid two" style={{ alignItems: "start" }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>{bleCard}{recordCard}{usbCard}</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>{!ground && bleCard}{recordCard}{usbCard}</div>
             {storedCard}
           </div>
         ) : (
-          <>{bleCard}{storedCard}{usbCard}{recordCard}</>
+          <>{!ground && bleCard}{storedCard}{usbCard}{recordCard}</>
         )}
       </main>
       {askErase && (

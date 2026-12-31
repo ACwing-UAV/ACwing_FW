@@ -207,6 +207,10 @@ flowchart LR
 - **PC telemetry:** with a program on the port the TelemetryTask also sends
   STATE, INIT and STATUS (`APP_USB_TLM`), as on the UART: on the ACwing FC
   there is no ST-LINK virtual COM port.
+- **The app over the cable** (Chrome or Edge on a computer): telemetry,
+  settings, calibrations, logs. No cockpit, no arming, no motor test and **no
+  KILL button**, because the drone would refuse it. If the drone is armed the
+  app says that the cable cannot stop it.
 
 ## Firmware extensions
 
