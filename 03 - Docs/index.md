@@ -34,6 +34,7 @@ The first target is a **quadcopter with brushless motors on the frame [Mech B1](
 | ACwing GPS, ACwing Flow | expansions: GNSS + compass (outdoor); optical flow + ToF height (indoor) | hardware repository |
 | **FC firmware** | attitude IEKF, altitude Kalman filter, flight core (arming, failsafes, TAKEOFF/LAND), battery monitor and failsafes, flight log with USB download, protocol v2 for the app, telemetry over USB and BLE | `00 - FC_FW` (shared code), `04 - FC_H7_FW` (STM32H743) |
 | **Bluetooth firmware** | the bridge between the phone and the flight controller, on the STM32WB5MMG | `05 - BRIDGE_FW` |
+| **ESC firmware** | AM32 with the target and the settings of the ACwing ESC | `06 - ESC_FW` |
 | **Flow firmware** | STM32C011 bridge: PMW3901 optical flow → I²C target for the FC | `01 - FLOW_FW` |
 | **PC tools** | live viewer, capture, calibration, validation, in MATLAB and Python | `02 - Tools/00 - Matlab`, `02 - Tools/01 - Python` |
 | **ACwing Pilot** | flight, telemetry, settings and calibration app (web/PWA, iOS, Android) | `02 - Tools/02 - App` |
