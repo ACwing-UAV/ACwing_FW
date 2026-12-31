@@ -70,18 +70,6 @@
 #define IEKF_PERSIST_RATIO     0.6f
 #define IEKF_PERSIST_MIN       0.02f
 
-/* ---------------- diagnostic comparison profile ----------------
- * 1 = filter as in the earlier "works better" version: no inflation cap,
- *     no lockout protection, no error reset. */
-#define APP_PROFILE_PREVIOUS   0
-#if APP_PROFILE_PREVIOUS
-#undef  IEKF_RESET_JACOBIAN
-#define IEKF_RESET_JACOBIAN    0
-#undef  IEKF_INFL_MAX
-#define IEKF_INFL_MAX          1e4f
-#undef  IEKF_LOCKOUT_S
-#define IEKF_LOCKOUT_S         0.0f
-#endif
 #define APP_STILL_ACC_TOL      0.02f
 #define APP_STILL_GYRO_THR     (3.0f * DEG2RAD_F)
 #define APP_STILL_TIME_S       0.3f

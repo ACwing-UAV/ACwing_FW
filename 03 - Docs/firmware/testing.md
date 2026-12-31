@@ -185,8 +185,8 @@ over the present values. `--profile 30` lists the functions that cost most.
 
 | Millions of instructions per second of flight | `est_process` | `fc_service` |
 |---|---|---|
-| today | 2.68 | 0.63 |
-| budget | 3.0 | 0.65 |
+| today | 2.53 | 0.54 |
+| budget | 2.8 | 0.60 |
 
 The emulator counts instructions, not cycles: flash wait states and the time of the interrupts are not in these numbers.
 They compare two builds. The load of the CPU is `cpu` in the SYSTEM frame, on the board.

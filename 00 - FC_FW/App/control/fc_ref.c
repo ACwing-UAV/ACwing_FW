@@ -77,7 +77,7 @@ static void ref_start(void)
 static void hold_from_here(void)
 {
     /* entering HOLD / failsafe HOLD */
-    if (fc.autom != fc.prev_autom && (fc.autom == PV2_AUTO_HOLD || fc.autom == PV2_AUTO_FAILSAFE)) fc.h_sp = fc.v.h;
+    if (fc.autom != fc.prev_autom && fc.autom == PV2_AUTO_HOLD) fc.h_sp = fc.v.h;
     fc.prev_autom = fc.autom;
     /* the height is back after a loss: the old setpoint may be metres away */
     const uint8_t alt = alt_ok();
@@ -157,7 +157,7 @@ static void ref_collective(uint32_t now)
         thr = 0.0f;                                      /* hold modes take off with TAKEOFF; idle after a landing */
     } else if (descent) {
         thr = descent_open_loop(now);
-    } else if (fc.in_air && (fc.autom == PV2_AUTO_HOLD || fc.autom == PV2_AUTO_FAILSAFE)) {
+    } else if (fc.in_air && fc.autom == PV2_AUTO_HOLD) {
         thr = fc.hover;                                   /* open-loop hover: drifts in height */
     } else if (fc.in_air && hold_mode()) {
         /* ALT_HOLD / POS_HOLD that lost the height: the stick still asks up or down, a little around the hover;
@@ -197,7 +197,6 @@ static void ref_height(uint32_t now)
         fc.h_sp = fc.v.h;
         break;
     case PV2_AUTO_HOLD:
-    case PV2_AUTO_FAILSAFE:
         fc.ref.vert = CTL_V_HEIGHT; fc.ref.h_sp = fc.h_sp; fc.ref.vz_up = maxc; fc.ref.vz_dn = land;
         climbing = (uint8_t)(fc.h_sp > fc.v.h);
         break;
@@ -247,7 +246,7 @@ void fci_setpoints(uint32_t now)
 static uint8_t auto_holds_position(void)
 {
     return (uint8_t)(fc.autom == PV2_AUTO_TAKEOFF || fc.autom == PV2_AUTO_LAND || fc.autom == PV2_AUTO_RTH ||
-                     fc.autom == PV2_AUTO_HOLD || fc.autom == PV2_AUTO_FAILSAFE);
+                     fc.autom == PV2_AUTO_HOLD);
 }
 
 /* The GNSS measures on the ground too, but there a tilt only pushes the drone over: not before the lift-off, nor when

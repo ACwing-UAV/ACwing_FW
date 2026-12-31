@@ -41,7 +41,6 @@ void ia_step(uint32_t now, uint8_t armed, const ia_sticks_t *app, const rc_state
     if (!s_radio && up && radio_used(radio)) { s_radio = 1u; s_have_idle = 0u; o->took_control = 1u; }
     else if (s_radio && !armed && release_due(now, radio)) s_radio = 0u;
     o->radio = s_radio;
-    o->arm_sw = (uint8_t)(up && radio->aux_us[0] > IA_ARM_SW_US);
     if (s_radio) radio_sticks(radio, &o->sticks);
     else o->sticks = *app;
 }
