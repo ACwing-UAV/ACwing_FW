@@ -12,7 +12,7 @@ import release_list as rl  # noqa: E402
 FILES = {}
 
 
-def release(version, board="fc_b", **more):
+def release(version, board="fc_a", **more):
     name = f"ACwing-FC-{board}-{version}.signed.bin"
     data = FILES["https://files/" + name] = (name * 40).encode()
     boot = {"name": f"ACwing-bootloader-{board}-{version}.bin", "size": 5, "browser_download_url": "https://files/none"}
@@ -41,8 +41,8 @@ with tempfile.TemporaryDirectory() as out:
     rl.build(out, rl.published(fetch), fetch)
     with open(os.path.join(out, "manifest.json"), encoding="utf-8") as f:
         m = json.load(f)
-    b = m["fc"]["B"]
-    assert m["schema"] == 1 and set(m["fc"]) == {"B", "N"}, m["fc"].keys()
+    b = m["fc"]["A"]
+    assert m["schema"] == 1 and set(m["fc"]) == {"A", "N"}, m["fc"].keys()
     assert [x["version"] for x in b] == ["0.20.0", "0.12.0", "0.11.0", "0.10.0", "0.9.1", "0.9.0", "0.8.0", "0.7.0", "0.6.0", "0.5.0"], b
     assert b[0]["date"] == "2027-01-02" and b[0]["page"] == "https://page/0.20.0"
     for x in b:
@@ -51,6 +51,6 @@ with tempfile.TemporaryDirectory() as out:
         assert len(data) == x["size"] and hashlib.sha256(data).hexdigest() == x["sha256"]
     assert len(os.listdir(out)) == 1 + 10 + 1, "manifest, ten of the flight board, one of the NUCLEO"
     assert rl.build(out, [], fetch) == {}, "no release yet"
-    FILES["https://files/ACwing-FC-fc_b-0.20.0.signed.bin"] = b"another"
+    FILES["https://files/ACwing-FC-fc_a-0.20.0.signed.bin"] = b"another"
     assert stops(rl.build, out, rl.published(fetch), fetch), "a damaged file must stop the site"
 print("release list: good")

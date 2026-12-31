@@ -111,6 +111,6 @@ procedures below:
 |---|---|---|
 | `APP_TLM_REPLAY` | 0 | 1 |
 | `APP_COMPARE_ORIGINAL` | 0 | 1 (base-equation test vs original) or 0 (extended-filter test) |
-| `MAG_AXIS_MAP`, `MAG_HARD_IRON` | from [Magnetometer calibration](../tools/mag-calibration.md) | unchanged |
+| `MAG_AXIS_MAP`, `MAG_HARD_IRON` | from [Magnetometer calibration](../tools/mag-calibration.md), determinant −1 ([ADR 0029](../decisions/0029-left-handed-compass.md)) | unchanged |
 | `APP_TLM_BLE` | 1 (BLE + USB) or 0 (USB only) | unchanged (REPLAY is USB-only) |
 | `APP_BLE_STATE_DECIM` | 4 (STATE at 60 Hz over BLE) | — |

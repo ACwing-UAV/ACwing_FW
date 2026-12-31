@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Checks the pin table of the flight board (board/fc_b/board_pins.h):
+"""Checks the pin table of the flight board (board/fc_a/board_pins.h):
 
-  - every signal of the hardware pin map (ACwing_FC_B_pinmap.csv, copy from the hardware repository) is in the table with
+  - every signal of the hardware pin map (ACwing_FC_pinmap.md, copy from the hardware repository) is in the table with
     the same port and function, and nothing else is;
   - the copy has not been edited here (SHA-256 below);
   - every alternate function is the one of ST's pin data (pin_af.csv), and so are the ADC channels of the NUCLEO;
@@ -14,7 +14,8 @@ import csv, hashlib, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOARD = os.path.join(HERE, "..", "board")
-CSV_SHA256 = "fc909ebe30e98a44ef81be1fb3038cbdaaf50037d02a2a936f693e2c78ddb467"    # with LF; commit in README.md
+CSV_SHA256 = "02289c574ab64d1e31d8a909ec164b52e8835662ae2efafc1021b2ac3cd62dd6"    # with LF; commit in README.md
+NO_PERIPHERAL = {"UART6_TX": "USART6_TX", "UART6_RX": "USART6_RX"}     # the map names them only in the column "use"
 LINE = re.compile(r"^\s*X\((\w+),\s*([A-H]),\s*(\d+),\s*([\w-]+),\s*(\w+),\s*(\w+)\)")
 
 
@@ -36,14 +37,15 @@ def check_board(name, t, n, err):
 
 
 def check_map(t, err):
-    path = os.path.join(BOARD, "fc_b", "ACwing_FC_B_pinmap.csv")
+    path = os.path.join(BOARD, "fc_a", "ACwing_FC_pinmap.md")
     with open(path, "rb") as f:
         data = f.read().replace(b"\r\n", b"\n")          # the original has CRLF, git stores LF
     if hashlib.sha256(data).hexdigest() != CSV_SHA256:
-        err.append("ACwing_FC_B_pinmap.csv changed: take a new copy from the hardware repository, then update the commit "
+        err.append("ACwing_FC_pinmap.md changed: take a new copy from the hardware repository, then update the commit "
                    "in README.md and the SHA-256 here")
-    want = {r["net"]: (r["port"].removesuffix("_C"), r["function"] or "GPIO")
-            for r in csv.DictReader(data.decode().splitlines()) if r["net"] and r["function"] != "supply"}
+    # first table: | pin | port | net | peripheral | use |; supplies, reset and BOOT0 have no port
+    rows = [[c.strip() for c in s.strip("|").split("|")] for s in data.decode().split("\n## ")[1].splitlines() if s.startswith("|")][2:]
+    want = {r[2]: (r[1].removesuffix("_C"), r[3] or NO_PERIPHERAL.get(r[2], "GPIO")) for r in rows if re.fullmatch(r"P[A-H]\d+(_C)?", r[1])}
     for net in sorted(want.keys() - t.keys()):
         err.append(f"{net} ({want[net][0]}) is in the pin map and not in board_pins.h")
     for net in sorted(t.keys() - want.keys()):
@@ -55,7 +57,7 @@ def check_map(t, err):
 
 
 def check_af(name, t, err):
-    with open(os.path.join(BOARD, "fc_b", "pin_af.csv"), encoding="utf-8") as f:
+    with open(os.path.join(BOARD, "fc_a", "pin_af.csv"), encoding="utf-8") as f:
         af = {(r["port"], r["function"]): r["af"] for r in csv.DictReader(f)}
     analog = re.compile(r"^(GPIO|ADC\d_INP\d+|RCC_OSC_(IN|OUT))$")
     n = 0
@@ -73,10 +75,10 @@ def check_adc(name, t, err):
     for c, net in (("VBAT", "VBAT_SNS"), ("CUR_A", "CUR_A"), ("CUR_B", "CUR_B")):
         if t.get(net, (0, ""))[1] != f"ADC1_INP{ch.get(c)}":
             err.append(f"{name}: BOARD_CH_{c} is {ch.get(c)}, the table says {t.get(net)}")
-    with open(os.path.join(BOARD, "fc_b", "pin_af.csv"), encoding="utf-8") as f:
+    with open(os.path.join(BOARD, "fc_a", "pin_af.csv"), encoding="utf-8") as f:
         af = {(r["port"], r["function"]) for r in csv.DictReader(f)}
     for net, v in t.items():
-        if name != "fc_b" and v[1].startswith("ADC") and v[:2] not in af:
+        if name != "fc_a" and v[1].startswith("ADC") and v[:2] not in af:
             err.append(f"{name}: {net} {v[0]} {v[1]}: not in pin_af.csv")
 
 
@@ -84,7 +86,7 @@ def check_safe(fc, nucleo, err):
     want = {f"M{i}_MCU": "LOW" for i in range(1, 9)} | {"IMU1_CS": "HIGH", "IMU2_CS": "HIGH", "WB_BOOT0": "LOW", "WB_NRST": "OPEN"}
     for net, s in want.items():
         if fc.get(net, (0, 0, 0, "missing"))[3] != s:
-            err.append(f"fc_b: {net} must be {s} in the safe state")
+            err.append(f"fc_a: {net} must be {s} in the safe state")
     if nucleo.get("WB_NRST", (0, 0, 0, "missing"))[3] != "OPEN":
         err.append("nucleo_h743: WB_NRST must be OPEN: the other board drives its reset too")
     if nucleo.get("WB_BOOT0", (0, 0, 0, "missing"))[3] != "LOW":
@@ -99,13 +101,13 @@ def check_safe(fc, nucleo, err):
 
 def main():
     err = []
-    fc, n_fc = table("fc_b")
+    fc, n_fc = table("fc_a")
     nu, n_nu = table("nucleo_h743")
-    check_board("fc_b", fc, n_fc, err)
+    check_board("fc_a", fc, n_fc, err)
     check_board("nucleo_h743", nu, n_nu, err)
     nets = check_map(fc, err)
-    n_af = check_af("fc_b", fc, err) + check_af("nucleo_h743", nu, err)
-    check_adc("fc_b", fc, err)
+    n_af = check_af("fc_a", fc, err) + check_af("nucleo_h743", nu, err)
+    check_adc("fc_a", fc, err)
     check_adc("nucleo_h743", nu, err)
     check_safe(fc, nu, err)
     for e in err:

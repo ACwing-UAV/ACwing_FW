@@ -24,8 +24,8 @@
 #include "proto_v2.h"
 
 #define APP_FW_MAJOR  0u
-#define APP_FW_MINOR  49u
-#define APP_FW_PATCH  1u
+#define APP_FW_MINOR  50u
+#define APP_FW_PATCH  0u
 
 /** Firmware update (app/fw_update.h of 04 - FC_H7_FW). link: 0 = BLE, 1 = USB. All in the AppTask */
 typedef struct {
@@ -40,7 +40,7 @@ typedef struct {
 } app_fw_t;
 
 typedef struct {
-    char     hw_rev;              /**< CAPS hwRev: 'N' NUCLEO bench, 'B' ACwing FC rev B */
+    char     hw_rev;              /**< CAPS hwRev: 'N' NUCLEO bench, 'A' ACwing FC rev A */
     uint8_t  n_motors;
     uint8_t  motor_outputs;      /**< outputs of the board: a layout with more motors is refused (0 = 4) */
     uint8_t  motors_built;

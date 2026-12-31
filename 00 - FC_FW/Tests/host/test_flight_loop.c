@@ -293,7 +293,7 @@ static void sample_acc(double t)
 /* sensor hub at 120 Hz: mag converted at 100 Hz, barometer at 50 Hz, so some words repeat */
 static void sample_hub(double t)
 {
-    static const double hard[3] = { 31.61, 16.44, -26.23 };       /* MAG_HARD_IRON of app_config.h */
+    static const double hard[3] = { -31.61, -16.44, 26.23 };       /* MAG_HARD_IRON of app_config.h */
     static uint8_t mag[6], baro[5];
     static double  tm = -1.0, tb = -1.0;
     if (t >= tm + 0.010) {
@@ -301,8 +301,8 @@ static void sample_hub(double t)
         tm = t;
         rotation(t, R);
         to_body(R, (const double[3]){ 24.0, 0.0, -39.0 }, m);
-        for (int i = 0; i < 3; ++i)                                /* body -> LIS2MDL: diag(1, -1, -1) */
-            put16(mag + 2 * i, (i ? -1.0 : 1.0) * (m[i] + hard[i] + 0.3 * noise()) / 0.15);
+        for (int i = 0; i < 3; ++i)                                /* body -> LIS2MDL: diag(-1, 1, 1) */
+            put16(mag + 2 * i, (i ? 1.0 : -1.0) * (m[i] + hard[i] + 0.3 * noise()) / 0.15);
     }
     if (t >= tb + 0.020) {
         tb = t;
@@ -385,7 +385,7 @@ static void apply_cal(uint8_t type)
         c.accel.off[i] = 0.002f * (float)(i - 1); c.accel.scale[i] = 1.0f + 0.001f * (float)i;
         c.compass.scale[i] = 1.0f + 0.01f * (float)i;
     }
-    c.compass.hi[0] = 31.0f; c.compass.hi[1] = 16.0f; c.compass.hi[2] = -26.0f;
+    c.compass.hi[0] = -31.0f; c.compass.hi[1] = -16.0f; c.compass.hi[2] = 26.0f;
     c.level.roll_deg = 0.5f; c.level.pitch_deg = -0.7f;
     CHECK(fsh_apply_post(type, &c) == 0, "calibration %u queued", type);
 }
@@ -812,7 +812,7 @@ static void check_rates(uint32_t step_hz)
     imu.odr_hz = (float)step_hz; imu.g_per_lsb = 0.488e-3f; imu.mag_enabled = 1u; imu.baro_enabled = 1u; imu.baro_slot = 1u;
     est_config_t ec;
     app_est_config(&ec);
-    ec.mag_map[0] = 1.0f; ec.mag_map[4] = ec.mag_map[8] = -1.0f;    /* MAG_AXIS_MAP */
+    ec.mag_map[0] = -1.0f; ec.mag_map[4] = ec.mag_map[8] = 1.0f;    /* MAG_AXIS_MAP */
     ec.gyro_per_step = 1u;
     ec.steps_per_acc = (uint8_t)(step_hz / FLOOP_ACC_HZ);
     const floop_cfg_t cfg = { .imu = &imu, .est = &ec, .step_hz = step_hz, .watermark_words = 4u,

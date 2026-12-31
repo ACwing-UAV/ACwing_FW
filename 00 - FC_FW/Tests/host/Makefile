@@ -144,6 +144,7 @@ run: host_test return_test ext_test flow_load_test gnss_test teseo_test boot_tes
 # this tree, writes flight_loop_ref.txt and checks that both give the same record, bit by bit. Three changes are made in
 # it as in flight_loop.c: the loop rate after a restart of the estimator (firmware 0.20.0), the hold of the magnetometer
 # indoors (0.21.0), the size of a flow count and the sign of its rotation (0.29.0).
+# The battery of the former flight board, which this board never had, is taken out.
 FLOOP_REF  = 135510f
 FLOOP_SRC  = $(filter-out test_main.c,$(SRC)) $(filter-out $(APP)/control/control_hooks.c test_iekf.c,$(IEKF_SRC)) \
              $(FLOOP_NEW) $(APP)/app/tlm_build.c $(APP)/log/log_flash_ram.c $(APP)/drivers/imu_lsm6dsv16x/imu_lsm6dsv16x.c \
@@ -168,8 +169,11 @@ flight_loop_ref: flight_loop_test
 	sed -i 's/(s_est.win_count - winN)/(s_est.win_count < winN ? s_est.win_count : s_est.win_count - winN)/' flight_loop_old.c
 	grep -q 'win_count < winN' flight_loop_old.c
 	sed -i 's|0.0205f / x.dt_s|0.00205f / x.dt_s|; s|(fx - omega\[1\]) \* h, (fy + omega\[0\]) \* h|(fx + omega[1]) * h, (fy - omega[0]) * h|' flight_loop_old.c
+	sed -i -e '/#include "batt_adc.h"/d' -e 's/APP_BATT_ADC && batt_adc_init() == 0/0/' -e 's/batt && APP_BATT_CURRENT ? PV2_S_CURRENT : 0u/0u/' \
+	       -e '/^    if (batt) {/,/^    }/d' flight_loop_old.c
+	! grep -q 'batt_adc\|APP_BATT' flight_loop_old.c
 	grep -q '0.00205f / x.dt_s' flight_loop_old.c && grep -q 'fx + omega' flight_loop_old.c
-	$(FLOOP_CC) -UHOST_TEST -c flight_loop_old.c -o flight_loop_main.o
+	$(FLOOP_CC) -UHOST_TEST -DAPP_TLM_UART=1 -c flight_loop_old.c -o flight_loop_main.o
 	$(FLOOP_CC) -DFLOOP_OLD $(filter-out $(FLOOP_NEW),$(FLOOP_SRC)) flight_loop_main.o $(FLOOP_LD) -o flight_loop_old
 	./flight_loop_old --ref flight_loop_ref.txt
 	./flight_loop_old --trace flight_loop_old.trace

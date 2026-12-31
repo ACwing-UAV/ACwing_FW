@@ -15,7 +15,7 @@ real timing: see [what was seen](#what-was-seen-in-the-emulator).
 
 ```
 make BOARD=nucleo_h743     # NUCLEO-H753ZI or NUCLEO-H743ZI2
-make BOARD=fc_b            # the flight board (default)
+make BOARD=fc_a            # the flight board (default)
 make check                 # pin table, flash map, host tests, both boards
 make BOARD=nucleo_h743 FLASH_TEST=1    # with the test of the configuration flash: IT ERASES THE CONFIGURATION
 make BOARD=nucleo_h743 MOTORS_ENABLE=1 # DShot outputs on, IT CAN ARM: bench only, PROPELLERS OFF
@@ -51,8 +51,8 @@ code for this chip: none today.
 | `vendor/freertos_cm7` (`port.c`, `portmacro.h`: `portable/GCC/ARM_CM7/r0p1`) | STMicroelectronics/stm32-mw-freertos | v10.6.2_20260327 | `b9beb62c79545d6ebef1a46dd3b54d96de4a1b8d` | MIT |
 | `vendor/fatfs` (`ff.c`, `ff.h`, `diskio.h`) | STMicroelectronics/stm32-mw-fatfs | R0.16, r0.16_stm32cube_20261120 | `620520d23f72b49503f7cd030a14197a3598a36a` | BSD-3-Clause |
 | `vendor/st_hal_pcd` (USB device driver: `hal_pcd`, `hal_pcd_ex`, `ll_usb`) | STMicroelectronics/stm32h7xx-hal-driver | v1.11.7 | `65e5c7e40456f4d76d79f972738a16cb3a17762c` | BSD-3-Clause |
-| `board/fc_b/pin_af.csv` (extract: alternate functions of our pins) | STMicroelectronics/STM32_open_pin_data, `GPIO-STM32H747_gpio_v1_0_Modes.xml` | – | `45c04599e2e0a788c5ed9b6218dc5a28a36041f7` | BSD-3-Clause |
-| `board/fc_b/ACwing_FC_B_pinmap.csv` (copy) | ACwing_HW, `00 - Docs/00 - FC_Docs` | rev B design | `1517c9da42ead3711fd7309818f01f3a583b492a` | – |
+| `board/fc_a/pin_af.csv` (extract: alternate functions of our pins) | STMicroelectronics/STM32_open_pin_data, `GPIO-STM32H747_gpio_v1_0_Modes.xml` | – | `45c04599e2e0a788c5ed9b6218dc5a28a36041f7` | BSD-3-Clause |
+| `board/fc_a/ACwing_FC_pinmap.md` (copy) | ACwing_HW, `00 - Docs/00 - FC_Docs` | rev A design | `8992591974c838f4cefb97cdf4fcfea3ab48d9bc` | – |
 
 The kernel in `00 - FC_FW` is FreeRTOS 10.6.2 too. Of ST's HAL there is only the USB driver, unchanged: `bsp/usb`
 gives it the few definitions it needs. The USB device library above it is the one of `00 - FC_FW` (2.11.6).
@@ -372,7 +372,7 @@ battery monitor: open pins would read a battery that is not there. How it works:
 | Signal | STM32 pin | NUCLEO label | Wire |
 |---|---|---|---|
 | battery voltage | PA5 | D13 | 100 kΩ to the supply, 10 kΩ and 100 nF to ground: 25.2 V gives 2.29 V |
-| current of ESC A | PC0 | A1 | 10 kΩ in series, 10 nF to ground; 16 mV per A |
+| current of ESC A | PC0 | A1 | 10 kΩ in series, 10 nF to ground; 15 mV per A |
 | current of ESC B | PB1 | A3 | the same |
 
 **Never more than 3.3 V on a pin**: no direct wire to a battery. A pin that is not used goes to ground. Set `battCells` first.
@@ -420,7 +420,7 @@ STM32_Programmer_CLI -c port=SWD mode=UR -w new.bin 0x08100000 -v -rst
 | reset within 60 s | another exchange, then the old version |
 | left alone for 70 s, then reset | the new one stays, no exchange |
 | **power removed** during the exchange, 20 times at different moments | it goes on at the next start, and ends with a version that runs |
-| image signed with `--cid h7-fc_b` | not started: the old one goes on |
+| image signed with `--cid h7-fc_a` | not started: the old one goes on |
 
 `make flash` without `MCUBOOT=1` erases the bootloader.
 

@@ -161,7 +161,7 @@ the format number: older readers skip it as unknown.
 
 ## microSD card (STM32H743)
 
-The flight board rev B has a card in place of the NOR flash. The store is the same ring of sectors, inside **one file**:
+The flight board has a card in place of the NOR flash. The store is the same ring of sectors, inside **one file**:
 
 ```mermaid
 flowchart LR

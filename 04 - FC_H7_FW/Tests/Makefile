@@ -58,24 +58,24 @@ bridge_load_test: test_bridge_load.c rom_model.c rom_model.h ../app/bridge_load.
 link_test: rom_model.h $(LINK) $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
 	$(CC) $(CFLAGS) -Wno-unused-parameter -Wno-missing-field-initializers -DHOST_TEST -DUSBL_RX_SIZE=8192u -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(LINK) -lm -o $@
 imu_test_%: $(IMU) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
-	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -DIMU_ODR=$* -I../board/fc_b -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(IMU) -lm -o $@
+	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=0 -DIMU_ODR=$* -I../board/fc_a -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(IMU) -lm -o $@
 motors_test: $(MOT) imu_model.h $(wildcard ../app/*.h $(APP)/*/*.h $(APP)/*/*/*.h)
 	$(CC) $(CFLAGS) -Wno-unused-parameter -DHOST_TEST -DBATT_ENABLE=0 -DMOTORS_ENABLE=1 -DMOTORS_N=8 -DIMU_ODR=960 -I. -I../app -I$(FC)/Tests/host/stubs -I$(FC)/Tests/host $(addprefix -I$(APP)/,$(IMU_DIR)) $(MOT) -lm -o $@
 # registers at their real addresses, which are 32 bits: no-pie keeps the buffers there too
-dshot_tim_test: test_dshot_tim.c ../bsp/dshot_tim.c $(wildcard ../bsp/*.h stubs_core/*.h) ../board/fc_b/board_pins.h
-	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_b \
+dshot_tim_test: test_dshot_tim.c ../bsp/dshot_tim.c $(wildcard ../bsp/*.h stubs_core/*.h) ../board/fc_a/board_pins.h
+	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_a \
 	  -I../vendor/cmsis_device_h7/Include -I$(APP)/control test_dshot_tim.c ../bsp/dshot_tim.c $(APP)/control/dshot.c -o $@
-esc_uart_test: test_esc_uart.c ../bsp/esc_uart.c ../bsp/dma_ring.c $(wildcard ../bsp/*.h stubs_core/*.h) ../board/fc_b/board_pins.h $(APP)/control/esc_tlm.h
-	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_b \
+esc_uart_test: test_esc_uart.c ../bsp/esc_uart.c ../bsp/dma_ring.c $(wildcard ../bsp/*.h stubs_core/*.h) ../board/fc_a/board_pins.h $(APP)/control/esc_tlm.h
+	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_a \
 	  -I../vendor/cmsis_device_h7/Include -I$(APP)/control test_esc_uart.c ../bsp/esc_uart.c ../bsp/dma_ring.c -o $@
-rc_uart_test: test_rc_uart.c ../bsp/rc_uart.c ../bsp/dma_ring.c $(wildcard ../bsp/*.h stubs_core/*.h $(APP)/drivers/rc/*) ../board/fc_b/board_pins.h $(wildcard $(APP)/control/rc_input.*) $(APP)/bsp/rc_uart.h
-	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_b \
+rc_uart_test: test_rc_uart.c ../bsp/rc_uart.c ../bsp/dma_ring.c $(wildcard ../bsp/*.h stubs_core/*.h $(APP)/drivers/rc/*) ../board/fc_a/board_pins.h $(wildcard $(APP)/control/rc_input.*) $(APP)/bsp/rc_uart.h
+	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -DSTM32H743xx -Istubs_core -I../bsp -I../board/fc_a \
 	  -I../vendor/cmsis_device_h7/Include $(addprefix -I$(APP)/,control drivers/rc telemetry bsp) test_rc_uart.c ../bsp/rc_uart.c ../bsp/dma_ring.c \
 	  $(APP)/control/rc_input.c $(wildcard $(APP)/drivers/rc/*.c) -lm -o $@
 restart_test: test_restart.c ../app/restart_why.c ../app/restart_why.h ../bsp/fault.h $(wildcard $(APP)/app/restart.*)
 	$(CC) $(CFLAGS) -DSTM32H743xx -Istubs_core -I../app -I../bsp -I../vendor/cmsis_device_h7/Include -I$(APP)/app test_restart.c ../app/restart_why.c $(APP)/app/restart.c -o $@
-batt_test: test_batt.c ../bsp/adc_meas.c ../app/cur_sum.c ../app/batt_board.c $(wildcard ../bsp/*.h ../app/*.h stubs_core/*.h) ../board/fc_b/board_pins.h
-	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -Wno-unused-parameter -DSTM32H743xx -Istubs_core -I$(FC)/Drivers/CMSIS/RTOS2/Include -I../bsp -I../app -I../board/fc_b \
+batt_test: test_batt.c ../bsp/adc_meas.c ../app/cur_sum.c ../app/batt_board.c $(wildcard ../bsp/*.h ../app/*.h stubs_core/*.h) ../board/fc_a/board_pins.h
+	$(CC) $(CFLAGS) -std=gnu11 -no-pie -Wno-pointer-to-int-cast -Wno-unused-parameter -DSTM32H743xx -Istubs_core -I$(FC)/Drivers/CMSIS/RTOS2/Include -I../bsp -I../app -I../board/fc_a \
 	  -I../vendor/cmsis_device_h7/Include -I$(FC)/Tests/host/stubs $(addprefix -I$(APP)/,$(IMU_DIR)) test_batt.c ../bsp/adc_meas.c ../app/cur_sum.c ../app/batt_board.c \
 	  $(addprefix $(APP)/,app/batt_task.c app/params.c control/battery.c control/motor_select.c control/motor_layout.c) -lm -o $@
 sens_test: test_sens.c ../app/sens_app.c ../app/sens_app.h $(wildcard $(APP)/drivers/*/*.h)
@@ -96,7 +96,7 @@ MCB      = $(FC)/Boot/third_party/mcuboot
 BOOT_INC = -I. -I../boot/port -I../app -I../bsp $(addprefix -I$(FC)/Boot/,port) -I$(MCB)/boot/bootutil/include -I$(MCB)/boot/bootutil/src \
            -I$(MCB)/ext/tinycrypt/lib/include -I$(MCB)/ext/mbedtls-asn1/include
 BOOT_DEF = -std=gnu11 -DFM_SECTORS=16 -DACW_LAYOUT_FILE='"boot_layout.h"' -DMBEDTLS_CONFIG_FILE='"mbedtls/mbedtls_config.h"' \
-           -DKEY_C='"$(CURDIR)/build/boot_img/keys.c"' -DBOARD_CID='$(shell python3 ../boot/board_id.py fc_b)'
+           -DKEY_C='"$(CURDIR)/build/boot_img/keys.c"' -DBOARD_CID='$(shell python3 ../boot/board_id.py fc_a)'
 BOOT_MCB = $(addprefix $(MCB)/boot/bootutil/src/,boot_record.c bootutil_area.c bootutil_find_key.c bootutil_img_hash.c bootutil_img_security_cnt.c \
              bootutil_loader.c bootutil_misc.c bootutil_public.c caps.c fault_injection_hardening.c image_ecdsa.c image_validate.c loader.c \
              swap_misc.c swap_move.c tlv.c) \

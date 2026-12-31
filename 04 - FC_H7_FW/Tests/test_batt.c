@@ -125,7 +125,7 @@ static void run(uint32_t ms) { for (uint32_t t = 0; t < ms; t += 20u) { wait_us(
 static batt_state_t now_batt(void) { batt_state_t b; memset(&b, 0, sizeof b); batt_read(&b); return b; }
 static esc_current_t escs(void) { esc_current_t e = { { -1.0f, -1.0f }, 0u }; (void)batt_board_esc(&e); return e; }
 static void battery(float volts) { P_vbat = volts / 11.0f; }
-static void amps(float a, float b) { P_a = 0.010f + a * 0.016f; P_b = 0.018f + b * 0.016f; }      /* offsets: 0.6 A and 1.1 A */
+static void amps(float a, float b) { P_a = 0.010f + a * BOARD_CUR_V_PER_A; P_b = 0.018f + b * BOARD_CUR_V_PER_A; }      /* offsets: 0.6 A and 1.1 A */
 
 static void start(float layout)
 {
@@ -197,6 +197,22 @@ static void test_currents(void)
     NEAR(escs().amps[0], 2.0f, 0.1f, "nor the first second after it");
 }
 
+/* the ground of the board lifted by its own supply current: at rest the input is below 0 V and reads 0 */
+static void test_hidden(void)
+{
+    start(0.0f);
+    P_a = 0.0f; run(8000u);
+    NEAR(now_batt().current, 0.0f, 0.01f, "at rest: 0 and no charge");
+    s_fc.armed = 1u;
+    P_a = (20.0f - BOARD_CUR_HIDDEN_A) * BOARD_CUR_V_PER_A; run(1000u);
+    NEAR(now_batt().current, 20.0f, 0.1f, "added back");
+    P_a = 0.0f; run(40u);
+    NEAR(escs().amps[0], 0.0f, 0.01f, "an ESC that stops is still 0");
+    amps(0.0f, 0.0f); s_fc.armed = 0u; run(9000u);
+    s_fc.armed = 1u; amps(20.0f, 0.0f); run(1000u);
+    NEAR(now_batt().current, 20.0f, 0.1f, "a zero above 0 V hides nothing");
+}
+
 static void test_missing(void)
 {
     start(0.0f);                                             /* quad on ESC A: the input of B is open */
@@ -208,7 +224,7 @@ static void test_missing(void)
     start(2.0f);
     P_b = 1.7f;
     for (unsigned k = 0; k < 400u; ++k) { wait_us(20000u); P_b = 1.7f; batt_task_step(osKernelGetTickCount()); }
-    s_fc.armed = 1u; P_a = 0.010f + 20.0f * 0.016f; run(1000u);
+    s_fc.armed = 1u; P_a = 0.010f + 20.0f * BOARD_CUR_V_PER_A; run(1000u);
     CHECK(isnan(escs().amps[1]) && now_batt().current == 0.0f && now_batt().remain_s < 0.0f, "no total: %.1f A", (double)now_batt().current);
     NEAR(escs().amps[0], 20.0f, 0.1f, "A still there");
     CHECK(now_batt().present && now_batt().pct > 40u && now_batt().pct < 100u && now_batt().vbat > 15.9f, "voltage good: %u %%", now_batt().pct);
@@ -246,6 +262,7 @@ int main(void)
         }
     test_adc();
     test_currents();
+    test_hidden();
     test_missing();
     test_failures();
     printf("battery: %d checks, %d failed\n", s_checks, s_fail);
