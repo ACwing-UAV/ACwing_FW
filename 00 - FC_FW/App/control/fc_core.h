@@ -11,9 +11,9 @@
  *     AppTask -> core   commands      (fc_post)
  *     core -> AppTask   ACK results   (fc_take_result)
  *     core -> AppTask   events        (fc_take_event)
- *     core -> AppTask   state         (fc_snapshot, sequence counter)
+ *     core -> AppTask   state         (fc_snapshot, latest value)
  * and reads the app link only through app_link.h (an atomic timestamp and the
- * RC seqlock). Nothing here waits on BLE: if the Bluetooth bridge, the
+ * RC latest value). Nothing here waits on BLE: if the Bluetooth bridge, the
  * radio or the AppTask stall, the app-link silence grows and the failsafe
  * fires on time.
  *
@@ -270,6 +270,7 @@ void    fc_bridge_resets(uint16_t total);
 void    fc_app_alive(uint32_t now);
 /** 1 = the AppTask has stopped, the drone is disarmed and no motor test runs: a reset hurts nobody */
 uint8_t fc_app_stuck(uint32_t now);
+uint8_t fc_armed(void);
 /** the control gave a number that is not one (ImuTask context): armed -> disarm (cause PV2_DISARM_CONTROL) */
 void    fc_control_bad(void);
 uint8_t fc_is_core_op(uint8_t op);                /**< ops executed by the core */

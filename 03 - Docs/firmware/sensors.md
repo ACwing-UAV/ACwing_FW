@@ -78,7 +78,7 @@ flowchart LR
 
 ### What the firmware does with it
 
-- **Solution:** NAV-PVT (or the sentences of the Teseo) into a latest-value slot (`ext_gnss_read`, seqlock), with its reception time. Usable =
+- **Solution:** NAV-PVT (or the sentences of the Teseo) into a latest-value slot (`ext_gnss_read`), with its reception time. Usable =
   3D (or GNSS + DR) fix, `gnssFixOK`, position valid, younger than 2 s (`gnss_nav.c`).
 - **Compass:** raw samples into the ExtTask queue (`EXT_MAG`, sensor axes, 1.5 mG/LSB). The flight loop turns them into the body
   axes, corrects them and gives them to the estimator: [Two compasses](#two-compasses).

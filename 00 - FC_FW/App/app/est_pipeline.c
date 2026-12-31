@@ -33,6 +33,15 @@ void est_init(est_t *e, const est_config_t *cfg, est_cb_t on_state, est_cb_t on_
     accwin_reset(&e->win);
 }
 
+/* a float of seconds loses the microseconds after a few minutes, and a step of 1 ms after some hours */
+static void advance_time(est_t *e, float h)
+{
+    e->t_rest += h * 1e6f;
+    const uint32_t n = (uint32_t)e->t_rest;
+    e->t_us += n;
+    e->t_rest -= (float)n;
+}
+
 static void on_step(est_t *e, float h)
 {
     float gm[3];
@@ -48,7 +57,7 @@ static void on_step(est_t *e, float h)
         trace_put(e, EST_OP_PROP, pv, 4, 0);
         iekf_propagate_dtheta(&e->f, e->dth, h);
         accwin_rotate(&e->win, e->f.E_last);
-        e->t += h;
+        advance_time(e, h);
 
         ctrl_rate_in_t in;
         for (int i = 0; i < 3; ++i) in.gyro[i] = e->omega[i] = gm[i] - e->f.b[i];
@@ -207,7 +216,8 @@ static void static_calibration(est_t *e, const float mag[3])
     iekf_init(&e->f, &c, &e->calres.seed);
     accwin_reset(&e->win);
     e->running = 1;
-    e->t = 0.0f;
+    e->t_us = 0u;
+    e->t_rest = 0.0f;
     e->win_count = 0;
     memset(&e->trace, 0, sizeof e->trace);
     if (e->on_init) e->on_init(e, e->user);

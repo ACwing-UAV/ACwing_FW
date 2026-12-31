@@ -127,7 +127,8 @@ struct est_s {
     uint16_t gwin_n;
     uint8_t  have_acc_mean;
     uint8_t  flags;                  /**< EST_F_*, cleared after each callback */
-    float    t;                      /**< s, estimation time since RUN start  */
+    uint32_t t_us;                   /**< estimation time since RUN start; starts again after 71 min */
+    float    t_rest;                 /**< us, the part below one                  */
     float    still_t;                /**< s, how long the board has been still */
     calib_result_t calres;
 

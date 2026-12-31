@@ -6,7 +6,7 @@
 #include "fc_core.h"
 #include "params.h"
 #include "proto_v2.h"
-#include "spsc.h"
+#include "latest.h"
 #include "log_feed.h"
 #include <string.h>
 
@@ -22,8 +22,8 @@ static uint8_t         s_was_armed;
 static uint8_t         s_log_div;
 static float           s_used_at_arm;
 
-static volatile uint32_t s_fl_seq;
-static batt_flight_t     s_fl;
+static batt_flight_t   s_fl;                /* being filled */
+LATEST_DEFINE(s_flight, batt_flight_t);
 
 void batt_task_init(const batt_task_cfg_t *cfg)
 {
@@ -36,7 +36,7 @@ void batt_task_init(const batt_task_cfg_t *cfg)
     s_was_armed = 0u;
     s_used_at_arm = 0.0f;
     memset(&s_fl, 0, sizeof s_fl);
-    s_fl_seq = 0u;
+    latest_reset(&s_flight);
 }
 
 int batt_task_post_scales(float sv, float si)
@@ -45,17 +45,7 @@ int batt_task_post_scales(float sv, float si)
     return spsc_push(&s_scq, &s);
 }
 
-void batt_task_last_flight(batt_flight_t *out)
-{
-    for (int tries = 0; tries < 8; ++tries) {
-        const uint32_t s0 = s_fl_seq;
-        if (s0 & 1u) continue;
-        SPSC_BARRIER();
-        batt_flight_t v = s_fl;
-        SPSC_BARRIER();
-        if (s_fl_seq == s0) { *out = v; return; }
-    }
-}
+void batt_task_last_flight(batt_flight_t *out) { (void)latest_get(&s_flight, out); }
 
 void batt_task_step(uint32_t now)
 {
@@ -94,13 +84,10 @@ void batt_task_step(uint32_t now)
     if (!f.armed && s_was_armed) {
         batt_cfg_t c;
         batt_get_cfg(&c);
-        s_fl_seq++;
-        SPSC_BARRIER();
         s_fl.count++;
         s_fl.used_mah = b->used_mah - s_used_at_arm;
         s_fl.scale_i = c.scale_i;
-        SPSC_BARRIER();
-        s_fl_seq++;
+        latest_put(&s_flight, &s_fl);
     }
     s_was_armed = f.armed;
 

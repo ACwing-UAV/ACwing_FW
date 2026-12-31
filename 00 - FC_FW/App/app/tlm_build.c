@@ -12,7 +12,7 @@ size_t tlm_build_state(const est_t *e, uint8_t *frame, size_t cap)
     tlm_state_t p;
     float q[4];
     p.seq  = (uint16_t)(e->step / e->cfg.steps_per_acc);
-    p.t_us = (uint32_t)(e->t * 1e6f);
+    p.t_us = e->t_us;
     iekf_get_quat(&e->f, q);
     memcpy(p.q,    q,            sizeof q);
     memcpy(p.bias, e->f.b,       sizeof p.bias);

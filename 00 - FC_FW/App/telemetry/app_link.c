@@ -5,14 +5,9 @@
 #include "app_link.h"
 #include "app_time.h"
 #include "bridge_link.h"
+#include "latest.h"
 #include "proto_v2.h"
 #include <string.h>
-
-#if defined(__arm__)
-#define APPL_BARRIER() __asm volatile ("dmb" ::: "memory")
-#else
-#define APPL_BARRIER() __sync_synchronize()
-#endif
 
 #define QMASK (APPL_QUEUE_LEN - 1u)
 #if (APPL_QUEUE_LEN & QMASK) != 0
@@ -26,10 +21,8 @@ static volatile uint32_t s_last_ms;
 static volatile uint8_t  s_ever;
 static volatile uint8_t  s_down;
 
-static volatile uint32_t s_rc_seq;        /* odd while the writer is in the middle */
-static volatile uint32_t s_rc_ms;
-static volatile uint8_t  s_rc_ever;
-static appl_rc_t         s_rc;
+typedef struct { appl_rc_t rc; uint32_t ms; } rc_slot_t;
+LATEST_DEFINE(s_rc, rc_slot_t);
 
 static apt_t             s_time;          /* writer's context only */
 static volatile uint32_t s_conn, s_old;
@@ -45,8 +38,7 @@ void appl_reset(void)
 {
     s_head = s_tail = s_qdrop = 0u;
     s_last_ms = 0u; s_ever = 0u; s_down = 0u;
-    s_rc_seq = 0u; s_rc_ms = 0u; s_rc_ever = 0u;
-    memset(&s_rc, 0, sizeof s_rc);
+    latest_reset(&s_rc);
     apt_reset(&s_time);
     s_conn = s_conn_seen = s_old = 0u; s_armed = 0u;
     s_kills = s_kills_taken = 0u;
@@ -66,7 +58,7 @@ static uint32_t late_ms(const uint8_t *d, uint16_t len, uint32_t now_ms)
 static void stamp(uint32_t now_ms, uint32_t late)
 {
     if (!s_ever || now_ms - s_last_ms > late) s_last_ms = now_ms - late;   /* one atomic 32-bit store */
-    APPL_BARRIER();
+    SPSC_BARRIER();
     s_ever = 1u;
     s_down = 0u;
 }
@@ -87,17 +79,9 @@ void appl_on_cmd_write(const uint8_t *d, uint16_t len, uint32_t now_ms)
 
     if (op == PV2_OP_RC) {
         if (len < 11u) return;                 /* op seq thr yaw pitch roll buttons */
-        s_rc_seq++;                            /* odd: write in progress */
-        APPL_BARRIER();
-        s_rc.thr     = pv2_rd_i16(&d[2]);
-        s_rc.yaw     = pv2_rd_i16(&d[4]);
-        s_rc.pitch   = pv2_rd_i16(&d[6]);
-        s_rc.roll    = pv2_rd_i16(&d[8]);
-        s_rc.buttons = d[10];
-        s_rc_ms      = now_ms - late;
-        APPL_BARRIER();
-        s_rc_seq++;                            /* even: consistent */
-        s_rc_ever = 1u;
+        const rc_slot_t v = { { .thr = pv2_rd_i16(&d[2]), .yaw = pv2_rd_i16(&d[4]), .pitch = pv2_rd_i16(&d[6]),
+                                .roll = pv2_rd_i16(&d[8]), .buttons = d[10] }, now_ms - late };
+        latest_put(&s_rc, &v);
         return;
     }
 
@@ -107,7 +91,7 @@ void appl_on_cmd_write(const uint8_t *d, uint16_t len, uint32_t now_ms)
     appl_cmd_t *c = &s_q[head & QMASK];
     c->len = (uint8_t)((len > APPL_CMD_MAX) ? APPL_CMD_MAX : len);
     memcpy(c->b, d, c->len);
-    APPL_BARRIER();
+    SPSC_BARRIER();
     s_head = head + 1u;
 }
 
@@ -127,9 +111,9 @@ int appl_pop(appl_cmd_t *out)
 {
     const uint32_t tail = s_tail;
     if (s_head == tail) return 0;
-    APPL_BARRIER();
+    SPSC_BARRIER();
     *out = s_q[tail & QMASK];
-    APPL_BARRIER();
+    SPSC_BARRIER();
     s_tail = tail + 1u;
     return 1;
 }
@@ -158,15 +142,9 @@ uint32_t appl_silence_ms(uint32_t now_ms, uint32_t down_floor_ms)
 
 int appl_rc_read(appl_rc_t *out, uint32_t *t_ms)
 {
-    if (!s_rc_ever) return 0;
-    for (int tries = 0; tries < 4; ++tries) {
-        const uint32_t s0 = s_rc_seq;
-        if (s0 & 1u) continue;                 /* writer busy: retry */
-        APPL_BARRIER();
-        const appl_rc_t v = s_rc;
-        const uint32_t  t = s_rc_ms;
-        APPL_BARRIER();
-        if (s_rc_seq == s0) { *out = v; if (t_ms) *t_ms = t; return 1; }
-    }
-    return 0;                                  /* keep the caller's previous copy */
+    rc_slot_t v;
+    if (!latest_get(&s_rc, &v)) return 0;
+    *out = v.rc;
+    if (t_ms) *t_ms = v.ms;
+    return 1;
 }

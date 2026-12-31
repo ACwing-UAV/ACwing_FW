@@ -79,7 +79,6 @@ void ctrl_attitude_step(const ctrl_att_in_t *in)
     if ((s_n_att++ % 48u) == 0u) mixer_from_params();
     {
         batt_state_t b;
-        memset(&b, 0, sizeof b);
         batt_read(&b);
         s_vcell = (b.present && b.cells) ? b.cell_v : 0.0f;          /* sagged, filtered 0.5 s (battery.c) */
     }

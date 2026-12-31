@@ -7,7 +7,7 @@
 #include "rc_sbus.h"
 #include "rc_ibus.h"
 #include "rc_dsm.h"
-#include "spsc.h"
+#include "latest.h"
 #include <string.h>
 
 /* ---- parsers: only the selected one is used ---- */
@@ -29,17 +29,9 @@ static volatile uint8_t  s_cal_pending;
 static uint8_t           s_cal_ok;
 
 /* ---- published copy ---- */
-static volatile uint32_t s_seq;
-static rc_state_t        s_pub;
+LATEST_DEFINE(s_pub, rc_state_t);
 
-static void publish(void)
-{
-    s_seq++;
-    SPSC_BARRIER();
-    s_pub = s_w;
-    SPSC_BARRIER();
-    s_seq++;
-}
+static void publish(void) { latest_put(&s_pub, &s_w); }
 
 static int16_t clamp1000(int32_t v) { return (int16_t)(v > 1000 ? 1000 : (v < -1000 ? -1000 : v)); }
 
@@ -105,7 +97,6 @@ void rc_input_init(void)
     s_proto = RC_PROTO_NONE; s_map = RC_MAP_AETR;
     s_have_byte = 0u; s_have_win = 0u; s_win_frames = 0u;
     s_sbus_lost = s_sbus_seen = 0u;
-    s_seq = 0u;
     publish();
 }
 
@@ -224,13 +215,6 @@ void rc_input_service(uint32_t now)
 
 uint8_t rc_input_read(rc_state_t *out)
 {
-    for (int tries = 0; tries < 8; ++tries) {
-        const uint32_t s0 = s_seq;
-        if (s0 & 1u) continue;
-        SPSC_BARRIER();
-        rc_state_t v = s_pub;
-        SPSC_BARRIER();
-        if (s_seq == s0) { *out = v; return v.ever; }
-    }
-    return 0u;
+    (void)latest_get(&s_pub, out);
+    return out->ever;
 }
