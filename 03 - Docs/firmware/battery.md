@@ -31,19 +31,19 @@ only: `batt_test`.
 | VREFINT | ADC3 | on this chip ADC1 does not reach it |
 
 - 16 bits, mean of 16, every 20 ms; 2.4 ms per sample, nobody waits for it.
-- **Gain of the current sensors:** `BOARD_CUR_V_PER_A`, 14.7 mV/A at the pin: 15 mV/A of the ACwing 4-in-1 ESC rev A (INA240A3, 0.3 mΩ, not
+- **Gain of the current sensors:** `BOARD_CUR_V_PER_A`, 9.8 mV/A at the pin: 10 mV/A of the ACwing 4-in-1 ESC rev A (INA240A3, 0.2 mΩ, not
   built yet) × 470 / 480, from the bias resistors R71 and R72 of the flight board. For another ESC write its own value: one BATTERY calibration corrects at most a factor of 2.
-- **Zeros.** Each sensor has its own offset, up to about 1.3 A. After 1 s with all the motors still, the zero follows the sensor
+- **Zeros.** Each sensor has its own offset, up to about 2.1 A. After 1 s with all the motors still, the zero follows the sensor
   ($\tau$ = 1 s); from ARM, or from a motor test, it is fixed.
 - **Two ESCs.** The battery monitor uses the sum. `batt_board_esc()` also gives each current by itself, 20 ms old at most: to see an
   ESC that stops. ESC B is read only if the layout has a motor on outputs 5–8: without a second ESC its pin is open.
-- **A bad sensor** (more than `BOARD_CUR_ZERO_MAX_V` at rest, 120 mV on the flight board, or from `BOARD_CUR_FULL_V`, 2.0 V = 130 A there) is unknown, not zero. Then there is no total: the charge comes from the voltage
+- **A bad sensor** (more than `BOARD_CUR_ZERO_MAX_V` at rest, 120 mV on the flight board, or from `BOARD_CUR_FULL_V`, 2.0 V = 197 A there) is unknown, not zero. Then there is no total: the charge comes from the voltage
   and there is no time left. The other ESC keeps its own current.
 - **Limits.** The current of the electronics at rest goes into the zero, if it passes through the sensor of ESC A. On the NUCLEO, without
   bias, an offset below 0 V cannot be seen.
 - **Bias.** The supply current of the flight controller lifts its ground through the contact of the ESC cable, above the ground of
-  the sensor: 0.7 to 2.5 A less, by calculation. R71 and R72 (470 kΩ to 3V3_D) add 69 mV, so the pin stays above 0 V at rest and the
-  zero takes the lift away. A change of the supply current after that stays as an error, about 0.2 A for 50 mA. Check with a clamp
+  the sensor: 1.0 to 3.8 A less, by calculation. R71 and R72 (470 kΩ to 3V3_D) add 69 mV, so the pin stays above 0 V at rest and the
+  zero takes the lift away. A change of the supply current after that stays as an error, about 0.3 A for 50 mA. Check with a clamp
   meter at 0, 3, 10 and 20 A.
 
 ## Tasks and signals

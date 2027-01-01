@@ -125,7 +125,7 @@ static void run(uint32_t ms) { for (uint32_t t = 0; t < ms; t += 20u) { wait_us(
 static batt_state_t now_batt(void) { batt_state_t b; memset(&b, 0, sizeof b); batt_read(&b); return b; }
 static esc_current_t escs(void) { esc_current_t e = { { -1.0f, -1.0f }, 0u }; (void)batt_board_esc(&e); return e; }
 static void battery(float volts) { P_vbat = volts / 11.0f; }
-static void amps(float a, float b) { P_a = 0.010f + a * BOARD_CUR_V_PER_A; P_b = 0.018f + b * BOARD_CUR_V_PER_A; }      /* offsets: 0.6 A and 1.1 A */
+static void amps(float a, float b) { P_a = 0.010f + a * BOARD_CUR_V_PER_A; P_b = 0.018f + b * BOARD_CUR_V_PER_A; }      /* offsets: 1.0 A and 1.8 A */
 
 static void start(float layout)
 {
@@ -198,7 +198,7 @@ static void test_currents(void)
 }
 
 /* R71, R72 (470k to 3V3_D) behind the 10k: pin = 0.979 x sensor + 69 mV. The board stands gnd volts above the ESC */
-static float biased(float a, float gnd) { return (470.0f * (0.010f + a * 0.015f - gnd) + 10.0f * 3.3f) / 480.0f; }
+static float biased(float a, float gnd) { return (470.0f * (0.010f + a * 0.010f - gnd) + 10.0f * 3.3f) / 480.0f; }
 static void test_bias(void)
 {
     static const float k_gnd[] = { 0.0f, 0.010f, 0.037f };
@@ -209,6 +209,7 @@ static void test_bias(void)
         s_fc.armed = 1u;
         P_a = biased(3.1f, k_gnd[k]); run(1000u); NEAR(escs().amps[0], 3.1f, 0.1f, "hover");
         P_a = biased(20.0f, k_gnd[k]); run(1000u); NEAR(escs().amps[0], 20.0f, 0.1f, "20 A");
+        P_a = biased(180.0f, k_gnd[k]); run(1000u); NEAR(escs().amps[0], 180.0f, 0.5f, "four motors at 45 A: still known");
     }
     start(0.0f);
     P_a = 3.25f; run(8000u);                                 /* open wire */
@@ -216,7 +217,7 @@ static void test_bias(void)
     P_a = biased(0.0f, 0.0f); run(8000u);
     s_fc.armed = 1u;
     P_a = 2.4f; run(1000u);                                  /* opened in flight, on a hot board */
-    CHECK(isnan(escs().amps[0]) && now_batt().used_mah < 1.0f, "open wire in flight: unknown, not 160 A");
+    CHECK(isnan(escs().amps[0]) && now_batt().used_mah < 1.0f, "open wire in flight: unknown, not 240 A");
 }
 
 static void test_missing(void)
