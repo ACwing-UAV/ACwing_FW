@@ -61,6 +61,8 @@ int fc_flash_begin(void)
 
 void fc_flash_end(void) { fc.flash_busy = 0u; }
 
+void fc_set_fw_busy(uint8_t busy) { fc.fw_busy = busy; }
+
 void fc_set_ground_info(uint8_t ready, uint8_t batt_fail, uint8_t calibrating)
 {
     fc.checks_ready = ready; fc.batt_fail = batt_fail; fc.calibrating = calibrating;
@@ -71,7 +73,7 @@ uint8_t fc_is_core_op(uint8_t op)
     switch (op) {
     case PV2_OP_ARM: case PV2_OP_DISARM: case PV2_OP_TAKEOFF: case PV2_OP_LAND:
     case PV2_OP_RTH: case PV2_OP_HOLD: case PV2_OP_KILL: case PV2_OP_SET_MODE:
-    case PV2_OP_MOTOR_TEST: case FC_OP_MOTOR_STOP: case PV2_OP_LAUNCH: case PV2_OP_FLIP:
+    case PV2_OP_MOTOR_TEST: case FC_OP_MOTOR_STOP: case PV2_OP_LAUNCH: case PV2_OP_FLIP: case PV2_OP_FIND:
         return 1u;
     default:
         return 0u;
@@ -121,6 +123,7 @@ void fci_event(uint8_t level, uint16_t code, int32_t arg)
 void fci_result(const fc_cmd_t *c, uint8_t res, uint8_t why)
 {
     if (c->op == FC_OP_MOTOR_STOP) return;   /* internal: no ACK */
+    if (res == PV2_ACK_REJECTED && (c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH)) fci_tones_refused();
     if (fc.exec_radio) {                      /* radio switch: no ACK, a refusal is an EVENT (the app shows why) */
         if (res != PV2_ACK_OK) fci_event(PV2_EV_WARN, PV2_E_RADIO_REFUSED, (int32_t)(((uint32_t)c->op << 8) | why));
         return;
@@ -229,6 +232,7 @@ void fc_service(uint32_t now, uint8_t est_running, const fc_vert_t *v)
     if (fc.armed && fc.in_air) fc.flight_ms += dt;
     fr_landing(&fc.rec, (uint8_t)(fc.autom == PV2_AUTO_LAND || fc.autom == PV2_AUTO_RTH));
     fci_test_end(now);
+    fci_tones(now);
 
     fci_setpoints(now);
     fci_horizontal_ref();

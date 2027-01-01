@@ -33,6 +33,8 @@ export const Cmd = {
   launch: (seq: number) => cmd(OP.LAUNCH, seq, (w) => w.raw(ARM_MAGIC)),
   /** axis: 0 roll right, 1 roll left, 2 pitch forward, 3 pitch back */
   flip: (seq: number, axis: number) => cmd(OP.FLIP, seq, (w) => w.u8(axis)),
+  /** siren of the motors, 0 = stop, at most 120 s */
+  find: (seq: number, seconds: number) => cmd(OP.FIND, seq, (w) => w.u8(seconds)),
   disarm: (seq: number) => cmd(OP.DISARM, seq),
   takeoff: (seq: number, altM: number) => cmd(OP.TAKEOFF, seq, (w) => w.u16(altM * 100)),
   land: (seq: number) => cmd(OP.LAND, seq),

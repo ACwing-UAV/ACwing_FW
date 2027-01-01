@@ -281,7 +281,7 @@ const de: Translation = {
   params: {
     rcProtocol: "Empfängerprotokoll", rcMap: "Kanalreihenfolge", rcArmSwKill: "Arm-Schalter aus im Flug", rcKillSw: "KILL-Schalter", rcModeMap: "Modusschalter (AUX2)", launchDrop: "Wurfstart", ctlLaw: "Regelgesetz", flipRate: "Flip-Drehrate", flipMinH: "Flip: Mindesthöhe", flipMinTw: "Flip: Mindest-Schub/Gewicht",
     motorLayout: "Motoranordnung", motorOut1: "Ausgang von M1", motorOut2: "Ausgang von M2", motorOut3: "Ausgang von M3", motorOut4: "Ausgang von M4", motorOut5: "Ausgang von M5", motorOut6: "Ausgang von M6", motorOut7: "Ausgang von M7", motorOut8: "Ausgang von M8",
-    frame: "Rahmen", motorMax: "Höchster Motorbefehl", motorPoles: "Magnete der Motoren",
+    frame: "Rahmen", motorMax: "Höchster Motorbefehl", motorPoles: "Magnete der Motoren", motorTones: "Warntöne der Motoren",
     hoverThr: "Schwebeschub",
     rateP: "Roll/Nick-Rate P", rateI: "Roll/Nick-Rate I", rateD: "Roll/Nick-Rate D", yawP: "Gier-Rate P", yawI: "Gier-Rate I", attP: "Winkel P", gyroLpf: "Gyro-Tiefpass", dtermLpf: "D-Term-Tiefpass", gyroNotch: "Gyro-Notch", motorIdle: "Motor-Leerlauf", thrCurve: "Schubkurve", flowScale: "Skalierung optischer Fluss", baroTempCo: "Temperaturdrift Barometer",
     battCapacity: "Kapazität", battCells: "Zellen", logMode: "Fluglog", rawLog: "Vibrationsaufzeichnung",
@@ -400,7 +400,7 @@ const de: Translation = {
   },
   alerts: {
     voice: "Sprache und Ton", voiceAlerts: "Sprachwarnungen", voiceHint: "In der App‑Sprache gesprochen", volume: "Lautstärke",
-    vibrate: "Bei Warnungen vibrieren", vibrateHint: "Smartphones und Gamepads mit Vibration", callouts: "Regelmäßige Ansagen", altitude: "Höhe",
+    vibrate: "Bei Warnungen vibrieren", motorTonesHint: "Am Boden bei stehenden Motoren ertönt ein Ton, wenn die Drohne das Armen ablehnt, ein Motor defekt ist, der Akku kritisch ist oder sie ohne Verbindung gelandet ist.", vibrateHint: "Smartphones und Gamepads mit Vibration", callouts: "Regelmäßige Ansagen", altitude: "Höhe",
     battery: "Akku", timer: "Flugtimer", warnings: "Warnungen", warningsHint: "Kritische Warnungen (Akku kritisch, Failsafe, Motor‑Stopp) lassen sich nicht abschalten.",
     every5m: "Alle 5 m", every10m: "Alle 10 m", every10pct: "Alle 10 %", every25pct: "Alle 25 %", everyMin: "Jede Minute", at5min: "Bei 5 min",
     w: {
@@ -570,6 +570,7 @@ const de: Translation = {
     rth: "Steigt auf {alt} m, fliegt zum Startpunkt zurück und landet. Nur Modelle mit GPS.", hold: "Hält an und schwebt. Stickbewegung gibt die Kontrolle zurück.",
     kill: "Zwei Tasten, eine neben jedem Stick. Eine davon halten: 0,5 s bei einer Indoor‑Drohne, 2 s bei einer Outdoor‑Drohne. Die Motoren stoppen sofort, auch im Flug.", arm: "Auf dem Vorflugbildschirm zum Scharfschalten wischen: alle Kontrollen grün, Gas auf Minimum.",
   },
+  find: { title: "Drohne finden", hint: "Die Drohne spielt am Boden eine Minute lang einen Ton mit den Motoren. Die Propeller können kurz zucken.", start: "Ton abspielen", stop: "Stopp ({s} s)" },
   map: {
     inCockpit: "Karte im Cockpit", inCockpitHint: "Drohnen für draußen. Wird vor dem Start geladen, auch aus dem Netz.",
     title: "Karte",

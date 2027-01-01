@@ -12,6 +12,7 @@ int dso_init(dso_t *o, dso_mem_t *mem, uint8_t n, uint32_t timer_hz, uint32_t ra
     memset(mem, 0, sizeof *mem);
     o->mem = mem;
     o->n = n;
+    o->need_ms = DSO_ZEROS_MS;
     return 0;
 }
 
@@ -35,7 +36,7 @@ static void step_time(dso_t *o, uint32_t now)
 
 static void count_zeros(dso_t *o, uint8_t all_stop, uint32_t now)
 {
-    if (!all_stop) { o->zeros = 0u; return; }
+    if (!all_stop) { o->zeros = 0u; o->need_ms = DSO_ZEROS_MS; return; }
     if (!o->zeros) { o->zeros = 1u; o->zero_ms = now; }
     if (o->last_ms - o->zero_ms >= DSO_START_MS) o->esc_ready = 1u;
 }
@@ -72,12 +73,12 @@ static void send_stop(dso_t *o, uint32_t now)
 /* ------------------------------------------------------------ arming */
 uint8_t dso_ready(const dso_t *o)
 {
-    return (uint8_t)(o->mem && o->esc_ready && o->zeros && (o->last_ms - o->zero_ms) >= DSO_ZEROS_MS);
+    return (uint8_t)(o->mem && o->esc_ready && o->zeros && (o->last_ms - o->zero_ms) >= o->need_ms);
 }
 
 uint8_t dso_arm(dso_t *o, uint8_t on)
 {
-    if (!on) { o->armed = 0u; return 1u; }
+    if (!on) { o->armed = o->cmd_left = 0u; return 1u; }
     if (!o->armed && !dso_ready(o)) return 0u;
     o->cmd_left = 0u;
     o->armed = 1u;
@@ -108,6 +109,8 @@ void dso_test(dso_t *o, uint8_t motor, float duty, uint8_t kill, uint32_t now)
     send(o, v, o->ask, now);
 }
 
+static uint8_t is_tone(uint8_t cmd) { return (uint8_t)(cmd >= DSHOT_CMD_BEEP1 && cmd <= DSHOT_CMD_BEEP5); }
+
 void dso_idle(dso_t *o, uint32_t now)
 {
     if (!o->mem) return;
@@ -117,13 +120,16 @@ void dso_idle(dso_t *o, uint32_t now)
     uint16_t v[DSO_MOTORS_MAX] = { 0 };
     uint8_t bits = 0u;                                 /* commands carry the telemetry bit */
     for (unsigned i = 0; i < o->n; ++i) if (o->cmd_motor == 0u || o->cmd_motor == i + 1u) { v[i] = o->cmd; bits |= (uint8_t)(1u << i); }
-    send(o, v, bits, now);
+    send(o, v, is_tone(o->cmd) ? 0u : bits, now);
+    if (!is_tone(o->cmd)) return;
+    o->need_ms = DSO_TONE_MS;
+    if (!o->cmd_left && (o->cmd == DSHOT_CMD_BEEP3 || o->cmd == DSHOT_CMD_BEEP4)) dso_lost(o);
 }
 
 uint8_t dso_command(dso_t *o, uint8_t motor, dshot_cmd_t cmd)
 {
     if (!o->mem || o->armed || !o->esc_ready || o->cmd_left || motor > o->n) return 0u;
-    if (!dshot_cmd_allowed((uint8_t)cmd)) return 0u;
+    if (!dshot_cmd_allowed((uint8_t)cmd) || (is_tone((uint8_t)cmd) && !dso_ready(o))) return 0u;
     o->cmd = (uint8_t)cmd;
     o->cmd_motor = motor;
     o->cmd_left = DSO_CMD_REPEAT;

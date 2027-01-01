@@ -50,7 +50,7 @@ describe("session over USB", () => {
     d = new Drone();
     await connect(d);
     const refused = { result: AckResult.REJECTED, reason: Reason.NOT_OVER_USB };
-    for (const p of [d.arm(), d.takeoff(1), d.land(), d.hold(), d.disarm(), d.launch(), d.flip(0), d.motorTest(1), d.motorReverse(1), d.setMode(1)]) await expect(p).rejects.toMatchObject(refused);
+    for (const p of [d.arm(), d.takeoff(1), d.land(), d.hold(), d.disarm(), d.launch(), d.flip(0), d.find(60), d.motorTest(1), d.motorReverse(1), d.setMode(1)]) await expect(p).rejects.toMatchObject(refused);
     d.setRc({ throttle: 500, yaw: 0, pitch: 0, roll: 0, buttons: 0 });
     await wait(500);
     d.setRc(null);

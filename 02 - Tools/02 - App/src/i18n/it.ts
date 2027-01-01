@@ -281,7 +281,7 @@ const it: Translation = {
   params: {
     rcProtocol: "Protocollo del ricevitore", rcMap: "Ordine dei canali", rcArmSwKill: "Interruttore arm spento in volo", rcKillSw: "Interruttore KILL", rcModeMap: "Selettore modi (AUX2)", launchDrop: "Lancio a mano", ctlLaw: "Legge di controllo", flipRate: "Velocità del flip", flipMinH: "Flip: quota minima", flipMinTw: "Flip: rapporto spinta/peso minimo",
     motorLayout: "Disposizione dei motori", motorOut1: "Uscita di M1", motorOut2: "Uscita di M2", motorOut3: "Uscita di M3", motorOut4: "Uscita di M4", motorOut5: "Uscita di M5", motorOut6: "Uscita di M6", motorOut7: "Uscita di M7", motorOut8: "Uscita di M8",
-    frame: "Telaio", motorMax: "Comando massimo dei motori", motorPoles: "Magneti dei motori",
+    frame: "Telaio", motorMax: "Comando massimo dei motori", motorPoles: "Magneti dei motori", motorTones: "Avvisi con i motori",
     hoverThr: "Spinta di hover",
     rateP: "P rate rollio/beccheggio", rateI: "I rate rollio/beccheggio", rateD: "D rate rollio/beccheggio", yawP: "P rate imbardata", yawI: "I rate imbardata", attP: "P angolo", gyroLpf: "Passa-basso giroscopio", dtermLpf: "Passa-basso termine D", gyroNotch: "Notch giroscopio", motorIdle: "Minimo motori", thrCurve: "Curva di spinta", flowScale: "Scala flusso ottico", baroTempCo: "Deriva termica barometro",
     battCapacity: "Capacità", battCells: "Celle", logMode: "Log di volo", rawLog: "Registrazione vibrazioni",
@@ -400,7 +400,7 @@ const it: Translation = {
   },
   alerts: {
     voice: "Voce e suoni", voiceAlerts: "Avvisi vocali", voiceHint: "Pronunciati nella lingua dell'app", volume: "Volume",
-    vibrate: "Vibra con gli avvisi", vibrateHint: "Telefoni e gamepad con vibrazione", callouts: "Annunci periodici", altitude: "Quota",
+    vibrate: "Vibra con gli avvisi", motorTonesHint: "A terra e a motori fermi il drone suona se rifiuta l’armamento, se un motore è guasto, se la batteria è critica o se è atterrato senza collegamento.", vibrateHint: "Telefoni e gamepad con vibrazione", callouts: "Annunci periodici", altitude: "Quota",
     battery: "Batteria", timer: "Timer di volo", warnings: "Avvisi", warningsHint: "Gli avvisi critici (batteria critica, failsafe, stop motori) non si possono disattivare.",
     every5m: "Ogni 5 m", every10m: "Ogni 10 m", every10pct: "Ogni 10%", every25pct: "Ogni 25%", everyMin: "Ogni minuto", at5min: "A 5 min",
     w: {
@@ -570,6 +570,7 @@ const it: Translation = {
     rth: "Sale a {alt} m, torna a casa e atterra. Solo modelli con GPS.", hold: "Si ferma in hover. Muovendo gli stick riprendi il controllo.",
     kill: "Due pulsanti, uno accanto a ogni stick. Tienine premuto uno: 0,5 s con un drone indoor, 2 s con uno outdoor. I motori si fermano subito, anche in volo.", arm: "Scorri per armare nella schermata pre‑volo: tutti i controlli verdi, gas al minimo.",
   },
+  find: { title: "Trova il drone", hint: "Il drone suona con i motori per un minuto, a terra. Le eliche possono muoversi di scatto.", start: "Fai suonare", stop: "Ferma ({s} s)" },
   map: {
     inCockpit: "Mappa in cabina", inCockpitHint: "Droni da esterno. Si carica prima del decollo, anche dalla rete.",
     title: "Mappa",

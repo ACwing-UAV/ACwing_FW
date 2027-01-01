@@ -5,6 +5,7 @@
 import { homePage } from "../link/groundLink";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
+import { drone } from "../link/drone";
 import { centre, grown, type Bounds, type LatLon } from "../map/geo";
 import type { MapView } from "../map/mapView";
 import { mapTiles } from "../map/tiles";
@@ -15,6 +16,7 @@ import { ArmState } from "../protocol/ids";
 import { useDrone, useSettings } from "../ui/hooks";
 import { Icon } from "../ui/icons";
 import { Confirm, toast } from "../ui/kit";
+import { FindDrone } from "../ui/FindDrone";
 
 /** gfMaxDist at its largest: a take-off at the edge of the view stays on the saved map */
 const MARGIN_M = 500;
@@ -117,6 +119,7 @@ export function MapScreen() {
               <span className="small muted">{seen.name} · {day(seen.at)}</span>
             </section>
           )}
+          {connected && drone.canFind && !armed && <section className="card tight"><FindDrone /></section>}
           <section className="card">
             <h2>{t("map.offline")}</h2>
             <span className="small muted">{t("map.offlineHint")}</span>

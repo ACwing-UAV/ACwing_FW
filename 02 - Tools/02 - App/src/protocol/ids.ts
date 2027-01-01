@@ -62,6 +62,7 @@ export const OP = {
   SET_MODE: 0x19,
   LAUNCH: 0x1a, // hand launch (ADR 0011), ARM magic, firmware >= 0.11
   FLIP: 0x1b, // autonomous flip (ADR 0012), axis u8, firmware >= 0.13
+  FIND: 0x1c, // the motors play a siren on the ground, seconds u8 (0 = stop), firmware >= 0.56
   PARAM_GET: 0x20,
   PARAM_SET: 0x21,
   PARAM_SAVE: 0x22,
@@ -464,6 +465,8 @@ export const PARAMS: ParamDef[] = [
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((m) => ({ id: 111 + m, key: `motorOut${m}`, def: 0, min: 0, max: 8, step: 1, options: [0, 1, 2, 3, 4, 5, 6, 7, 8] })),
   // magnets of the motors (firmware 0.40, control/esc_tlm.h): turns the electrical speed of the ESC into the rpm shown
   { id: 120, key: "motorPoles", def: 14, min: 2, max: 40, step: 2, needs: SENSOR.ESC_TLM },
+  // warnings played by the motors on the ground (firmware 0.56, control/fc_tones.c)
+  { id: 124, key: "motorTones", def: 1, min: 0, max: 1, step: 1, options: [0, 1] },
   // longest failsafe hover (firmware 0.22, control/hover_timeout.h): seconds without the link, then the drone lands
   { id: 15, key: "fsHoverTime", def: 5, min: 2, max: 30, step: 1, unit: "s" },
 ];

@@ -98,6 +98,11 @@
  *  arrive: its own silence counts as the silence of the app. Disarmed for this long: the watchdog is not fed any more. */
 #define FC_APP_STUCK_MS      10000u
 
+/* ---- tones on the ground (fc_tones.c) ---- */
+#define FC_FIND_MAX_S        120u    /**< longest FIND, s                        */
+#define FC_LOST_MS           10000u  /**< a flight ended without a link: no app and no radio for this long -> siren */
+#define FC_CRASH_LINK_MS     60000u  /**< after a crash also if the link goes only within this time */
+
 /* internal opcodes (AppTask -> core), outside the v2 range */
 #define FC_OP_MOTOR_STOP     0xF0u   /**< stop a running motor test               */
 typedef struct {
@@ -139,6 +144,8 @@ typedef struct {
     uint8_t (*esc_amps)(float amps[2], uint32_t *ms);
     /** what the ESC of motor 1..n said last (esc_tlm.h). 0 = nothing recent. NULL: no telemetry. Never waits. */
     uint8_t (*esc_tlm)(uint8_t motor, esc_tlm_t *t);
+    /** a tone (motor_tones.h mtn_tone_t) with motor 1..n, 0 = all. 1 = taken, 0 = not now. NULL: the motors make no tones. */
+    uint8_t (*motor_tone)(uint8_t motor, uint8_t tone);
 } fc_config_t;
 
 /** published state (AppTask builds FLIGHT / MOTORS from it) */
@@ -261,6 +268,8 @@ void    fc_imu_lost(void);
 void    fc_snapshot(fc_state_t *out);
 /** ground information computed by the AppTask (atomic byte stores) */
 void    fc_set_ground_info(uint8_t checks_ready, uint8_t battery_fail, uint8_t calibrating);
+/** a firmware update runs: no tones of the motors */
+void    fc_set_fw_busy(uint8_t busy);
 /** The internal flash is about to be written: an erase stops the CPU for about 22 ms, which no armed drone may meet.
  *  0 = may write, and ARM and LAUNCH are refused until fc_flash_end(); -1 = armed, do not write */
 int     fc_flash_begin(void);

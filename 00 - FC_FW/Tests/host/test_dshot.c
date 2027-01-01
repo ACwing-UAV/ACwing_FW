@@ -279,6 +279,29 @@ static void test_test_and_commands(void)
     dso_test(&O, 1u, .1f, 0u, T); wire();
     CHECK(turning() == 0, "no test while armed");
 
+    /* DISARM and KILL drop a tone. After the siren, whose ESC is deaf for a while, the 4 s again */
+    (void)dso_arm(&O, 0u);
+    idle(1501u);
+    CHECK(dso_command(&O, 0u, DSHOT_CMD_BEEP2) == 1u && dso_arm(&O, 0u), "beep, then off");
+    idle(20u);
+    CHECK(E[0].executed == 0 && dso_ready(&O), "dropped");
+    CHECK(dso_command(&O, 0u, DSHOT_CMD_BEEP3) == 1u, "siren");
+    idle(DSO_CMD_REPEAT);
+    CHECK(E[0].executed == 3 && !O.esc_ready, "played: %d", E[0].executed);
+    idle(3990u);
+    CHECK(!dso_ready(&O) && !dso_command(&O, 0u, DSHOT_CMD_BEEP2), "not before 4 s");
+    idle(20u);
+    CHECK(dso_ready(&O), "then ready");
+    CHECK(dso_command(&O, 0u, DSHOT_CMD_BEEP2) == 1u, "falling tone");
+    idle(DSO_CMD_REPEAT + 490u);
+    CHECK(!dso_ready(&O), "not before 0.5 s");
+    idle(20u);
+    CHECK(dso_ready(&O), "ARM 0.5 s after a short tone");
+    dso_test(&O, 1u, .1f, 0u, T); wire(); idle(600u);
+    CHECK(!dso_ready(&O) && !dso_command(&O, 0u, DSHOT_CMD_BEEP2), "a motor that turned needs 1.5 s, for a tone too");
+    idle(1000u);
+    (void)dso_arm(&O, 1u); E[0].executed = 0;
+
     /* a pause with a command waiting: the ESCs may have restarted, the command is dropped */
     (void)dso_arm(&O, 0u);
     idle(1501u);
@@ -316,6 +339,10 @@ static void test_request(void)
     CHECK(dso_command(&O, 3u, DSHOT_CMD_SPIN_REVERSED) == 1u && dso_request(&O, 0x01u) == 0u, "not during a command");
     dso_idle(&O, T);
     CHECK(bits() == 0x04u, "the command carries its own bit");
+    idle(2000u);
+    CHECK(dso_command(&O, 0u, DSHOT_CMD_BEEP2) == 1u, "a tone for all");
+    dso_idle(&O, T);
+    CHECK(bits() == 0u, "without the bit: four ESCs on one wire would answer together");
     idle(2000u);
     (void)dso_request(&O, 0x10u);
     dso_test(&O, 1u, 0.1f, 0u, T);

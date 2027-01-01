@@ -14,6 +14,7 @@ import { Icon, Mark } from "../../ui/icons";
 import { Confirm, Dot, GpsBadge, Row, Seg, SliderRow, Switch, useCommand } from "../../ui/kit";
 import { gamepad } from "../../input/controls";
 import { MotorOutputs } from "../../ui/MotorOutputs";
+import { FindDrone } from "../../ui/FindDrone";
 import { ParamNumber, ParamSelect, ParamSlider, ParamSwitch } from "./params";
 
 /** Settings › Calibration list: widths of the status and button columns (fit the longest of the 5 languages) */
@@ -69,6 +70,7 @@ export function General() {
                 onBlur={(e) => e.target.value.trim() && e.target.value !== s.caps!.name && run(drone.setName(e.target.value.trim()))} />
             </Row>
           )}
+          <FindDrone />
         </section>
       </div>
     </div>
@@ -402,6 +404,7 @@ export function Alerts() {
           <Row label={t("alerts.voiceAlerts")} hint={t("alerts.voiceHint")}><Switch label={t("alerts.voiceAlerts")} checked={st.voice} onChange={(v) => appSettings.set({ voice: v })} /></Row>
           <SliderRow label={t("alerts.volume")} value={st.volume} min={0} max={100} step={5} format={(v) => `${v}%`} onChange={(v) => appSettings.set({ volume: v })} />
           <Row label={t("alerts.vibrate")} hint={t("alerts.vibrateHint")}><Switch label={t("alerts.vibrate")} checked={st.vibrate} onChange={(v) => appSettings.set({ vibrate: v })} /></Row>
+          {(!s.caps || PARAM_BY_KEY.motorTones.id in s.params) && <ParamSwitch k="motorTones" hint={t("alerts.motorTonesHint")} />}
         </section>
         <section className="card tight">
           <div className="row first" style={{ minHeight: 48 }}><h2>{t("alerts.callouts")}</h2></div>

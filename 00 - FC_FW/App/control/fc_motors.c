@@ -103,6 +103,7 @@ void fci_motor_watch(uint8_t est_running, uint32_t dt)
     read_motors(&in);
     const spw_news_t r = spw_step(&fc.spw, &in, dt);
     fc.suspect = r.suspect;
+    fc.bad_motors |= r.stopped;
     for (uint8_t i = 0; i < in.n; ++i) {
         if (r.stopped & (1u << i)) fci_event(PV2_EV_CRITICAL, PV2_E_MOTOR_STOPPED, i + 1);
         if (r.hot & (1u << i))     fci_event(PV2_EV_WARN, PV2_E_MOTOR_HOT, i + 1);

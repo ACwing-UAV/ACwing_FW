@@ -21,6 +21,7 @@ static void kill_now(void)
 {
     if (g_fc_cfg.motors_arm) g_fc_cfg.motors_arm(0u);     /* motors off before anything else */
     fci_disarm(PV2_DISARM_KILL);
+    fci_tones_kill();
     fci_event(PV2_EV_CRITICAL, PV2_E_MOTOR_KILLED, 0);
 }
 
@@ -205,6 +206,17 @@ static void cmd_motor_test(const fc_cmd_t *c, uint32_t now)
     ok(c);
 }
 
+static void cmd_find(const fc_cmd_t *c, uint32_t now)
+{
+    if (c->len < 1u || c->p[0] > FC_FIND_MAX_S) { invalid(c, c->len ? PV2_R_OUT_OF_RANGE : PV2_R_NONE); return; }
+    if (!c->p[0]) { fci_tones_stop(); ok(c); return; }              /* stopping is always allowed */
+    uint8_t why = fci_find_refusal();
+    if (!why && g_fc_cfg.board_refusal) why = g_fc_cfg.board_refusal(c->op);
+    if (why) { reject(c, why); return; }
+    fci_find(c->p[0], now);
+    ok(c);
+}
+
 /* ================================================================ dispatch */
 /* what refuses a command whatever it asks for; 1 = refused, and answered */
 static uint8_t refused(const fc_cmd_t *c)
@@ -232,7 +244,7 @@ static uint8_t refused(const fc_cmd_t *c)
     }
 
     /* older than a KILL already executed */
-    if (fc.kill_wait && is_start(c->op)) { reject(c, PV2_R_NONE); return 1u; }
+    if (fc.kill_wait && (is_start(c->op) || c->op == PV2_OP_FIND)) { reject(c, PV2_R_NONE); return 1u; }
 
     if (is_start(c->op) && c->op != PV2_OP_FLIP && g_fc_cfg.board_refusal) {
         const uint8_t why = g_fc_cfg.board_refusal(c->op);
@@ -244,6 +256,7 @@ static uint8_t refused(const fc_cmd_t *c)
 static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
 {
     if (c->op != PV2_OP_MOTOR_TEST) fci_test_stop();     /* a running motor test stops on any other command */
+    if (is_start(c->op) && !fc.kill_wait) { fci_tones_stop(); fc.tone_mute = 0u; }
     if (refused(c)) return;
     switch (c->op) {
     case PV2_OP_ARM:         cmd_arm(c, now, est_running); return;
@@ -257,6 +270,7 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
     case PV2_OP_KILL:        cmd_kill(c); return;
     case PV2_OP_SET_MODE:    cmd_set_mode(c); return;
     case PV2_OP_MOTOR_TEST:  cmd_motor_test(c, now); return;
+    case PV2_OP_FIND:        cmd_find(c, now); return;
     case FC_OP_MOTOR_STOP:   return;                 /* fci_test_stop() done above */
     default:                 fci_result(c, PV2_ACK_UNSUPPORTED, PV2_R_NONE); return;
     }

@@ -279,7 +279,7 @@ const en = {
   params: {
     rcProtocol: "Receiver protocol", rcMap: "Channel order", rcArmSwKill: "Arm switch off in flight", rcKillSw: "KILL switch", rcModeMap: "Mode switch (AUX2)", launchDrop: "Hand launch", ctlLaw: "Control law", flipRate: "Flip rate", flipMinH: "Flip: least height", flipMinTw: "Flip: least thrust-to-weight",
     motorLayout: "Motor layout", motorOut1: "Output of M1", motorOut2: "Output of M2", motorOut3: "Output of M3", motorOut4: "Output of M4", motorOut5: "Output of M5", motorOut6: "Output of M6", motorOut7: "Output of M7", motorOut8: "Output of M8",
-    frame: "Frame", motorMax: "Highest motor command", motorPoles: "Motor magnets",
+    frame: "Frame", motorMax: "Highest motor command", motorPoles: "Motor magnets", motorTones: "Warnings with the motors",
     hoverThr: "Hover thrust",
     rateP: "Roll/pitch rate P", rateI: "Roll/pitch rate I", rateD: "Roll/pitch rate D", yawP: "Yaw rate P", yawI: "Yaw rate I", attP: "Angle P", gyroLpf: "Gyro low-pass", dtermLpf: "D-term low-pass", gyroNotch: "Gyro notch", motorIdle: "Motor idle", thrCurve: "Thrust curve", flowScale: "Optical flow scale", baroTempCo: "Barometer temperature drift",
     battCapacity: "Capacity", battCells: "Cells", logMode: "Flight log", rawLog: "Vibration record",
@@ -398,7 +398,7 @@ const en = {
   },
   alerts: {
     voice: "Voice and sound", voiceAlerts: "Voice alerts", voiceHint: "Spoken in the app language", volume: "Volume",
-    vibrate: "Vibrate on warnings", vibrateHint: "Phones and gamepads with rumble", callouts: "Periodic callouts", altitude: "Altitude",
+    vibrate: "Vibrate on warnings", motorTonesHint: "On the ground with the motors stopped, the drone plays a tone when it refuses to arm, when a motor is faulty, when the battery is critical, or when it landed without a link.", vibrateHint: "Phones and gamepads with rumble", callouts: "Periodic callouts", altitude: "Altitude",
     battery: "Battery", timer: "Flight timer", warnings: "Warnings", warningsHint: "Critical warnings (battery critical, failsafe, motor kill) can't be turned off.",
     every5m: "Every 5 m", every10m: "Every 10 m", every10pct: "Every 10%", every25pct: "Every 25%", everyMin: "Every minute", at5min: "At 5 min",
     w: {
@@ -568,6 +568,7 @@ const en = {
     rth: "Climbs to {alt} m, flies back home and lands. GPS models only.", hold: "Stops and hovers. Moving the sticks gives control back.",
     kill: "Two buttons, one beside each stick. Hold one: 0.5 s with an indoor drone, 2 s with an outdoor one. The motors stop immediately, also in flight.", arm: "Slide to arm on the pre‑flight screen: every check green, throttle at minimum.",
   },
+  find: { title: "Find the drone", hint: "The drone plays a siren with its motors for a minute, on the ground. The propellers may twitch.", start: "Play", stop: "Stop ({s} s)" },
   map: {
     inCockpit: "Map in the cockpit", inCockpitHint: "Outdoor drones. Loaded before the take-off, also from the network.",
     title: "Map",

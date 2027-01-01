@@ -35,6 +35,7 @@ flight_loop_*.trace
 heading_test
 compass_test
 land_test
+tones_test
 layout_test
 esc_test
 motor_out_test
