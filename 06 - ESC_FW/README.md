@@ -7,7 +7,7 @@ the board needs on top of it: one target, the settings, and a build that always 
 
 | File | What |
 |---|---|
-| `acwing_target.h` | the target `ACWING_ESC_F421`: pins of `AT32DEV_F421`, 15 mV/A instead of 20 |
+| `acwing_target.h` | the target `ACWING_ESC_F421`: pins of `AT32DEV_F421`, 10 mV/A instead of 20 |
 | `settings.py` | the settings page, field by field with the reasons; comparison of what was read back |
 | `build.sh` | takes AM32 2.22 and its bootloader V20 at fixed commits and the compiler of the AM32 releases, builds, puts all in one image |
 

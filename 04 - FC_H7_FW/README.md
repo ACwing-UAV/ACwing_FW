@@ -369,7 +369,7 @@ battery monitor: open pins would read a battery that is not there. How it works:
 | Signal | STM32 pin | NUCLEO label | Wire |
 |---|---|---|---|
 | battery voltage | PA5 | D13 | 100 kΩ to the supply, 10 kΩ and 100 nF to ground: 25.2 V gives 2.29 V |
-| current of ESC A | PC0 | A1 | 10 kΩ in series, 10 nF to ground; 15 mV per A |
+| current of ESC A | PC0 | A1 | 10 kΩ in series, 10 nF to ground; 10 mV per A |
 | current of ESC B | PB1 | A3 | the same |
 
 **Never more than 3.3 V on a pin**: no direct wire to a battery. A pin that is not used goes to ground. Set `battCells` first.
@@ -379,7 +379,7 @@ battery monitor: open pins would read a battery that is not there. How it works:
 | `battery` | `ok`. `none`: less than 2.5 V. `ADC FAILED` (the converters did not start), `NO SAMPLES`: no arming |
 | `mv` | within 1 % of a meter, before the calibration |
 | `esc_a`, `esc_b` | A. `nan`: no zero yet (first second), no motor on that ESC, more than 40 mV at rest (flight board: 120 mV), or full scale (flight board: 2.0 V) |
-| `zero_a_uv`, `zero_b_uv` | offset of the sensors: up to about 21000 (1.3 A); on the flight board 13000 to 88000, with the bias of R71 and R72 |
+| `zero_a_uv`, `zero_b_uv` | offset of the sensors: up to about 21000 (2.1 A); on the flight board 13000 to 88000, with the bias of R71 and R72 |
 | `vref_mv` | 3300 ± 100 |
 
 ### Test of the configuration flash
