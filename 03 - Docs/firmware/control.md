@@ -180,7 +180,8 @@ change of tilt in a hover, at most 25° when the pilot was asking for 14 to 20°
 - A short circuit is not seen as a loss: the current goes up.
 - One motor alone that stops is not seen here, where the current is the one of the four together: [Loss of one motor](#loss-of-one-motor).
 - The sag of the battery and the heat of four motors at double thrust are not in the simulation.
-- No ESC may draw less than 2 A at a hover, or it is not watched. To be measured on the frame.
+- No ESC may draw less than 2 A at a hover, or it is not watched. **Better 3 A or more:** if the flight controller draws 50 mA less than when the zero
+  was taken, ESC A reads 0.3 A too much (10 mV/A), and at 2 A that is the whole 15 %: its stop would not be seen. To be measured on the frame.
 
 ### Loss of one motor
 

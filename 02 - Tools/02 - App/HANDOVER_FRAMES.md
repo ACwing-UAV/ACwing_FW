@@ -38,7 +38,7 @@ The flat octo is numbered round the ring, as FR4 asks, not as Betaflight: M1 is 
   Never use alternate motors (1, 3, 5, 7) or half a ring (1–4) on ESC A of a flat octo: it cannot be controlled after a loss.
 - **FR5 – Six motors:** run DShot with 8 outputs, the two unused ones always at stop, never tested as missing.
 - **FR6 – Loss of one ESC** (second step): when all four outputs of a link lose eRPM and telemetry in flight, change to the mixer table of the remaining motors and land. Needs a healthy thrust-to-weight ratio of at least 3.
-- **FR7 – Current:** CUR A and CUR B are read apart and added; zero both before arming (offset up to about 1.3 A each).
+- **FR7 – Current:** CUR A and CUR B are read apart and added; zero both before arming (offset up to about 2.1 A each, with the 10 mV/A of the ESC of 2027-01-01).
 
 ## Acceptance
 

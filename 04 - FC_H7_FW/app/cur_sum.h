@@ -2,7 +2,7 @@
  * @file  cur_sum.h
  * @brief The current sensors of the two ESCs: each one zeroed on its own while the motors stand still, kept apart and also added (FR7).
  *
- * The amplifier of an ESC has an offset of up to about 1.3 A, and adding two would double it. So after 1 s with all the motors
+ * The amplifier of an ESC has an offset of up to about 2.1 A (10 mV/A), and adding two would double it. So after 1 s with all the motors
  * still, the zero follows each sensor (1 s time constant); it stays fixed from the first motor that turns. What the electronics
  * draw at rest goes into the zero too, if it passes through the sensor: less than 1 A, not counted.
  *
@@ -11,7 +11,7 @@
  *
  * Unknown (NAN) instead of a wrong value: no zero yet, a sensor at rest above zero_max_v (no sensor on that ESC, an open
  * wire), or one at full_v or above. On a hot flight board the wire that opens in flight can stay near 2.4 V, held by the leakage of
- * the clamp diode, and would read as 160 A: so full_v is 2.0 V there. One bad sensor does not hide the other, but there is no total then: the battery monitor uses the
+ * the clamp diode, and would read as 240 A: so full_v is 2.0 V there. One bad sensor does not hide the other, but there is no total then: the battery monitor uses the
  * voltage alone. Host-testable.
  */
 #ifndef CUR_SUM_H
