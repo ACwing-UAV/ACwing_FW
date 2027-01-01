@@ -34,6 +34,8 @@ matching `encode*()`: the bytes must be identical.
 `dshot_test` covers the DShot outputs: frames, timer ticks, DMA words, and the arming, test, command and KILL rules
 against a model of an ESC.
 
+`tones_test` covers the tones of the motors on the ground (`motor_tones.c`, `fc_tones.c`): which one, and when none.
+
 `confirm_test` covers the confirmation of a new firmware after a healthy minute (ADR 0021).
 
 `app_time_test` covers the time of the app in RC and HEARTBEAT: delays, bursts, drift and jumps of the phone clock.

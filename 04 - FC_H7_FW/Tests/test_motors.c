@@ -31,7 +31,7 @@ int      ext_take(ext_sample_t *s) { (void)s; return 0; }
 int      ext_gnss_read(ext_gnss_t *g) { (void)g; return 0; }
 
 /* ================================================================ wires and ESCs */
-typedef struct { uint8_t armed; int value; double zero_us, last_us; uint32_t frames, asked; uint8_t blocked, mute; } esc_t;
+typedef struct { uint8_t armed; int value; double zero_us, last_us; uint32_t frames, asked; uint8_t blocked, mute; uint32_t fall, siren; double tone_us, deaf_us; } esc_t;
 static esc_t     E[8];
 static dso_mem_t s_mem;
 static double    s_busy_us, s_kill_us, s_off_us;      /* wire busy until; KILL latched; first stop on all the wires after it */
@@ -83,9 +83,16 @@ static void esc_hear(esc_t *e, int v)
     e->last_us = g_m.us;
     e->frames++;
     if (v < 0) { s_damaged++; return; }
-    if (v) e->zero_us = g_m.us;
+    if (v || g_m.us < e->deaf_us) e->zero_us = g_m.us;
     if (!e->armed) { e->armed = (uint8_t)(g_m.us - e->zero_us > 1e6); return; }
     e->value = v >= 48 ? v : 0;
+    /* a tone at the first frame; the repetitions come while it plays. The siren has the interrupts off: here the worst case, the ESC
+     * comes back in the middle of a frame and restarts */
+    if ((v == 2 || v == 3) && g_m.us - e->tone_us > 700000.0) {
+        e->tone_us = g_m.us;
+        if (v == 2) { e->fall++; return; }
+        e->siren++; e->armed = 0u; e->deaf_us = g_m.us + 2600000.0;
+    }
 }
 static unsigned turning(void) { unsigned n = 0; for (unsigned i = 0; i < 8u; ++i) { esc_time(&E[i]); n += E[i].value != 0; } return n; }
 
@@ -141,6 +148,8 @@ static uint8_t esc_tlm(uint8_t m, esc_tlm_t *t) { return mout_tlm(ml_output(ml_n
 static uint8_t s_no_wires;                                   /* a board without the telemetry wires */
 static void test_hook(uint8_t m, float duty) { motors_test(ml_output(ml_now(), m), duty); }
 
+static uint8_t tone_hook(uint8_t m, uint8_t tone) { return motors_tone(m ? ml_output(ml_now(), m) : 0u, tone); }
+
 static struct { unsigned n; int32_t arg; uint8_t level; } s_ev[64];
 
 static uint32_t s_raw[2];                                    /* words given to the raw record, for each IMU */
@@ -190,7 +199,7 @@ static void set_up(uint8_t hw_ok, float layout)
     (void)fsh_apply_post(PV2_CAL_ACCEL, &c);
     for (uint8_t m = 1u; m <= ml_now()->layout->n; ++m) port.tlm_outputs |= (uint8_t)(1u << (ml_output(ml_now(), m) - 1u));
     mout_init(&port, &s_mem, hw_ok, 200000000u);
-    const fc_config_t fc = { .n_motors = ml_now()->layout->n, .motors_built = 1u, .motors_arm = motors_arm, .motor_test = test_hook,
+    const fc_config_t fc = { .n_motors = ml_now()->layout->n, .motors_built = 1u, .motors_arm = motors_arm, .motor_test = test_hook, .motor_tone = tone_hook,
                              .board_refusal = mout_refusal, .kill_take = kill_take, .esc_tlm = esc_tlm, .usb_host = usbl_host };
     usbl_reset();
     fc_init(&fc);
@@ -279,6 +288,7 @@ static void test_arm(void)
     r = test(1u, 10u, 500u);
     CHECK(r.reason == PV2_R_USB_CONNECTED && turning() == 0u, "motor test too: %u/%u", r.result, r.reason);
     usbl_set_configured(0u);
+    run(0.6);                                                /* the tone of the refusal without the bridge */
     r = arm();
     CHECK(r.result == PV2_ACK_OK && core_armed() && info().armed, "ARM: %u/%u", r.result, r.reason);
     run(0.1);
@@ -646,6 +656,46 @@ static void test_telemetry(void)
     s_no_wires = 0u;
 }
 
+/* the tones of the flight core (App/control/fc_tones.c), to the ESCs */
+static unsigned armed_escs(void) { unsigned n = 0; for (unsigned i = 0; i < 8u; ++i) n += E[i].armed; return n; }
+static void test_tones(void)
+{
+    static const uint8_t SEC[1] = { 12u };
+    set_up(1u, 0.0f);
+    run(2.5);
+    CHECK(cmd(PV2_OP_FIND, SEC, 1u).reason == PV2_R_CHECKS_FAILING && arm().result == PV2_ACK_REJECTED, "ESCs not ready yet");
+    run(3.0);
+    CHECK(!E[0].siren && !E[0].fall && turning() == 0u, "nothing played late");
+    CHECK(cmd(PV2_OP_FIND, SEC, 1u).result == PV2_ACK_OK, "FIND");
+    run(1.0);
+    CHECK(E[0].siren == 1u && E[7].siren == 1u && armed_escs() == 0u, "siren on every output: %u", (unsigned)E[0].siren);
+    CHECK(arm().reason == PV2_R_CHECKS_FAILING && !core_armed(), "no ARM while the ESCs may be restarting");
+    run(2.0);
+    CHECK(arm().reason == PV2_R_CHECKS_FAILING, "nor 3 s after the siren");
+    run(1.3);
+    CHECK(armed_escs() == 8u && arm().result == PV2_ACK_OK, "after 4 s all the ESCs listen again: ARM");
+    run(0.3);
+    CHECK(turning() == 4u && E[0].siren == 1u, "four motors turn, no more sirens");
+    (void)cmd(PV2_OP_DISARM, MAGIC, 0u); run(2.0);
+    /* motor 2, on output 4, is blocked: its own voice says it */
+    (void)arm(); run(1.5);
+    const uint8_t o = ml_output(ml_now(), 2u);
+    E[o - 1u].blocked = 1u;
+    run(0.5);
+    CHECK(!core_armed() && !E[o - 1u].fall, "disarmed, no tone with the motors just stopped");
+    run(12.0);
+    for (uint8_t i = 1u; i <= 8u; ++i) CHECK((E[i - 1u].fall != 0u) == (i == o), "output %u: %u tones", i, (unsigned)E[i - 1u].fall);
+    /* KILL in the middle of the ten frames */
+    set_up(1u, 0.0f); run(5.5);
+    (void)cmd(PV2_OP_FIND, SEC, 1u);
+    CHECK(turning() == 0u, "no motor turns");
+    s_kill = 1u; run(0.05); (void)cmd(PV2_OP_KILL, "KILL", 4u);
+    const uint32_t before = E[0].siren;
+    run(12.0);
+    CHECK(E[0].siren == before && turning() == 0u && armed_escs() == 8u, "KILL: no more sirens");
+    check_wires();
+}
+
 int main(void)
 {
     test_arm();
@@ -661,6 +711,7 @@ int main(void)
     test_layouts();
     test_no_hardware();
     test_telemetry();
+    test_tones();
     printf("motors: %d checks, %d failed\n", s_checks, s_fail);
     return s_fail ? 1 : 0;
 }

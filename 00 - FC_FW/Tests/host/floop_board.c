@@ -59,6 +59,7 @@ void motors_set(const float duty[MOTORS_N])
     }
 }
 void motors_test(uint8_t motor, float duty) { (void)motor; (void)duty; }
+uint8_t motors_tone(uint8_t motor, uint8_t tone) { (void)motor; (void)tone; return 0u; }
 void motors_cut(void) { }
 
 /* ---- flight loop ---- */

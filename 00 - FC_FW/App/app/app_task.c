@@ -195,6 +195,7 @@ void app_step(uint32_t now)
     if (app_due(now, &s_t_ground, 100u)) {
         app_checks(0u);
         fc_set_ground_info(app.ready, app.batt_fail, cal_running());
+        fc_set_fw_busy(app_fw_busy());
     }
 
     app_battery_flight();

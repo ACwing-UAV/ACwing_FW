@@ -12,6 +12,7 @@
  *   fc_air.c        lift-off, touchdown, aborted take-off, when the hover thrust can be learned
  *   fc_ref.c        geofence and reference of the control law
  *   fc_manoeuvre.c  hand launch, flip, crash detection
+ *   fc_tones.c      tones of the motors on the ground, FIND
  *
  * One state for all of them, `fc`, written only in the context of the flight core (ImuTask). The members of the first
  * group are written by other tasks.
@@ -44,6 +45,7 @@
 #include "dist_fence.h"
 #include "crash_detect.h"
 #include "floor_near.h"
+#include "motor_tones.h"
 #include <string.h>
 #include <math.h>
 
@@ -53,6 +55,7 @@
 typedef struct {
     volatile uint16_t sensors;
     volatile uint8_t  checks_ready, batt_fail, calibrating;     /* ground information from the AppTask */
+    volatile uint8_t  fw_busy;                                  /* a firmware update runs */
     volatile uint8_t  flash_busy;                               /* a flash write runs: no arming */
     volatile uint32_t batt_hb_ms;                               /* heartbeat of the BattTask */
     volatile uint8_t  batt_hb_set;
@@ -157,6 +160,14 @@ typedef struct {
     uint16_t br_seen, br_arm;
     uint8_t  test_motor, test_pct;
     uint32_t test_until;
+
+    /* tones on the ground (fc_tones.c) */
+    mtn_t    tones;
+    uint8_t  find, refused;                 /* the app looks for the drone; ARM refused at this step */
+    uint8_t  tone_mute;                     /* after a KILL, until the next ARM or FIND */
+    uint8_t  lost;                          /* the last flight ended without a link */
+    uint8_t  bad_motors;                    /* stopped since the last ARM, bit i = motor i + 1 */
+    uint32_t find_until, end_ms;
 } fc_ctx_t;
 
 extern fc_ctx_t     fc;
@@ -216,6 +227,15 @@ void     fci_fence_cut(float vel[2]);    /**< the velocity that the pilot asks f
 /* ---- fc_motors.c ---- */
 void     fci_motor_watch(uint8_t est_running, uint32_t dt);
 void     fci_sticks_frame(float *fwd, float *right);     /**< sticks -> body, when the drone turns by itself */
+
+/* ---- fc_tones.c ---- */
+void     fci_tones(uint32_t now);
+void     fci_tones_flight_end(uint8_t cause);    /**< before the failsafes and the in-air state are cleared */
+void     fci_tones_refused(void);                /**< ARM or LAUNCH refused */
+void     fci_tones_stop(void);                   /**< the end of FIND */
+void     fci_tones_kill(void);
+uint8_t  fci_find_refusal(void);
+void     fci_find(uint8_t seconds, uint32_t now);
 
 /* ---- fc_air.c ---- */
 void     fci_lift_off(void);

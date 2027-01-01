@@ -67,7 +67,7 @@ buffer of `dso_take()`.
   2026-12-25 (requirement F6 of `HANDOVER_INDOOR.md`, which asked for 0.3 s). To be measured on the bench.
 - **Nothing moves in the first 4 s** of stop frames, after the start, a pause of more than 100 ms or a lost frame. The ESC may
   be starting, or have begun to listen in the middle of a frame: then AM32 restarts by itself after 2 s, and it needs 1 s of
-  stops to arm. Later, ARM needs 1.5 s of stops after a disarm or a motor test. Until then the app shows "checks failing".
+  stops to arm. Later, ARM needs 1.5 s of stops after a disarm or a motor test, 0.5 s after a short [tone](#tones-on-the-ground). Until then the app shows "checks failing".
 - **KILL.** The latch is read right before each frame: that very frame is a stop, and the outputs disarm. In the simulation at
   most 2.1 ms pass from the latch to the frame.
 - **One frame per turn** of the flight loop, about 480 per second, with the newest command. Armed and without a new command:
@@ -76,6 +76,35 @@ buffer of `dso_take()`.
 - **Commands** only while disarmed. Each is sent 10 times, as the ESC wants at least 6 equal frames for a setting.
   Allowed: beeps, direction, 3D mode off, save. Refused, among others: 3D mode on (half of the throttle range would
   turn backwards) and the programming mode (the next throttles would be written into the settings of the ESC).
+
+## Tones on the ground
+
+AM32 plays a tone with the motor when it receives a beep command, if it is armed and the motor is stopped. The flight core uses it as
+a loudspeaker, for who has no app in the hand (firmware 0.56.0; `control/motor_tones.c` which tone, `control/fc_tones.c` when).
+**Simulated only.** The image that is distributed has the motor outputs off, so it plays nothing.
+
+| On the ground, motors stopped | Tone | Motors |
+|---|---|---|
+| the app asks for it: "Find the drone" (FIND, 120 s at most) | siren (BEEP3, 0.6 s) every 5 s | all |
+| the last flight ended without app and radio, and both are still silent after 10 s | siren every 5 s, until one is back | all |
+| ARM or LAUNCH refused | falling (BEEP2, 0.3 s), once | all |
+| a motor or an ESC out of the mixer until the restart, or a motor that stopped since the last ARM | falling, every 10 s | **only the faulty one**, in turn if more |
+| battery critical or worse | falling, every 10 s | all |
+
+One reason at a time, in this order.
+
+- The tone is a small current in the windings: the motor does not start, but **the propeller may twitch**. Hands off.
+- **Never in flight**: an ESC with a turning motor ignores the command. There the [buzzer](h7.md#leds-and-buzzer) speaks.
+- **Silent** in a motor test, in a calibration, during a firmware update or a write to the flash, with a PC on the cable, with the
+  KILL switch of the radio on, and after a KILL until the next ARM, LAUNCH, TAKEOFF, motor test or FIND.
+- `motorTones` (124) 0 switches them off. FIND plays anyway: it is an order.
+- A crash counts as a flight without a link also when the link goes within 60 s. A pilot who lands and then closes the app hears nothing.
+- **Battery only low: no tone.** The drone can still arm, and each tone refuses ARM for a moment.
+- After the falling tone ARM needs 0.5 s of stops. **After the siren 4 s**: AM32 plays it with its interrupts off, may come back in
+  the middle of a frame, and then restarts. To be measured on the bench.
+- The tone frames have no telemetry bit, AM32 does not need it: the ESCs on one wire would answer together.
+- An ESC without supply plays nothing. The LED, the buzzer and the app say the fault in any case: a silence is not "all well".
+- Volume: `beep_volume` of the [AM32 settings](#am32-settings), 5 of 11. Louder heats motor and ESC: decided on the bench.
 
 ## Rules for the board
 
@@ -168,7 +197,7 @@ with bootloader, firmware and settings, and another compares what is read back. 
 
 ## Not done yet
 
-- The commands of `dso_command()` (direction, beeps) have no button in the app: set the direction in the [AM32 settings](#am32-settings).
+- The direction commands of `dso_command()` have no button in the app: set the direction in the [AM32 settings](#am32-settings).
 - A notch filter that follows the speeds of the motors. They are in the [flight log](logging.md#motors) (firmware 0.42.0).
 - **Bidirectional DShot** (speed of the motor on the same wire, at every frame). It turns the line round (high at rest, inverted
   checksum) and needs an input capture: the decoder depends on how the edges are captured, so it comes with that

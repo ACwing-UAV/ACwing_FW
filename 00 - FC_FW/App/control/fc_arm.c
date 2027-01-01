@@ -60,6 +60,7 @@ void fci_arm_now(uint32_t now)
 {
     fc.area_indoor = fci_area_indoor();               /* before fc.armed: from here until the disarm */
     fc.armed = 1u;
+    fc.bad_motors = fc.lost = 0u;
     fc.autom = PV2_AUTO_NONE; fc.failsafe = 0u; fc.fs_long = 0u;
     ll_release(&fc.ll);
     fr_arm(&fc.rec);
@@ -88,6 +89,7 @@ void fci_disarm(uint8_t cause)
     fci_test_stop();
     if (g_fc_cfg.motors_arm) g_fc_cfg.motors_arm(0u);
     const uint8_t was = fc.armed;
+    if (was) fci_tones_flight_end(cause);
     fc.armed = 0u;
     fc.autom = PV2_AUTO_NONE;
     fc.failsafe = 0u;

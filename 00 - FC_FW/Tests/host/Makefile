@@ -2,7 +2,7 @@
 #   make        build and run
 APP  = ../../App
 # the flight core (fc_int.h)
-FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_failsafe.c fc_gnss.c fc_home.c rth.c dist_fence.c fc_air.c fc_ref.c fc_manoeuvre.c fc_motors.c spin_watch.c motor_fault.c esc_tlm.c)
+FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_failsafe.c fc_gnss.c fc_home.c rth.c dist_fence.c fc_air.c fc_ref.c fc_manoeuvre.c fc_motors.c fc_tones.c motor_tones.c spin_watch.c motor_fault.c esc_tlm.c)
 SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/ack_cache.c \
        $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/app/restart.c $(APP)/telemetry/tlm_ble.c \
        $(APP)/app/params.c $(APP)/app/cfg_store.c $(APP)/app/fc_shared.c $(addprefix $(APP)/app/,app_task.c app_tx.c app_frames.c app_param.c app_image.c app_cal.c app_cmd.c) \
@@ -57,6 +57,9 @@ VERT_SRC = $(APP)/control/control_hooks.c $(APP)/telemetry/telemetry.c $(APP)/te
 # the landing that is not given back, same simulation
 LAND_SRC = $(filter-out test_vert.c,$(VERT_SRC)) test_land.c
 
+# the tones of the motors on the ground, same simulation
+TONE_SRC = $(filter-out test_vert.c,$(VERT_SRC)) test_tones.c
+
 # failsafes that need the drone in the loop: no sticks, ToF lost, higher floor, radio presets
 FS_SRC = $(filter-out test_vert.c,$(VERT_SRC)) test_failsafe.c
 
@@ -89,7 +92,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test return_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test rate_dt_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test board_temp_test gnss_pos_test corner_test corner6_test
+run: host_test return_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test rate_dt_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test tones_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test board_temp_test gnss_pos_test corner_test corner6_test
 	./host_test
 	./ext_test
 	./flow_load_test
@@ -116,6 +119,7 @@ run: host_test return_test ext_test flow_load_test gnss_test teseo_test confirm_
 	./heading_test
 	./compass_test
 	./land_test
+	./tones_test
 	./layout_test
 	./esc_test
 	./motor_out_test
@@ -156,6 +160,8 @@ failsafe_test: $(FS_SRC) vert_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filt
 	$(CC) $(CFLAGS) $(INC) $(FS_SRC) -lm -o $@
 land_test: $(LAND_SRC) vert_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(LAND_SRC) -lm -o $@
+tones_test: $(TONE_SRC) vert_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
+	$(CC) $(CFLAGS) $(INC) $(TONE_SRC) -lm -o $@
 vert_test: $(VERT_SRC) vert_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(VERT_SRC) -lm -o $@
 layout_test: $(LAYOUT_SRC) vert_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
@@ -243,5 +249,5 @@ gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/teseo/
 teseo_test: $(TES_SRC) teseo_model.h $(wildcard $(APP)/drivers/teseo/*.h $(APP)/drivers/common/*.h $(APP)/app/*.h)
 	$(CC) $(CFLAGS) $(INC) $(TES_SRC) -lm -o $@
 clean:
-	rm -f corner_test corner6_test host_test return_test gnss_pos_test layout_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test rate_dt_test bridge_test app_time_test flight_loop_test flight_loop_*.trace vert_test crash_test heading_test compass_test land_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test frames.bin power_frames.bin log_sample.bin
+	rm -f corner_test corner6_test host_test return_test gnss_pos_test layout_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test rate_dt_test bridge_test app_time_test flight_loop_test flight_loop_*.trace vert_test crash_test heading_test compass_test land_test tones_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test

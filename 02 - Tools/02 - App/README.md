@@ -36,7 +36,7 @@ UI languages: English (default), Italiano, Français, Deutsch, Español
 | `#/calib/<1…8>` | Calibration wizards: accelerometer, level trim, gyroscope, compass, optical flow + ToF, battery, motors, ELRS sticks |
 | `#/help` | Flight controls reference |
 | `#/logs`, `#/logs/view/<key>` | Flight logs: last flight over Bluetooth, all logs over USB, logs on this device, viewer (charts, events), export `.bin` / CSV |
-| `#/map` | Map, on the ground: last known position of the drone, areas saved for flights without a network |
+| `#/map` | Map, on the ground: last known position of the drone, "Find the drone" (siren of the motors, firmware 0.56), areas saved for flights without a network |
 | `#/firmware` | Firmware update over Bluetooth or USB: take a published version or choose a signed file, send it, follow the restart and the confirmation |
 
 Every screen has a phone layout and a tablet/PC layout. Inputs: touch sticks,

@@ -3,6 +3,7 @@
  * @brief Motor outputs over DShot (see motor_out.h).
  */
 #include "motor_out.h"
+#include "motor_tones.h"
 #include "proto_v2.h"
 #include <string.h>
 
@@ -51,6 +52,12 @@ void motors_test(uint8_t motor, float duty)
     s_test_duty = duty;
 }
 
+uint8_t motors_tone(uint8_t motor, uint8_t tone)
+{
+    if (!s_up || s_test) return 0u;
+    return dso_command(&s_o, motor, tone == MTN_SIREN ? DSHOT_CMD_BEEP3 : DSHOT_CMD_BEEP2);
+}
+
 void motors_cut(void) { if (s_up) s_p.cut(); }
 
 /* ------------------------------------------------------------ one frame */
@@ -80,6 +87,7 @@ static uint8_t build(uint32_t now)
     const uint8_t have = s_have;
     s_have = 0u;
     if (kill) s_test = 0u;
+    if (kill && !s_o.armed) (void)dso_arm(&s_o, 0u);     /* no tone goes on */
     if (s_o.armed && !have && !kill) return 0u;
     telemetry(now);                             /* only with a frame that leaves */
     if (s_o.armed) {

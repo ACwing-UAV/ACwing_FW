@@ -31,6 +31,8 @@ void motors_set(const float duty[MOTORS_N]); /**< 0..1, saturated              *
 /** MOTOR_TEST (props off, disarmed): motor 1..MOTORS_N at duty, the others off;
  * motor 0 = all off. Does nothing with MOTORS_ENABLE = 0. */
 void motors_test(uint8_t motor, float duty);
+/** A tone of the ESCs (motor_tones.h), disarmed: motor 1..MOTORS_N, 0 = all. 1 = it starts with the next frame. */
+uint8_t motors_tone(uint8_t motor, uint8_t tone);
 /** Pins low without the timers, for good: only before a reset (fault handler). */
 void motors_cut(void);
 

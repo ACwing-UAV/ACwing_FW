@@ -356,6 +356,7 @@ INIT) and `0x02 N` (STATE decimation) keep their phase-2 format without seq.
 | `0x19` | SET_MODE | `mode u8` | `INVALID` > 3; POS_HOLD without GNSS and FLOW → `SENSOR_MISSING`; ACRO with `beginner`=1 → `REJECTED/NONE`; ACRO indoors → `INDOOR` |
 | `0x1B` | FLIP | `axis u8` | autonomous flip (§7.8, firmware 0.13): `0` roll right, `1` roll left, `2` pitch forward, `3` pitch back; `INVALID` > 3; `INDOOR` indoors; `NOT_ARMED` not in the air; `REJECTED/NONE` in ACRO, beginner, during an automatic action or a failsafe, or with the link not fresh; `SENSOR_MISSING` without altitude; `THRUST_LOW` below `flipMinTw` now; `OUT_OF_RANGE` below `flipMinH` or < 0.6 m to the ceiling; `NOT_STILL` tilted > 10°, rotating, moving; `BATTERY_LOW`; refused over USB |
 | `0x1A` | LAUNCH | `0xA5 0x5A` | hand launch (§7.7, firmware 0.11): `INDOOR` indoors; the ARM checks, then `SENSOR_MISSING` without an altitude estimate, `THRUST_LOW` below T/W 1.5 now (1.7 with `launchDrop`) or without a battery reading, `REJECTED/NONE` with `beginner`=1 or from the radio; refused over USB |
+| `0x1C` | FIND | `seconds u8` | the motors play a siren on the ground (firmware 0.56.0), 0 = stop; `INVALID/OUT_OF_RANGE` > 120; `ARMED`, `CALIBRATING`, `RADIO_KILL`, `FW_UPDATE`, `USB_CONNECTED`, `MOTORS_DISABLED`, `NO_BRIDGE`, `CHECKS_FAILING` (ESCs not ready). ARM and KILL end it. The drone ends it by itself, also if the link is lost. Not over USB |
 | `0x20` | PARAM_GET | `id u16` | answer PARAM frame; `INVALID/UNKNOWN_PARAM` |
 | `0x21` | PARAM_SET | `id u16, value f32` | `INVALID/OUT_OF_RANGE` outside min…max; RAM only (flag dirty), answer PARAM |
 | `0x22` | PARAM_SAVE | – | write all params to flash, EVENT 60, then PARAM for every id (dirty cleared). Allowed armed? **No** → `REJECTED/ARMED` recommended (flash write stalls) — the app only saves from Settings |
@@ -834,6 +835,7 @@ reuse). Stored in flash with a version/CRC; on a bad CRC load defaults.
 | 121 | rcKillSw | 0 | 0 | 2 | enum | KILL switch of the radio (§6): 0 off, 1 AUX3, 2 AUX4 — firmware 0.50.0 |
 | 122 | rawLog | 0 | 0 | 2 | enum | raw record of both IMUs in `ACWING.RAW`: 0 off, 1 each flight, 2 always; read while disarmed (FLASH_LOG models) — firmware 0.52.0 |
 | 123 | baroTempCo | 0 | −1 | 1 | Pa/°C | drift of the barometer with its temperature, measured on each board (`acwing-tools baro-temp`; BARO models) — firmware 0.54.0 |
+| 124 | motorTones | 1 | 0 | 1 | bool | warnings played by the motors on the ground: ARM refused, faulty motor, battery critical, landed without a link. FIND plays anyway — firmware 0.56.0 |
 
 The loop gains (90–95) are in **normalised thrust per motor**: a roll torque of 0.1 raises the left motors and lowers
 the right ones by 0.1 of the maximum thrust. The mixer compensates the battery and the thrust curve, so the gains do

@@ -150,6 +150,8 @@ export class SimDrone {
   private saved = new Map<number, number>();
   private cal: Cal | null = null;
   private compassCalibrated = false;
+  /** the siren of FIND plays until then */
+  findUntil = 0;
   private motorTest: { motor: number; until: number; pct: number } | null = null;
   private readonly motorRev = 0;   // never reversed in software (MOTOR_REVERSE refused)
   private motorOk = 0;
@@ -352,6 +354,7 @@ export class SimDrone {
         if (this.indoor() && !(this.sensors & SENSOR.TOF)) return rej(Reason.NO_TOF);
         if (this.indoor() && this.mode === FlightMode.ACRO) return rej(Reason.INDOOR);
         if (this.p("armRequireChecks") && !this.checks().ready) return rej(Reason.CHECKS_FAILING);
+        this.findUntil = 0;
         this.areaIndoor = this.indoor();     // the rules of the arming stay until the disarm
         this.armed = true;
         this.mahAtArm = this.usedMah;
@@ -429,6 +432,7 @@ export class SimDrone {
         const m = [r.u8_(), r.u8_(), r.u8_(), r.u8_()];
         if (m.some((v, i) => v !== KILL_MAGIC[i])) return [AckResult.INVALID, Reason.NONE];
         if (this.inAir) this.killedFall = true;
+        this.findUntil = 0;
         this.disarm(DisarmCause.KILL);
         this.event(EventLevel.CRITICAL, EventCode.MOTOR_KILLED, "Motors stopped");
         return ok;
@@ -501,6 +505,15 @@ export class SimDrone {
       case OP.CAL_SET_REF: {
         const type = r.u8_(), idx = r.u8_(), v = r.f32();
         return this.calSetRef(type, idx, v);
+      }
+      case OP.FIND: {
+        // control/fc_tones.c: an order, motorTones does not matter
+        const s = r.u8_();
+        if (s > 120) return [AckResult.INVALID, Reason.OUT_OF_RANGE];
+        if (s && this.armed) return rej(Reason.ARMED);
+        if (s && this.calRunning()) return rej(Reason.CALIBRATING);
+        this.findUntil = this.t + s;
+        return ok;
       }
       case OP.MOTOR_TEST: {
         const motor = r.u8_(), pct = r.u8_(), dur = r.u16(), magic = r.u8_();

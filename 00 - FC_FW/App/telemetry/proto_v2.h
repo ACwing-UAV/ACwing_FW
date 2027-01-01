@@ -59,6 +59,7 @@
 #define PV2_OP_SET_MODE       0x19u
 #define PV2_OP_LAUNCH         0x1Au   /**< ARM magic: hand launch (ADR 0011), firmware 0.11 */
 #define PV2_OP_FLIP           0x1Bu   /**< axis u8: autonomous flip (ADR 0012), firmware 0.13 */
+#define PV2_OP_FIND           0x1Cu   /**< seconds u8, 0 = stop: the motors play a siren, disarmed (firmware 0.56) */
 #define PV2_OP_PARAM_GET      0x20u
 #define PV2_OP_PARAM_SET      0x21u
 #define PV2_OP_PARAM_SAVE     0x22u

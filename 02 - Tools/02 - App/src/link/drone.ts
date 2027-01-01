@@ -86,13 +86,15 @@ export interface DroneState {
   kill: KillState;
   /** may the app fly, or does the pilot have to take control back first (controlLease.ts) */
   lease: LeaseState;
+  /** the motors play the siren of FIND until then (Date.now()); null = no */
+  findUntil: number | null;
 }
 
 const initial = (): DroneState => ({
   link: "idle", deviceName: "", transport: null, rssi: null, mtu: null, lastRx: 0, rxBytesPerS: 0, crcErrors: 0,
   caps: null, flight: null, power: null, nav: null, motors: null, system: null, status: null, checks: null,
   attitude: null, calib: null, params: {}, events: [], history: [], battMonitorLostAt: null, dropped: null, kill: { phase: "idle" },
-  lease: { phase: "held" },
+  lease: { phase: "held" }, findUntil: null,
 });
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -215,6 +217,10 @@ export class Drone implements GuardedDrone {
   }
   get hasGps() {
     return this.has(SENSOR.GNSS);
+  }
+  /** the firmware knows FIND: since 0.56, as the parameter motorTones. Not over the cable */
+  get canFind() {
+    return !onTheGround(this.s) && PARAM_BY_KEY.motorTones.id in this.s.params;
   }
   /** the drone flies home and keeps the largest distance */
   get goesHome() {
@@ -617,6 +623,9 @@ export class Drone implements GuardedDrone {
   arm = () => this.send((s) => Cmd.arm(s));
   launch = () => this.send((s) => Cmd.launch(s));
   flip = (axis: number) => this.send((s) => Cmd.flip(s, axis));
+  /** Siren of the motors, 0 = stop. The drone ends it by itself, also without the app. */
+  find = (seconds: number) =>
+    this.send((s) => Cmd.find(s, seconds)).then((a) => { this.set({ findUntil: seconds ? Date.now() + seconds * 1000 : null }); return a; });
   disarm = () => this.send((s) => Cmd.disarm(s));
   takeoff = (altM: number) => this.send((s) => Cmd.takeoff(s, altM));
   land = () => this.send((s) => Cmd.land(s));
@@ -625,6 +634,7 @@ export class Drone implements GuardedDrone {
   /** Motor stop: sent until the drone confirms, also after a reconnection (killSwitch.ts). See `kill` in the state and
    *  onKillEnd(). Without a session, or over the cable, there is no way to the motors: it ends as notSent at once. */
   kill = () => {
+    this.set({ findUntil: null });
     this.supersede(UNDONE_BY[OP.KILL]);
     const way = !!this.transport && !onTheGround(this.s);
     this.killSwitch.press(way && !!this.lane);

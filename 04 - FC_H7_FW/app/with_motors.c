@@ -44,6 +44,13 @@ static void arm_outputs(uint8_t armed)
 
 static void test_hook(uint8_t m, float duty) { motors_test(ml_output(ml_now(), m), duty); }
 
+/* motor 0 = every output; a motor without an output has no tone */
+static uint8_t tone_hook(uint8_t m, uint8_t tone)
+{
+    const uint8_t o = m ? ml_output(ml_now(), m) : 0u;
+    return (m && !o) ? 0u : motors_tone(o, tone);
+}
+
 uint8_t with_motors_tlm(uint8_t motor, esc_tlm_t *t)
 {
     return mout_tlm(ml_output(ml_now(), motor), osKernelGetTickCount(), t);
@@ -74,6 +81,7 @@ void with_motors_init(uint8_t (*kill_take)(void), void (*on_event)(const fc_even
     c.motors_built = 1u;
     c.motors_arm = arm_outputs;
     c.motor_test = test_hook;
+    c.motor_tone = tone_hook;
     c.board_refusal = refusal;
     c.kill_take = kill_take;
     c.batt_monitor = BATT_ENABLE;

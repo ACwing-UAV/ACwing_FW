@@ -47,6 +47,7 @@ enum {
     P_RC_KILL_SW,              /* KILL switch of the radio: 0 off, 1 AUX3, 2 AUX4 (control/rc_switches.h) */
     P_RAW_LOG,                 /* raw record of the IMUs, values as logMode (04 - FC_H7_FW/app/raw_log.h) */
     P_BARO_TEMP_CO,            /* drift of the barometer with its temperature (app/board_temp.h) */
+    P_MOTOR_TONES,             /* warnings with the motors on the ground (control/fc_tones.c) */
     PARAM_COUNT
 };
 
