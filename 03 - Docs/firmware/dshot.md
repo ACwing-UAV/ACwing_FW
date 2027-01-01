@@ -152,7 +152,7 @@ with bootloader, firmware and settings, and another compares what is read back. 
 | Current limit | **off** | each controller measures the current of the whole battery, so the limit would act on the sum of the four motors |
 | Telemetry at intervals | **off** | four outputs on one wire: the flight controller asks one at a time |
 | 3D mode | off | |
-| Current scale, offset | 15 mV/A, 0 | AM32 has 20 mV/A from the factory |
+| Current scale, offset | 10 mV/A, 0 | AM32 has 20 mV/A from the factory |
 | Stuck rotor protection | **on** | the ESC has no short-circuit protection of its own, and the current limit is off |
 | Voltage divider | 110 | |
 | PWM | 24 kHz | less heat than 48 kHz, and enough gate voltage at 3S |

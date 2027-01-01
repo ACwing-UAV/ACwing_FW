@@ -21,7 +21,7 @@
 #define BOARD_CH_VBAT       19u            /**< ADC1, only with BATT_ENABLE=1: D13, through a 100k/10k divider */
 #define BOARD_CH_CUR_A      10u            /**< A1: PC4 and PC5 of the FC are pins of the Ethernet chip */
 #define BOARD_CH_CUR_B      5u             /**< A3 */
-#define BOARD_CUR_V_PER_A   0.015f
+#define BOARD_CUR_V_PER_A   0.010f
 #define BOARD_CUR_ZERO_MAX_V 0.040f        /**< no bias resistor */
 #define BOARD_CUR_FULL_V    3.2f
 

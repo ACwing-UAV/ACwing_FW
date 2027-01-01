@@ -20,9 +20,9 @@
 #define BOARD_CH_VBAT       19u            /**< channels of ADC1; the divider is 100k/10k */
 #define BOARD_CH_CUR_A      4u
 #define BOARD_CH_CUR_B      8u
-#define BOARD_CUR_V_PER_A   0.0147f        /**< at the pin: 15 mV/A of the ACwing 4-in-1 ESC (INA240A3, 0.3 mOhm) x 470k / 480k (R71, R72). Another ESC: its own value x 0.979 */
+#define BOARD_CUR_V_PER_A   0.0098f        /**< at the pin: 10 mV/A of the ACwing 4-in-1 ESC (INA240A3, 0.2 mOhm) x 470k / 480k (R71, R72). Another ESC: its own value x 0.979 */
 #define BOARD_CUR_ZERO_MAX_V 0.120f        /**< at rest 13 to 88 mV: 69 mV of R71, R72 (470k to 3V3_D), offset of the ESC, ground of the board. An open wire reads above 2 V */
-#define BOARD_CUR_FULL_V    2.0f           /**< 130 A; the 4-in-1 is made for less than half. Above: an open wire */
+#define BOARD_CUR_FULL_V    2.0f           /**< 197 A, more than the 4-in-1 carries for seconds (4 x 45 A). Above: an open wire */
 
 /** 3x3 by rows, axes of the sensor -> body (x forward = ESC edge, y left, z up). From the hardware
  *  repository, handover of 2026-12-31, not from a measurement. Both IMUs are on the bottom:
