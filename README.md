@@ -37,6 +37,7 @@ versions that belong together. This repository holds the software:
 | [`04 - FC_H7_FW`](04%20-%20FC_H7_FW) | **firmware of the flight controller** (STM32H743), for the flight board and the NUCLEO-H753ZI: drivers, tasks, bootloader; compiles the code of `00 - FC_FW` |
 | [`05 - BRIDGE_FW`](05%20-%20BRIDGE_FW) | firmware of the Bluetooth module of the flight board (STM32WB5MMG) |
 | [`06 - ESC_FW`](06%20-%20ESC_FW) | AM32 for the ACwing ESC (AT32F421): target, settings and build |
+| [`07_ROS2`](07_ROS2) | ROS 2 workspace for a Linux PC: the telemetry as topics, model of the drone, RViz. It only reads |
 
 ## Documentation
 

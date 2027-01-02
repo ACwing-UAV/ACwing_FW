@@ -5,7 +5,7 @@
 
 ## Context
 
-Three users need the same thing from the flight controller: blocks in the app for beginners, a Python library, actions of ROS 2. A computer on board would be a fourth. They all want to say "go 1 m ahead", "turn left by 90°", and to know when it is done.
+Three users need the same thing from the flight controller: blocks in the app for beginners, a Python library, actions of ROS 2. A computer on board ([ADR 0032](0032-computer-on-board.md)) would be a fourth. They all want to say "go 1 m ahead", "turn left by 90°", and to know when it is done.
 
 Until 0.58 the firmware had take-off, landing, hover and the sticks. A program that moves sticks would close the position loop over Bluetooth, with its delays and its gaps.
 

@@ -263,6 +263,7 @@ pytest                    # 26 tests, ~25 s
 
 | Test file | Checks |
 |---|---|
+| `test_proto_v2.py` | decoders of protocol v2 against the structs of the firmware, compiled from `proto_v2.h` |
 | `test_telemetry.py` | CRC check value; parser on random chunks with garbage and false syncs; skip of REPLAY; decoding of every packet type; STATUS diagnosis |
 | `test_filters.py` | `iekf_attitude` and `iekf_attitude_emb` (three configurations, all extensions) vs the MATLAB outputs: attitude < 1e-11, bias < 1e-12, covariance < 1e-14; SO(3) maps |
 | `test_compare.py` | `compare_embedded` on a mode-1 and a mode-0 capture (stillness, NIS inflation, mag age, 1 lockout) vs the MATLAB `compareEmbeddedVsMatlab` figures; **negative control**: a 20 % change of the dip tolerance in INIT must give DIVERGE |
@@ -292,6 +293,7 @@ cd tests/reference && matlab -batch make_reference     # or: octave-cli --eval m
 ├── acwing_tools/
 │   ├── __main__.py      command line (acwing-tools)
 │   ├── common.py        Struct, quaternion/rotation helpers
+│   ├── proto_v2.py      decoders of the frames of protocol v2: flight, battery, position, motors (used by 07_ROS2)
 │   ├── telemetry.py     CRC, parser, decoders, STATUS diagnosis
 │   ├── filters/
 │   │   ├── original.py  iekf_attitude + exp/log/skew (IEKF_originalVersion)

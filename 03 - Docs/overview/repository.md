@@ -1,7 +1,7 @@
 # Repository structure
 
-The repository has six numbered top-level folders: the firmwares
-(shared flight code, STM32H743, Bluetooth module, ACwing Flow bridge), the PC tools and the documentation. Names follow the ACwing convention of the
+The repository has eight numbered top-level folders: the firmwares
+(shared flight code, STM32H743, Bluetooth module, ACwing Flow bridge), the PC tools, the ROS 2 workspace and the documentation. Names follow the ACwing convention of the
 hardware repository: `ACwing_<part>_<what>` (firmware `ACwing_FC_H7`,
 Python package `acwing_tools`, MATLAB viewer `acwingLiveViewer`, logs
 `acwing_log_*`). Names of the filter itself (`iekf.c`, `iekfAttitude.m`, …)
@@ -84,6 +84,8 @@ ACwing_FW/
 │   ├── app/, ble/, bsp/            pipe between phone and serial link; GATT service; clocks and serial port
 │   └── vendor/                     BLE stack of ST and the files it needs
 ├── 06 - ESC_FW/                    AM32 for the ACwing ESC (AT32F421): target, settings, build; see its README
+├── 07_ROS2/                        ROS 2 workspace (Linux): messages, model of the Mech B1, bridge from the telemetry, RViz; no spaces in the
+│                                   name because ROS 2 does not start with them (ADR 0031); see its README
 ├── .github/workflows/docs.yml      CI: Doxygen + mkdocs build --strict, publish to GitHub Pages
 ├── .github/workflows/app-native.yml  CI: Android APK of the app (artifact)
 ├── .github/workflows/app-ios.yml     CI: iOS simulator build, when the Xcode project or the packages change
