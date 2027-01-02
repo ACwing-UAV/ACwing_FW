@@ -54,6 +54,8 @@ typedef struct {
 
     uint8_t att;            /**< ctl_att_kind_t                                                                 */
     float   roll, pitch;    /**< rad, CTL_ATT_ANGLE (FLU: + right wing down, + nose down)                       */
+    uint8_t only_axis;      /**< 0 all; 1 roll, 2 pitch: on the tuning stand (ADR 0030) the other axes get no torque and
+                                 their integrators stay at zero; the law adds the signal of tune_run.h              */
     float   rate[3];        /**< rad/s, body: roll, pitch (CTL_ATT_RATE), yaw (always)                          */
 
     uint8_t vert;           /**< ctl_vert_kind_t                                                                */

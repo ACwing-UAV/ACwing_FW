@@ -62,6 +62,7 @@ export const OP = {
   SET_MODE: 0x19,
   LAUNCH: 0x1a, // hand launch (ADR 0011), ARM magic, firmware >= 0.11
   FLIP: 0x1b, // autonomous flip (ADR 0012), axis u8, firmware >= 0.13
+  STAND: 0x1d, // one axis on the tuning stand: ARM magic, axis u8 (0 roll, 1 pitch), firmware >= 0.57. No page yet
   FIND: 0x1c, // the motors play a siren on the ground, seconds u8 (0 = stop), firmware >= 0.56
   PARAM_GET: 0x20,
   PARAM_SET: 0x21,
@@ -183,6 +184,8 @@ export enum AutoAction {
   LAUNCH = 6,
   /** autonomous flip (ADR 0012) */
   FLIP = 7,
+  /** one axis on the tuning stand (ADR 0030) */
+  STAND = 8,
 }
 
 /** FLIGHT.failsafe bits */
@@ -267,6 +270,7 @@ export enum DisarmCause {
   CRASH = 8, // firmware 0.19: crash or grab detected
   CONTROL = 9, // firmware 0.27: the control gave a number that is not one
   MOTOR = 10, // firmware 0.41: a motor does not turn, on the ground
+  STAND = 11, // firmware 0.57: end of a test on the tuning stand
 }
 
 /** EVENT codes. The app translates known codes; unknown ones show the text sent by the drone. */
@@ -289,6 +293,11 @@ export enum EventCode {
   /** flip (firmware >= 0.13): INFO done (arg = height lost, cm), WARN aborted (arg = phase << 8 | reason) */
   FLIP_DONE = 13,
   FLIP_ABORTED = 14,
+  /** tuning stand (firmware >= 0.57): the texts of the drone carry the numbers. proto_v2.h PV2_E_STAND_* */
+  STAND_ABORTED = 15,
+  STAND_GAIN = 16,
+  STAND_LAG = 17,
+  STAND_NO_MODEL = 18,
   FAILSAFE_APP_LINK = 20,
   FAILSAFE_RADIO = 21,
   FAILSAFE_BATTERY = 22,

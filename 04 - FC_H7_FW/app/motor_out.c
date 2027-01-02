@@ -123,7 +123,7 @@ uint8_t mout_refusal(uint8_t op)
     if (!s_p.bridge_ok()) return PV2_R_NO_BRIDGE;
     if (s_o.armed) return PV2_R_NONE;
     if (!s_o.esc_ready) return PV2_R_CHECKS_FAILING;
-    if ((op == PV2_OP_ARM || op == PV2_OP_LAUNCH) && !dso_ready(&s_o)) return PV2_R_CHECKS_FAILING;
+    if ((op == PV2_OP_ARM || op == PV2_OP_LAUNCH || op == PV2_OP_STAND) && !dso_ready(&s_o)) return PV2_R_CHECKS_FAILING;
     return PV2_R_NONE;
 }
 

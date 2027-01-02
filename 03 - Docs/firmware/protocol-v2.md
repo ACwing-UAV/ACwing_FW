@@ -249,6 +249,7 @@ described in
 | PARAM | 122 rawLog (0 off, 1 armed, 2 always) | [raw record of the IMUs](logging.md#raw-record-of-the-imus), listed with CAPS FLASH_LOG (0.52.0) |
 | PARAM | 123 baroTempCo, Pa/°C | [drift of the barometer](sensors.md#drift-of-the-barometer-with-temperature), listed with CAPS BARO (0.54.0) |
 | Command | 0x1C FIND, seconds u8 (0 = stop, 120 at most) | [siren of the motors](dshot.md#tones-on-the-ground) on the ground, Bluetooth only (0.56.0) |
+| Command | 0x1D STAND, 0xA5 0x5A, axis u8 (0 roll, 1 pitch) | [one axis on the tuning stand](../decisions/0030-attitude-autotune.md#the-mode-for-the-stand), Bluetooth only; `auto` 8, EVENT 15–18, DISARMED cause 11 (0.57.0) |
 | PARAM | 124 motorTones (0 off, 1 on) | warnings played by the motors on the ground (0.56.0) |
 | ACK reason | 30 RADIO_KILL | ARM, LAUNCH, MOTOR_TEST: that switch is on |
 | ACK reason | 31 WRONG_BOARD | ARM, LAUNCH, TAKEOFF, MOTOR_TEST: [firmware for another revision of the board](h7.md#revision-of-the-board) (0.55.0) |

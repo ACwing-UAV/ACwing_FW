@@ -117,6 +117,8 @@ void att_ctrl_reset(att_ctrl_t *c)
     c->have_prev = 0u;
 }
 
+void att_ctrl_rest(att_ctrl_t *c, uint8_t axis, float torque[3]) { c->i[axis] = c->torque[axis] = torque[axis] = 0.0f; }
+
 /* ------------------------------------------------------------------ attitude (240 Hz) */
 void att_ctrl_attitude(att_ctrl_t *c, const float q[4], const att_sp_t *sp)
 {

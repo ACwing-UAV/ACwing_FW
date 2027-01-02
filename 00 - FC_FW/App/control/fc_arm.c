@@ -110,7 +110,7 @@ void fci_disarm(uint8_t cause)
 
 void fci_auto_disarm(uint32_t now)
 {
-    if (!fc.armed || fc.in_air || fc.autom == PV2_AUTO_LAUNCH) return;       /* the launch has its own timeout */
+    if (!fc.armed || fc.in_air || fc.autom == PV2_AUTO_LAUNCH || fc.autom == PV2_AUTO_STAND) return;       /* they have their own time */
     if (!fc.took_off && (now - fc.arm_ms) > FC_NO_TAKEOFF_MS) fci_disarm(PV2_DISARM_NO_TAKEOFF);
     else if (fc.took_off && (now - fc.landed_ms) > (uint32_t)(PARAM(P_AUTO_DISARM) * 1000.0f)) fci_disarm(PV2_DISARM_LANDED);
 }

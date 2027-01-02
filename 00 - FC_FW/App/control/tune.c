@@ -4,6 +4,7 @@
  */
 #include "tune.h"
 #include "clampf.h"
+#include <math.h>
 
 void tune_weak(float amp[3]) { amp[0] = amp[1] = 0.006f; amp[2] = 0.012f; }
 
@@ -23,12 +24,19 @@ tune_result_t tune_amplitude(const tune_sig_t *weak, float rate_hz, float sat, f
     return TUNE_OK;
 }
 
+tune_result_t tune_axis(const tune_sig_t *s, uint8_t axis, float rate_hz, float sat, tune_model_t *m, float *err)
+{
+    *err = INFINITY;
+    if (!(sat <= TUNE_SAT_MAX)) return TUNE_SATURATED;
+    if (!tune_fit(s, axis, rate_hz, m, err)) return TUNE_NO_MODEL;
+    return *err <= (axis < 2u ? TUNE_ERR_TILT : TUNE_ERR_YAW) ? TUNE_OK : TUNE_BAD_FIT;
+}
+
 tune_result_t tune_solve(const tune_sig_t *s, float rate_hz, float sat, att_gains_t *g, tune_report_t *r, tune_work_t *work)
 {
-    if (!(sat <= TUNE_SAT_MAX)) return TUNE_SATURATED;
     for (uint8_t a = 0; a < 3u; ++a) {
-        if (!tune_fit(s, a, rate_hz, &r->model[a], &r->err[a])) return TUNE_NO_MODEL;
-        if (!(r->err[a] <= (a < 2u ? TUNE_ERR_TILT : TUNE_ERR_YAW))) return TUNE_BAD_FIT;
+        const tune_result_t q = tune_axis(s, a, rate_hz, sat, &r->model[a], &r->err[a]);
+        if (q != TUNE_OK) return q;
     }
     return tune_design(r->model, g, work) ? TUNE_OK : TUNE_NO_GAINS;
 }

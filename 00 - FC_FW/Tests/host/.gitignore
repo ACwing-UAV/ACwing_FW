@@ -25,6 +25,7 @@ launch_test
 flip_test
 rate_dt_test
 tune_test
+stand_test
 bridge_test
 vert_test
 corner_test

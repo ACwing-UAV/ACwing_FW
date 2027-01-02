@@ -163,7 +163,7 @@ is merely supported: the app hides every feature whose sensor bit is 0.
 |---|---|---|---|
 | 0 | u8 | arm | `0` disarmed, `1` armed |
 | 1 | u8 | mode | `0` ACRO, `1` ANGLE, `2` ALT_HOLD, `3` POS_HOLD |
-| 2 | u8 | auto | `0` none, `1` TAKEOFF, `2` LAND, `3` RTH, `4` HOLD (pause), `5` FAILSAFE, `6` LAUNCH (firmware 0.11), `7` FLIP (firmware 0.13) |
+| 2 | u8 | auto | `0` none, `1` TAKEOFF, `2` LAND, `3` RTH, `4` HOLD (pause), `5` FAILSAFE, `6` LAUNCH (firmware 0.11), `7` FLIP (firmware 0.13), `8` STAND (firmware 0.57) |
 | 3 | u8 | failsafe | bits: `0` APP_LINK, `1` RADIO, `2` BATTERY, `3` GEOFENCE, `4` GPS, `5` FLOW |
 | 4 | u16 | flags | bits: `0` IN_AIR, `1` LANDED, `2` HOME_SET, `3` GEOFENCE_ON, `4` BEGINNER, `5` ARM_BLOCKED (checks not ready and `armRequireChecks`=1) |
 | 6 | u8 | input | who commands the sticks: `0` none, `1` APP, `2` ELRS |
@@ -357,6 +357,7 @@ INIT) and `0x02 N` (STATE decimation) keep their phase-2 format without seq.
 | `0x1B` | FLIP | `axis u8` | autonomous flip (§7.8, firmware 0.13): `0` roll right, `1` roll left, `2` pitch forward, `3` pitch back; `INVALID` > 3; `INDOOR` indoors; `NOT_ARMED` not in the air; `REJECTED/NONE` in ACRO, beginner, during an automatic action or a failsafe, or with the link not fresh; `SENSOR_MISSING` without altitude; `THRUST_LOW` below `flipMinTw` now; `OUT_OF_RANGE` below `flipMinH` or < 0.6 m to the ceiling; `NOT_STILL` tilted > 10°, rotating, moving; `BATTERY_LOW`; refused over USB |
 | `0x1A` | LAUNCH | `0xA5 0x5A` | hand launch (§7.7, firmware 0.11): `INDOOR` indoors; the ARM checks, then `SENSOR_MISSING` without an altitude estimate, `THRUST_LOW` below T/W 1.5 now (1.7 with `launchDrop`) or without a battery reading, `REJECTED/NONE` with `beginner`=1 or from the radio; refused over USB |
 | `0x1C` | FIND | `seconds u8` | the motors play a siren on the ground (firmware 0.56.0), 0 = stop; `INVALID/OUT_OF_RANGE` > 120; `ARMED`, `CALIBRATING`, `RADIO_KILL`, `FW_UPDATE`, `USB_CONNECTED`, `MOTORS_DISABLED`, `NO_BRIDGE`, `CHECKS_FAILING` (ESCs not ready). ARM and KILL end it. The drone ends it by itself, also if the link is lost. Not over USB |
+| `0x1D` | STAND | `0xA5 0x5A`, `axis u8` | one axis on the tuning stand (ADR 0030, firmware 0.57.0): `0` roll, `1` pitch; `INVALID` without the two bytes or > 1. **It arms and the motors start at once.** The ARM checks, then `OUT_OF_RANGE` tilted > 10°, `NOT_STILL`, `CHECKS_FAILING` without attitude or while the last result is calculated, `REJECTED/NONE` with another control law; refused over USB. 14 s in all, then it disarms by itself. Any stick out of the centre, LAND, HOLD, RTH, TAKEOFF and SET_MODE end it (LAND and HOLD answer OK, the others `REJECTED/NONE`). IN_AIR stays 0. No page in the app yet |
 | `0x20` | PARAM_GET | `id u16` | answer PARAM frame; `INVALID/UNKNOWN_PARAM` |
 | `0x21` | PARAM_SET | `id u16, value f32` | `INVALID/OUT_OF_RANGE` outside min…max; RAM only (flag dirty), answer PARAM |
 | `0x22` | PARAM_SAVE | – | write all params to flash, EVENT 60, then PARAM for every id (dirty cleared). Allowed armed? **No** → `REJECTED/ARMED` recommended (flash write stalls) — the app only saves from Settings |
@@ -1003,7 +1004,7 @@ once (the receiver input uses it from its next frame) and at every boot; a stick
 | code | level | name | arg | when |
 |---|---|---|---|---|
 | 1 | INFO | ARMED | – | arm accepted |
-| 2 | INFO | DISARMED | cause: 0 command, 1 no take-off in 10 s, 2 landed (`autoDisarm`), 3 app silent on the ground, 4 radio failsafe, 5 KILL, 6 hand launch cancelled, 7 IMU lost (0.16.9), 8 crash or grab (0.19.0), 9 the control gave a number that is not one (0.27.0), 10 a motor does not turn, on the ground (0.41.0) (`PV2_DISARM_*`, firmware 0.16.3; 0 before it) | any disarm |
+| 2 | INFO | DISARMED | cause: 0 command, 1 no take-off in 10 s, 2 landed (`autoDisarm`), 3 app silent on the ground, 4 radio failsafe, 5 KILL, 6 hand launch cancelled, 7 IMU lost (0.16.9), 8 crash or grab (0.19.0), 9 the control gave a number that is not one (0.27.0), 10 a motor does not turn, on the ground (0.41.0), 11 end of a test on the tuning stand (0.57.0) (`PV2_DISARM_*`, firmware 0.16.3; 0 before it) | any disarm |
 | 3 | INFO | TAKEOFF_STARTED | target cm | |
 | 4 | INFO | LANDED | – | touchdown |
 | 5 | INFO | MODE_CHANGED | mode | |
@@ -1016,6 +1017,10 @@ once (the receiver input uses it from its next frame) and at every boot; a stick
 | 12 | WARN | LAUNCH_ABORTED | reason | §7.7 |
 | 13 | INFO | FLIP_DONE | cm lost | §7.8 — firmware 0.13 |
 | 14 | WARN | FLIP_ABORTED | phase << 8 \| reason | §7.8 |
+| 15 | WARN | STAND_ABORTED | phase << 8 \| reason | tuning stand, motors off (0.57.0). Phase 1 idle, 2 thrust rises, 3 held level, 4 signal. Reason 1 tilt, 2 the held axis moves, 3 it oscillates, 4 stick, 5 link lost or radio in control, 6 another command, 7 no attitude, 8 battery, 9 USB cable, 10 the signal did not end |
+| 16 | INFO | STAND_GAIN | axis << 24 \| error << 16 \| gain | result: gain in rad/s² for one unit of torque, with the inertia of the stand; error of the fit in 0.1 %. The text has the same numbers |
+| 17 | INFO | STAND_LAG | lag << 16 \| delay | follows STAND_GAIN, both in 0.01 ms |
+| 18 | WARN | STAND_NO_MODEL | axis << 8 \| result | the test ended without a usable model: 1 motors at their limit, 2 no model, 3 bad fit |
 | 20 | ERROR | FAILSAFE_APP_LINK | action | long app-link failsafe |
 | 21 | ERROR | FAILSAFE_RADIO | action | |
 | 22 | ERROR | FAILSAFE_BATTERY | action | |

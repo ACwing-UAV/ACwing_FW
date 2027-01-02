@@ -9,7 +9,7 @@
  * The first period only brings the drone to its steady motion: its amplitude rises and nothing is summed.
  *
  * Every step of the rate loop: tune_sig_next() gives the torques to add, tune_sig_take() gets the torques that were sent and the gyro
- * of the same step. Not connected to the flight code yet. Host-testable: no HAL, no RTOS.
+ * of the same step. Called by tune_run.c. Host-testable: no HAL, no RTOS.
  */
 #ifndef TUNE_SIGNAL_H
 #define TUNE_SIGNAL_H

@@ -50,12 +50,12 @@ void fci_update_sticks(uint32_t now)
  * roll spring to the centre; the throttle counts as a change from where it was
  * when HOLD began: in ACRO / ANGLE it is the collective and does not stand at
  * the centre, so an absolute test would cancel HOLD at once. */
-static int stick_moved(void)
+uint8_t fci_sticks_moved(float thr0)
 {
-    if (fc.rc_stale) return 0;
+    if (fc.rc_stale) return 0u;
     const int16_t v[3] = { fc.rc.yaw, fc.rc.pitch, fc.rc.roll };
-    for (int i = 0; i < 3; ++i) if (v[i] > FC_STICK_CANCEL || v[i] < -FC_STICK_CANCEL) return 1;
-    return fabsf((float)fc.rc.thr / 1000.0f - fc.hold_thr) > (float)FC_STICK_CANCEL / 1000.0f;
+    for (int i = 0; i < 3; ++i) if (v[i] > FC_STICK_CANCEL || v[i] < -FC_STICK_CANCEL) return 1u;
+    return (uint8_t)(fabsf((float)fc.rc.thr / 1000.0f - thr0) > (float)FC_STICK_CANCEL / 1000.0f);
 }
 
 /* pitch or roll out of the centre */
@@ -74,7 +74,7 @@ void fci_stick_cancel(void)
     if (!fc.armed || !fc.in_air || !fci_pilot_link_ok()) return;
     if (fc.sticks_wait && !fc.rc_stale && !pushed()) fc.sticks_wait = 0u;
     if (fc.sticks_wait) return;
-    if (fc.autom == PV2_AUTO_HOLD && stick_moved()) fc.autom = PV2_AUTO_NONE;
+    if (fc.autom == PV2_AUTO_HOLD && fci_sticks_moved(fc.hold_thr)) fc.autom = PV2_AUTO_NONE;
     if (fc.autom == PV2_AUTO_RTH && PARAM(P_RTH_STICK_CANCEL) > 0.5f &&
         !fc.rc_stale && pushed())
         fc.autom = PV2_AUTO_NONE;
