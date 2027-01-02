@@ -13,6 +13,7 @@ the same task as the estimator and the flight core, so there are no locks betwee
 | `App/control/alt_ctrl.c` | default law | 250 Hz | vertical: height P, climb-rate PI around the hover thrust |
 | `App/control/pos_ctrl.c` | default law | 250 Hz | horizontal position hold from the optical flow |
 | `App/control/att_ctrl.c` | default law | 240 Hz / 960 Hz | tilt loop (P) and body-rate loops (PID), gyro filters |
+| `App/control/tune*.c` | tool, not connected yet | – | autotuning: test signal, model of each axis, gains ([ADR 0030](../decisions/0030-attitude-autotune.md)) |
 | `App/control/mixer.c` | actuators | 960 Hz | mixer of the motor layout: priorities, airmode, thrust curve, battery compensation |
 | `App/app/ctrl_loop.c` | actuators | 240 / 960 Hz | hooks, allocation, `motors_set()`, motors_off, stall watchdog |
 

@@ -92,7 +92,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test return_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test rate_dt_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test tones_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test board_temp_test gnss_pos_test corner_test corner6_test
+run: host_test return_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test rate_dt_test tune_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test tones_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test board_temp_test gnss_pos_test corner_test corner6_test
 	./host_test
 	./ext_test
 	./flow_load_test
@@ -110,6 +110,7 @@ run: host_test return_test ext_test flow_load_test gnss_test teseo_test confirm_
 	./launch_test
 	./flip_test
 	./rate_dt_test
+	./tune_test
 	./dshot_test
 	./hover_test
 	./vert_test
@@ -188,6 +189,10 @@ hover_test: $(HOVER_SRC) $(wildcard $(APP)/control/*.h $(APP)/filters/hover_est/
 RATE_DT_SRC = $(addprefix $(APP)/control/,att_ctrl.c mixer.c mixer_left.c motor_layout.c) test_rate_dt.c
 rate_dt_test: $(RATE_DT_SRC) $(wildcard $(APP)/control/*.h) plant6.h
 	$(CC) $(CFLAGS) -I$(APP)/control -I$(APP)/telemetry $(RATE_DT_SRC) -lm -o $@
+# autotuning: signal, model, gains (ADR 0030)
+TUNE_SRC = $(addprefix $(APP)/control/,tune.c tune_signal.c tune_fit.c tune_design.c att_ctrl.c mixer.c mixer_left.c motor_layout.c) test_tune.c
+tune_test: $(TUNE_SRC) $(wildcard $(APP)/control/*.h) plant6.h
+	$(CC) $(CFLAGS) -O2 -I$(APP)/control -I$(APP)/telemetry $(TUNE_SRC) -lm -o $@
 FLIP_SRC = $(APP)/control/flip.c $(APP)/control/att_ctrl.c $(APP)/control/mixer.c $(APP)/control/mixer_left.c $(APP)/control/motor_layout.c test_flip.c
 flip_test: $(FLIP_SRC) $(APP)/control/flip.h plant6.h
 	$(CC) $(CFLAGS) -I$(APP)/control -I$(APP)/telemetry $(FLIP_SRC) -lm -o $@
@@ -249,5 +254,5 @@ gnss_test: $(GNSS_SRC) $(wildcard $(APP)/drivers/ublox/*.h $(APP)/drivers/teseo/
 teseo_test: $(TES_SRC) teseo_model.h $(wildcard $(APP)/drivers/teseo/*.h $(APP)/drivers/common/*.h $(APP)/app/*.h)
 	$(CC) $(CFLAGS) $(INC) $(TES_SRC) -lm -o $@
 clean:
-	rm -f corner_test corner6_test host_test return_test gnss_pos_test layout_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test rate_dt_test bridge_test app_time_test flight_loop_test flight_loop_*.trace vert_test crash_test heading_test compass_test land_test tones_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test frames.bin power_frames.bin log_sample.bin
+	rm -f corner_test corner6_test host_test return_test gnss_pos_test layout_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test rate_dt_test tune_test bridge_test app_time_test flight_loop_test flight_loop_*.trace vert_test crash_test heading_test compass_test land_test tones_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test frames.bin power_frames.bin log_sample.bin
 .PHONY: all run clean ext_test
