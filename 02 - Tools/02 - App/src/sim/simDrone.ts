@@ -17,6 +17,7 @@ import { SimReturn, fenceCut, fenceSpeed, homeEta } from "./simHome";
 import { LAYOUTS, OUT_KEYS, mapOk } from "../protocol/motorLayout";
 import { FRAME_VALUES, Frame, frameReady, thrustTop } from "../protocol/frameProfile";
 import { NoSticks } from "./noSticks";
+import { SimGuided } from "./simGuided";
 import { SimFirmware, isFwOp } from "./simFirmware";
 import { landsAloneIndoors } from "../link/landsAlone";
 import { encodeFrame, Reader } from "../protocol/frame";
@@ -361,6 +362,26 @@ export class SimDrone {
     this.event(EventLevel.INFO, EventCode.ARMED, "Armed");
   }
 
+  /* ---- guided mode (ADR 0033) ---- */
+  private guided = new SimGuided();
+  private here() { return { n: this.posN, e: this.posE, alt: this.alt, heading: this.heading, vN: this.vN, vE: this.vE }; }
+  private sticksMoved() { return Math.max(Math.abs(this.rc.throttle), Math.abs(this.rc.yaw), Math.abs(this.rc.pitch), Math.abs(this.rc.roll)) > 300; }
+  private guidedRefusal(): number {
+    if (!this.armed || !this.inAir) return Reason.NOT_ARMED;
+    if (this.elrsActive) return Reason.RADIO_OVERRIDE;
+    if (this.battLevel >= BattWarn.CRITICAL || this.battMonitorLost) return Reason.BATTERY_LOW;
+    if (!this.gpsNav() && !(this.sensors & SENSOR.FLOW)) return Reason.SENSOR_MISSING;
+    return this.t - this.rcT > 0.25 || this.sticksMoved() ? Reason.STICKS : 0;
+  }
+  /** why: PV2_GUIDED_* */
+  private guidedOver(why: number, next: number) {
+    const g = this.guided;
+    g.on = false;
+    this.auto = next;
+    this.event(why === 1 || (why === 3 && !g.id) ? EventLevel.INFO : EventLevel.WARN, EventCode.GUIDED_ENDED, "Guided mode ended", (why << 8) | g.id);
+    g.id = 0;
+  }
+
   /* ---- tuning stand (ADR 0030): control/stand.c without the physics. The results are those of a Mech B1, a little different each time ---- */
   private standT = 0; private standAxis = 0; private standThr = 0; private standRuns = 0;
   private standAbort(reason: number) {
@@ -409,6 +430,27 @@ export class SimDrone {
         this.auto = AutoAction.STAND;
         this.standT = 0; this.standAxis = axis; this.standThr = this.rc.throttle;
         return ok;
+      }
+      case OP.GUIDED: {
+        const on = r.u8_(), radius = r.u8_();
+        if (on > 1) return [AckResult.INVALID, Reason.NONE];
+        if (!on) { if (this.guided.on) this.guidedOver(1, AutoAction.HOLD); return ok; }
+        if (this.guided.on) return ok;
+        const why = this.guidedRefusal();
+        if (why || (this.auto !== AutoAction.NONE && this.auto !== AutoAction.HOLD)) return rej(why);
+        this.guided.start(this.here(), radius);
+        this.auto = AutoAction.GUIDED;
+        this.mode = FlightMode.POS_HOLD;
+        return ok;
+      }
+      case OP.MOVE: {
+        const id = r.u8_(), m = { fwd: r.i16() / 100, left: r.i16() / 100, up: r.i16() / 100, turn: r.i16() / 10, v: r.u16() / 100 };
+        if (!id) return [AckResult.INVALID, Reason.NONE];
+        if (!this.guided.on) return rej(Reason.NONE);
+        if (id === this.guided.last) { if (!this.guided.id) this.event(EventLevel.INFO, EventCode.GUIDED_DONE, "Move done", id); return ok; }
+        if (this.guided.id) return [AckResult.BUSY, Reason.NONE];
+        if (Math.abs(m.turn) > 720) return [AckResult.INVALID, Reason.OUT_OF_RANGE];
+        return this.guided.order(id, m, this.ceiling().m) ? ok : rej(Reason.OUT_OF_RANGE);
       }
       case OP.FLIP: {
         // autonomous flip (ADR 0012): the gate of the firmware, simplified (no T/W model: a low battery refuses)
@@ -620,7 +662,7 @@ export class SimDrone {
    *  true / false: tests, with or without the rule. */
   landKept: boolean | null = null;
   /** the version in CAPS; tests set an older one, without that rule */
-  fw: [number, number, number] = [0, 57, 0];
+  fw: [number, number, number] = [0, 59, 0];
   private noSticks = new NoSticks();
   /** firmware update (simFirmware.ts) */
   readonly firmware = new SimFirmware((link, m) => this.logOut(link, FT.FW, M.encodeFw(m)));
@@ -976,7 +1018,7 @@ export class SimDrone {
   private stepNoSticks(silent: number, dt: number) {
     const act = this.noSticks.step({
       watched: this.armed && this.inAir && !this.elrsActive && !this.killedFall, link: silent < 0.5,
-      stale: this.t - this.rcT > 0.25, auto: this.auto, dt, hoverS: this.p("fsHoverTime"),
+      stale: this.t - this.rcT > 0.25, auto: this.auto === AutoAction.GUIDED ? AutoAction.NONE : this.auto, dt, hoverS: this.p("fsHoverTime"),
     });
     if (act === null) return;
     this.auto = act;
@@ -1067,6 +1109,8 @@ export class SimDrone {
     const beginner = this.p("beginner") ? 0.5 : 1;
     const maxH = this.hSpeed(beginner);
     let tgtVN = 0, tgtVE = 0, tgtVz = 0;
+    if (this.guided.on && (!this.armed || this.auto !== AutoAction.GUIDED)) this.guidedOver(3, this.auto);
+    else if (this.guided.on && (this.elrsActive || (!rcStale && this.sticksMoved()))) this.guidedOver(2, AutoAction.NONE);
     const h = this.heading * D2R;
 
     // HOLD (pause) ends as soon as the pilot moves the sticks by more than 30 % (§7.5). The throttle
@@ -1112,6 +1156,14 @@ export class SimDrone {
         if (this.alt >= this.takeoffTarget - 0.05) {
           this.auto = AutoAction.NONE;
           this.mode = this.sensors & (SENSOR.GNSS | SENSOR.FLOW) ? FlightMode.POS_HOLD : FlightMode.ALT_HOLD;
+        }
+      } else if (this.guided.on) {
+        const g = this.guided.step(dt, this.here(), maxH);
+        tgtVN = g.vN; tgtVE = g.vE; tgtVz = g.vz;
+        this.heading = wrap360(this.heading + g.turn * dt);
+        if (g.done) {
+          this.event(EventLevel.INFO, EventCode.GUIDED_DONE, "Move done", this.guided.id);
+          this.guided.id = 0;
         }
       } else if (this.auto === AutoAction.LAND) {
         tgtVz = -(this.alt < 1 ? 0.3 : this.p("landSpeed"));

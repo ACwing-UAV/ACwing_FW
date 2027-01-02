@@ -109,7 +109,8 @@ function BrowserNotice() {
   );
 }
 
-export function PreflightScreen() {
+/** next: the page that opens once armed */
+export function PreflightScreen({ next = "cockpit" }: { next?: string }) {
   const { t } = useT();
   const run = useCommand();
   const { s, link, items, blockers } = usePreflight();
@@ -149,7 +150,7 @@ export function PreflightScreen() {
           {!armed && <Todo id="pf-todo" blockers={blockers} />}
           {armed ? (
             <SlideToConfirm armed label={t("cockpit.slideToDisarm")} aria={t("cockpit.slideToDisarmAria")} onConfirm={() => run(drone.disarm())} />
-          ) : <ArmSlide blockers={blockers} reasonId="pf-todo" onArmed={() => go("cockpit")} />}
+          ) : <ArmSlide blockers={blockers} reasonId="pf-todo" onArmed={() => go(next)} />}
         </div>
       </main>
     </div>

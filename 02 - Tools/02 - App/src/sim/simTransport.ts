@@ -19,8 +19,10 @@ export class SimTransport implements Transport {
   private onClose: ((reason: string) => void) | null = null;
   private downUntil = 0;
 
-  constructor(model: SimModel, private chunk = 20) {
+  /** own: a drone for a try-out, not the one that the simulated USB cable finds */
+  constructor(model: SimModel, private chunk = 20, own = false) {
     this.drone = new SimDrone(model);
+    if (own) return;
     latest = new WeakRef(this.drone);
     // development builds: the simulated drone is reachable from the console (window.acwingSim), e.g. to drain its battery
     if (import.meta.env?.DEV && typeof window !== "undefined") { (window as unknown as { acwingSim: SimDrone }).acwingSim = this.drone; (window as unknown as { acwingSimLink: SimTransport }).acwingSimLink = this; }

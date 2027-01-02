@@ -32,7 +32,7 @@ export function FlightWatch() {
   const armed = s.flight?.arm === ArmState.ARMED;
   const appFlies = armed && !!s.caps && drone.indoorRules && !!(s.flight!.flags & FF.IN_AIR) && s.flight!.input !== InputSource.ELRS;
 
-  const awake = session && (armed || page === "preflight" || page === "cockpit" || page === "stand");
+  const awake = session && (armed || page === "preflight" || page === "cockpit" || page === "stand" || page === "programs");
   useEffect(() => screenKeeper.want(awake), [awake]);
   useEffect(() => () => screenKeeper.want(false), []);
   useEffect(() => { if (!session) acceptance.clear(); }, [session]);

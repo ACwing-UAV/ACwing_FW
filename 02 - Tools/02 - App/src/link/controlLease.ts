@@ -10,7 +10,7 @@
  * Only its ACK gives RC back.
  *
  * Meanwhile the drone must not be left without orders: today it ends a HOLD of its short failsafe by itself as soon as
- * the link is back, and in ANGLE the last collective would stay. When it reports no automatic action, it gets a HOLD.
+ * the link is back, and in ANGLE the last collective would stay. When it reports no automatic action, or flies a program, it gets a HOLD.
  * Never over a LAND, an RTH or a take-off, and only after HOLD_AFTER_MS of reports: the last frame received before the
  * interruption is old.
  *
@@ -152,7 +152,7 @@ export class ControlLease {
 
   private keepStill(f: FlightMsg) {
     const t = this.now();
-    if (f.auto !== AutoAction.NONE || f.failsafe & FS.APP_LINK) { this.idleSince = null; return; }
+    if ((f.auto !== AutoAction.NONE && f.auto !== AutoAction.GUIDED) || f.failsafe & FS.APP_LINK) { this.idleSince = null; return; }
     this.idleSince ??= t;
     if (t - this.idleSince < HOLD_AFTER_MS || t - this.heldAt < HOLD_EVERY_MS) return;
     this.heldAt = t;

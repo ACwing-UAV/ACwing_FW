@@ -21,7 +21,7 @@
  * On the tuning stand, indoors or outdoors: DISARM three times, the drone hangs there.
  *
  * It does nothing with the ELRS radio in control (the firmware would execute a LAND or HOLD of the app even then), and
- * nothing while a KILL is under way. HOLD is sent only if the drone reports no automatic action: it would end a landing.
+ * nothing while a KILL is under way. HOLD is sent only if the drone reports no automatic action, or flies a program: it would end a landing.
  */
 import { ArmState, AutoAction, FF, InputSource, OP } from "../protocol/ids";
 import type { FlightMsg } from "../protocol/messages";
@@ -86,7 +86,7 @@ export class FlightGuard {
     this.repeat(() => {
       const { flight, indoor, killing } = this.drone.view();
       const wanted = indoor ? this.state === "inactive" : this.state !== "active";   // indoors the background lands: no HOLD after LAND
-      if (wanted && !killing && (flight?.auto === AutoAction.NONE || flight?.auto === AutoAction.HOLD)) this.drone.holdOnce();
+      if (wanted && !killing && (flight?.auto === AutoAction.NONE || flight?.auto === AutoAction.HOLD || flight?.auto === AutoAction.GUIDED)) this.drone.holdOnce();
     });
     if (this.state === "inactive") this.landTimer = setTimeout(() => this.landAfterHover(), this.drone.hoverTimeS * 1000);
   }

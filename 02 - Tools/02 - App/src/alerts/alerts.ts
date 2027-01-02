@@ -63,6 +63,11 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
     const v = translate(lang, k, { why: translate(lang, `alerts.standNoModel.${e.arg & 0xff}`) });
     if (v !== k) return v;
   }
+  if (e.code === EventCode.GUIDED_ENDED && e.arg !== undefined) {
+    // arg = why << 8 | order (ADR 0033)
+    const v = translate(lang, k, { why: translate(lang, `alerts.guidedEnd.${e.arg >> 8}`) });
+    if (v !== k) return v;
+  }
   if (e.code === EventCode.STAND_GAIN && e.arg !== undefined) {
     const r = unpackGain(e.arg), v = translate(lang, k, { axis: translate(lang, `stand.${r.axis}`), gain: r.gain, err: r.errPct });
     if (v !== k) return v;
@@ -131,6 +136,8 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
 function onEvent(e: EventEntry) {
   // a flight without gaps is only listed (Telemetry, flight log): the disarm message is enough
   if (e.code === EventCode.FLIGHT_RECORD && unpackFlightRecord(e.arg ?? 0).longestMs <= GAP_MS) return;
+  // an order of a program is done: one every few seconds, and its page shows them. Ended by the pilot, or by its landing: no news
+  if (e.code === EventCode.GUIDED_DONE || (e.code === EventCode.GUIDED_ENDED && e.level < EventLevel.WARN)) return;
   const st = appSettings.get();
   const w = WARN_OF[e.code];
   const critical = e.level >= EventLevel.ERROR;

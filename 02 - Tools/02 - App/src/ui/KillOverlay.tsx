@@ -3,14 +3,15 @@
  * App.tsx above every screen, dialog and message.
  *  - cockpit with sticks: one beside each stick, also while disarmed (without action), so that their place is known;
  *  - any other page while armed, and the phone held upright: at the two ends of a bar at the bottom.
- *    On the tuning stand the button between them stops the test.
+ *    On the tuning stand the button between them stops the test, and while a program flies it stops the program.
  * What belongs to the stop (hold on, confirmation, waiting for the link) is written here, between the two buttons.
  */
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useT } from "../i18n";
 import { drone, type DroneState } from "../link/drone";
 import { KILL_SEND_MS, KILL_WAIT_MS, type KillState } from "../link/killSwitch";
 import { killRule } from "../link/killRule";
+import { flying, type Runner } from "../programs/runner";
 import { onStand } from "../stand/standTest";
 import { ArmState } from "../protocol/ids";
 import { geometry, upright } from "./cockpitGeometry";
@@ -51,10 +52,24 @@ const Banner = ({ title, body, seconds }: { title: string; body?: string; second
   );
 };
 
+/** never null, never changing: no program */
+const IDLE: Pick<Runner, "subscribe" | "getSnapshot"> = { subscribe: () => () => undefined, getSnapshot: () => NOTHING };
+const NOTHING: ReturnType<Runner["getSnapshot"]> = { phase: "ended", order: null, n: 0, end: null };
+
 function FlightBarButtons({ s, inCockpit }: { s: DroneState; inCockpit: boolean }) {
   const { t } = useT();
   const run = useCommand();
   const inAir = !!s.flight && !!(s.flight.flags & 1);
+  const program = useSyncExternalStore(flying.subscribe, flying.get);
+  const phase = useSyncExternalStore((program ?? IDLE).subscribe, (program ?? IDLE).getSnapshot).phase;
+  if (program && (phase === "starting" || phase === "running")) {
+    return (
+      <>
+        <button className="act halt" onClick={() => program.stop()}>{t("programs.stop")}</button>
+        <button className="act" onClick={() => run(program.land())}><Icon name="land" size={22} />{t("cockpit.land")}</button>
+      </>
+    );
+  }
   if (onStand(s.flight)) return <button className="act primary" onClick={() => run(drone.disarm())}>{t("stand.stopTest")}</button>;
   return (
     <>
