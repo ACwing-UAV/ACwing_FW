@@ -51,7 +51,7 @@ static void to_heading(float yaw, const float w[2], float h[2])
 /* velocity setpoint (heading frame) from the sticks or the held point; updates the state */
 static void velocity_sp(pos_ctrl_t *c, const pc_in_t *in, float v_sp[2])
 {
-    const uint8_t moving = (uint8_t)(fabsf(in->stick_fwd) > PC_DEADBAND || fabsf(in->stick_left) > PC_DEADBAND);
+    const uint8_t moving = (uint8_t)(in->exact || fabsf(in->stick_fwd) > PC_DEADBAND || fabsf(in->stick_left) > PC_DEADBAND);
     if (moving) {
         c->state = PC_MOVE;
         v_sp[0] = clampf(in->stick_fwd, -1.0f, 1.0f) * in->v_max;
@@ -108,15 +108,16 @@ void pc_step(pos_ctrl_t *c, const pc_in_t *in, float *roll, float *pitch)
      * the heading while the drone yaws; the acceleration is turned back to the heading frame for the tilt */
     const float tmax = clampf(in->tilt_max, 0.05f, 0.8f);
     const float amax = G0 * tanf(tmax);
-    float vspw[2], aw[2], a[2];
+    float vspw[2], ff[2], aw[2], a[2];
     to_world(in->yaw, v_sp, vspw);
+    to_world(in->yaw, in->acc, ff);
     for (int k = 0; k < 2; ++k) {
         const float e = vspw[k] - vw[k];
-        const float u = c->g.kp_vel * e + c->i[k];
+        const float u = c->g.kp_vel * e + c->i[k] + ff[k];
         /* integrator not further into the limit */
         if (!((u >= amax && e > 0.0f) || (u <= -amax && e < 0.0f)))
             c->i[k] = clampf(c->i[k] + c->g.ki_vel * e * dt, -c->g.i_lim, c->g.i_lim);
-        aw[k] = c->g.kp_vel * e + c->i[k];
+        aw[k] = c->g.kp_vel * e + c->i[k] + ff[k];
     }
     to_heading(in->yaw, aw, a);
     /* tilt of the total acceleration, within maxTilt, split along its direction (so |(roll, pitch)| <= maxTilt) */

@@ -91,6 +91,8 @@ static const char *ev_text(uint16_t code)
     case PV2_E_CALIB_DONE:         return "Calibration saved";
     case PV2_E_CALIB_FAILED:       return "Calibration failed";
     case PV2_E_RTH_STOPPED:        return "Return not possible: landing here";
+    case PV2_E_GUIDED_DONE:        return "Move done";
+    case PV2_E_GUIDED_ENDED:       return "Guided mode ended";
     case PV2_E_PARAMS_SAVED:       return "Settings saved";
     case PV2_E_MOTOR_KILLED:       return "Motors killed";
     default:                       return "";

@@ -63,6 +63,8 @@ typedef struct {
     float dt;                   /**< s                                                    */
     uint8_t have_pos, epoch;    /**< pos is measured (GNSS); it changes when pos jumps    */
     float pos[2];               /**< m, world NW plane, any origin                        */
+    uint8_t exact;              /**< 1: follow the sticks however small, and hold no point */
+    float acc[2];               /**< m/s^2, heading frame: acceleration wanted, straight to the tilt */
 } pc_in_t;
 
 /** one step: roll / pitch setpoints (rad, FLU) for the tilt loop */

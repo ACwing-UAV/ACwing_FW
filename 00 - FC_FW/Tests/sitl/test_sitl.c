@@ -21,7 +21,7 @@ typedef struct { uint32_t at_ms; const char *line; } step_t;
 typedef struct {
     const char *name;
     uint32_t    end_ms;
-    step_t      step[8];
+    step_t      step[12];
     void      (*verdict)(void);
 } flight_t;
 
@@ -76,6 +76,25 @@ static void v_motor(void)     /* four motors: nothing can keep it up. They must 
     CHECK(g_world.ground && s_seen.down_ms < 15000u, "on the floor at %u ms", s_seen.down_ms);
 }
 static void v_kill(void)      { CHECK(!state().armed && g_world.ground && s_seen.down_ms < 12700u, "down at %u ms", s_seen.down_ms); }
+static void v_square(void)
+{
+    still_flying(1.8f);
+    CHECK(seen(PV2_E_GUIDED_DONE) == 6u && !seen(PV2_E_GUIDED_ENDED) && state().autom == PV2_AUTO_GUIDED, "%u orders done", seen(PV2_E_GUIDED_DONE));
+    CHECK(hypotf(g_world.p.p[0], g_world.p.p[1]) < 0.15f, "the square does not close");
+    CHECK(s_seen.drift > 1.3f && s_seen.drift < 1.6f, "farthest corner at %.2f m", (double)s_seen.drift);
+}
+static void v_taken_back(void)
+{
+    still_flying(1.5f);
+    CHECK(seen(PV2_E_GUIDED_ENDED) == 1u && state().autom == PV2_AUTO_NONE && g_phone.ack_op == PV2_OP_MOVE && g_phone.ack_result, "the program still flies");
+    CHECK(g_world.p.p[0] < 2.0f, "%.2f m ahead", (double)g_world.p.p[0]);
+}
+static void v_guided_wind(void)
+{
+    still_flying(1.5f);
+    CHECK(seen(PV2_E_GUIDED_DONE) == 1u && fabsf(g_world.p.p[0] - 2.0f) < 0.15f && fabsf(g_world.p.p[1]) < 0.15f, "north %.2f, west %.2f m", (double)g_world.p.p[0], (double)g_world.p.p[1]);
+}
+static void v_guided_ended(void) { landed_softly(); CHECK(seen(PV2_E_GUIDED_ENDED) == 1u && !seen(PV2_E_GUIDED_DONE), "not told"); }
 static void v_no_tof(void)    { CHECK(!state().armed && g_phone.ack_op == PV2_OP_ARM && g_phone.ack_result, "armed indoors without the ToF"); }
 
 /* ------------------------------------------------------------ flights. Without other words: 1.5 m, position hold, indoors */
@@ -91,6 +110,14 @@ static const flight_t k_flight[] = {
     { "battery critical",           30000u, { TAKE_OFF, { 12000u, "battery 3.45" } },                         v_battery },
     { "one motor stopped",          20000u, { TAKE_OFF, { 12000u, "motor 1 0" } },                            v_motor },
     { "KILL",                       15000u, { TAKE_OFF, { 12000u, "kill" } },                                 v_kill },
+#define GUIDED { 12000u, "guided 1" }
+    { "program: a square",          45000u, { TAKE_OFF, GUIDED, { 13000u, "move 1 0 0 90" }, { 18000u, "move 1 0 0 90" }, { 23000u, "move 1 0 0 90" },
+                                              { 28000u, "move 1 0 0 90" }, { 33000u, "move 0 0 0.3 0" }, { 37000u, "move 0 0 0 -360" } }, v_square },
+    { "program: in the wind",       25000u, { TAKE_OFF, GUIDED, { 12500u, "wind 3 1" }, { 15000u, "move 2 0 0 0" } }, v_guided_wind },
+    { "program: the pilot moves",   25000u, { TAKE_OFF, GUIDED, { 13000u, "move 4 0 0 0" }, { 15000u, "sticks 0 0 -0.5 0" }, { 15500u, "sticks" }, { 20000u, "move 1" } }, v_taken_back },
+    { "program: phone lost",        25000u, { TAKE_OFF, GUIDED, { 13000u, "move 4 0 0 0" }, { 14000u, "phone 0" } }, v_guided_ended },
+    { "program: flow lost",         30000u, { TAKE_OFF, GUIDED, { 13000u, "move 4 0 0 0" }, { 14000u, "flow 0" }, { 20000u, "land" } }, v_guided_ended },
+    { "program: battery critical",  30000u, { TAKE_OFF, GUIDED, { 13000u, "move 4 0 0 0" }, { 14000u, "battery 3.45" } }, v_guided_ended },
     { "no ToF before the take-off",  7000u, { { 1000u, "tof 0" }, { 5000u, "arm" } },                         v_no_tof },
 };
 #define FLIGHTS (sizeof k_flight / sizeof k_flight[0])

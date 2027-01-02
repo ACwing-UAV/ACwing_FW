@@ -1,6 +1,7 @@
 host_test
 gnss_pos_test
 return_test
+guided_test
 ext_test
 flow_load_test
 gnss_test

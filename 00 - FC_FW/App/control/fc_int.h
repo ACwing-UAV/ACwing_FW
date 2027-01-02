@@ -12,6 +12,7 @@
  *   fc_air.c        lift-off, touchdown, aborted take-off, when the hover thrust can be learned
  *   fc_ref.c        geofence and reference of the control law
  *   fc_manoeuvre.c  hand launch, flip, crash detection
+ *   fc_guided.c     guided mode: moves and turns asked by a program
  *   fc_tones.c      tones of the motors on the ground, FIND
  *   fc_stand.c      one axis on the tuning stand
  *
@@ -35,6 +36,7 @@
 #include "flight_rec.h"
 #include "flip.h"
 #include "stand.h"
+#include "guided.h"
 #include "indoor_rules.h"
 #include "land_lock.h"
 #include "rc_gone.h"
@@ -155,6 +157,9 @@ typedef struct {
     sd_t     sd;                            /* one axis on the tuning stand (fc_stand.c) */
     uint8_t  sd_axis, sd_stop;              /* 0 roll, 1 pitch; the app asked for something else */
     float    sd_thr;                        /* throttle stick when it began */
+    gd_t     gd;                            /* guided mode (fc_guided.c) */
+    uint8_t  gd_on, gd_id, gd_last;         /* the order that runs, 0 = none; the last one accepted */
+    float    gd_radius, gd_thr;             /* m; throttle stick when it began */
     cd_t     cd;
     fn_t     fn;                            /* how close the floor is, for the crash detection */
 
@@ -250,6 +255,7 @@ void     fci_hover_update(uint32_t now);
 
 /* ---- fc_ref.c ---- */
 float    fci_ceiling_h(void);
+float    fci_speed_max(void);            /**< m/s, horizontal */
 void     fci_setpoints(uint32_t now);
 void     fci_horizontal_ref(void);
 void     fci_control_step(uint32_t dt_ms);
@@ -270,6 +276,15 @@ void     fci_stand_start(uint8_t axis);
 void     fci_stand_stop(void);
 void     fci_stand_service(uint8_t est_running, uint32_t dt_ms);
 void     fci_stand_ref(void);
+
+/* ---- fc_guided.c ---- */
+typedef struct { float fwd, left, up, turn, v; } gd_order_t;     /**< m, deg (+ left), m/s */
+uint8_t  fci_guided_refusal(void);
+uint8_t  fci_guided_busy(void);          /**< 1 = something else has the drone */
+void     fci_guided_start(uint8_t radius_m);
+uint8_t  fci_guided_order(uint8_t id, const gd_order_t *o);
+void     fci_guided_stop(void);
+void     fci_guided_service(uint32_t dt_ms);
 
 /* ---- what the flight core knows ---- */
 static inline uint8_t has(uint16_t bits) { return (uint8_t)((fc.sensors & bits) != 0u); }

@@ -9,6 +9,7 @@
 #include "fc_core.h"
 #include "proto_v2.h"
 #include "tlm_ble.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -100,6 +101,16 @@ static int fly(const char *name, const float *v, int n)
         }
         return 0;
     }
+    if (!strcmp(name, "guided") && n >= 1) { const uint8_t p[2] = { (uint8_t)(v[0] > 0.0f), (uint8_t)(n > 1 ? v[1] : 0.0f) }; send(PV2_OP_GUIDED, p, 2u); return 0; }
+    if (!strcmp(name, "move") && n >= 1) {
+        static uint8_t id;
+        struct __attribute__((packed)) { uint8_t id; int16_t cm[3], turn; uint16_t cms; } m;
+        id = (uint8_t)(id % 255u + 1u);
+        m.id = id; m.turn = (int16_t)lroundf((n > 3 ? v[3] : 0.0f) * 10.0f); m.cms = (uint16_t)lroundf((n > 4 ? v[4] : 0.0f) * 100.0f);
+        for (int i = 0; i < 3; ++i) m.cm[i] = (int16_t)lroundf((n > i ? v[i] : 0.0f) * 100.0f);
+        send(PV2_OP_MOVE, &m, sizeof m);
+        return 0;
+    }
     return -1;
 }
 
@@ -120,8 +131,8 @@ static int break_it(const char *name, const float *v, int n)
 int phone_command(const char *line)
 {
     char name[16];
-    float v[4];
-    const int n = sscanf(line, "%15s %f %f %f %f", name, &v[0], &v[1], &v[2], &v[3]) - 1;
+    float v[5];
+    const int n = sscanf(line, "%15s %f %f %f %f %f", name, &v[0], &v[1], &v[2], &v[3], &v[4]) - 1;
     if (n < 0) return 0;                                       /* an empty line */
     return fly(name, v, n) == 0 || break_it(name, v, n) == 0 ? 0 : -1;
 }
@@ -131,6 +142,7 @@ const char *phone_help(void)
     return "pilot:    arm | takeoff [m] | land | hold | disarm | kill\n"
            "          mode 1 angle, 2 height hold, 3 position hold\n"
            "          sticks throttle yaw pitch roll, from -1 to 1; sticks alone = centred\n"
+           "program:  guided 0|1 [radius m] | move forward left up [m] turn [deg, + left] speed [m/s]\n"
            "failures: phone 0|1 | tof 0|1 | flow 0|1 | compass 0|1\n"
            "          motor number thrust (0 stopped, 1 healthy) | battery volts per cell | wind north west, m/s\n"
            "          help | quit\n";

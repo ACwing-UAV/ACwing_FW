@@ -117,6 +117,7 @@ nav:
       - decisions/0030-attitude-autotune.md
       - decisions/0031-ros2.md
       - decisions/0032-computer-on-board.md
+      - decisions/0033-guided-mode.md
   - Project:
       - Lessons learned: project/lessons-learned.md
       - Roadmap: project/roadmap.md

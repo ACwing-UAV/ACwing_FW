@@ -2,7 +2,7 @@
 #   make        build and run
 APP  = ../../App
 # the flight core (fc_int.h)
-FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_failsafe.c fc_gnss.c fc_home.c rth.c dist_fence.c fc_air.c fc_ref.c fc_manoeuvre.c fc_motors.c fc_stand.c fc_tones.c stand.c tune.c tune_signal.c tune_fit.c tune_design.c tune_run.c motor_tones.c spin_watch.c motor_fault.c esc_tlm.c)
+FC   = $(addprefix $(APP)/control/,fc_core.c fc_cmd.c fc_arm.c fc_sticks.c fc_failsafe.c fc_gnss.c fc_home.c rth.c dist_fence.c fc_air.c fc_ref.c fc_manoeuvre.c fc_motors.c fc_stand.c fc_guided.c guided.c fc_tones.c stand.c tune.c tune_signal.c tune_fit.c tune_design.c tune_run.c motor_tones.c spin_watch.c motor_fault.c esc_tlm.c)
 SRC  = $(APP)/telemetry/telemetry.c $(APP)/telemetry/proto_v2.c $(APP)/telemetry/ack_cache.c \
        $(APP)/telemetry/app_link.c $(APP)/telemetry/app_time.c $(APP)/telemetry/bridge_link.c $(APP)/app/restart.c $(APP)/telemetry/tlm_ble.c \
        $(APP)/app/params.c $(APP)/app/cfg_store.c $(APP)/app/fc_shared.c $(addprefix $(APP)/app/,app_task.c app_tx.c app_frames.c app_param.c app_image.c app_cal.c app_cmd.c) \
@@ -84,6 +84,7 @@ CORNER6_SRC = $(filter-out test_esc.c,$(ESC_SRC)) test_corner6.c
 GPOS_SRC = $(filter-out test_esc.c,$(ESC_SRC)) $(GPOS) $(APP)/log/log_queue.c test_gnss_pos.c
 # the same simulation: return to home, largest distance
 RET_SRC = $(filter-out test_gnss_pos.c,$(GPOS_SRC)) test_return.c
+GUI_SRC = $(filter-out test_gnss_pos.c,$(GPOS_SRC)) test_guided.c
 
 IEKF_SRC = $(APP)/filters/iekf/iekf.c $(APP)/filters/iekf/iekf_cov.c $(APP)/filters/iekf/so3.c $(APP)/filters/iekf/calib.c $(APP)/filters/iekf/accwin.c \
            $(APP)/app/est_pipeline.c $(APP)/app/est_config.c $(APP)/control/control_hooks.c test_iekf.c
@@ -95,7 +96,7 @@ IEKF_CFLAGS = -std=c11 -O2 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -f
 all: run
 host_test: $(SRC) $(wildcard $(APP)/*/*.h)
 	$(CC) $(CFLAGS) $(INC) $(SRC) -lm -o $@
-run: host_test return_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test rate_dt_test tune_test stand_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test tones_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test board_temp_test gnss_pos_test corner_test corner6_test
+run: host_test return_test guided_test ext_test flow_load_test gnss_test teseo_test confirm_test power_test log_test link_test iekf_test cov_test ctrl_test hover_test rc_test pos_test launch_test flip_test rate_dt_test tune_test stand_test bridge_test app_time_test flight_loop_test vert_test crash_test heading_test compass_test land_test tones_test layout_test failsafe_test flow_test dshot_test esc_test motor_out_test esc_tlm_test imu_spare_test board_temp_test gnss_pos_test corner_test corner6_test
 	./host_test
 	./ext_test
 	./flow_load_test
@@ -134,6 +135,7 @@ run: host_test return_test ext_test flow_load_test gnss_test teseo_test confirm_
 	./failsafe_test
 	./gnss_pos_test
 	./return_test
+	./guided_test
 	./rc_test
 	./bridge_test
 	./app_time_test
@@ -184,6 +186,8 @@ motor_out_test: $(OUT_SRC) multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/f
 	$(CC) $(CFLAGS) -DMOTORS_N=8u $(INC) $(OUT_SRC) -lm -o $@
 gnss_pos_test: $(GPOS_SRC) gnss_sim.h multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) -O2 -DMOTORS_N=8u $(INC) $(GPOS_SRC) -lm -o $@
+guided_test: $(GUI_SRC) gnss_sim.h multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
+	$(CC) $(CFLAGS) -O2 -DMOTORS_N=8u $(INC) $(GUI_SRC) -lm -o $@
 return_test: $(RET_SRC) gnss_sim.h multi_sim.h plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
 	$(CC) $(CFLAGS) -O2 -DMOTORS_N=8u $(INC) $(RET_SRC) -lm -o $@
 crash_test: $(CRASH_SRC) plant6.h $(wildcard $(APP)/*/*.h $(APP)/filters/*/*.h)
