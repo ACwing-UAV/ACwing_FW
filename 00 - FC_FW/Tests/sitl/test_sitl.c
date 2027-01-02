@@ -12,6 +12,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <process.h>
+#endif
 
 #define HOLD_FROM_MS 11000u                          /* the take-off to 1.5 m is over */
 
@@ -158,6 +161,20 @@ void sitl_every_ms(uint32_t ms)
     exit(s_fail ? 1 : 0);
 }
 
+/* flight i in a process of its own. Without the shell of Windows, which does not take ./test_sitl */
+static int again(const char *self, unsigned i)
+{
+#ifdef _WIN32
+    char n[12];
+    (void)snprintf(n, sizeof n, "%u", i);
+    return (int)_spawnl(_P_WAIT, self, "test_sitl", n, (char *)NULL);
+#else
+    char line[512];
+    (void)snprintf(line, sizeof line, "\"%s\" %u", self, i);
+    return system(line);
+#endif
+}
+
 /* test_sitl: all of them. test_sitl 3: that one, in this process */
 int main(int argc, char **argv)
 {
@@ -165,9 +182,7 @@ int main(int argc, char **argv)
     if (argc > 1) { s_flight = &k_flight[(unsigned)atoi(argv[1]) % FLIGHTS]; sitl_run(); }
     for (size_t i = 0; i < FLIGHTS; ++i) {
         fflush(stdout);
-        char again[512];
-        (void)snprintf(again, sizeof again, "\"%s\" %u", argv[0], (unsigned)i);
-        if (system(again) != 0) ++failed;
+        if (again(argv[0], (unsigned)i) != 0) ++failed;
     }
     printf("sitl: %u flights, %d failed\n", (unsigned)FLIGHTS, failed);
     return failed ? 1 : 0;
