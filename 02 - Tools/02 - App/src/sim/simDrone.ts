@@ -333,35 +333,81 @@ export class SimDrone {
     return { m: room ? top : max, room };
   }
 
+  /** the checks of ARM, 0 = may arm */
+  private armRefusal(): number {
+    if (this.armed) return Reason.ARMED;
+    if (this.calRunning()) return Reason.CALIBRATING;
+    if (this.inAir) return Reason.NOT_LANDED;
+    // throttle "low": bottom of the stick in ACRO/ANGLE, not above centre in the hold modes (centre = hold altitude)
+    const holdMode = this.mode === FlightMode.ALT_HOLD || this.mode === FlightMode.POS_HOLD;
+    if (this.appInput && this.t - this.rcT < 0.5 && this.rc.throttle > (holdMode ? 100 : -900)) return Reason.THROTTLE_NOT_LOW;
+    if (this.battLevel >= BattWarn.CRITICAL || this.battMonitorLost) return Reason.BATTERY_LOW;
+    if (!frameReady(this.p("frame"), this.p("battCells"))) return Reason.NO_FRAME;
+    if (this.layoutState()) return Reason.MOTOR_LAYOUT;
+    if (this.indoor() && !(this.sensors & SENSOR.TOF)) return Reason.NO_TOF;
+    if (this.indoor() && this.mode === FlightMode.ACRO) return Reason.INDOOR;
+    if (this.p("armRequireChecks") && !this.checks().ready) return Reason.CHECKS_FAILING;
+    return 0;
+  }
+
+  private armNow() {
+    this.findUntil = 0;
+    this.areaIndoor = this.indoor();     // the rules of the arming stay until the disarm
+    this.armed = true;
+    this.mahAtArm = this.usedMah;
+    this.landedT = 0;
+    this.flightTime = 0;                 // fc_arm.c fci_arm_now(): fc.flight_ms = 0, not taken off yet
+    if (this.outdoor && !this.homeSet) this.homeSet = true;
+    this.event(EventLevel.INFO, EventCode.ARMED, "Armed");
+  }
+
+  /* ---- tuning stand (ADR 0030): control/stand.c without the physics. The results are those of a Mech B1, a little different each time ---- */
+  private standT = 0; private standAxis = 0; private standThr = 0; private standRuns = 0;
+  private standAbort(reason: number) {
+    const phase = this.standT < 3 ? 1 : this.standT < 5 ? 2 : this.standT < 8 ? 3 : 4;
+    this.event(EventLevel.WARN, EventCode.STAND_ABORTED, "Stand test stopped", (phase << 8) | reason);
+    this.disarm(DisarmCause.STAND);
+  }
+  private stepStand(dt: number) {
+    this.standT += dt;
+    const fresh = this.appInput && this.t - this.rcT < 0.25;
+    if (this.elrsActive || this.t - this.lastAppMsg > 0.5) return this.standAbort(5);
+    if (fresh && (Math.max(Math.abs(this.rc.yaw), Math.abs(this.rc.pitch), Math.abs(this.rc.roll)) > 300 || Math.abs(this.rc.throttle - this.standThr) > 300)) return this.standAbort(4);
+    if (this.battLevel >= BattWarn.CRITICAL) return this.standAbort(8);
+    if (this.standT < 14.3) return;
+    this.disarm(DisarmCause.STAND);
+    const k = [0, 31, -24][this.standRuns++ % 3], gain = (this.standAxis ? 1651 : 1674) + k;
+    this.event(EventLevel.INFO, EventCode.STAND_GAIN, `${this.standAxis ? "Pitch" : "Roll"} ${gain} rad/s2, fit error 3.5 %`, (this.standAxis << 24) | (35 << 16) | gain);
+    this.event(EventLevel.INFO, EventCode.STAND_LAG, "Motor lag 30.00 ms, delay 4.00 ms", (3000 << 16) | 400);
+  }
+
   private exec(op: number, r: Reader): [number, number] {
     const ok: [number, number] = [AckResult.OK, Reason.NONE];
     const rej = (why: number): [number, number] => [AckResult.REJECTED, why];
     // battery EMERGENCY (firmware 0.5.0): the landing cannot be changed, only KILL
     if (this.battLock && (op === OP.SET_MODE || op === OP.HOLD || op === OP.RTH || op === OP.TAKEOFF)) return rej(Reason.BATTERY_LOW);
     if (this.landLocked && this.auto === AutoAction.LAND && (op === OP.HOLD || op === OP.RTH)) return rej(Reason.NONE);
+    if (this.auto === AutoAction.STAND && (op === OP.LAND || op === OP.HOLD || op === OP.RTH || op === OP.TAKEOFF || op === OP.SET_MODE)) {
+      this.standAbort(6);
+      return op === OP.LAND || op === OP.HOLD ? ok : rej(Reason.NONE);
+    }
     switch (op) {
       case OP.ARM: {
         if (r.u8_() !== ARM_MAGIC[0] || r.u8_() !== ARM_MAGIC[1]) return [AckResult.INVALID, Reason.NONE];
-        if (this.armed) return rej(Reason.ARMED);
-        if (this.calRunning()) return rej(Reason.CALIBRATING);
-        if (this.inAir) return rej(Reason.NOT_LANDED);
-        // throttle "low": bottom of the stick in ACRO/ANGLE, not above centre in the hold modes (centre = hold altitude)
-        const holdMode = this.mode === FlightMode.ALT_HOLD || this.mode === FlightMode.POS_HOLD;
-        if (this.appInput && this.t - this.rcT < 0.5 && this.rc.throttle > (holdMode ? 100 : -900)) return rej(Reason.THROTTLE_NOT_LOW);
-        if (this.battLevel >= BattWarn.CRITICAL || this.battMonitorLost) return rej(Reason.BATTERY_LOW);
-        if (!frameReady(this.p("frame"), this.p("battCells"))) return rej(Reason.NO_FRAME);
-        if (this.layoutState()) return rej(Reason.MOTOR_LAYOUT);
-        if (this.indoor() && !(this.sensors & SENSOR.TOF)) return rej(Reason.NO_TOF);
-        if (this.indoor() && this.mode === FlightMode.ACRO) return rej(Reason.INDOOR);
-        if (this.p("armRequireChecks") && !this.checks().ready) return rej(Reason.CHECKS_FAILING);
-        this.findUntil = 0;
-        this.areaIndoor = this.indoor();     // the rules of the arming stay until the disarm
-        this.armed = true;
-        this.mahAtArm = this.usedMah;
-        this.landedT = 0;
-        this.flightTime = 0;                 // fc_arm.c fci_arm_now(): fc.flight_ms = 0, not taken off yet
-        if (this.outdoor && !this.homeSet) this.homeSet = true;
-        this.event(EventLevel.INFO, EventCode.ARMED, "Armed");
+        const why = this.armRefusal();
+        if (why) return rej(why);
+        this.armNow();
+        return ok;
+      }
+      case OP.STAND: {
+        if (r.u8_() !== ARM_MAGIC[0] || r.u8_() !== ARM_MAGIC[1]) return [AckResult.INVALID, Reason.NONE];
+        const axis = r.u8_();
+        if (axis > 1) return [AckResult.INVALID, Reason.NONE];
+        const why = this.armRefusal();
+        if (why) return rej(why);
+        this.armNow();
+        this.auto = AutoAction.STAND;
+        this.standT = 0; this.standAxis = axis; this.standThr = this.rc.throttle;
         return ok;
       }
       case OP.FLIP: {
@@ -574,7 +620,7 @@ export class SimDrone {
    *  true / false: tests, with or without the rule. */
   landKept: boolean | null = null;
   /** the version in CAPS; tests set an older one, without that rule */
-  fw: [number, number, number] = [0, 49, 1];
+  fw: [number, number, number] = [0, 57, 0];
   private noSticks = new NoSticks();
   /** firmware update (simFirmware.ts) */
   readonly firmware = new SimFirmware((link, m) => this.logOut(link, FT.FW, M.encodeFw(m)));
@@ -1110,7 +1156,8 @@ export class SimDrone {
       this.landedT = 0;
       this.landIdle = this.armed;
     }
-    if (this.armed && !this.inAir) {
+    if (this.armed && this.auto === AutoAction.STAND) this.stepStand(dt);
+    else if (this.armed && !this.inAir) {
       this.landedT += dt;
       if (this.landedT > this.p("autoDisarm") && this.flightTime > 0) {
         this.disarm(DisarmCause.LANDED);

@@ -18,6 +18,8 @@
  * The hover is temporary (decision of the owner, 2026-12-25): covered for longer than fsHoverTime, indoors or outdoors,
  * the app orders LAND. In the background outdoors the drone does it by itself, after the same time of silence.
  *
+ * On the tuning stand, indoors or outdoors: DISARM three times, the drone hangs there.
+ *
  * It does nothing with the ELRS radio in control (the firmware would execute a LAND or HOLD of the app even then), and
  * nothing while a KILL is under way. HOLD is sent only if the drone reports no automatic action: it would end a landing.
  */
@@ -61,6 +63,7 @@ export class FlightGuard {
     const { flight, indoor, killing } = this.drone.view();
     if (!flight || flight.arm !== ArmState.ARMED || killing || flight.input === InputSource.ELRS) return;
     const inAir = !!(flight.flags & FF.IN_AIR);
+    if (flight.auto === AutoAction.STAND) return this.stopStand();
     if (!indoor) {
       if (inAir) this.hover();
     } else if (next === "background") this.leave(inAir);
@@ -71,6 +74,11 @@ export class FlightGuard {
   private back() {
     this.drone.mute(false);
     this.drone.awayFor(this.now() - this.since);
+  }
+
+  private stopStand() {
+    const stop = this.drone.order(OP.DISARM);
+    this.repeat(() => { if (!this.drone.view().killing) stop(); });
   }
 
   private hover() {

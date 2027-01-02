@@ -172,7 +172,7 @@ The drone cannot fall, so every abort is the same: motors off.
 On the simulated stand (`stand_test`) the whole firmware finds the gain of roll within 4 % and of pitch within 2 %, the lag within 0.1 ms, and the drone tilts by less than 2°.
 That plant has the form of the model that is fitted, so the real error will be larger.
 
-The result goes to the app as two messages and to the flight log: gain, error of the fit, lag and delay. **It is the gain with the inertia of the stand**, and the gains in use do not change.
+The result goes to the app as two messages and to the flight log: gain, error of the fit, lag and delay. The page of the app puts the tests of each axis side by side: three should agree within 10 %. **It is the gain with the inertia of the stand**, and the gains in use do not change.
 
 ## Integration in the firmware
 
@@ -190,8 +190,8 @@ Order of the work:
 
 1. Identification and design as pure logic, with this comparison as a host test. **Done.**
 2. Excitation and the mode for the stand, with aborts at every moment in the simulation. **Done.**
-3. The stand ([design](https://github.com/ACwing-UAV/ACwing_Mechs/pull/29), not printed yet): free swing, spring, inertia, then roll and pitch. Missing in the software:
-   the page of the app, the correction for the inertia of the stand, the gains and their confirmation.
+3. The stand ([design](https://github.com/ACwing-UAV/ACwing_Mechs/pull/29), not printed yet): free swing, spring, inertia, then roll and pitch. The app starts it and shows the results (page `#/stand`). Missing in the software:
+   the correction for the inertia of the stand, the gains and their confirmation.
 4. The action in flight, protocol and app.
 5. Flight: after the first hovers and the filters. The test repeated three times: the results should agree within 10 %.
 

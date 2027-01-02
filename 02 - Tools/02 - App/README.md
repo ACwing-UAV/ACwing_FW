@@ -34,6 +34,7 @@ UI languages: English (default), Italiano, Français, Deutsch, Español
 | `#/telemetry` | All telemetry, charts, messages, CSV export of the flight log |
 | `#/settings/<general\|controls\|safety\|calibration\|connection\|alerts\|about>` | Settings |
 | `#/calib/<1…8>` | Calibration wizards: accelerometer, level trim, gyroscope, compass, optical flow + ToF, battery, motors, ELRS sticks |
+| `#/stand` | Tuning stand (firmware 0.57, Bluetooth): how to mount the drone, checks, start, "Stop the test" between the two KILL, results of roll and pitch and how well they agree. Leaving the page or the app stops the motors. Opened from Settings, Calibration |
 | `#/help` | Flight controls reference |
 | `#/logs`, `#/logs/view/<key>` | Flight logs: last flight over Bluetooth, all logs over USB, logs on this device, viewer (charts, events), export `.bin` / CSV |
 | `#/map` | Map, on the ground: last known position of the drone, "Find the drone" (siren of the motors, firmware 0.56), areas saved for flights without a network |

@@ -237,6 +237,18 @@ label.choice.sel { border-color: var(--accent); }
   .settings .main { padding: 14px; }
 }
 
+/* ---------- tuning stand ---------- */
+.stand-part { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; color: var(--muted); }
+.stand-part[aria-current] { color: var(--text); font-weight: 600; }
+.stand-part i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--line-2); overflow: hidden; }
+.stand-part b { display: block; height: 100%; background: var(--accent); }
+.stand-line { display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 1.4; }
+.stand-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.stand-table th, .stand-table td { padding: 8px 6px; text-align: right; border-bottom: 1px solid var(--line); }
+.stand-table th { font-size: 12px; font-weight: 600; color: var(--muted); vertical-align: bottom; }
+.stand-table th small { display: block; font-weight: 400; }
+.stand-table th:first-child, .stand-table td:first-child { text-align: left; }
+
 /* ---------- wizard ---------- */
 .wizard { flex: 1; display: flex; min-height: 0; }
 .wizard aside { width: 260px; flex: none; padding: 28px 20px; border-right: 1px solid var(--line); }

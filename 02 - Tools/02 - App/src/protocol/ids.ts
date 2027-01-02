@@ -62,7 +62,7 @@ export const OP = {
   SET_MODE: 0x19,
   LAUNCH: 0x1a, // hand launch (ADR 0011), ARM magic, firmware >= 0.11
   FLIP: 0x1b, // autonomous flip (ADR 0012), axis u8, firmware >= 0.13
-  STAND: 0x1d, // one axis on the tuning stand: ARM magic, axis u8 (0 roll, 1 pitch), firmware >= 0.57. No page yet
+  STAND: 0x1d, // one axis on the tuning stand: ARM magic, axis u8 (0 roll, 1 pitch), firmware >= 0.57
   FIND: 0x1c, // the motors play a siren on the ground, seconds u8 (0 = stop), firmware >= 0.56
   PARAM_GET: 0x20,
   PARAM_SET: 0x21,

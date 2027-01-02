@@ -3,6 +3,7 @@
  * vibration; while armed the app also speaks periodic callouts (altitude,
  * battery, flight timer) as configured in Settings > Alerts & voice.
  */
+import { unpackGain, unpackLag } from "../stand/standTest";
 import { drone, type EventEntry } from "../link/drone";
 import { appSettings, type AppSettings } from "../settings/appSettings";
 import { LANGS, translate } from "../i18n";
@@ -51,6 +52,23 @@ export function eventText(e: { code: number; text: string; arg?: number }, lang 
   if (e.code === EventCode.FLIP_ABORTED && e.arg !== undefined) {
     // arg = phase << 8 | the reason of flip.c (FL_AB_*)
     const v = translate(lang, k, { why: translate(lang, `alerts.flipAbort.${e.arg & 0xff}`) });
+    if (v !== k) return v;
+  }
+  if (e.code === EventCode.STAND_ABORTED && e.arg !== undefined) {
+    // arg = phase << 8 | the reason of stand.h (SD_AB_*)
+    const v = translate(lang, k, { why: translate(lang, `alerts.standAbort.${e.arg & 0xff}`) });
+    if (v !== k) return v;
+  }
+  if (e.code === EventCode.STAND_NO_MODEL && e.arg !== undefined) {
+    const v = translate(lang, k, { why: translate(lang, `alerts.standNoModel.${e.arg & 0xff}`) });
+    if (v !== k) return v;
+  }
+  if (e.code === EventCode.STAND_GAIN && e.arg !== undefined) {
+    const r = unpackGain(e.arg), v = translate(lang, k, { axis: translate(lang, `stand.${r.axis}`), gain: r.gain, err: r.errPct });
+    if (v !== k) return v;
+  }
+  if (e.code === EventCode.STAND_LAG && e.arg !== undefined) {
+    const r = unpackLag(e.arg), v = translate(lang, k, { lag: r.lagMs.toFixed(1), delay: r.delayMs.toFixed(1) });
     if (v !== k) return v;
   }
   if (e.code === EventCode.DISARMED && e.arg) {
