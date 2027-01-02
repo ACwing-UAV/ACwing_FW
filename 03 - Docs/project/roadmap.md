@@ -16,6 +16,7 @@ Each line is one issue with its steps. Nothing of the current firmware has run o
 | Bench, propellers off, in this order | [#186](https://github.com/ACwing-UAV/ACwing_FW/issues/186) settings, arming, outputs, CPU and memory<br>[#187](https://github.com/ACwing-UAV/ACwing_FW/issues/187) failsafes, landing, crash stop, faults<br>[#189](https://github.com/ACwing-UAV/ACwing_FW/issues/189) attitude filter, gyro scale, compass<br>[#188](https://github.com/ACwing-UAV/ACwing_FW/issues/188) hand launch and flip |
 | App on real phones | [#184](https://github.com/ACwing-UAV/ACwing_FW/issues/184) flying with the native app<br>[#185](https://github.com/ACwing-UAV/ACwing_FW/issues/185) themes, texts, throttle inputs, reconnection |
 | Other boards | [#190](https://github.com/ACwing-UAV/ACwing_FW/issues/190) NUCLEO-H753ZI<br>[#191](https://github.com/ACwing-UAV/ACwing_FW/issues/191) ACwing Flow and GPS<br>[#192](https://github.com/ACwing-UAV/ACwing_FW/issues/192) radio receiver |
+| ROS 2 | [#260](https://github.com/ACwing-UAV/ACwing_FW/issues/260) checks on a Linux PC, simulation with the flight code, flight logs |
 | PC tools | [#31](https://github.com/ACwing-UAV/ACwing_FW/issues/31) MATLAB tools with real MATLAB |
 | Flights, propellers on | [#193](https://github.com/ACwing-UAV/ACwing_FW/issues/193) thrust stand, tethered hover, tuning, position hold<br>[#194](https://github.com/ACwing-UAV/ACwing_FW/issues/194) hand launch and flip<br>[#195](https://github.com/ACwing-UAV/ACwing_FW/issues/195) estimators on the flight logs |
 | To write | [#196](https://github.com/ACwing-UAV/ACwing_FW/issues/196) drivers and Bluetooth of the flight board<br>[#197](https://github.com/ACwing-UAV/ACwing_FW/issues/197) firmware updates of the two MCUs<br>[#198](https://github.com/ACwing-UAV/ACwing_FW/issues/198) navigation with GPS<br>[#42](https://github.com/ACwing-UAV/ACwing_FW/issues/42) autotuning, [proposal](../decisions/0030-attitude-autotune.md)<br>[#199](https://github.com/ACwing-UAV/ACwing_FW/issues/199) app on the USB cable<br>[#201](https://github.com/ACwing-UAV/ACwing_FW/issues/201) firmware clean-up |
@@ -90,6 +91,10 @@ is the **NUCLEO-H753ZI**. It has no Bluetooth, so everything that needs the phon
 1. NUCLEO-H753ZI: console, IMU, compass and barometer, card, USB, battery, DShot on the oscilloscope ([#190](https://github.com/ACwing-UAV/ACwing_FW/issues/190)).
 2. The attitude filter against the reference, on the same board.
 3. Flight board rev A: Bluetooth, KILL, ESCs, acceptance tests of the indoor flight ([#196](https://github.com/ACwing-UAV/ACwing_FW/issues/196)).
+
+## ROS 2
+
+Workspace, messages, model of the Mech B1 and a bridge that only reads are written ([ADR 0031](../decisions/0031-ros2.md)), tested with made-up data. Next: the flight code on the PC in closed loop with a simulated drone, then the flight logs as `rosbag2` recordings.
 
 ## Control
 

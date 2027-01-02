@@ -1,0 +1,37 @@
+# ROS 2 workspace (07_ROS2): build and tests, with the versions of pixi.lock.
+name: ros2
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "07_ROS2/**"
+      - "02 - Tools/01 - Python/acwing_tools/**"
+      - "00 - FC_FW/Tests/host/plant6.h"
+      - ".github/workflows/ros2.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ros2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workspace:
+    name: ROS 2 (build and tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: prefix-dev/setup-pixi@5185adfbffb4bd703da3010310260805d89ebb11 # v0.9.6
+        with:
+          pixi-version: v0.87.0
+          manifest-path: 07_ROS2/pixi.toml
+          environments: ci
+          locked: true
+      - run: pixi run -e ci test
+        working-directory: 07_ROS2
