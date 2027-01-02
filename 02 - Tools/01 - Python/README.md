@@ -32,6 +32,7 @@ outputs computed by the MATLAB code itself (see [Tests](#tests)).
 - [Installation](#installation)
 - [MATLAB ↔ Python map](#matlab--python-map)
 - [Command line](#command-line)
+- [Programs that fly the drone](#programs-that-fly-the-drone)
 - [Typical workflows](#typical-workflows)
 - [Python API](#python-api)
 - [Log format](#log-format)
@@ -122,6 +123,50 @@ argument is taken as an option.
 | `cmd test_suite repeat\|bad\|rates\|usb --port P \| --ble [NAME]` | Ready-made bench checks, PASS/FAIL per step: `repeat` (same seq twice → one effect, two identical ACKs), `bad` (every op with an empty payload → INVALID, unknown op → UNSUPPORTED), `rates` (STREAM_RATES FLIGHT 2 Hz, then back to 10 Hz after reconnecting), `usb` (ground-link rules of ADR 0009: parameters and calibrations allowed, ARM/KILL/MOTOR_TEST/TAKEOFF refused with NOT_OVER_USB). Over BLE disconnect the app first: the board takes one central. |
 | `fw info --port P \| --ble [NAME]` | Firmware that runs on the flight board (start of its hash), confirmed or on trial, state of an update |
 | `fw flash FILE.signed.bin --port P \| --ble [NAME] [--no-start] [--force]` | Sends a signed firmware, starts it and waits until it is confirmed (about 2 minutes). Refuses a file for another board. Interrupted, the same command goes on from there. `--no-start` stops after the check |
+
+## Programs that fly the drone
+
+The library `acwing` has one function for each block of the app ([ADR 0034](../../03%20-%20Docs/decisions/0034-program-libraries.md)). **Today it flies the simulated drone only**, on Linux. Start the simulator in `00 - FC_FW/Tests/sitl`:
+
+```bash
+make -j4 sitl && ./sitl --pilot 3
+```
+
+then, in another terminal, a program:
+
+```python
+from acwing import Drone
+
+drone = Drone()               # the simulator; Drone("/dev/...") or the variable ACWING_PORT for another port
+drone.wait_for_pilot()        # the pilot arms, takes off and allows it
+drone.takeoff(1.5)            # to this height
+drone.speed = 0.8             # m/s, from now on
+for _ in range(4):
+    drone.forward(1)
+    drone.turn_left(90)
+if drone.battery > 30:
+    drone.hover(2)
+drone.land()
+```
+
+| | |
+|---|---|
+| `forward` `back` `left` `right` `up` `down` | m |
+| `turn_left` `turn_right` | degrees |
+| `move(forward, left, up, turn)` | several in one move; `turn` + to the left |
+| `takeoff(height)` `land()` `hover(seconds)` | |
+| `height` `battery` `speed` | m above the take-off point, %, m/s |
+
+Each function returns when the drone is there. Otherwise it raises an error, all of them `DroneError`:
+
+| Error | The drone |
+|---|---|
+| `Refused` | does not fly this order, and hovers: outside the circle that the pilot allowed, too low, too high. The program can go on |
+| `Ended` | is in the hands of the pilot or of a safety rule. The program is over until the pilot allows it again |
+| `NotAllowed` | waits for the pilot |
+| `LinkLost` | says nothing. It ends the order that it has, then hovers |
+
+A program that ends without `land()` leaves the drone hovering, for the pilot to land. The same words in C++ and with ROS 2: [`07_ROS2`](../../07_ROS2/README.md#programs).
 
 ## Typical workflows
 
@@ -290,6 +335,7 @@ cd tests/reference && matlab -batch make_reference     # or: octave-cli --eval m
 ```
 02 - Tools/01 - Python/
 ├── README.md, pyproject.toml, requirements.txt
+├── acwing/              programs that fly the drone: drone.py the words, link.py the conversation, orders.py the errors
 ├── acwing_tools/
 │   ├── __main__.py      command line (acwing-tools)
 │   ├── common.py        Struct, quaternion/rotation helpers

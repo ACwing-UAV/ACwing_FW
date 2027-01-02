@@ -19,7 +19,7 @@ acwing-tools = "acwing_tools.__main__:main"
 iekf-tools = "acwing_tools.__main__:main"    # old name, kept as an alias
 
 [tool.setuptools.packages.find]
-include = ["acwing_tools*"]
+include = ["acwing_tools*", "acwing"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
