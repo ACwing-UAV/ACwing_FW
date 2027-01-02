@@ -238,6 +238,7 @@ void fci_setpoints(uint32_t now)
     if (fc.armed) {
         if (fc.autom == PV2_AUTO_LAUNCH)    ref_launch();
         else if (fc.autom == PV2_AUTO_FLIP) ref_flip();
+        else if (fc.autom == PV2_AUTO_STAND) fci_stand_ref();
         else                                ref_flight(now);
     }
     fc.ref.roll = fc.ref_sp.roll; fc.ref.pitch = fc.ref_sp.pitch;

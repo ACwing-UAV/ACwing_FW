@@ -50,6 +50,9 @@ it, and compares it with `flight_loop_ref.txt`. After a change that alters the f
 `crash_test` flies the flight core on a 6-DOF plant and checks the crash detection both ways: normal and rough flights
 must not stop the motors, crashes and grabs must. `./crash_test -v` prints the margins.
 
+`stand_test` holds the drone on the tuning stand (ADR 0030): the whole test on roll and pitch, refused starts, and everything that ends it at
+many moments. Motors off in time, and no result from half a test. `./stand_test -v` prints the runs.
+
 `esc_test` stops one ESC of two in flight on a 6-DOF plant with eight motors (X8, octo X): the drone must land on the other one,
 and a broken current wire must change nothing. `./esc_test -v` prints the runs.
 

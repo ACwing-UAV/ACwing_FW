@@ -1,6 +1,6 @@
 # 0030. Autotuning of the attitude control
 
-- **Status:** Proposed. Step 1, the calculations, is written and tested in simulation; nothing of it flies yet and nothing is measured
+- **Status:** Proposed. Steps 1 and 2, the calculations and the mode for the stand (firmware 0.57.0), are written and tested in simulation. The gains do not change yet and nothing is measured
 - **Date:** 2027-01-02
 - **Scope:** rate loops and tilt loop (`rateP/I/D`, `yawP/I`, `attP`) of [issue #42](https://github.com/ACwing-UAV/ACwing_FW/issues/42)
 
@@ -139,14 +139,48 @@ What matters is how the drone is held. Same simulation, 30 vehicles, one axis:
 What the stand cannot say: effect of the floor and of the stand on the air, coupling between the axes, the frame that bends when it is not held. **Gains from the stand are the
 start for the first hover, and the test in flight confirms them.** A rope or a loose tether stays wrong for the test: it pulls in a way that nobody knows.
 
-The firmware needs a mode for it: fixed collective near the hover, one axis controlled, the other two without torque and with their integrators still. The flight modes cannot be used, they wait for a height.
+The flight modes cannot be used, they wait for a height. So the firmware has a mode for it.
+
+### The mode for the stand
+
+Command `STAND` (0x1D) with the axis, firmware 0.57.0. It arms the drone by itself, with all the checks of ARM, and only if the drone hangs still and within 10° of level.
+Not from the radio, not over USB.
+
+```mermaid
+flowchart LR
+  A["3 s, motors at idle"] --> B["2 s, thrust rises<br/>to the hover"]
+  B --> C["3 s, held level:<br/>does it oscillate?"]
+  C --> D["6 s, test signal"]
+  D --> E["motors off,<br/>result in the app"]
+  A & B & C & D -- "anything wrong" --> X["motors off at once,<br/>reason in the app"]
+```
+
+The collective is the hover thrust, never above half of the highest one. One axis is controlled, the others get no torque and their integrators stay at zero.
+The drone cannot fall, so every abort is the same: motors off.
+
+| What ends it | Motors off after, worst in the simulation |
+|---|---|
+| DISARM, KILL, LAND, HOLD, RTH, TAKEOFF, another mode, USB cable, gyro at its limit | 4 ms |
+| Battery critical | 8 ms |
+| A stick of the app moved | 40 ms |
+| Free axis over 15° | 60 ms after a strong push |
+| A motor that does not turn, seen by DShot | 0.2 s |
+| Link lost, or the radio takes control | 0.5 s |
+| Axis that should be held moves: over 6° or 1.5 rad/s, the stand is turned the wrong way | – |
+| More than 1.5 rad/s before the signal: the gains oscillate | – |
+
+On the simulated stand (`stand_test`) the whole firmware finds the gain of roll within 4 % and of pitch within 2 %, the lag within 0.1 ms, and the drone tilts by less than 2°.
+That plant has the form of the model that is fitted, so the real error will be larger.
+
+The result goes to the app as two messages and to the flight log: gain, error of the fit, lag and delay. **It is the gain with the inertia of the stand**, and the gains in use do not change.
 
 ## Integration in the firmware
 
 | Part | Where | Cost |
 |---|---|---|
-| Multi-sine and Fourier sums, **written** | `tune_signal.c`, to be called after `att_ctrl_rate()` in the cascade law | 54 complex sums per step of 960 Hz, only during the test. 2.8 kB, no record of the samples. Time to be measured with `perf_fw.py` |
-| Fit, design and gates, **written** | `tune_fit.c`, `tune_design.c`, `tune.c`, to be called in the AppTask after the test | not in the flight loop, 3.2 kB of work memory |
+| Multi-sine and Fourier sums, **written** | `tune_signal.c` and `tune_run.c`, called after `att_ctrl_rate()` in the cascade law | 54 complex sums per step of 960 Hz, only during the test. 2.8 kB, no record of the samples. Time to be measured with `perf_fw.py` |
+| Fit, design and gates, **written** | `tune_fit.c`, `tune_design.c`, `tune.c`. The model is calculated in the AppTask after the test, the gains not yet | not in the flight loop, 3.2 kB of work memory |
+| Mode for the stand, **written** | `stand.c` decides, `fc_stand.c` connects it to the flight core | – |
 | Action AUTOTUNE, entry rules, abort | flight core, like FLIP | abort on a stick, a lost link, tilt, a failsafe, a mode change |
 | Start, result, confirmation | new command and frame, page in the app | – |
 
@@ -155,8 +189,9 @@ Entry rules: POS_HOLD, height of 1.5 m or more, battery good, all motors working
 Order of the work:
 
 1. Identification and design as pure logic, with this comparison as a host test. **Done.**
-2. Excitation and the mode for the stand, with aborts at every moment in the simulation.
-3. The stand ([design](https://github.com/ACwing-UAV/ACwing_Mechs/pull/27), not printed yet): free swing, spring, inertia, then roll and pitch.
+2. Excitation and the mode for the stand, with aborts at every moment in the simulation. **Done.**
+3. The stand ([design](https://github.com/ACwing-UAV/ACwing_Mechs/pull/29), not printed yet): free swing, spring, inertia, then roll and pitch. Missing in the software:
+   the page of the app, the correction for the inertia of the stand, the gains and their confirmation.
 4. The action in flight, protocol and app.
 5. Flight: after the first hovers and the filters. The test repeated three times: the results should agree within 10 %.
 

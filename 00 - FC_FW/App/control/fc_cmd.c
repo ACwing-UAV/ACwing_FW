@@ -3,6 +3,7 @@
  * @brief Flight core: commands of the app and of the radio switches, KILL.
  */
 #include "fc_int.h"
+#include "ctl_api.h"
 #include "motor_select.h"
 #include "rc_switches.h"
 
@@ -13,7 +14,8 @@ static void invalid(const fc_cmd_t *c, uint8_t why) { fci_result(c, PV2_ACK_INVA
 /* the commands that can start a motor or a manoeuvre */
 static uint8_t is_start(uint8_t op)
 {
-    return (uint8_t)(op == PV2_OP_ARM || op == PV2_OP_LAUNCH || op == PV2_OP_TAKEOFF || op == PV2_OP_FLIP || op == PV2_OP_MOTOR_TEST);
+    return (uint8_t)(op == PV2_OP_ARM || op == PV2_OP_LAUNCH || op == PV2_OP_TAKEOFF || op == PV2_OP_FLIP || op == PV2_OP_MOTOR_TEST ||
+                     op == PV2_OP_STAND);
 }
 
 /* motors off and disarmed, in any state */
@@ -76,6 +78,20 @@ static void cmd_launch(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
     ok(c);
     fci_arm_now(now);
     fci_launch_start(drop);
+}
+
+/* one axis on the tuning stand: the checks of ARM, then the drone hangs still and level, and only the default law knows the test */
+static void cmd_stand(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
+{
+    const uint8_t *p = c->p;
+    if (c->len < 3u || p[0] != PV2_ARM_MAGIC0 || p[1] != PV2_ARM_MAGIC1 || p[2] > 1u) { invalid(c, PV2_R_NONE); return; }
+    uint8_t why = fci_arm_refusal(now, est_running);
+    if (!why) why = fci_stand_refusal(p[2], est_running);
+    if (why) { reject(c, why); return; }
+    if (ctl_active() != 0) { reject(c, PV2_R_NONE); return; }
+    ok(c);
+    fci_arm_now(now);
+    fci_stand_start(p[2]);
 }
 
 static void cmd_disarm(const fc_cmd_t *c)
@@ -218,6 +234,17 @@ static void cmd_find(const fc_cmd_t *c, uint32_t now)
 }
 
 /* ================================================================ dispatch */
+/* on the tuning stand every command that means something for a flight stops the motors; 1 = done, and answered */
+static uint8_t ends_stand(const fc_cmd_t *c)
+{
+    if (fc.autom != PV2_AUTO_STAND) return 0u;
+    switch (c->op) {
+    case PV2_OP_LAND: case PV2_OP_HOLD:  fci_stand_stop(); ok(c); return 1u;
+    case PV2_OP_RTH: case PV2_OP_TAKEOFF: case PV2_OP_SET_MODE: fci_stand_stop(); reject(c, PV2_R_NONE); return 1u;
+    default: return 0u;
+    }
+}
+
 /* what refuses a command whatever it asks for; 1 = refused, and answered */
 static uint8_t refused(const fc_cmd_t *c)
 {
@@ -237,7 +264,7 @@ static uint8_t refused(const fc_cmd_t *c)
     if ((c->op == PV2_OP_HOLD || c->op == PV2_OP_RTH) && ll_keeps(&fc.ll, fc.autom == PV2_AUTO_LAND)) { reject(c, PV2_R_NONE); return 1u; }
 
     /* a cable to a PC: no arming, no take-off, no spinning motors (ADR 0009) */
-    if ((c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH || c->op == PV2_OP_TAKEOFF || c->op == PV2_OP_MOTOR_TEST) &&
+    if ((c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH || c->op == PV2_OP_TAKEOFF || c->op == PV2_OP_MOTOR_TEST || c->op == PV2_OP_STAND) &&
         g_fc_cfg.usb_host && g_fc_cfg.usb_host()) {
         if ((c->op == PV2_OP_ARM || c->op == PV2_OP_LAUNCH) && fc.armed) { reject(c, PV2_R_ARMED); return 1u; }
         reject(c, PV2_R_USB_CONNECTED); return 1u;
@@ -257,11 +284,12 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
 {
     if (c->op != PV2_OP_MOTOR_TEST) fci_test_stop();     /* a running motor test stops on any other command */
     if (is_start(c->op) && !fc.kill_wait) { fci_tones_stop(); fc.tone_mute = 0u; }
-    if (refused(c)) return;
+    if (ends_stand(c) || refused(c)) return;
     switch (c->op) {
     case PV2_OP_ARM:         cmd_arm(c, now, est_running); return;
     case PV2_OP_FLIP:        cmd_flip(c); return;
     case PV2_OP_LAUNCH:      cmd_launch(c, now, est_running); return;
+    case PV2_OP_STAND:       cmd_stand(c, now, est_running); return;
     case PV2_OP_DISARM:      cmd_disarm(c); return;
     case PV2_OP_TAKEOFF:     cmd_takeoff(c, now); return;
     case PV2_OP_LAND:        cmd_land(c); return;

@@ -22,6 +22,7 @@
 #include "cfg_store.h"
 #include "fc_shared.h"
 #include "app_task.h"
+#include "app_int.h"
 #include "alt_est.h"
 #include "alt_ctrl.h"
 #include "vl53l1x.h"
@@ -119,6 +120,16 @@ static int find_event(int from, uint16_t code)
             if (h.code == code) n++;
         }
     return n;
+}
+
+/* text of the last event with this code */
+static uint8_t event_says(int from, uint16_t code, const char *text)
+{
+    for (int i = s_nf - 1; i >= from; --i) {
+        pv2_event_hdr_t h; memcpy(&h, s_f[i].p, sizeof h);
+        if (s_f[i].type == PV2_FT_EVENT && h.code == code) return (uint8_t)(s_f[i].len == sizeof h + strlen(text) && !memcmp(s_f[i].p + sizeof h, text, strlen(text)));
+    }
+    return 0u;
 }
 
 /* ------------------------------------------------------------ commands in */
@@ -2084,6 +2095,15 @@ static void test_app(void)
     cmd(PV2_OP_PARAM_SET, 11, p, 6); app_run(40, &v, 1);
     a = find_ack(f0, PV2_OP_PARAM_SET, 11, NULL);
     CHECK(a && a->result == PV2_ACK_INVALID && a->reason == PV2_R_OUT_OF_RANGE, "out of range");
+
+    /* the numbers of the tuning stand are in the text (arg as fc_stand.c packs it) */
+    f0 = s_nf;
+    app_send_event(PV2_EV_INFO, PV2_E_STAND_GAIN, 21 << 16 | 1893, now); drain();
+    CHECK(event_says(f0, PV2_E_STAND_GAIN, "Roll 1893 rad/s2, fit error 2.1 %"), "text of the gain, roll");
+    app_send_event(PV2_EV_INFO, PV2_E_STAND_GAIN, 1 << 24 | 5 << 16 | 65535, now); drain();
+    CHECK(event_says(f0, PV2_E_STAND_GAIN, "Pitch 65535 rad/s2, fit error 0.5 %"), "text of the gain, pitch");
+    app_send_event(PV2_EV_INFO, PV2_E_STAND_LAG, 12000 << 16 | 46, now); drain();
+    CHECK(event_says(f0, PV2_E_STAND_LAG, "Motor lag 120.00 ms, delay 0.46 ms"), "text of the lag");
 
     /* PARAM_SAVE: ACK, EVENT 60, full list paced */
     f0 = s_nf;

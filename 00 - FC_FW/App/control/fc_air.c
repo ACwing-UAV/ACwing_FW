@@ -139,8 +139,8 @@ static uint8_t may_lift_off(void) { return (uint8_t)((!hold_mode() && !fc.land_i
 void fci_air_ground(uint32_t now, uint32_t dt)
 {
     /* hand launch: held in the hand, lifted, thrown: launch.c decides when the drone flies. Flip: inverted, the
-     * ToF and the touchdown test mean nothing until it is level again */
-    if (fc.autom == PV2_AUTO_LAUNCH || fc.autom == PV2_AUTO_FLIP) return;
+     * ToF and the touchdown test mean nothing until it is level again. On the tuning stand it never flies */
+    if (fc.autom == PV2_AUTO_LAUNCH || fc.autom == PV2_AUTO_FLIP || fc.autom == PV2_AUTO_STAND) return;
     if (bench_air(now) || !fc.armed) return;
     if (!alt_ok()) { air_ground_no_alt(now, dt); return; }
     fc.air_thr = 0u; fc.air_thr_ms = 0u;

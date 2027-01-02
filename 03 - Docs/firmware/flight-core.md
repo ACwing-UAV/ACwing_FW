@@ -21,6 +21,7 @@ The code is in nine files with one state, `fc` (`fc_int.h`, only for these files
 | `fc_home.c` | return to home (`rth.c`), largest distance from it (`dist_fence.c`) |
 | `fc_air.c` | lift-off, touchdown, aborted take-off, when the hover thrust can be learned |
 | `fc_ref.c` | geofence and reference of the control law |
+| `fc_stand.c` | one axis on the tuning stand ([ADR 0030](../decisions/0030-attitude-autotune.md#the-mode-for-the-stand)) |
 | `fc_manoeuvre.c` | hand launch, flip, crash detection |
 
 The order of the calls in `fc_service()` is part of the behaviour: a later failsafe sees what an earlier one decided.

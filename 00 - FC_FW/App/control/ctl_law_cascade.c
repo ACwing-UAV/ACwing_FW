@@ -16,6 +16,7 @@
 #include "pos_ctrl.h"
 #include "clampf.h"
 #include "att_ctrl.h"
+#include "tune_run.h"
 #include <math.h>
 #include <string.h>
 
@@ -196,6 +197,13 @@ static void cascade_attitude(float dt)
 }
 
 /* ------------------------------------------------------------------ rate (960 Hz) */
+/* on the tuning stand: one axis, with the test signal while it runs */
+static void one_axis(const float w[3], float dt, float torque[3])
+{
+    for (uint8_t a = 0u; a < 3u; ++a) if (a + 1u != s_r_att.only_axis) att_ctrl_rest(&s_att, a, torque);
+    tune_run_step(torque, w, dt);
+}
+
 static void cascade_rate(float dt)
 {
     float w[3], torque[3];
@@ -208,7 +216,7 @@ static void cascade_rate(float dt)
     }
     if (!s_was_armed_rate) att_ctrl_reset(&s_att);
     s_was_armed_rate = 1u;
-    att_ctrl_rate(&s_att, w, dt, s_r_att.in_air, torque);
+    att_ctrl_rate(&s_att, w, dt, (uint8_t)(s_r_att.in_air || s_r_att.only_axis), torque);
     if (s_r_att.motors_off) {                      /* in the hand (hand launch): loops ready from zero */
         static const float zero[3] = { 0.0f, 0.0f, 0.0f };
         att_ctrl_reset(&s_att);
@@ -219,6 +227,7 @@ static void cascade_rate(float dt)
         att_ctrl_reset(&s_att);                    /* idle on the ground: no torque, no memory */
         torque[0] = torque[1] = torque[2] = 0.0f;
     }
+    if (s_r_att.only_axis) one_axis(w, dt, torque);
     ctl_set_thrust_torque(s_coll_att, torque);
 }
 

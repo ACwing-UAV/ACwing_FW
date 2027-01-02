@@ -13,6 +13,7 @@
  *   fc_ref.c        geofence and reference of the control law
  *   fc_manoeuvre.c  hand launch, flip, crash detection
  *   fc_tones.c      tones of the motors on the ground, FIND
+ *   fc_stand.c      one axis on the tuning stand
  *
  * One state for all of them, `fc`, written only in the context of the flight core (ImuTask). The members of the first
  * group are written by other tasks.
@@ -33,6 +34,7 @@
 #include "launch.h"
 #include "flight_rec.h"
 #include "flip.h"
+#include "stand.h"
 #include "indoor_rules.h"
 #include "land_lock.h"
 #include "rc_gone.h"
@@ -150,6 +152,9 @@ typedef struct {
     fl_out_t flo;
     uint8_t  fl_mode;                       /* mode before the flip, restored after it */
     float    fl_h0, fl_hmin;
+    sd_t     sd;                            /* one axis on the tuning stand (fc_stand.c) */
+    uint8_t  sd_axis, sd_stop;              /* 0 roll, 1 pitch; the app asked for something else */
+    float    sd_thr;                        /* throttle stick when it began */
     cd_t     cd;
     fn_t     fn;                            /* how close the floor is, for the crash detection */
 
@@ -201,6 +206,7 @@ void     fci_test_end(uint32_t now);
 /* ---- fc_sticks.c ---- */
 void     fci_update_sticks(uint32_t now);
 void     fci_stick_cancel(void);
+uint8_t  fci_sticks_moved(float thr0);    /**< one is out of the centre, or the throttle away from thr0 */
 
 /* ---- fc_failsafe.c ---- */
 uint8_t  fci_pilot_link_ok(void);
@@ -257,6 +263,13 @@ void     fci_launch_service(uint8_t est_running, uint32_t dt_ms);
 void     fci_torque_commanded(float t[2]);   /**< roll, pitch, last rate step */
 void     fci_flip_service(uint8_t est_running, uint32_t dt_ms);
 void     fci_crash_service(uint8_t est_running, uint32_t dt_ms);
+
+/* ---- fc_stand.c ---- */
+uint8_t  fci_stand_refusal(uint8_t axis, uint8_t est_running);
+void     fci_stand_start(uint8_t axis);
+void     fci_stand_stop(void);
+void     fci_stand_service(uint8_t est_running, uint32_t dt_ms);
+void     fci_stand_ref(void);
 
 /* ---- what the flight core knows ---- */
 static inline uint8_t has(uint16_t bits) { return (uint8_t)((fc.sensors & bits) != 0u); }

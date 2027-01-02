@@ -27,6 +27,7 @@
 #include "motors.h"
 #include "motor_select.h"
 #include "battery.h"
+#include "tune_run.h"
 #include <math.h>
 #include <string.h>
 
@@ -141,6 +142,7 @@ void ctrl_rate_step(const ctrl_rate_in_t *in)
     else if (left)                mixer_run_left(c.collective, c.torque, s_vcell, &s_mix, left, &mo);
     else                          mixer_run(c.collective, c.torque, s_vcell, &s_mix, &mo);
     if (bad_step((uint8_t)(!all_finite(mo.duty, MIXER_MOTORS) || !all_finite(in->gyro, 3u) || s_q_bad))) return;
+    tune_run_limit((uint8_t)(mo.sat_rp || mo.sat_col || mo.sat_yaw));
     outputs(left, mo.duty);
 }
 

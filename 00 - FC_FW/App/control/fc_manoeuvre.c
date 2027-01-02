@@ -146,7 +146,7 @@ void fci_crash_service(uint8_t est_running, uint32_t dt_ms)
     float trim[2];
     in.indoor = fc.area_indoor;
     in.floor = fn_step(&fc.fn, alt_ok(), fc.v.h, fc.v.tof_valid, fc.v.tof_ground, fc.v.tof_h, dt_ms);
-    in.exempt = (uint8_t)(fc.autom == PV2_AUTO_FLIP || fc.autom == PV2_AUTO_LAUNCH ||
+    in.exempt = (uint8_t)(fc.autom == PV2_AUTO_FLIP || fc.autom == PV2_AUTO_LAUNCH || fc.autom == PV2_AUTO_STAND ||
                           (fc.mode == PV2_MODE_ACRO && fc.autom == PV2_AUTO_NONE));
     in.flying = fci_off_ground();
     in.turns = (uint8_t)!ml_yaw();

@@ -71,6 +71,9 @@ void att_ctrl_set_gains(att_ctrl_t *c, const att_gains_t *g);
 /** integrators, D memory and filters reset (disarmed, or on the ground at idle) */
 void att_ctrl_reset(att_ctrl_t *c);
 
+/** the axis gets no torque: nothing of it stays in the integrator */
+void att_ctrl_rest(att_ctrl_t *c, uint8_t axis, float torque[3]);
+
 /** 240 Hz: q body->world, setpoint -> c->rate_sp (ACRO: the setpoint rates as they are) */
 void att_ctrl_attitude(att_ctrl_t *c, const float q[4], const att_sp_t *sp);
 /** 960 Hz: gyro rad/s (bias removed) -> torque[3]; dt: s since the last step, measured (0 = the nominal one);

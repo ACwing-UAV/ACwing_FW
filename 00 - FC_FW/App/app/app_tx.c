@@ -61,6 +61,8 @@ static const char *ev_text(uint16_t code)
     case PV2_E_LAUNCH_ABORTED:     return "Launch cancelled";
     case PV2_E_FLIP_DONE:          return "Flip done";
     case PV2_E_FLIP_ABORTED:       return "Flip cut short";
+    case PV2_E_STAND_ABORTED:      return "Stand test stopped";
+    case PV2_E_STAND_NO_MODEL:     return "Stand test: no usable result";
     case PV2_E_FAILSAFE_APP_LINK:  return "App link lost: failsafe";
     case PV2_E_FAILSAFE_RADIO:     return "Radio lost: failsafe";
     case PV2_E_FAILSAFE_BATTERY:   return "Battery failsafe";
@@ -95,9 +97,39 @@ static const char *ev_text(uint16_t code)
     }
 }
 
+/* the numbers of the tuning stand in the text: an app that does not know these events shows them anyway */
+typedef struct { char s[PV2_EVENT_TEXT_MAX + 1u]; uint8_t n; } text_t;
+static void put(text_t *t, const char *s) { while (*s && t->n < PV2_EVENT_TEXT_MAX) t->s[t->n++] = *s++; }
+/* v / 10^dec */
+static void put_num(text_t *t, uint32_t v, uint8_t dec)
+{
+    char b[13];
+    uint8_t i = sizeof b - 1u;
+    b[i] = '\0';
+    for (uint8_t k = 0u; i && (v || k <= dec); ++k) {
+        if (k && k == dec) b[--i] = '.';
+        b[--i] = (char)('0' + v % 10u);
+        v /= 10u;
+    }
+    put(t, &b[i]);
+}
+static const char *stand_text(uint16_t code, uint32_t arg, text_t *t)
+{
+    memset(t, 0, sizeof *t);
+    if (code == PV2_E_STAND_GAIN) {
+        put(t, (arg >> 24) ? "Pitch " : "Roll "); put_num(t, arg & 0xFFFFu, 0u);
+        put(t, " rad/s2, fit error "); put_num(t, (arg >> 16) & 0xFFu, 1u); put(t, " %");
+    } else {
+        put(t, "Motor lag "); put_num(t, arg >> 16, 2u); put(t, " ms, delay "); put_num(t, arg & 0xFFFFu, 2u); put(t, " ms");
+    }
+    return t->s;
+}
+
 void app_send_event(uint8_t level, uint16_t code, int32_t arg, uint32_t now)
 {
-    const size_t n = pv2_event(level, code, arg, ev_text(code), app.frame, sizeof app.frame);
+    text_t t;
+    const char *const text = (code == PV2_E_STAND_GAIN || code == PV2_E_STAND_LAG) ? stand_text(code, (uint32_t)arg, &t) : ev_text(code);
+    const size_t n = pv2_event(level, code, arg, text, app.frame, sizeof app.frame);
     app_tx(app.frame, n);
     if (level < PV2_EV_ERROR || !n) return;
     for (unsigned i = 0; i < sizeof app.rep / sizeof app.rep[0]; ++i) {

@@ -16,6 +16,7 @@
 #include "fc_shared.h"
 #include "rc_input.h"
 #include "tlm_ble.h"
+#include "tune_run.h"
 #include "usb_link.h"
 #include <string.h>
 
@@ -189,6 +190,7 @@ void app_step(uint32_t now)
     app_events(now);
     app_repeats(now);
     app_calibration(now);
+    tune_run_calculate();
     app_fw_step(now);
 
     /* ground information for ARM (10 Hz) */
