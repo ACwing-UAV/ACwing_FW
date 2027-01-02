@@ -23,6 +23,9 @@ const cmd = (op: number, seq: number, fill?: (w: Writer) => void) => {
   return out;
 };
 
+/** see Cmd.move */
+export interface GuidedOrder { fwd: number; left: number; up: number; turn: number; v: number }
+
 export const Cmd = {
   sendInit: () => Uint8Array.of(OP.SEND_INIT),
   stateDecim: (n: number) => Uint8Array.of(OP.STATE_DECIM, Math.max(1, Math.min(240, n))),
@@ -35,6 +38,11 @@ export const Cmd = {
   flip: (seq: number, axis: number) => cmd(OP.FLIP, seq, (w) => w.u8(axis)),
   /** one axis on the tuning stand: 0 roll, 1 pitch. It arms by itself */
   stand: (seq: number, axis: number) => cmd(OP.STAND, seq, (w) => w.raw(ARM_MAGIC).u8(axis)),
+  /** a program may fly, at most radiusM from here (ADR 0033); false = hover */
+  guided: (seq: number, on: boolean, radiusM = 0) => cmd(OP.GUIDED, seq, (w) => w.u8(on ? 1 : 0).u8(radiusM)),
+  /** one order of a program: id 1..255, a new one each time; m, deg (+ to the left), m/s */
+  move: (seq: number, id: number, m: GuidedOrder) =>
+    cmd(OP.MOVE, seq, (w) => w.u8(id).i16(m.fwd * 100).i16(m.left * 100).i16(m.up * 100).i16(m.turn * 10).u16(m.v * 100)),
   /** siren of the motors, 0 = stop, at most 120 s */
   find: (seq: number, seconds: number) => cmd(OP.FIND, seq, (w) => w.u8(seconds)),
   disarm: (seq: number) => cmd(OP.DISARM, seq),

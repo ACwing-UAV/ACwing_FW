@@ -223,6 +223,7 @@ export function ConnectScreen() {
         <span className="display" style={{ fontWeight: 600, fontSize: 18 }}>Pilot</span>
         <span className="spacer" />
         <span className="small muted">v{APP_VERSION}</span>
+        <a className="btn icon" href="#/programs" aria-label={t("programs.title")} title={t("programs.title")}><Icon name="blocks" /></a>
         <a className="btn icon" href="#/map" aria-label={t("map.title")}><Icon name="map" /></a>
         <a className="btn icon" href="#/settings" aria-label={t("common.settings")}><Icon name="gear" /></a>
       </header>

@@ -31,6 +31,9 @@ const P: Record<string, string> = {
   rec: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z",
   trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
   share: "M12 3v12M7 8l5-5 5 5M5 13v7h14v-7",
+  undo: "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6",
+  redo: "M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6",
+  blocks: "M4 4h7v5H4zM4 9h12v5H4zM4 14h9v6H4z",
   log: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7",
 };
 

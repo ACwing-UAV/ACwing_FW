@@ -64,7 +64,8 @@ So the reference of the control law has two new fields, `vel_exact` and `acc_ff`
 
 ## Consequences
 
-- The app needs the button that allows the mode, and the blocks. Until then only the simulator uses it.
+- The app has the blocks and the slide that allows the mode (`src/programs`), tried on the simulator of the app only. The pilot arms and takes off first; the program starts with a third gesture, and its "take off" block then only corrects the height.
+- The app shows the position of the drone from the speed it reports, 5 times a second: a drawing, not a measurement.
 - Python and ROS 2 on a PC have no way to the drone in flight yet: USB blocks the arming, and Bluetooth belongs to the phone. Passing the orders through the phone is the next study.
 - First flight of an order: after the position hold by hand works ([#193](https://github.com/ACwing-UAV/ACwing_FW/issues/193)).
 

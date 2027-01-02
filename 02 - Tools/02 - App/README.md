@@ -35,6 +35,7 @@ UI languages: English (default), Italiano, Français, Deutsch, Español
 | `#/settings/<general\|controls\|safety\|calibration\|connection\|alerts\|about>` | Settings |
 | `#/calib/<1…8>` | Calibration wizards: accelerometer, level trim, gyroscope, compass, optical flow + ToF, battery, motors, ELRS sticks |
 | `#/stand` | Tuning stand (firmware 0.57, Bluetooth): how to mount the drone, checks, start, "Stop the test" between the two KILL, results of roll and pitch and how well they agree. Leaving the page or the app stops the motors. Opened from Settings, Calibration |
+| `#/programs`, `#/programs/try`, `#/programs/fly` | Programs made of blocks (Blockly, [ADR 0033](../../03%20-%20Docs/decisions/0033-guided-mode.md)), also shown as Python, kept on this device. "Try" flies a simulated drone of its own, without touching the one connected. "Fly" (firmware 0.59, Bluetooth) has three steps taken by the pilot: arm, take off, allow the program within a radius. Between the two KILL: "Stop the program" and "Land". A stick, leaving the page or covering the app also ends the program: the drone hovers |
 | `#/help` | Flight controls reference |
 | `#/logs`, `#/logs/view/<key>` | Flight logs: last flight over Bluetooth, all logs over USB, logs on this device, viewer (charts, events), export `.bin` / CSV |
 | `#/map` | Map, on the ground: last known position of the drone, "Find the drone" (siren of the motors, firmware 0.56), areas saved for flights without a network |
@@ -346,7 +347,10 @@ src/
   fwupdate/   image.ts (the signed file), client.ts (sends it, port of `acwing-tools fw flash`), links.ts (BLE, USB),
               releases.ts (published versions, copy kept on the device),
               session.ts (transfer, restart, confirmation; goes on without the screen)
-  sim/        simDrone.ts (reference drone, flight log included), simFirmware.ts (its firmware update), simTransport.ts (BLE), simUsbTransport.ts (USB)
+  sim/        simDrone.ts (reference drone, flight log included), simGuided.ts (guided mode), simFirmware.ts (its firmware update), simTransport.ts (BLE), simUsbTransport.ts (USB)
+  programs/   program.ts (walks the blocks as saved, and checks them before the flight), motion.ts, python.ts, examples.ts,
+              store.ts (this device), runner.ts (one order at a time to the drone), track.ts (drawn from the speed reported),
+              tryout.ts (the same on a simulated drone), blocks.ts (the only file that loads Blockly), the page and its panes
   preflight/  indoor pre-flight page, arm lock, screen on, phone battery, watch in flight
   screens/    Connect, Cockpit, Telemetry, Map, Help, Logs, Firmware, settings/*
   calib/      Wizard.tsx (shared shell), wizards.tsx (8 calibrations)

@@ -20,7 +20,7 @@ import { fwAtLeast } from "./fwVersion";
 import { goesHome } from "./goesHome";
 import { StreamParser } from "../protocol/frame";
 import { decodeFrame, quatToEuler, type AckMsg, type CapsMsg, type FlightMsg, type PowerMsg, type NavMsg, type MotorsMsg, type SystemMsg, type StatusMsg, type ChecksMsg, type CalibMsg, type EventMsg } from "../protocol/messages";
-import { Cmd, type RcInput } from "../protocol/commands";
+import { Cmd, type GuidedOrder, type RcInput } from "../protocol/commands";
 import { FT, OP, AckResult, SENSOR, PARAM_BY_ID, PARAM_BY_KEY, EventCode, Reason, ArmState, AutoAction, FF, InputSource } from "../protocol/ids";
 import type { Transport } from "./transport";
 import { linkCarries, onTheGround } from "./groundLink";
@@ -112,8 +112,8 @@ const START_ORDERS: ReadonlySet<number> = new Set([OP.ARM, OP.TAKEOFF, OP.LAUNCH
  *  A DISARM leaves the others alone: in the air it is refused, and the RTH before it must still arrive. */
 const UNDONE_BY: Readonly<Record<number, ReadonlySet<number>>> = {
   [OP.DISARM]: START_ORDERS,
-  [OP.LAND]: new Set([...START_ORDERS, OP.RTH, OP.HOLD, OP.SET_MODE]),
-  [OP.KILL]: new Set([...START_ORDERS, OP.RTH, OP.HOLD, OP.SET_MODE]),
+  [OP.LAND]: new Set([...START_ORDERS, OP.RTH, OP.HOLD, OP.SET_MODE, OP.GUIDED, OP.MOVE]),
+  [OP.KILL]: new Set([...START_ORDERS, OP.RTH, OP.HOLD, OP.SET_MODE, OP.GUIDED, OP.MOVE]),
 };
 
 /** superseded: taken back or not sent by the app, because the pilot has asked for a LAND, a DISARM or a KILL */
@@ -225,6 +225,10 @@ export class Drone implements GuardedDrone {
   /** the firmware knows the tuning stand. Not over the cable */
   get canStand() {
     return !onTheGround(this.s) && fwAtLeast(this.s.caps?.fw, [0, 57, 0]);
+  }
+  /** the firmware flies the orders of a program. Not over the cable */
+  get canGuide() {
+    return !onTheGround(this.s) && fwAtLeast(this.s.caps?.fw, [0, 59, 0]);
   }
   /** the drone flies home and keeps the largest distance */
   get goesHome() {
@@ -632,6 +636,10 @@ export class Drone implements GuardedDrone {
   /** Siren of the motors, 0 = stop. The drone ends it by itself, also without the app. */
   find = (seconds: number) =>
     this.send((s) => Cmd.find(s, seconds)).then((a) => { this.set({ findUntil: seconds ? Date.now() + seconds * 1000 : null }); return a; });
+  /** The pilot lets a program fly, at most radiusM from here; false: hover. */
+  guided = (on: boolean, radiusM = 0) => this.send((s) => Cmd.guided(s, on, radiusM));
+  /** One order of a program. Its end is the event GUIDED_DONE with the same id. */
+  move = (id: number, m: GuidedOrder) => this.send((s) => Cmd.move(s, id, m));
   disarm = () => this.send((s) => Cmd.disarm(s));
   takeoff = (altM: number) => this.send((s) => Cmd.takeoff(s, altM));
   land = () => this.send((s) => Cmd.land(s));
