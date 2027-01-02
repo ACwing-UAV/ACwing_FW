@@ -6,6 +6,7 @@
 #define FLOOP_BOARD_H
 
 #include <stdint.h>
+#include "fc_core.h"
 #include "imu_lsm6dsv16x.h"
 #include "sensor_bus.h"
 #include "telemetry.h"
@@ -32,6 +33,7 @@ int      bd_bus_recover(void);
 int32_t  bd_fifo_read(uint8_t *raw, uint16_t len, uint32_t timeout_ms);
 size_t   bd_events(imu_event_t *ev, size_t cap);              /**< new samples of the compass and of the barometer */
 void     bd_frame(const uint8_t *frame, uint16_t len);
+void     bd_fc_config(fc_config_t *c);                       /**< optional: more hardware for the flight core (../sitl) */
 void     bd_out_start(void);
 void     bd_out(unsigned output, uint32_t cmp);
 

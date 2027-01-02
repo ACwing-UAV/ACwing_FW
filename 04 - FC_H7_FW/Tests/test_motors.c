@@ -431,20 +431,22 @@ static void test_spare_takes_over(void)
         const unsigned n = turning();
         /* 60 deg/s; the first stops half way: the angle must have no gap */
         const float r0 = roll_deg();
+        const double t0 = g_m.us;                            /* run() goes a little beyond its time: the angle from the clock */
         for (unsigned k = 0; k < 50u; ++k) {
-            both(60.0f, 0.6f * (float)k);
+            both(60.0f, (float)((g_m.us - t0) * 60e-6));
             if (k == 25u) { g_m.fault = how[i]; g_m.stuck = 1u; }
             run(0.01);
             CHECK(turning() == n && core_armed(), "%u: motors on at %u", i, k);
         }
-        both(0.0f, 30.0f);
+        const float turned = (float)((g_m.us - t0) * 60e-6);
+        both(0.0f, turned);
         run(0.1);
-        CHECK(fabsf(roll_deg() - r0 - 30.0f) < 1.0f, "%u: turned by %.2f deg", i, (double)(roll_deg() - r0));
+        CHECK(fabsf(roll_deg() - r0 - turned) < 1.0f, "%u: turned by %.2f deg of %.2f", i, (double)(roll_deg() - r0), (double)turned);
         CHECK(fabsf(floop_est()->omega[0]) < 0.006f, "%u: still, with the gyro of the first: %.4f rad/s", i, (double)floop_est()->omega[0]);
         CHECK(s_ev[PV2_E_IMU_SPARE].n == 1u && s_ev[PV2_E_IMU_SPARE].arg == PV2_IMU2_FLYING && s_ev[PV2_E_IMU_SPARE].level == PV2_EV_CRITICAL, "%u: told once", i);
         CHECK(!s_ev[PV2_E_IMU_LOST].n && s_note() == ISP_NOTE_USED && est().running, "%u: note %u", i, s_note());
         run(3.0);
-        CHECK(fabsf(roll_deg() - r0 - 30.0f) < 1.0f && fabsf(floop_diag()->odr_hz - (float)g_m2.odr_hz) < 2.0f, "%u: %.2f deg, rate %.1f", i, (double)(roll_deg() - r0), (double)floop_diag()->odr_hz);
+        CHECK(fabsf(roll_deg() - r0 - turned) < 1.0f && fabsf(floop_diag()->odr_hz - (float)g_m2.odr_hz) < 2.0f, "%u: %.2f deg, rate %.1f", i, (double)(roll_deg() - r0), (double)floop_diag()->odr_hz);
         /* back: not used any more, and no second flight */
         g_m.fault = M_OK; g_m.stuck = 0u;
         const uint32_t t = g_m.transactions, r1 = s_raw[1];

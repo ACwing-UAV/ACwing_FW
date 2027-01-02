@@ -15,6 +15,7 @@ void app_est_config(est_config_t *ec)
     ec->calib_samples    = APP_CALIB_SAMPLES;
     ec->calib_gyro_still = APP_CALIB_GYRO_STILL;
     ec->sigma_vec_min    = IEKF_SIGMA_VEC_MIN;
+    ec->sigma_acc_flight = IEKF_SIGMA_ACC_FLIGHT;
     iekf_default_config(&ec->ekf);
     ec->ekf.sigma_gyro = IEKF_SIGMA_GYRO;   ec->ekf.sigma_bias = IEKF_SIGMA_BIAS;
     ec->ekf.acc_tol    = IEKF_ACC_TOL;      ec->ekf.mag_tol    = IEKF_MAG_TOL;

@@ -51,6 +51,7 @@ typedef struct {
     uint16_t      calib_samples;     /**< mag samples while standing still     */
     float         calib_gyro_still;  /**< rad/s                                   */
     float         sigma_vec_min;
+    float         sigma_acc_flight;  /**< see est_flight()                        */
     iekf_config_t ekf;               /**< sigma_acc/sigma_mag overwritten by calib */
     float         mag_map[9];        /**< LIS2MDL sensor -> body (LSM6DSV16X)  */
     float         mag_hard_iron[3];  /**< uT, body frame                          */
@@ -150,6 +151,12 @@ void est_init(est_t *e, const est_config_t *cfg, est_cb_t on_state, est_cb_t on_
  * The bias step is not in the filter trace: record traces disarmed or outdoors.
  */
 void est_mag_hold(est_t *e, uint8_t on);
+/**
+ * 1: armed. The accelerometer direction gets sigma_acc_flight on top of the noise of the calibration: in the air it is the
+ * direction of the thrust, not the vertical. 0: the noise alone again. As for est_mag_hold(), the filter trace does not
+ * contain this step.
+ */
+void est_flight(est_t *e, uint8_t on);
 /** Another compass for the samples that follow. On cfg of a running filter: only together with est_align_mag() */
 void est_set_compass(est_config_t *cfg, const est_compass_t *c);
 /** From now on the samples are turned by yaw (rad) about z of the drone and multiplied by gain, so that they agree with the ones

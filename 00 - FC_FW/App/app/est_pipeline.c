@@ -196,6 +196,13 @@ static void on_acc_window(est_t *e, float h_win)
     e->win_count++;
 }
 
+void est_flight(est_t *e, uint8_t on)
+{
+    if (!e->running) return;
+    const float rest = e->cfg.ekf.sigma_acc, model = on ? e->cfg.sigma_acc_flight : 0.0f;
+    e->f.cfg.sigma_acc = sqrtf(rest * rest + model * model);
+}
+
 /* one sample of the static calibration; the last one starts the filter */
 static void static_calibration(est_t *e, const float mag[3])
 {
