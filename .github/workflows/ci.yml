@@ -45,7 +45,7 @@ jobs:
         run: |
           make -j4
           make -j4 sitl
-          timeout 60 ./sitl --speed 0 --port "$RUNNER_TEMP/acwing-sim" --script example.txt </dev/null
+          timeout 60 ./sitl --speed 0 --script example.txt </dev/null
       - name: Portable drivers include no HAL and no RTOS (ADR 0005)
         working-directory: "00 - FC_FW/App/drivers"
         run: |

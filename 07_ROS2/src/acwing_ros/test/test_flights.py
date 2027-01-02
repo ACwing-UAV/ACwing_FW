@@ -2,6 +2,7 @@
 import os
 import re
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -23,10 +24,13 @@ SITL = os.path.join(ROOT, "00 - FC_FW", "Tests", "sitl")
 def sim(tmp_path, monkeypatch):
     """The simulated drone with its pilot, and the bridge."""
     monkeypatch.setenv("ROS_DOMAIN_ID", str(os.getpid() % 100 + 1))
-    port, out = str(tmp_path / "drone"), tmp_path / "out.txt"
+    out = tmp_path / "out.txt"
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        number = s.getsockname()[1]
     with open(out, "w") as f:
-        drone = subprocess.Popen([SITL + "/sitl", "--port", port, "--speed", "4", "--pilot", "3"], stdin=subprocess.PIPE, stdout=f, text=True)
-    bridge = subprocess.Popen([sys.executable, "-c", "from acwing_bridge.node import main; main()", "--ros-args", "-p", f"port:={port}"])
+        drone = subprocess.Popen([SITL + "/sitl", "--port", str(number), "--speed", "4", "--pilot", "3"], stdin=subprocess.PIPE, stdout=f, text=True)
+    bridge = subprocess.Popen([sys.executable, "-c", "from acwing_bridge.node import main; main()", "--ros-args", "-p", f"port:=tcp:127.0.0.1:{number}"])
     drone.flown = lambda: [[float(x) for x in p] for p in re.findall(r"north (\S+) west (\S+) up (\S+) m", out.read_text())]
     drone.out = out
     yield drone

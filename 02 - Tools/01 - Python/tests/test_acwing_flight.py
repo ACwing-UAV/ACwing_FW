@@ -1,7 +1,9 @@
-"""Programs on the simulator with the real firmware: 00 - FC_FW/Tests/sitl. Linux only."""
+"""Programs on the simulator with the real firmware: 00 - FC_FW/Tests/sitl. Linux, and Windows with gcc and make of MinGW."""
 import os
 import re
+import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -11,21 +13,31 @@ import pytest
 from acwing import Drone, Ended, LinkLost, Refused
 from acwing.link import SerialLink
 from acwing_tools import proto_v2 as v2
-from acwing_tools.telemetry import encode_frame
+from acwing_tools.serial_io import SerialSource
+from acwing_tools.telemetry import encode_frame, parse_telemetry
 
 SITL = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "00 - FC_FW", "Tests", "sitl"))
-pytestmark = pytest.mark.skipif(sys.platform != "linux", reason="the simulator runs on Linux")
+LINUX = sys.platform == "linux"
+pytestmark = pytest.mark.skipif(sys.platform == "darwin" or not shutil.which("make"), reason="the simulator needs Linux, or MinGW")
+linux_only = pytest.mark.skipif(not LINUX, reason="signals and the C++ library: Linux")
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 
 
 class Sim:
     """The simulated drone, four times faster than a real one. ``say``: a command of the pilot."""
 
     def __init__(self, folder, *args):
-        self.port, self.out = str(folder / "drone"), folder / "out.txt"
+        number = free_port()
+        self.port, self.out = f"tcp:127.0.0.1:{number}", folder / "out.txt"
         with open(self.out, "w") as out:
-            self.run = subprocess.Popen([SITL + "/sitl", "--port", self.port, "--speed", "4", *args],
+            self.run = subprocess.Popen([SITL + "/sitl", "--port", str(number), "--speed", "4", *args],
                                         stdin=subprocess.PIPE, stdout=out, text=True)
-        while not os.path.islink(self.port):
+        while "tcp:" not in self.out.read_text():
             time.sleep(0.02)
 
     def say(self, line):
@@ -44,8 +56,7 @@ class Sim:
 
 @pytest.fixture(scope="session", autouse=True)
 def program():
-    if sys.platform == "linux":
-        subprocess.run(["make", "-s", "-j4", "-C", SITL, "sitl"], check=True)
+    subprocess.run(["make", "-s", "-j4", "-C", SITL, "sitl"], check=True)
 
 
 @pytest.fixture
@@ -155,6 +166,7 @@ def interrupt(sim, command):
     return code
 
 
+@linux_only
 def test_ctrl_c_gives_the_drone_back(sim):
     code = "from acwing import Drone\nd = Drone()\nd.wait_for_pilot()\nd.takeoff(1.5)\nd.forward(2)\nd.land()"
     assert interrupt(sim, [sys.executable, "-c", code]) != 0
@@ -171,13 +183,25 @@ def square(tmp_path_factory):
     return program
 
 
+@linux_only
 def test_ctrl_c_in_cpp(sim, square):
     assert interrupt(sim, [square]) == 130
 
 
+@linux_only
 def test_the_same_square_in_cpp(sim, square):
     done = subprocess.run([square], env={**os.environ, "ACWING_PORT": sim.port}, capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr
     flight = sim.out.read_text()
     far = [float(x) for x in re.findall(r"north (\S+) west", flight)]
     assert max(far) == pytest.approx(1, abs=0.2) and sim.where()[:2] == pytest.approx([0, 0], abs=0.25)
+
+
+def test_another_program_may_look(sim, drone):
+    """As the viewer does while a program flies. It may also leave."""
+    other = SerialSource(sim.port)
+    drone.wait_for_pilot(30)
+    assert parse_telemetry(other.read() + other.read())[0]
+    other.close()
+    drone.up(0.3)
+    assert drone.height == pytest.approx(1.3, abs=0.1)

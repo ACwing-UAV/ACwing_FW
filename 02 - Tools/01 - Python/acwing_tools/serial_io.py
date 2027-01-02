@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import time
 
+from .tcp_port import PREFIX, TcpPort
+
 
 def open_serial(port: str, baud: int = 921600, timeout: float = 0.05):
-    """Opens the ST-LINK virtual COM port (pyserial), input buffer flushed."""
+    """Opens a serial port (pyserial), input buffer flushed, or the simulator (``tcp:127.0.0.1:5770``)."""
+    if port.startswith(PREFIX):
+        return TcpPort(port, timeout)
     try:
         import serial
     except ImportError as exc:                                  # pragma: no cover

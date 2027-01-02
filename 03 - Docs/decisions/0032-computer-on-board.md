@@ -33,7 +33,7 @@ Estimated additions: computer 10 to 15 g, converter 3 g, level and screws 9 g, c
 ## Decision (proposed)
 
 1. **No computer on the Mech B1 as standard.** It stays under 250 g. The computer is an extra for the laboratory, indoors, or for a larger frame.
-2. **Write the link first, without hardware.** The simulator with the real flight code can test it on a PC: the computer is there a program on a second virtual port.
+2. **Write the link first, without hardware.** The simulator with the real flight code can test it on a PC: the computer is there a program on a second port.
 3. **Same protocol as the phone** (v2), on a third link. No micro-ROS and no MAVLink in the firmware. The bridge of ROS 2 runs on the computer as it runs on the PC, and gets a second part that writes.
 4. **Its own converter from the battery**, 5 V 3 A, with its own fuse. From J6 only RX, TX and GND.
 5. **The pilot commands, the computer asks:**

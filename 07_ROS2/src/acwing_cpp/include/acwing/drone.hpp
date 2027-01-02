@@ -75,7 +75,7 @@ public:
     virtual void  land() = 0;                       ///< returns on the floor
     virtual void  hold() = 0;                       ///< ends the program: the drone hovers and waits for the pilot
 };
-/** port: empty = the variable ACWING_PORT, or the simulator */
+/** port: a serial port or "tcp:127.0.0.1:5770". Empty = the variable ACWING_PORT, or the simulator, which is that one */
 std::unique_ptr<Link> open_serial(const std::string &port = "");
 
 class Drone {

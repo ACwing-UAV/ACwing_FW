@@ -6,7 +6,7 @@ import time
 from .link import SerialLink
 from .orders import Ended, NotAllowed, Order, Velocity
 
-SIMULATOR = "/tmp/acwing-sim"
+SIMULATOR = "tcp:127.0.0.1:5770"
 #: m: closer than this the drone is already at the height of a take-off
 SAME_HEIGHT = 0.12
 

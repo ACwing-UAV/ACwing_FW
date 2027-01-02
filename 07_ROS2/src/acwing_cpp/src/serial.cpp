@@ -15,9 +15,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <netdb.h>
 #include <mutex>
 #include <poll.h>
 #include <random>
+#include <sys/socket.h>
 #include <termios.h>
 #include <thread>
 #include <unistd.h>
@@ -62,12 +64,29 @@ template <typename T> bool read_as(T &t, const uint8_t *p, size_t n)
     return true;
 }
 
-/** a serial port: bytes in and out */
+/** "127.0.0.1:5770"; -1 = nobody there */
+int connect_to(const std::string &where)
+{
+    const size_t colon = where.rfind(':');
+    addrinfo want{}, *found = nullptr;
+    want.ai_socktype = SOCK_STREAM;
+    if (colon == std::string::npos || getaddrinfo(where.substr(0, colon).c_str(), where.c_str() + colon + 1, &want, &found) != 0) { errno = EINVAL; return -1; }
+    const int s = ::socket(found->ai_family, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    const bool ok = s >= 0 && ::connect(s, found->ai_addr, found->ai_addrlen) == 0;
+    const int why = errno;
+    freeaddrinfo(found);
+    if (!ok && s >= 0) ::close(s);
+    errno = why;
+    return ok ? s : -1;
+}
+
+/** a serial port, or "tcp:" and the address of the simulator: bytes in and out */
 class Port {
 public:
-    explicit Port(const std::string &path) : fd_(::open(path.c_str(), O_RDWR | O_NOCTTY | O_CLOEXEC))
+    explicit Port(const std::string &path) : tcp_(path.rfind("tcp:", 0) == 0), fd_(tcp_ ? connect_to(path.substr(4)) : ::open(path.c_str(), O_RDWR | O_NOCTTY | O_CLOEXEC))
     {
         if (fd_ < 0) throw LinkLost(path + ": " + std::strerror(errno) + ". Is the simulator running?");
+        if (tcp_) return;
         termios t{};
         if (tcgetattr(fd_, &t) == 0) { cfmakeraw(&t); cfsetspeed(&t, B921600); tcsetattr(fd_, TCSANOW, &t); }
         tcflush(fd_, TCIFLUSH);
@@ -86,10 +105,15 @@ public:
         to.insert(to.end(), b, b + n);
         return true;
     }
-    bool write(const Bytes &b) { return ::write(fd_, b.data(), b.size()) == static_cast<ssize_t>(b.size()); }
+    bool write(const Bytes &b) 
+    {
+        const ssize_t n = tcp_ ? ::send(fd_, b.data(), b.size(), MSG_NOSIGNAL) : ::write(fd_, b.data(), b.size());
+        return n == static_cast<ssize_t>(b.size());
+    }
 
 private:
-    int fd_;
+    bool tcp_;
+    int  fd_;
 };
 
 class SerialLink : public Link {
@@ -260,6 +284,6 @@ private:
 std::unique_ptr<Link> open_serial(const std::string &port)
 {
     const char *const set = std::getenv("ACWING_PORT");
-    return std::make_unique<SerialLink>(!port.empty() ? port : set ? set : "/tmp/acwing-sim");
+    return std::make_unique<SerialLink>(!port.empty() ? port : set ? set : "tcp:127.0.0.1:5770");
 }
 }  // namespace acwing

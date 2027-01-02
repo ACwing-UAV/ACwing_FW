@@ -59,7 +59,7 @@ ros2 launch acwing_bridge drone.launch.py file:=/path/to/capture.bin
 Start the [simulator](../00%20-%20FC_FW/Tests/sitl/README.md) with its pilot, `./sitl --pilot 3`, then the bridge:
 
 ```bash
-pixi run drone /tmp/acwing-sim
+pixi run drone tcp:127.0.0.1:5770
 ```
 
 and, in a shell of the workspace, one of the two examples, a square of 1 m:
@@ -122,7 +122,7 @@ They need the permission of the pilot, which `flight_state` shows as `automatic`
 
 | Name | |
 |---|---|
-| `port` | USB port. If the cable comes out, the bridge waits for it |
+| `port` | USB port, or `tcp:127.0.0.1:5770` for the simulator. If it goes, the bridge waits for it |
 | `file`, `speed`, `loop` | capture to replay, 1 = at the pace of the drone, start again at the end |
 | `demo` | made-up data |
 
