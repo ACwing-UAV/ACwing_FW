@@ -38,6 +38,7 @@ record replaces the old one, and the old one is marked *Superseded*.
 | [0029](0029-left-handed-compass.md) | The axes of the compass are left-handed | Accepted |
 | [0030](0030-attitude-autotune.md) | Autotuning of the attitude control | Proposed |
 | [0031](0031-ros2.md) | ROS 2 on the PC, reading only | Accepted |
+| [0032](0032-computer-on-board.md) | Computer on board: prepare the link, not the Mech B1 | Proposed |
 
 **New record.** Copy the template below to `NNNN-short-title.md`, add it to
 this table and to `nav` in `mkdocs.yml`.
