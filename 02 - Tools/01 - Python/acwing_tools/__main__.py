@@ -19,6 +19,7 @@ Commands (MATLAB equivalent in brackets):
   cmd            protocol v2 commands from the PC (USB or BLE): send, listen,
                  test_suite (repeat, bad, rates, usb)
   fw             firmware update of the flight board (USB or BLE): info, flash
+  phone          programs on this PC fly the drone through the app, with the permission of the pilot
 """
 from __future__ import annotations
 
@@ -38,6 +39,11 @@ def _cmd_viewer(a):
     except (RuntimeError, ImportError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
+
+
+def _cmd_phone(a):
+    from .phone import serve
+    return serve(a.address, a.programs, a.port)
 
 
 def _cmd_scan(a):
@@ -390,6 +396,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="acwing_tools", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("phone", help="programs on this PC fly the drone through the app")
+    s.add_argument("--address", help="address of this PC on the network of the phone, if the one found is wrong")
+    s.add_argument("--port", type=int, default=5771, help="where the app connects (5771)")
+    s.add_argument("--programs", type=int, default=5770, help="where the programs of this PC connect (5770, as the simulator)")
+    s.set_defaults(func=_cmd_phone)
 
     s = sub.add_parser("viewer", help="live 3D viewer (serial port, BLE, or replay of a .bin)")
     s.add_argument("port", nargs="?", help="serial port, e.g. COM6 or /dev/ttyACM0")

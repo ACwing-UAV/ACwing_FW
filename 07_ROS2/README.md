@@ -62,7 +62,9 @@ Start the [simulator](../00%20-%20FC_FW/Tests/sitl/README.md) with its pilot, `.
 pixi run drone tcp:127.0.0.1:5770
 ```
 
-and, in a shell of the workspace, one of the two examples, a square of 1 m:
+For the real drone the simulator stays closed, [`acwing-tools phone`](../02%20-%20Tools/01%20-%20Python/README.md#the-real-drone-through-the-app) takes its place and the app passes the orders on; the bridge uses the same port. Over Bluetooth `imu/data` comes at 60 Hz at most, not 240.
+
+Then, in a shell of the workspace, one of the two examples, a square of 1 m:
 
 ```bash
 ros2 run acwing_ros square.py

@@ -25,6 +25,7 @@ const P: Record<string, string> = {
   arrowR: "M9 6l6 6-6 6",
   arrowL: "M15 6l-6 6 6 6",
   sim: "M4 5h16v11H4zM8 20h8M12 16v4",
+  laptop: "M5 5h14v10H5zM2 19h20M9 19l1-2h4l1 2",
   usb: "M12 2v14M8 6l4-4 4 4M7 12h10v4a5 5 0 0 1-10 0z",
   wifi: "M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01",
   download: "M12 3v12M6 11l6 6 6-6M4 21h16",

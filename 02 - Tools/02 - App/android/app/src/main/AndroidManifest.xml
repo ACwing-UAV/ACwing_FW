@@ -36,8 +36,13 @@
         </provider>
     </application>
 
-    <!-- the local server of the web view (Capacitor) -->
+    <!-- the local server of the web view (Capacitor), and the connection with a PC that gives orders -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- the code on the screen of that PC. Asked only on that page -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Bluetooth. Android 12 and later: scan and connect, never used to find a position (no location permission).
          Android 11 and earlier: a scan needs the location permission; it is not asked for on later versions. -->

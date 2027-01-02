@@ -41,6 +41,7 @@ record replaces the old one, and the old one is marked *Superseded*.
 | [0032](0032-computer-on-board.md) | Computer on board: prepare the link, not the Mech B1 | Proposed |
 | [0033](0033-guided-mode.md) | Guided mode: the drone flies the orders of a program | Accepted |
 | [0034](0034-program-libraries.md) | Programs in Python and C++, with and without ROS 2 | Accepted |
+| [0035](0035-control-from-the-pc.md) | Control from the PC: the phone passes on the orders | Accepted |
 
 **New record.** Copy the template below to `NNNN-short-title.md`, add it to
 this table and to `nav` in `mkdocs.yml`.

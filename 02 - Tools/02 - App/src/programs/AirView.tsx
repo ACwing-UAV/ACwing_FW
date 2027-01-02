@@ -5,7 +5,8 @@ import type { Drone } from "../link/drone";
 import { ArmState, AutoAction, FF } from "../protocol/ids";
 import type { Order, Plan } from "./program";
 import { ProgramMap } from "./ProgramMap";
-import type { End, Runner } from "./runner";
+import type { End } from "./guided";
+import type { Runner } from "./runner";
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 

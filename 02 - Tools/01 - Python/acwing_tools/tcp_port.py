@@ -1,4 +1,4 @@
-"""A TCP connection with the face of a serial port: the simulator and the phone are reached like this (``tcp:127.0.0.1:5770``)."""
+"""A TCP connection with the face of a serial port: the simulator and ``acwing-tools phone`` are reached like this (``tcp:127.0.0.1:5770``)."""
 from __future__ import annotations
 
 import select
@@ -24,7 +24,7 @@ class TcpPort:
         try:
             self._s = socket.create_connection(address(name), timeout=3.0)
         except OSError as e:
-            raise OSError(f"{name}: {e.strerror or e}. Is the simulator running?") from None
+            raise OSError(f"{name}: {e.strerror or e}. Start the simulator, or: acwing-tools phone") from None
         self._s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 
     def _take(self, wait_s: float):

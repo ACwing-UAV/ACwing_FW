@@ -11,6 +11,7 @@ import { HelpScreen } from "./screens/HelpScreen";
 import { MapKeeper } from "./map/CockpitMapLayer";
 import { MapScreen } from "./screens/MapScreen";
 import { FirmwareScreen } from "./screens/FirmwareScreen";
+import { PcScreen } from "./pc/PcScreen";
 import { ProgramScreen } from "./programs/ProgramScreen";
 import { StandScreen } from "./stand/StandScreen";
 import { LogsScreen } from "./screens/LogsScreen";
@@ -55,14 +56,14 @@ export function App() {
   let screen;
   switch (ground && needsFlightLink(page, arg) ? "connect" : page) {
     case "cockpit": screen = <CockpitScreen />; break;
-    case "preflight": screen = <PreflightScreen next={arg === "programs" ? "programs/fly" : "cockpit"} />; break;
+    case "preflight": screen = <PreflightScreen next={arg === "programs" ? "programs/fly" : arg === "pc" ? "programs/pc" : "cockpit"} />; break;
     case "telemetry": screen = <TelemetryScreen />; break;
     case "settings": screen = <SettingsScreen section={arg} />; break;
     case "calib": screen = <CalibRoute key={arg} type={Number(arg)} />; break;
     case "help": screen = <HelpScreen />; break;
     case "logs": screen = <LogsScreen sub={arg} arg={arg2} />; break;
     case "map": screen = <MapScreen />; break;
-    case "programs": screen = <ProgramScreen view={arg} />; break;
+    case "programs": screen = arg === "pc" ? <PcScreen /> : <ProgramScreen view={arg} />; break;
     case "stand": screen = <StandScreen />; break;
     case "firmware": screen = <FirmwareScreen />; break;
     default: screen = <ConnectScreen />;

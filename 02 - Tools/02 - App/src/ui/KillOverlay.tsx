@@ -11,7 +11,7 @@ import { useT } from "../i18n";
 import { drone, type DroneState } from "../link/drone";
 import { KILL_SEND_MS, KILL_WAIT_MS, type KillState } from "../link/killSwitch";
 import { killRule } from "../link/killRule";
-import { flying, type Runner } from "../programs/runner";
+import { flying, type AnyFlight } from "../programs/guided";
 import { onStand } from "../stand/standTest";
 import { ArmState } from "../protocol/ids";
 import { geometry, upright } from "./cockpitGeometry";
@@ -53,8 +53,8 @@ const Banner = ({ title, body, seconds }: { title: string; body?: string; second
 };
 
 /** never null, never changing: no program */
-const IDLE: Pick<Runner, "subscribe" | "getSnapshot"> = { subscribe: () => () => undefined, getSnapshot: () => NOTHING };
-const NOTHING: ReturnType<Runner["getSnapshot"]> = { phase: "ended", order: null, n: 0, end: null };
+const IDLE: Pick<AnyFlight, "subscribe" | "getSnapshot"> = { subscribe: () => () => undefined, getSnapshot: () => NOTHING };
+const NOTHING: ReturnType<AnyFlight["getSnapshot"]> = { phase: "ended", end: null };
 
 function FlightBarButtons({ s, inCockpit }: { s: DroneState; inCockpit: boolean }) {
   const { t } = useT();
@@ -65,7 +65,7 @@ function FlightBarButtons({ s, inCockpit }: { s: DroneState; inCockpit: boolean 
   if (program && (phase === "starting" || phase === "running")) {
     return (
       <>
-        <button className="act halt" onClick={() => program.stop()}>{t("programs.stop")}</button>
+        <button className="act halt" onClick={() => program.stop()}>{t(program.stopText)}</button>
         <button className="act" onClick={() => run(program.land())}><Icon name="land" size={22} />{t("cockpit.land")}</button>
       </>
     );

@@ -112,8 +112,8 @@ const START_ORDERS: ReadonlySet<number> = new Set([OP.ARM, OP.TAKEOFF, OP.LAUNCH
  *  A DISARM leaves the others alone: in the air it is refused, and the RTH before it must still arrive. */
 const UNDONE_BY: Readonly<Record<number, ReadonlySet<number>>> = {
   [OP.DISARM]: START_ORDERS,
-  [OP.LAND]: new Set([...START_ORDERS, OP.RTH, OP.HOLD, OP.SET_MODE, OP.GUIDED, OP.MOVE]),
-  [OP.KILL]: new Set([...START_ORDERS, OP.RTH, OP.HOLD, OP.SET_MODE, OP.GUIDED, OP.MOVE]),
+  [OP.LAND]: new Set([...START_ORDERS, OP.RTH, OP.HOLD, OP.SET_MODE, OP.GUIDED, OP.MOVE, OP.VELOCITY]),
+  [OP.KILL]: new Set([...START_ORDERS, OP.RTH, OP.HOLD, OP.SET_MODE, OP.GUIDED, OP.MOVE, OP.VELOCITY]),
 };
 
 /** superseded: taken back or not sent by the app, because the pilot has asked for a LAND, a DISARM or a KILL */

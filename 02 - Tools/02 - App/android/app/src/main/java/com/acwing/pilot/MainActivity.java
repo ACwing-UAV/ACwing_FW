@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(PcSocketPlugin.class);       // before the web view starts
         super.onCreate(savedInstanceState);
         FlightScreen.useCutout(getWindow());
         // no bridge: the phone has no web view, and Capacitor shows its own message

@@ -29,7 +29,9 @@
     "@capacitor/share": "^8.0.3",
     "@fontsource/archivo": "^5.3.1",
     "@fontsource/archivo-narrow": "^5.3.1",
+    "@noble/hashes": "^2.5.1",
     "blockly": "^13.5.1",
+    "jsqr": "^1.4.0",
     "maplibre-gl": "^6.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

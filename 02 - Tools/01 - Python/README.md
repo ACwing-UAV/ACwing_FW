@@ -126,7 +126,7 @@ argument is taken as an option.
 
 ## Programs that fly the drone
 
-The library `acwing` has one function for each block of the app ([ADR 0034](../../03%20-%20Docs/decisions/0034-program-libraries.md)). **Today it flies the simulated drone only.** On Windows download the [simulator](../../00%20-%20FC_FW/Tests/sitl/README.md) and start `acwing-sim.exe --pilot 3`. On Linux, in `00 - FC_FW/Tests/sitl`:
+The library `acwing` has one function for each block of the app ([ADR 0034](../../03%20-%20Docs/decisions/0034-program-libraries.md)). It flies a simulated drone, or the real one [through the app](#the-real-drone-through-the-app). Start with the simulator. On Windows download the [simulator](../../00%20-%20FC_FW/Tests/sitl/README.md) and start `acwing-sim.exe --pilot 3`. On Linux, in `00 - FC_FW/Tests/sitl`:
 
 ```bash
 make -j4 sitl && ./sitl --pilot 3
@@ -175,6 +175,30 @@ while drone.height < 1.5:
 ```
 
 A program that ends without `land()` leaves the drone hovering, for the pilot to land. The same words in C++ and with ROS 2: [`07_ROS2`](../../07_ROS2/README.md#programs).
+
+### The real drone, through the app
+
+The same programs, without a change ([ADR 0035](../../03%20-%20Docs/decisions/0035-control-from-the-pc.md)). **Not yet tried with a real drone.** You need the app on Android or iPhone, and phone and PC on the same network.
+
+1. Close the simulator, which uses the same port. On the PC:
+
+    ```bash
+    acwing-tools phone
+    ```
+
+2. In the app, connected to the drone: **Programs**, **Control from the PC**, and scan the code.
+3. Start the program on the PC. It waits.
+4. In the app: arm, take off, give control. The program goes on.
+
+The pilot holds the phone for the whole flight. A stick, or **Take control from the PC**, ends the program.
+
+| | |
+|---|---|
+| The phone does not find the PC | Many school and guest networks keep devices apart: turn on the hotspot of the phone and connect the PC to it. On Windows let Python through the firewall, private networks |
+| The PC has more than one network | `--address 192.168.1.20`, the one that the phone can reach |
+| The port is taken | the simulator is open, or `--port` and `--programs` for others |
+
+One program commands at a time; others, such as the ROS 2 bridge, can read.
 
 ## Typical workflows
 

@@ -5,5 +5,9 @@ import Capacitor
 /// and the home gesture need a second swipe. The home indicator stays visible (dimmed): iOS ignores this request while
 /// the indicator is hidden.
 class FlightViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(PcSocketPlugin())
+    }
+
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
 }

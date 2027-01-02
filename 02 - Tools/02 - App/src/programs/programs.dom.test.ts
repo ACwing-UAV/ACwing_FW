@@ -10,7 +10,7 @@ import { ArmState, AutoAction, FF } from "../protocol/ids";
 import { appSettings } from "../settings/appSettings";
 import { SimTransport } from "../sim/simTransport";
 import { EMPTY, EXAMPLES, startWith } from "./examples";
-import { flying } from "./runner";
+import { flying } from "./guided";
 import { programs } from "./store";
 
 // Blockly measures its drawings: only a real browser can (tried with Playwright). Here the program comes from the store

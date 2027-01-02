@@ -119,6 +119,7 @@ nav:
       - decisions/0032-computer-on-board.md
       - decisions/0033-guided-mode.md
       - decisions/0034-program-libraries.md
+      - decisions/0035-control-from-the-pc.md
   - Project:
       - Lessons learned: project/lessons-learned.md
       - Roadmap: project/roadmap.md

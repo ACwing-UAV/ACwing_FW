@@ -452,6 +452,13 @@ export class SimDrone {
         if (Math.abs(m.turn) > 720) return [AckResult.INVALID, Reason.OUT_OF_RANGE];
         return this.guided.order(id, m, this.ceiling().m) ? ok : rej(Reason.OUT_OF_RANGE);
       }
+      case OP.VELOCITY: {
+        const v = { fwd: r.i16() / 100, left: r.i16() / 100, up: r.i16() / 100, turn: r.i16() / 10 };
+        if (!this.guided.on) return rej(Reason.NONE);
+        if (this.guided.id) return [AckResult.BUSY, Reason.NONE];
+        this.guided.drive(v);
+        return ok;
+      }
       case OP.FLIP: {
         // autonomous flip (ADR 0012): the gate of the firmware, simplified (no T/W model: a low battery refuses)
         const axis = r.u8_();

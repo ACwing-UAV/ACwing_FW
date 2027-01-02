@@ -36,6 +36,7 @@ UI languages: English (default), Italiano, Français, Deutsch, Español
 | `#/calib/<1…8>` | Calibration wizards: accelerometer, level trim, gyroscope, compass, optical flow + ToF, battery, motors, ELRS sticks |
 | `#/stand` | Tuning stand (firmware 0.57, Bluetooth): how to mount the drone, checks, start, "Stop the test" between the two KILL, results of roll and pitch and how well they agree. Leaving the page or the app stops the motors. Opened from Settings, Calibration |
 | `#/programs`, `#/programs/try`, `#/programs/fly` | Programs made of blocks (Blockly, [ADR 0033](../../03%20-%20Docs/decisions/0033-guided-mode.md)), also shown as Python, kept on this device. "Try" flies a simulated drone of its own, without touching the one connected. "Fly" (firmware 0.59, Bluetooth) has three steps taken by the pilot: arm, take off, allow the program within a radius. Between the two KILL: "Stop the program" and "Land". A stick, leaving the page or covering the app also ends the program: the drone hovers |
+| `#/programs/pc` | Control from the PC ([ADR 0035](../../03%20-%20Docs/decisions/0035-control-from-the-pc.md), Android and iPhone app): scan the code of `acwing-tools phone`, then the same three steps; a program in Python, C++ or ROS 2 on the PC gives the orders. "Take control from the PC" and "Land" between the two KILL. PC silent for 3 s: hover |
 | `#/help` | Flight controls reference |
 | `#/logs`, `#/logs/view/<key>` | Flight logs: last flight over Bluetooth, all logs over USB, logs on this device, viewer (charts, events), export `.bin` / CSV |
 | `#/map` | Map, on the ground: last known position of the drone, "Find the drone" (siren of the motors, firmware 0.56), areas saved for flights without a network |
@@ -298,7 +299,7 @@ provisioning profile for `com.acwing.pilot`; and to create the app once in App S
   right edge go to the sticks, not to "back"; the back button does nothing in flight (`src/input/backButton.ts`). The
   home gesture at the bottom cannot be taken: in full screen the first swipe shows the bars, the second one leaves.
 - **iOS** (`FlightViewController.swift`): an edge swipe goes to the page first, the system needs a second one.
-- **Permissions.** iOS: Bluetooth. Android 12 and later: `BLUETOOTH_SCAN` (`neverForLocation`) and
+- **Permissions.** iOS: Bluetooth, camera and local network (the last two for the control from the PC). Android 12 and later: `BLUETOOTH_SCAN` (`neverForLocation`) and
   `BLUETOOTH_CONNECT`, no location. Android 7 to 11: location, only for the scan.
 - **No Bluetooth in the background** (iOS `bluetooth-central`, Android foreground service), on purpose. A link that
   nobody watches is not control: it could only delay the failsafe of the drone, which starts with the silence. The last
@@ -351,6 +352,8 @@ src/
   programs/   program.ts (walks the blocks as saved, and checks them before the flight), motion.ts, python.ts, examples.ts,
               store.ts (this device), runner.ts (one order at a time to the drone), track.ts (drawn from the speed reported),
               tryout.ts (the same on a simulated drone), blocks.ts (the only file that loads Blockly), the page and its panes
+  pc/         channel.ts (the signed messages), socket.ts (native TCP plugin), pcLink.ts (connection), pcFlight.ts (what the PC may
+              ask, and the log), Scanner.tsx (QR code), the page
   preflight/  indoor pre-flight page, arm lock, screen on, phone battery, watch in flight
   screens/    Connect, Cockpit, Telemetry, Map, Help, Logs, Firmware, settings/*
   calib/      Wizard.tsx (shared shell), wizards.tsx (8 calibrations)

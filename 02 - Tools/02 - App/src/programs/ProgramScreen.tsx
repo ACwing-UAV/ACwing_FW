@@ -1,6 +1,6 @@
 /**
  * Programs made of blocks (ADR 0033): #/programs puts them together, #/programs/try flies them in the simulator,
- * #/programs/fly flies them with the drone.
+ * #/programs/fly flies them with the drone. #/programs/pc is another page: the orders come from a PC (src/pc).
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "../i18n";
@@ -89,6 +89,7 @@ export function ProgramScreen({ view }: { view?: string }) {
             <button className="btn prog-open" onClick={() => setList(true)} aria-haspopup="dialog"><span>{open?.name || t("programs.unnamed")}</span><Icon name="down" size={18} /></button>
             <button className="btn icon" aria-label={t("programs.undo")} title={t("programs.undo")} onClick={() => editor.current?.undo()}><Icon name="undo" /></button>
             <button className="btn icon" aria-label={t("programs.redo")} title={t("programs.redo")} onClick={() => editor.current?.redo()}><Icon name="redo" /></button>
+            <a className={`btn${narrow ? " icon" : ""}`} href="#/programs/pc" aria-label={t("pc.title")} title={t("pc.title")}><Icon name="laptop" />{!narrow && t("pc.title")}</a>
           </>
         ) : <span className="prog-title">{open?.name}</span>}
       </header>

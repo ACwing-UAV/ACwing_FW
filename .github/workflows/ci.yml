@@ -132,7 +132,13 @@ jobs:
           node-version-file: "02 - Tools/02 - App/.nvmrc"
           cache: npm
           cache-dependency-path: "02 - Tools/02 - App/package-lock.json"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: "02 - Tools/01 - Python/pyproject.toml"
       - run: npm ci --no-audit --no-fund
+      - run: pip install -e "../01 - Python"   # src/pc/pc.test.ts flies with a Python program
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

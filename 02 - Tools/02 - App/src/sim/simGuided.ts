@@ -22,6 +22,8 @@ export class SimGuided {
   private t = 0;
   private near = 0;
   private turning = 0;
+  /** a speed instead of a goal (firmware 0.60), m/s and deg/s, for `left` s more */
+  private speed = { fwd: 0, left: 0, up: 0, turn: 0, s: 0 };
 
   start(a: GuidedAt, radius: number) {
     this.on = true;
@@ -30,8 +32,11 @@ export class SimGuided {
     this.org = { n: a.n, e: a.e };
     this.from = { ...this.org };
     this.goal = { n: a.n, e: a.e, alt: a.alt, heading: a.heading };
-    this.turning = this.t = 0;
+    this.turning = this.t = this.speed.s = 0;
   }
+
+  /** VELOCITY: holds for half a second */
+  drive(v: { fwd: number; left: number; up: number; turn: number }) { this.speed = { ...v, s: 0.5 }; }
 
   /** false: outside the circle, too low or too high */
   order(id: number, m: GuidedMove, top: number): boolean {
@@ -51,6 +56,7 @@ export class SimGuided {
 
   /** What to fly now; done: the order has just been completed. turn in deg/s, + to the right. */
   step(dt: number, a: GuidedAt, vMax: number): { vN: number; vE: number; vz: number; turn: number; done: boolean } {
+    if (this.speed.s > 0) return this.driven(dt, a, vMax);
     this.t += dt;
     const g = this.goal, d = Math.hypot(g.n - this.from.n, g.e - this.from.e), p = along(this.t, d, Math.min(this.v, vMax));
     const u = d ? { n: (g.n - this.from.n) / d, e: (g.e - this.from.e) / d } : { n: 0, e: 0 };
@@ -62,5 +68,17 @@ export class SimGuided {
     this.near = this.t >= seconds(d, Math.min(this.v, vMax)) && there ? this.near + dt : 0;
     const done = this.id !== 0 && this.near >= SETTLE_S;
     return { vN: u.n * ahead + err.n, vE: u.e * ahead + err.e, vz: clamp((g.alt - a.alt) * 2, -0.5, 0.5), turn: dt ? turn / dt : 0, done };
+  }
+
+  private driven(dt: number, a: GuidedAt, vMax: number) {
+    const s = this.speed, h = a.heading * D2R;
+    s.s -= dt;
+    let vN = clamp(s.fwd, -vMax, vMax) * Math.cos(h) + clamp(s.left, -vMax, vMax) * Math.sin(h), vE = clamp(s.fwd, -vMax, vMax) * Math.sin(h) - clamp(s.left, -vMax, vMax) * Math.cos(h);
+    const n = a.n - this.org.n, e = a.e - this.org.e;
+    if (Math.hypot(n, e) > this.radius - 0.3 && n * vN + e * vE > 0) vN = vE = 0;          // the edge of the circle
+    this.from = { n: a.n, e: a.e };                                                       // where it stops afterwards
+    this.goal = { n: a.n, e: a.e, alt: a.alt, heading: a.heading };
+    this.turning = this.t = this.near = 0;
+    return { vN, vE, vz: clamp(s.up, -0.5, 0.5), turn: clamp(-s.turn, -YAW_DPS, YAW_DPS), done: false };
   }
 }
