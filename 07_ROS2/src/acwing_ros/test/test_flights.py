@@ -64,6 +64,24 @@ def test_ctrl_c_gives_the_drone_back(sim, program):
     assert "event 63" in sim.out.read_text() and p.returncode == (130 if program == "square" else -signal.SIGINT), err
 
 
+def test_speeds(sim):
+    """cmd_vel as a planner sends it, then in silence; the same through the library."""
+    drone = acwing_ros.connect()
+    drone.wait_for_pilot(30)
+    for _ in range(25):                                             # 50 Hz, more than the bridge passes on
+        drone.velocity(forward=0.5)
+        time.sleep(0.02)
+    time.sleep(1.5)
+    far = sim.flown()[-1]
+    assert 0.5 < far[0] < 2 and abs(far[1]) < 0.15
+    time.sleep(1)
+    assert sim.flown()[-1][:2] == pytest.approx(far[:2], abs=0.1)   # it has stopped, and the program is still allowed
+    drone.turn_left(90)
+    drone.forward(0.5)
+    assert sim.flown()[-1][1] == pytest.approx(far[1] + 0.5, abs=0.15)
+    drone.close()
+
+
 def test_errors_and_cancel(sim):
     drone = acwing_ros.connect()
     drone.wait_for_pilot(30)

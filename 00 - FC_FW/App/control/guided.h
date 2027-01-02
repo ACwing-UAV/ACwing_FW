@@ -7,6 +7,9 @@
  *
  * A point runs straight to the goal, speeds up and brakes; the drone follows it. The law is told its acceleration: when it had
  * to find it by itself, the integrator of the velocity loop paid it back with an overshoot of 0.2 to 0.4 m (sitl).
+ * A program may also give a velocity (gd_velocity), again and again: the same point then runs as it says, and stops when the program is
+ * silent for GD_V_KEEP_MS. Where it stops is the goal from which the next order starts.
+ *
  * The height is not here: fc_guided.c holds it, this only waits until it is reached.
  *
  * World: x north, y west, m. Heading frame: x forward, y left. Turn: + counter-clockwise, to the left.
@@ -32,6 +35,9 @@
 #define GD_NEAR_MS    500u      /**< everything near the goal for this long: the order is done  */
 #define GD_STUCK_MS   6000u     /**< not closer for this long: it does not arrive               */
 #define GD_REST_S     0.3f      /**< s, filter of the speed that says "at rest"                */
+#define GD_V_KEEP_MS  500u      /**< a velocity holds this long                                 */
+#define GD_V_AHEAD_M  0.5f      /**< m: with a velocity, the point waits for the drone          */
+#define GD_V_AHEAD_R  0.35f     /**< rad: the same for the heading                              */
 #define GD_BLIND_MS   1000u     /**< without a position                                         */
 
 /** how the running order ends */
@@ -48,6 +54,7 @@ typedef struct {
     float    v_max;             /**< m/s                                                        */
     float    yaw_max;           /**< rad/s                                                      */
     float    near_m, near_v;    /**< m, m/s: at the goal and at rest                            */
+    float    radius;            /**< m from where the mode began: a velocity stops there, 0 = none */
 } gd_in_t;
 
 typedef struct {
@@ -62,6 +69,10 @@ typedef struct {
     uint32_t near_ms, stuck_ms, blind_ms;
     uint8_t  runs, had_pos, epoch;
     float    vel[2], yaw_rate;       /* out: m/s in the heading frame, rad/s */
+    float    cmd[2], spin;           /* velocity asked by the program: m/s in the heading frame, rad/s */
+    float    w[2], w_lag[2];         /* the point that follows it, world, m/s; the same one GD_LAG_S later */
+    uint32_t cmd_ms;                 /* since it was asked; runs on without one */
+    uint8_t  drives;                 /* a velocity is flown, or the drone brakes after it */
     float    acc[2];                 /* out: m/s^2 of the point, heading frame */
 } gd_t;
 
@@ -70,6 +81,8 @@ void    gd_start(gd_t *g, const gd_in_t *in);
 float   gd_reach(const gd_t *g, float fwd, float left);
 /** a new order; only when none runs. turn in deg */
 void    gd_order(gd_t *g, float fwd, float left, float turn, float v);
+/** a velocity instead of an order, m/s in the heading frame, turn in deg/s, + left; only when no order runs */
+void    gd_velocity(gd_t *g, float fwd, float left, float turn);
 /** one step: GD_RUNS also without an order, then the drone holds the last goal */
 uint8_t gd_step(gd_t *g, const gd_in_t *in);
 

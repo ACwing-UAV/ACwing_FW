@@ -95,7 +95,7 @@ int bl_rx_byte(bl_rx_t *r, uint8_t byte, bl_frame_t *f)
 uint32_t bl_age_limit(uint8_t op)
 {
     switch (op) {
-    case PV2_OP_RC: case PV2_OP_HEARTBEAT:
+    case PV2_OP_RC: case PV2_OP_HEARTBEAT: case PV2_OP_VELOCITY:
         return BL_AGE_RC_MS;
     case PV2_OP_ARM: case PV2_OP_TAKEOFF: case PV2_OP_LAUNCH: case PV2_OP_FLIP: case PV2_OP_MOTOR_TEST: case PV2_OP_STAND:
     case PV2_OP_GUIDED: case PV2_OP_MOVE:

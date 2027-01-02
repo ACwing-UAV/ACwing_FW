@@ -251,6 +251,7 @@ described in
 | Command | 0x1C FIND, seconds u8 (0 = stop, 120 at most) | [siren of the motors](dshot.md#tones-on-the-ground) on the ground, Bluetooth only (0.56.0) |
 | Command | 0x1D STAND, 0xA5 0x5A, axis u8 (0 roll, 1 pitch) | [one axis on the tuning stand](../decisions/0030-attitude-autotune.md#the-mode-for-the-stand), Bluetooth only; `auto` 8, EVENT 15–18, DISARMED cause 11 (0.57.0) |
 | Command | 0x1E GUIDED, on u8, radius u8 (m, 0 = 5); 0x1F MOVE, 11 bytes | [guided mode](../decisions/0033-guided-mode.md), Bluetooth only; `auto` 9, EVENT 62 and 63 (0.59.0) |
+| Command | 0x28 VELOCITY, 8 bytes: forward, left, up cm/s, turn 0.1°/s | a speed in the guided mode, for 0.5 s (0.60.0) |
 | PARAM | 124 motorTones (0 off, 1 on) | warnings played by the motors on the ground (0.56.0) |
 | ACK reason | 30 RADIO_KILL | ARM, LAUNCH, MOTOR_TEST: that switch is on |
 | ACK reason | 31 WRONG_BOARD | ARM, LAUNCH, TAKEOFF, MOTOR_TEST: [firmware for another revision of the board](h7.md#revision-of-the-board) (0.55.0) |

@@ -16,7 +16,7 @@ make -j sitl
 ./sitl
 ```
 
-Then type `arm`, `takeoff 1.5`, `sticks 0 0 0.3 0`, `sticks`, `land`. `guided 1` and then `move 1 0 0 90` fly an order of a program: 1 m ahead while turning left by 90°. `help` lists the commands, among them the failures: phone, ToF, optical flow, compass, a motor, battery, wind. `--script file` reads them from a file, one per line with its time in front (`6.0 takeoff 1.5`), and `--speed 0` runs as fast as the PC can.
+Then type `arm`, `takeoff 1.5`, `sticks 0 0 0.3 0`, `sticks`, `land`. `guided 1` and then `move 1 0 0 90` fly an order of a program: 1 m ahead while turning left by 90°; `velocity 0.5 0 0 30` is a speed, m/s and degrees per second, until `velocity`. `help` lists the commands, among them the failures: phone, ToF, optical flow, compass, a motor, battery, wind. `--script file` reads them from a file, one per line with its time in front (`6.0 takeoff 1.5`), and `--speed 0` runs as fast as the PC can.
 
 **To try a program** ([ADR 0034](../../../03%20-%20Docs/decisions/0034-program-libraries.md)), let a pilot who works alone arm, take off and allow it within 3 m of the take-off point, again after each landing:
 

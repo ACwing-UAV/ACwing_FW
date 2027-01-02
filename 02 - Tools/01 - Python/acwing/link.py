@@ -12,9 +12,9 @@ import time
 from acwing_tools import proto_v2 as v2
 from acwing_tools.telemetry import encode_frame, parse_telemetry
 
-from .orders import Ended, LinkLost, Order, OTHER, Refused, State
+from .orders import Ended, LinkLost, Order, OTHER, Refused, State, Velocity
 
-LAND, HOLD, MOVE = 0x15, 0x17, 0x1F
+LAND, HOLD, MOVE, VELOCITY = 0x15, 0x17, 0x1F, 0x28
 OK, BUSY = 0, 2
 LANDING, FAILSAFE, GUIDED = 2, 5, 9          # automatic actions
 DONE_EVENT, ENDED_EVENT = 62, 63
@@ -83,8 +83,7 @@ class Orders:
     # ------------------------------------------------ orders
     def fly(self, order: Order, stop=lambda: False):
         """Returns when the drone is at the goal and at rest. ``stop``: true ends the program, the drone hovers."""
-        if not self._flying.acquire(blocking=False):
-            raise Refused(message="another order is flying")
+        self._take_turn()
         try:
             self.state().need_permission()
             if not self._known:             # the number could be the last one of a program before this: then nothing would move
@@ -93,6 +92,25 @@ class Orders:
             self._fly(order, stop)
         finally:
             self._flying.release()
+
+    def velocity(self, v: Velocity):
+        """Asks for a speed and returns at once. The drone holds it for half a second, then stops."""
+        self._take_turn()
+        try:
+            self.state().need_permission()
+            self._refusal(self._ask(VELOCITY, v.pack(), 0.2))
+        finally:
+            self._flying.release()
+
+    def _take_turn(self):
+        if not self._flying.acquire(timeout=0.5):              # a speed of another thread is soon over, a move is not
+            raise Refused(message="another order is flying")
+
+    @staticmethod
+    def _refusal(answer):
+        """BUSY, no answer and "not allowed" are not errors here: the order is asked again, or the state says why."""
+        if answer and answer.result not in (OK, BUSY) and (answer.reason or answer.result > BUSY):
+            raise Refused(answer.reason, "" if answer.reason else "the firmware does not know it")
 
     def _fly(self, order, stop):
         self._id = self._id % 255 + 1
@@ -108,8 +126,7 @@ class Orders:
                     raise Ended(s.ended or OTHER)
             elif now >= again:
                 a = self._ask(MOVE, order.pack(self._id))
-                if a and a.result not in (OK, BUSY) and (a.reason or a.result > BUSY):
-                    raise Refused(a.reason, "" if a.reason else "the firmware does not know it")
+                self._refusal(a)
                 again = time.monotonic() + (0.3 if not a or a.result else 2.0)
             with self._news:
                 if self._done != self._id:
@@ -140,7 +157,7 @@ class Orders:
             with self._news:
                 self._news.wait_for(lambda: self._ended, 0.5)
 
-    def _ask(self, op, args=b""):
+    def _ask(self, op, args=b"", wait_s=0.5):
         """The answer of the drone, or None."""
         with self._news:
             self._seq = self._seq % 255 + 1
@@ -152,7 +169,7 @@ class Orders:
             self.broken(e)
             return None
         with self._news:
-            self._news.wait_for(lambda: seq in self._answers or self._broken, 0.5)
+            self._news.wait_for(lambda: seq in self._answers or self._broken, wait_s)
             return self._answers.get(seq)
 
 

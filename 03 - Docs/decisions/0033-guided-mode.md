@@ -1,6 +1,6 @@
 # 0033. Guided mode: the drone flies the orders of a program
 
-- **Status:** Accepted. Firmware written (0.59.0), tested in simulation only: never flown
+- **Status:** Accepted. Firmware written (0.59.0, speeds 0.60.0), tested in simulation only: never flown
 - **Date:** 2027-01-02
 
 ## Context
@@ -17,6 +17,7 @@ Until 0.58 the firmware had take-off, landing, hover and the sticks. A program t
 |---|---|
 | `GUIDED` 0x1E | `on u8, radius u8` (m, 0 = 5). The **pilot** allows it, in the air |
 | `MOVE` 0x1F | `id u8, forward, left, up i16` (cm), `turn i16` (0.1°, + to the left), `speed u16` (cm/s, 0 = 50, at least 10) |
+| `VELOCITY` 0x28 | `forward, left, up i16` (cm/s), `turn i16` (0.1°/s). Since 0.60.0, [below](#a-speed-instead-of-an-order) |
 | Event 62 GUIDED_DONE | the id of the order |
 | Event 63 GUIDED_ENDED | why, and the id of the order cut short |
 
@@ -30,6 +31,19 @@ Bluetooth only, as every flight command. Bytes and answers: [HANDOVER_FW](https:
 - It starts from the **goal of the one before**, not from where the drone is, so the errors of the single moves do not add up. "Forward" is the heading at the start of the order, also if the order turns as well.
 - Done: at the goal and at rest for 0.5 s. Indoors within 10 cm, outdoors within 80 cm (the position of the receiver wanders by about a metre), height within 10 cm, heading within 3°.
 - Then the drone hovers on the goal until the next one.
+
+### A speed instead of an order
+
+For programs that look and correct: a camera on board, the navigation of ROS 2.
+
+- It holds for 0.5 s. A program that is silent stops the drone, which stays in the mode. Four zeros stop it at once.
+- The goal itself moves, with the same 0.8 m/s² as an order, and never runs more than 0.5 m ahead of a drone that cannot follow. Where it stops, the next order starts.
+- Nothing is refused for where it leads: the drone slows down and **stops at the radius** and at the two heights. Along the circle and back it still moves.
+- Not together with an order: `BUSY` for the second one.
+- The height follows a climb rate, as with the stick of the pilot. A height that runs ahead gave 0.25 m more after the stop (sitl).
+- Pushing against something for 6 s ends the mode, as for an order.
+
+After the last speed the drone goes on for 0.5 s and then brakes: 0.5 m at 0.5 m/s. Every lost message is distance, so for "go 1 m ahead" an order stays better.
 
 ### What ends it
 
@@ -71,6 +85,6 @@ So the reference of the control law has two new fields, `vel_exact` and `acc_ff`
 
 ## Alternatives considered
 
-- **The program sends speeds** ("0.5 m/s ahead for 2 s"). Every gap of the link becomes metres. Needed by a vision program on board: it can come later, with a time-out of 0.5 s.
+- **Only speeds** ("0.5 m/s ahead for 2 s"). Every gap of the link becomes metres. They came later, next to the orders, for the programs that need them.
 - **Upload a list of orders.** Flies without the phone, but blocks with conditions ("if the battery is under 30 %") would need an interpreter in the flight controller.
 - **Coordinates instead of moves.** Right outdoors with the GNSS. Indoors there is no origin that lasts.

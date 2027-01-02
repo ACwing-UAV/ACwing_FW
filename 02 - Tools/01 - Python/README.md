@@ -154,10 +154,11 @@ drone.land()
 | `forward` `back` `left` `right` `up` `down` | m |
 | `turn_left` `turn_right` | degrees |
 | `move(forward, left, up, turn)` | several in one move; `turn` + to the left |
+| `velocity(forward, left, up, turn)` | a speed, m/s and degrees per second: returns at once, holds for half a second |
 | `takeoff(height)` `land()` `hover(seconds)` | |
 | `height` `battery` `speed` | m above the take-off point, %, m/s |
 
-Each function returns when the drone is there. Otherwise it raises an error, all of them `DroneError`:
+Each function but `velocity` returns when the drone is there. Otherwise it raises an error, all of them `DroneError`:
 
 | Error | The drone |
 |---|---|
@@ -165,6 +166,13 @@ Each function returns when the drone is there. Otherwise it raises an error, all
 | `Ended` | is in the hands of the pilot or of a safety rule. The program is over until the pilot allows it again |
 | `NotAllowed` | waits for the pilot |
 | `LinkLost` | says nothing. It ends the order that it has, then hovers |
+
+`velocity` is for programs that look and correct. Call it again and again; when the program is silent the drone stops:
+
+```python
+while drone.height < 1.5:
+    drone.velocity(up=0.8 * (1.6 - drone.height))
+```
 
 A program that ends without `land()` leaves the drone hovering, for the pilot to land. The same words in C++ and with ROS 2: [`07_ROS2`](../../07_ROS2/README.md#programs).
 

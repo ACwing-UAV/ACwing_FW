@@ -66,6 +66,7 @@ private:
         const auto answer = [&](uint8_t result, uint8_t reason = 0) { send(0x0E, {p[0], p[1], result, reason}); };
         if (p[0] == 0x17) { ++holds; answer(0); autom_ = 4; event(63, 0, 3); flight(); return; }
         if (p[0] == 0x15) { answer(0); event(63, 0, 3); autom_ = 2; flight(); usleep(100000); air_ = false; autom_ = 0; flight(); return; }
+        if (p[0] == 0x28) { answer(0); const std::lock_guard<std::mutex> k(m_); flown_.emplace_back(p + 2, p + n); return; }
         const What w = moves_[std::min(static_cast<size_t>(asked++), moves_.size() - 1)];
         if (w == DEAF) return;
         if (w == TOO_FAR) { answer(1, 14); return; }
@@ -147,6 +148,18 @@ static void lost_messages()
         CHECK(d.flown().size() == 2 && d.asked == static_cast<int>(w.size()));
     }
 }
+static void speeds()
+{
+    FakeDrone d({FLY});
+    acwing::Drone n(acwing::open_serial(d.port));
+    n.velocity(0.5, -0.2, 0.1, 30);
+    const std::vector<Bytes> got = d.flown();
+    CHECK(got.size() == 1 && got[0] == (Bytes{50, 0, 0xEC, 0xFF, 10, 0, 0x2C, 1}));
+    bool thrown = false; try { n.velocity(11); } catch (const std::invalid_argument &) { thrown = true; } CHECK(thrown);
+    FakeDrone no({FLY}, false);
+    acwing::Drone m(acwing::open_serial(no.port));
+    CHECK(error<acwing::NotAllowed>([&] { m.velocity(1); }) == 0 && no.flown().empty());
+}
 static void errors()
 {
     { FakeDrone d({FLY}, false); acwing::Drone n(acwing::open_serial(d.port)); CHECK(error<acwing::NotAllowed>([&] { n.forward(1); }) == 0); CHECK(error<acwing::NotAllowed>([&] { n.wait_for_pilot(0.1); }) == 0); }
@@ -164,6 +177,7 @@ static void errors()
 int main()
 {
     words();
+    speeds();
     lost_messages();
     errors();
     std::printf("acwing_cpp: %d failed\n", s_fail);

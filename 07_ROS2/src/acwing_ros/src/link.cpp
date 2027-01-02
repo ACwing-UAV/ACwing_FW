@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <geometry_msgs/msg/twist_stamped.hpp>
 #include <mutex>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_action/rclcpp_action.hpp>
@@ -21,6 +22,7 @@ using Clock = std::chrono::steady_clock;
 using Flight = acwing_msgs::msg::FlightState;
 using Event = acwing_msgs::msg::Event;
 using Battery = sensor_msgs::msg::BatteryState;
+using Twist = geometry_msgs::msg::TwistStamped;
 using Move = acwing_msgs::action::Move;
 using Land = acwing_msgs::action::Land;
 using Trigger = std_srvs::srv::Trigger;
@@ -34,6 +36,7 @@ public:
         moves_ = rclcpp_action::create_client<Move>(node_, "move");
         lands_ = rclcpp_action::create_client<Land>(node_, "land");
         holds_ = node_->create_client<Trigger>("hold");
+        speeds_ = node_->create_publisher<Twist>("cmd_vel", 1);
         subs_ = {node_->create_subscription<Flight>("flight_state", 10, [this](const Flight &m) { on_flight(m); }),
                  node_->create_subscription<Battery>("battery", 10, [this](const Battery &m) { const Lock k(m_); battery_ = m.percentage; news_.notify_all(); }),
                  node_->create_subscription<Event>("drone_events", 20, [this](const Event &m) { const Lock k(m_); if (m.code == GUIDED_ENDED) ended_ = m.arg >> 8; })};
@@ -73,6 +76,15 @@ public:
         Move::Goal g;
         g.forward = o.forward; g.left = o.left; g.up = o.up; g.turn = o.turn * M_PI / 180; g.speed = o.speed;
         act<Move>(*moves_, g);
+    }
+    void velocity(const acwing::Velocity &v) override
+    {
+        state().need_permission();
+        Twist m;
+        m.header.stamp = node_->now();
+        m.header.frame_id = "base_link";
+        m.twist.linear.x = v.forward; m.twist.linear.y = v.left; m.twist.linear.z = v.up; m.twist.angular.z = v.turn * M_PI / 180;
+        speeds_->publish(m);
     }
     void land() override { act<Land>(*lands_, Land::Goal()); }
     void hold() override
@@ -120,6 +132,7 @@ private:
     rclcpp_action::Client<Move>::SharedPtr moves_;
     rclcpp_action::Client<Land>::SharedPtr lands_;
     rclcpp::Client<Trigger>::SharedPtr holds_;
+    rclcpp::Publisher<Twist>::SharedPtr speeds_;
     std::vector<rclcpp::SubscriptionBase::SharedPtr> subs_;
     std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> run_;
     std::thread thread_;

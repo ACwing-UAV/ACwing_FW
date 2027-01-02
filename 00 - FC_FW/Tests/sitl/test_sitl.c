@@ -94,6 +94,18 @@ static void v_guided_wind(void)
     still_flying(1.5f);
     CHECK(seen(PV2_E_GUIDED_DONE) == 1u && fabsf(g_world.p.p[0] - 2.0f) < 0.15f && fabsf(g_world.p.p[1]) < 0.15f, "north %.2f, west %.2f m", (double)g_world.p.p[0], (double)g_world.p.p[1]);
 }
+static void v_speed(void)          /* 0.5 m/s for 4 s, then the program is silent */
+{
+    still_flying(1.5f);
+    CHECK(state().autom == PV2_AUTO_GUIDED && !seen(PV2_E_GUIDED_ENDED), "the mode is over");
+    CHECK(g_world.p.p[0] > 1.7f && g_world.p.p[0] < 2.4f && fabsf(g_world.p.p[1]) < 0.15f, "north %.2f, west %.2f m", (double)g_world.p.p[0], (double)g_world.p.p[1]);
+    CHECK(s_seen.drift < hypotf(g_world.p.p[0], g_world.p.p[1]) + 0.1f, "went to %.2f m and came back", (double)s_seen.drift);
+}
+static void v_circle(void)         /* 0.5 m/s and 30 deg/s: 1.9 m wide, 12 s */
+{
+    still_flying(1.8f);
+    CHECK(hypotf(g_world.p.p[0], g_world.p.p[1]) < 0.35f && s_seen.drift > 1.6f && s_seen.drift < 2.2f, "%.2f m wide, closes at %.2f %.2f", (double)s_seen.drift, (double)g_world.p.p[0], (double)g_world.p.p[1]);
+}
 static void v_guided_ended(void) { landed_softly(); CHECK(seen(PV2_E_GUIDED_ENDED) == 1u && !seen(PV2_E_GUIDED_DONE), "not told"); }
 static void v_no_tof(void)    { CHECK(!state().armed && g_phone.ack_op == PV2_OP_ARM && g_phone.ack_result, "armed indoors without the ToF"); }
 
@@ -118,6 +130,9 @@ static const flight_t k_flight[] = {
     { "program: phone lost",        25000u, { TAKE_OFF, GUIDED, { 13000u, "move 4 0 0 0" }, { 14000u, "phone 0" } }, v_guided_ended },
     { "program: flow lost",         30000u, { TAKE_OFF, GUIDED, { 13000u, "move 4 0 0 0" }, { 14000u, "flow 0" }, { 20000u, "land" } }, v_guided_ended },
     { "program: battery critical",  30000u, { TAKE_OFF, GUIDED, { 13000u, "move 4 0 0 0" }, { 14000u, "battery 3.45" } }, v_guided_ended },
+    { "program: a speed, then silent", 25000u, { TAKE_OFF, GUIDED, { 13000u, "velocity 0.5" }, { 17000u, "velocity" } }, v_speed },
+    { "program: a circle",          30000u, { TAKE_OFF, GUIDED, { 13000u, "velocity 0.5 0 0.025 30" }, { 25000u, "velocity" } }, v_circle },
+    { "program: a speed, flow lost", 30000u, { TAKE_OFF, GUIDED, { 13000u, "velocity 0.3" }, { 14000u, "flow 0" }, { 20000u, "land" } }, v_guided_ended },
     { "no ToF before the take-off",  7000u, { { 1000u, "tof 0" }, { 5000u, "arm" } },                         v_no_tof },
 };
 #define FLIGHTS (sizeof k_flight / sizeof k_flight[0])

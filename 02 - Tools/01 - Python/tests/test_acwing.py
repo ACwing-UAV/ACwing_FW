@@ -6,7 +6,7 @@ import time
 import pytest
 
 from acwing import Drone, Ended, LinkLost, NotAllowed, Order, Refused, orders
-from acwing.link import HOLD, LAND, MOVE, Orders
+from acwing.link import HOLD, LAND, MOVE, VELOCITY, Orders
 from acwing_tools import proto_v2 as v2
 from acwing_tools.telemetry import parse_telemetry
 
@@ -16,7 +16,7 @@ class FakeDrone(Orders):
 
     def __init__(self, answers=("fly",), allowed=True):
         super().__init__(self._receive)
-        self.answers, self.asked, self.flown, self.closed = list(answers), [], [], False
+        self.answers, self.asked, self.flown, self.speeds, self.closed = list(answers), [], [], [], False
         self.flight(allowed)
         self.feed(v2.POWER, v2.decode_power(struct.pack(v2.POWER_FMT, 15000, 0, 0, 4, 3750, 64, 0xFFFF, 0)))
 
@@ -42,6 +42,9 @@ class FakeDrone(Orders):
             self.event(63, 3 << 8)
             self.flight(False, auto=2)
             threading.Timer(0.2, lambda: self.flight(False, alt=0, flags=v2.FF_LANDED, auto=0)).start()
+        elif op == VELOCITY:
+            self.speeds.append(struct.unpack("<hhhh", args))
+            answer(*(self.answers[0] if isinstance(self.answers[0], tuple) else (0, 0)))
         else:
             self._move(args, answer)
 
@@ -89,6 +92,24 @@ def test_lost_messages_do_not_repeat_a_move(answers):
     d = FakeDrone(("fly",) + answers)                              # the first one only learns the number
     d.fly(Order(forward=1))
     assert len(flown(d)) == 1 and d.asked.count(MOVE) == 1 + len(answers)
+
+
+def test_speeds():
+    d = FakeDrone()
+    drone = Drone(link=d)
+    drone.velocity(0.5, -0.2, 0.1, 30)
+    drone.velocity()
+    assert d.speeds == [(50, -20, 10, 300), (0, 0, 0, 0)]
+    for wrong in (float("nan"), 11):
+        with pytest.raises(ValueError, match="forward"):
+            drone.velocity(wrong)
+    with pytest.raises(NotAllowed):
+        Drone(link=FakeDrone(allowed=False)).velocity(1)
+    with pytest.raises(Refused, match="does not know"):             # a firmware before 0.60
+        Drone(link=FakeDrone([(4, 0)])).velocity(1)
+    d._flying.acquire()
+    with pytest.raises(Refused, match="another order"):
+        drone.velocity(1)
 
 
 def test_why_an_order_does_not_fly():

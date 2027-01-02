@@ -46,6 +46,11 @@ class LinkLost(DroneError):
     """Nothing arrives from the drone. It ends the order that it has, then hovers."""
 
 
+def _within(name, value, limit):
+    if not (math.isfinite(value) and abs(value) <= limit):
+        raise ValueError(f"{name}: {value} is not between -{limit} and {limit}")
+
+
 @dataclass(frozen=True)
 class Order:
     """One move from the goal of the move before. Metres, degrees to the left, m/s."""
@@ -58,9 +63,7 @@ class Order:
 
     def __post_init__(self):
         for name, limit in (("forward", 100), ("left", 100), ("up", 100), ("turn", 720)):
-            value = getattr(self, name)
-            if not (math.isfinite(value) and abs(value) <= limit):
-                raise ValueError(f"{name}: {value} is not between -{limit} and {limit}")
+            _within(name, getattr(self, name), limit)
         if not 0.1 <= self.speed <= 10:
             raise ValueError(f"speed: {self.speed} is not between 0.1 and 10 m/s")
 
@@ -68,6 +71,24 @@ class Order:
         """The bytes of MOVE after the command and its number."""
         return struct.pack("<BhhhhH", number, *(round(x * 100) for x in (self.forward, self.left, self.up)),
                            round(self.turn * 10), round(self.speed * 100))
+
+
+@dataclass(frozen=True)
+class Velocity:
+    """A speed, for half a second: m/s, and degrees per second to the left."""
+
+    forward: float = 0.0
+    left: float = 0.0
+    up: float = 0.0
+    turn: float = 0.0
+
+    def __post_init__(self):
+        for name, limit in (("forward", 10), ("left", 10), ("up", 10), ("turn", 360)):
+            _within(name, getattr(self, name), limit)
+
+    def pack(self) -> bytes:
+        """The bytes of VELOCITY after the command and its number."""
+        return struct.pack("<hhhh", *(round(x * 100) for x in (self.forward, self.left, self.up)), round(self.turn * 10))
 
 
 @dataclass(frozen=True)

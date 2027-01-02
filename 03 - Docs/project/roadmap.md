@@ -105,7 +105,7 @@ Workspace, messages, model of the Mech B1 and bridge are written ([ADR 0031](../
   closed loop (`ctrl_test`); to be tuned on the bench and the first flights.
 - **Done too:** the hover-thrust estimate of ADR 0010.
 - Next: the thrust stand and the first tethered hover.
-- **Guided mode** ([ADR 0033](../decisions/0033-guided-mode.md), firmware 0.59.0): moves and turns asked by a program, in simulation only. On it: blocks in the app (written, tried on its simulator). Next: a Python library, actions of ROS 2.
+- **Guided mode** ([ADR 0033](../decisions/0033-guided-mode.md), firmware 0.59.0): moves and turns asked by a program, in simulation only. On it: blocks in the app (written, tried on its simulator), libraries in Python and C++, actions of ROS 2 ([ADR 0034](../decisions/0034-program-libraries.md)), speeds and `cmd_vel` (0.60.0). Next: the app passes on the orders of a PC.
 - A **thrust model** in the estimators: rejecting sustained accelerations in
   the IEKF acc update, and as an input of the altitude filter.
 - On the first flight logs (c4dynamics review, 2026-11), compare for the IEKF

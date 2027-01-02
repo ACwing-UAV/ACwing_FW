@@ -74,7 +74,7 @@ uint8_t fc_is_core_op(uint8_t op)
     case PV2_OP_ARM: case PV2_OP_DISARM: case PV2_OP_TAKEOFF: case PV2_OP_LAND:
     case PV2_OP_RTH: case PV2_OP_HOLD: case PV2_OP_KILL: case PV2_OP_SET_MODE:
     case PV2_OP_MOTOR_TEST: case FC_OP_MOTOR_STOP: case PV2_OP_LAUNCH: case PV2_OP_FLIP: case PV2_OP_FIND: case PV2_OP_STAND:
-    case PV2_OP_GUIDED: case PV2_OP_MOVE:
+    case PV2_OP_GUIDED: case PV2_OP_MOVE: case PV2_OP_VELOCITY:
         return 1u;
     default:
         return 0u;

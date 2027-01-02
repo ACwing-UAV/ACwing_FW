@@ -160,6 +160,7 @@ typedef struct {
     gd_t     gd;                            /* guided mode (fc_guided.c) */
     uint8_t  gd_on, gd_id, gd_last;         /* the order that runs, 0 = none; the last one accepted */
     float    gd_radius, gd_thr;             /* m; throttle stick when it began */
+    float    gd_up, gd_vz;                  /* m/s, vertical speed asked by the program; the same within the limits */
     cd_t     cd;
     fn_t     fn;                            /* how close the floor is, for the crash detection */
 
@@ -283,6 +284,7 @@ uint8_t  fci_guided_refusal(void);
 uint8_t  fci_guided_busy(void);          /**< 1 = something else has the drone */
 void     fci_guided_start(uint8_t radius_m);
 uint8_t  fci_guided_order(uint8_t id, const gd_order_t *o);
+void     fci_guided_velocity(const gd_order_t *o);               /**< fwd, left, up m/s, turn deg/s */
 void     fci_guided_stop(void);
 void     fci_guided_service(uint32_t dt_ms);
 

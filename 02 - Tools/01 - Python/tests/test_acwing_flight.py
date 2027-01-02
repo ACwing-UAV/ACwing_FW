@@ -124,6 +124,22 @@ def test_a_program_cannot_arm(tmp_path):
     s.close()
 
 
+def test_a_program_that_looks_and_corrects(sim, drone):
+    """A speed again and again, up to a height and a place; silent, the drone stops. Then a move, without waiting."""
+    drone.wait_for_pilot(30)
+    end = time.monotonic() + 20
+    while drone.height < 1.45:
+        assert time.monotonic() < end
+        drone.velocity(forward=0.3, up=0.8 * (1.6 - drone.height))
+        time.sleep(0.03)
+    time.sleep(1)
+    north, west, up = sim.where()
+    assert north > 0.15 and abs(west) < 0.15 and up == pytest.approx(1.5, abs=0.2)
+    drone.velocity(left=0.3)
+    drone.left(0.5)
+    assert sim.where() == pytest.approx([north, west + 0.57, up], abs=0.15)
+
+
 def interrupt(sim, command):
     """Ctrl+C after the first move. Gives the exit code: by then the drone must be back with the pilot."""
     p = subprocess.Popen(command, env={**os.environ, "ACWING_PORT": sim.port}, stderr=subprocess.DEVNULL,
