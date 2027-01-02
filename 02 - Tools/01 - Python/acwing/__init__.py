@@ -12,6 +12,6 @@ The pilot arms, takes off and allows the program; then the drone flies each orde
 (ADR 0033, ADR 0034). Today this flies the simulated drone only.
 """
 from .drone import Drone
-from .orders import DroneError, Ended, LinkLost, NotAllowed, Order, Refused, State
+from .orders import DroneError, Ended, LinkLost, NotAllowed, Order, Refused, State, Velocity
 
-__all__ = ["Drone", "DroneError", "Ended", "LinkLost", "NotAllowed", "Order", "Refused", "State"]
+__all__ = ["Drone", "DroneError", "Ended", "LinkLost", "NotAllowed", "Order", "Refused", "State", "Velocity"]

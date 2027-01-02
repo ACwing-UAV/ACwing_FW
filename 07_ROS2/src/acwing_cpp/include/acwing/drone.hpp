@@ -49,6 +49,12 @@ struct Order {
     void check() const;
 };
 
+/** a speed, for half a second. m/s, degrees per second to the left */
+struct Velocity {
+    double forward = 0, left = 0, up = 0, turn = 0;
+    void check() const;
+};
+
 struct State {
     bool   armed = false, in_air = false;
     bool   allowed = false;      ///< the pilot lets the program fly
@@ -65,6 +71,7 @@ public:
     virtual ~Link() = default;
     virtual State state() = 0;
     virtual void  fly(const Order &order) = 0;      ///< returns at the goal, at rest
+    virtual void  velocity(const Velocity &v) = 0;  ///< returns at once
     virtual void  land() = 0;                       ///< returns on the floor
     virtual void  hold() = 0;                       ///< ends the program: the drone hovers and waits for the pilot
 };
@@ -94,6 +101,9 @@ public:
     void turn_left(double degrees)  { move(0, 0, 0, degrees); }
     void turn_right(double degrees) { move(0, 0, 0, -degrees); }
     void hover(double seconds);
+    /** A speed: returns at once. Call it again within half a second, or the drone stops. For programs that look and correct; to go
+     *  somewhere, move() is more precise */
+    void velocity(double forward, double left = 0, double up = 0, double turn = 0);
 
     double height()  { return link_->state().height; }
     int    battery() { return link_->state().battery; }

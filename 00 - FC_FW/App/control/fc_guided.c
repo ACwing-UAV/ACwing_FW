@@ -33,6 +33,7 @@ static void look(gd_in_t *in, uint32_t dt_ms)
     in->yaw_max = ml_yaw() ? indr_limit(fc.area_indoor, PARAM(P_MAX_YAW_RATE), INDR_MAX_YAW_DPS) * beginner_k() * DEG2RAD : 0.0f;
     in->near_m = sat ? 0.8f : 0.1f;               /* the position of the receiver wanders by about a metre */
     in->near_v = sat ? 0.4f : 0.1f;
+    in->radius = fc.gd_radius;
 }
 
 /* ================================================================ commands */
@@ -61,6 +62,7 @@ void fci_guided_start(uint8_t radius_m)
     fc.gd_radius = (float)(radius_m ? radius_m : FC_GUIDED_RADIUS);
     fc.gd_thr = fc.stick[0];
     fc.gd_id = fc.gd_last = 0u;
+    fc.gd_up = fc.gd_vz = 0.0f;
     fc.gd_on = 1u;
     fc.fs_short_hold = fc.rfs_hold = 0u;
     fc.autom = PV2_AUTO_GUIDED;
@@ -82,7 +84,25 @@ uint8_t fci_guided_order(uint8_t id, const gd_order_t *o)
     return PV2_R_NONE;
 }
 
+/* a velocity: nothing is refused for where it leads, the drone stops at the limits */
+void fci_guided_velocity(const gd_order_t *o)
+{
+    const float most = PARAM(P_MAX_CLIMB) * beginner_k();
+    gd_velocity(&fc.gd, o->fwd, o->left, o->turn);
+    fc.gd_up = clampf(o->up, -most, most);
+}
+
 /* ================================================================ every step */
+/* the vertical speed of the program, slower and slower towards the same two limits as an order. Not a height that runs ahead: the drone
+ * follows one late, and would go on for as much after the program has stopped (0.25 m, sitl) */
+static void climb(void)
+{
+    const float low = (fc.area_indoor ? fc.tofw.floor_h : fc.h_ref) + GUIDED_LOW_H, top = fci_ceiling_h() - GUIDED_TOP_M;
+    if (fc.gd.cmd_ms > GD_V_KEEP_MS) fc.gd_up = 0.0f;
+    fc.gd_vz = clampf(fc.gd_up, -fmaxf(fc.v.h - low, 0.0f), fmaxf(top - fc.v.h, 0.0f));
+    if (fc.gd_up != 0.0f) fc.h_sp = clampf(fc.v.h, low, fmaxf(top, low));            /* held when it stops */
+}
+
 static void over(uint8_t why, uint8_t next)
 {
     fc.gd_on = 0u;
@@ -102,6 +122,7 @@ void fci_guided_service(uint32_t dt_ms)
     if (fc.radio_ctrl || fci_sticks_moved(fc.gd_thr)) { over(PV2_GUIDED_STICKS, PV2_AUTO_NONE); return; }
     if (fc.motor_out) { over(PV2_GUIDED_OTHER, PV2_AUTO_HOLD); return; }
     gd_in_t in;
+    climb();
     look(&in, dt_ms);
     switch (gd_step(&fc.gd, &in)) {
     case GD_DONE:

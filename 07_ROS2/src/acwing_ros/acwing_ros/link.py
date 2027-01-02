@@ -7,6 +7,7 @@ import rclpy
 from acwing import Drone, Ended, LinkLost, NotAllowed, Refused, State
 from acwing_msgs.action import Land, Move
 from acwing_msgs.msg import Event, FlightState
+from geometry_msgs.msg import TwistStamped
 from rclpy.action import ActionClient
 from rclpy.executors import SingleThreadedExecutor
 from sensor_msgs.msg import BatteryState
@@ -31,6 +32,7 @@ class RosLink:
         self._moves = ActionClient(node, Move, "move")
         self._lands = ActionClient(node, Land, "land")
         self._holds = node.create_client(Trigger, "hold")
+        self._speeds = node.create_publisher(TwistStamped, "cmd_vel", 1)
         node.create_subscription(FlightState, "flight_state", self._on_flight, 10)
         node.create_subscription(BatteryState, "battery", self._on_battery, 10)
         node.create_subscription(Event, "drone_events", self._on_event, 20)
@@ -97,6 +99,14 @@ class RosLink:
     def fly(self, order):
         self._act(self._moves, Move.Goal(forward=float(order.forward), left=float(order.left), up=float(order.up),
                                          turn=radians(order.turn), speed=float(order.speed)))
+
+    def velocity(self, v):
+        self.state().need_permission()
+        m = TwistStamped()
+        m.header.stamp, m.header.frame_id = self._node.get_clock().now().to_msg(), "base_link"
+        m.twist.linear.x, m.twist.linear.y, m.twist.linear.z = float(v.forward), float(v.left), float(v.up)
+        m.twist.angular.z = radians(v.turn)
+        self._speeds.publish(m)
 
     def land(self):
         self._act(self._lands, Land.Goal())

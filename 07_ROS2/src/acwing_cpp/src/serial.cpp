@@ -48,6 +48,13 @@ Bytes move_args(uint8_t id, const Order &o)
     put16(b, std::lround(o.speed * 100));
     return b;
 }
+Bytes velocity_args(const Velocity &v)
+{
+    Bytes b;
+    for (double m : {v.forward, v.left, v.up}) put16(b, std::lround(m * 100));
+    put16(b, std::lround(v.turn * 10));
+    return b;
+}
 template <typename T> bool read_as(T &t, const uint8_t *p, size_t n)
 {
     if (n < sizeof t) return false;
@@ -102,6 +109,15 @@ public:
         fly_one(o);
     }
 
+    void velocity(const Velocity &v) override
+    {
+        const std::unique_lock<std::mutex> one(flying_, std::try_to_lock);
+        if (!one) throw Refused(0, "another order is flying");
+        Lock k(m_);
+        now(k).need_permission();
+        refusal(ask(k, PV2_OP_VELOCITY, velocity_args(v), std::chrono::milliseconds(200)));
+    }
+
     void land() override
     {
         Lock k(m_);
@@ -142,14 +158,19 @@ private:
                 if (s.ended || t - lost > ANSWER) throw Ended(s.ended);
             } else if (t >= again) {
                 const int r = ask(k, PV2_OP_MOVE, move_args(id_, o));
-                if (r > PV2_ACK_OK && r != PV2_ACK_BUSY && (reason_ || r > PV2_ACK_BUSY)) throw Refused(reason_, reason_ ? "" : "the firmware does not know it");
+                refusal(r);
                 again = Clock::now() + std::chrono::milliseconds(r == PV2_ACK_OK ? 2000 : 300);
                 if (done_ == id_) return;
             }
         }
     }
+    /** BUSY, no answer and "not allowed" are not errors here: the order is asked again, or the state says why */
+    void refusal(int r) const
+    {
+        if (r > PV2_ACK_OK && r != PV2_ACK_BUSY && (reason_ || r > PV2_ACK_BUSY)) throw Refused(reason_, reason_ ? "" : "the firmware does not know it");
+    }
     /** the answer, or -1 */
-    int ask(Lock &k, uint8_t op, const Bytes &args = {})
+    int ask(Lock &k, uint8_t op, const Bytes &args = {}, std::chrono::milliseconds wait = ANSWER)
     {
         seq_ = static_cast<uint8_t>(seq_ % 255 + 1);
         result_ = -1;
@@ -157,7 +178,7 @@ private:
         f.insert(f.end(), args.begin(), args.end());
         put16(f, crc16(f.data() + 2, f.size() - 2));
         if (!port_.write(f)) broken_ = true;
-        news_.wait_for(k, ANSWER, [this] { return result_ >= 0 || broken_; });
+        news_.wait_for(k, wait, [this] { return result_ >= 0 || broken_; });
         return result_;
     }
 

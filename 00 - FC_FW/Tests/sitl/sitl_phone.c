@@ -16,15 +16,19 @@
 
 #define HEARTBEAT_MS 200u
 #define RC_MS        40u
+#define VELOCITY_MS  100u
 
 phone_log_t    g_phone;
 static uint8_t s_link, s_seq;
 static int16_t s_stick[4];                           /* throttle, yaw, pitch, roll: the order of RC */
+static int16_t s_velocity[4];                        /* of a program: as in VELOCITY */
+static uint8_t s_drives;
 
 void phone_init(void)
 {
     memset(&g_phone, 0, sizeof g_phone);
     memset(s_stick, 0, sizeof s_stick);
+    s_drives = 0u;
     appl_reset();
     appl_on_connect();
     tlm_ble_set_mtu(247u);
@@ -56,6 +60,7 @@ void phone_step(uint32_t ms)
     fc_snapshot(&f);
     if (f.in_air) { if (ms % RC_MS == 0u) { uint8_t p[9] = { 0 }; memcpy(p, s_stick, 8u); send(PV2_OP_RC, p, sizeof p); } }
     else if (ms % HEARTBEAT_MS == 0u) send(PV2_OP_HEARTBEAT, NULL, 0u);
+    if (s_drives && ms % VELOCITY_MS == 0u) send(PV2_OP_VELOCITY, s_velocity, sizeof s_velocity);
 }
 
 /* ------------------------------------------------------------ what comes back */
@@ -105,6 +110,11 @@ static int fly(const char *name, const float *v, int n)
         return 0;
     }
     if (!strcmp(name, "guided") && n >= 1) { const uint8_t p[2] = { (uint8_t)(v[0] > 0.0f), (uint8_t)(n > 1 ? v[1] : 0.0f) }; send(PV2_OP_GUIDED, p, 2u); return 0; }
+    if (!strcmp(name, "velocity")) {                  /* again and again, until one without numbers */
+        s_drives = (uint8_t)(n > 0);
+        for (int i = 0; i < 4; ++i) s_velocity[i] = (int16_t)lroundf((n > i ? v[i] : 0.0f) * (i < 3 ? 100.0f : 10.0f));
+        return 0;
+    }
     if (!strcmp(name, "move") && n >= 1) {
         static uint8_t id;
         struct __attribute__((packed)) { uint8_t id; int16_t cm[3], turn; uint16_t cms; } m;

@@ -94,6 +94,52 @@ static void test_module(void)
     CHECK(r == GD_DONE && is_at(&t, 4.0f * cosf(1.0f), 4.0f * sinf(1.0f)), "jumps: %.2f %.2f", (double)t.p[0], (double)t.p[1]);
 }
 
+/* a program that gives a velocity every 100 ms */
+static uint8_t drive_for(toy_t *t, float f, float l, float turn, uint32_t ms)
+{
+    uint8_t r = GD_RUNS;
+    for (uint32_t i = 0; i < ms / 4u && r == GD_RUNS; ++i) { if (i % 25u == 0u) gd_velocity(&t->g, f, l, turn); r = toy_step(t); }
+    return r;
+}
+static uint8_t silent(toy_t *t, uint32_t ms) { uint8_t r = GD_RUNS; for (uint32_t i = 0; i < ms / 4u && r == GD_RUNS; ++i) r = toy_step(t); return r; }
+
+static void test_velocity(void)
+{
+    toy_t t;
+    toy(&t, 0.0f);
+    (void)drive_for(&t, 0.5f, 0.0f, 0.0f, 4000);
+    CHECK(fabsf(t.v[0] - 0.5f) < 0.03f && fabsf(t.p[0] - 1.6f) < 0.25f, "0.5 m/s for 4 s: %.2f m/s, %.2f m", (double)t.v[0], (double)t.p[0]);
+    const float from = t.p[0];
+    (void)silent(&t, 4000);
+    CHECK(fabsf(t.v[0]) < 0.03f && t.p[0] - from < 0.7f && !t.g.drives, "a silent program: %.2f m more, %.2f m/s", (double)(t.p[0] - from), (double)t.v[0]);
+    const float x = t.g.goal[0];
+    CHECK(order(&t, 1.0f, 0.0f, 0.0f, 0.5f) == GD_DONE && is_at(&t, x + 1.0f, 0.0f), "then an order: %.2f of %.2f", (double)t.p[0], (double)(x + 1.0f));
+
+    /* a zero stops it at once, not after the time-out */
+    (void)drive_for(&t, 0.3f, 0.0f, 0.0f, 2000); (void)drive_for(&t, 0.0f, 0.0f, 0.0f, 1800);
+    CHECK(!t.g.drives && fabsf(t.v[0]) < 0.05f, "zero: %.2f m/s", (double)t.v[0]);
+
+    /* ahead and turning is a circle of v / w; its heading is the forward of the next order */
+    toy(&t, 0.0f); float side = 0.0f;
+    for (int i = 0; i < 12; ++i) { (void)drive_for(&t, 0.5f, 0.0f, 30.0f, 1000); side = fmaxf(side, t.p[1]); }
+    CHECK(fabsf(side - 1.91f) < 0.3f && hypotf(t.p[0], t.p[1]) < 0.5f, "a circle: %.2f m wide, closes at %.2f %.2f", (double)side, (double)t.p[0], (double)t.p[1]);
+    (void)silent(&t, 3000);
+    CHECK(fabsf(remainderf(t.yaw - t.g.heading, 6.2831853f)) < 0.03f, "heading %.2f of %.2f", (double)t.yaw, (double)t.g.heading);
+
+    /* the circle around the start, at the full speed of the drone; along it and back it still moves */
+    toy(&t, 0.0f); t.in.radius = 3.0f; float out = 0.0f;
+    for (int i = 0; i < 8; ++i) { (void)drive_for(&t, 9.0f, 0.0f, 0.0f, 1000); out = fmaxf(out, hypotf(t.p[0], t.p[1])); }
+    CHECK(out < 3.2f && out > 2.8f, "radius 3 m: %.2f", (double)out);
+    (void)drive_for(&t, 0.5f, 0.5f, 0.0f, 2000); CHECK(t.p[1] > 0.5f && hypotf(t.p[0], t.p[1]) < 3.2f, "along it: %.2f %.2f", (double)t.p[0], (double)t.p[1]);
+    (void)drive_for(&t, -1.0f, 0.0f, 0.0f, 2000); CHECK(t.p[0] < 2.2f, "and back: %.2f", (double)t.p[0]);
+
+    /* a wall: the point waits for the drone, then the mode ends. A blind sensor ends it too */
+    toy(&t, 0.0f); t.wall = 1.0f;
+    CHECK(drive_for(&t, 0.5f, 0.0f, 0.0f, 20000) == GD_STUCK && t.g.goal[0] < 1.0f + GD_V_AHEAD_M + 0.02f, "a wall: the point is at %.2f", (double)t.g.goal[0]);
+    toy(&t, 0.0f); (void)drive_for(&t, 0.5f, 0.0f, 0.0f, 1000); t.in.vel_ok = 0u;
+    CHECK(drive_for(&t, 0.5f, 0.0f, 0.0f, 2000) == GD_NO_POSITION && t.g.vel[0] == 0.0f, "blind");
+}
+
 /* ------------------------------------------------------------ the flight core, outdoors */
 static void batt(uint8_t level) { const fc_batt_sig_t b = { .level = level, .present = 1u, .cell_mv = 3400u }; (void)fc_batt_signal(&b); }
 static int ask(uint8_t op, const void *p, uint8_t n)
@@ -109,6 +155,12 @@ static int move(uint8_t id, float f, float l, float up, float turn, float v)
         { id, { (int16_t)lroundf(f * 100), (int16_t)lroundf(l * 100), (int16_t)lroundf(up * 100) }, (int16_t)lroundf(turn * 10), (uint16_t)lroundf(v * 100) };
     return ask(PV2_OP_MOVE, &m, sizeof m);
 }
+static int velocity(float f, float l, float up, float turn)
+{
+    const int16_t v[4] = { (int16_t)lroundf(f * 100), (int16_t)lroundf(l * 100), (int16_t)lroundf(up * 100), (int16_t)lroundf(turn * 10) };
+    return ask(PV2_OP_VELOCITY, v, sizeof v);
+}
+static int drives(float f, float l, float up, float turn, int ms) { int r = 0; for (int i = 0; i < ms && !r; i += 100) { r = velocity(f, l, up, turn); go(92); } return r; }
 #define OK 0
 #define NO(why) (PV2_ACK_REJECTED << 8 | (why))
 
@@ -157,6 +209,25 @@ static void test_refused(void)
     CHECK(move(2, 1, 0, 0, 0, 0) == NO(PV2_R_OUT_OF_RANGE) && move(2, -1, 0, 0, 0, 0) == OK, "the circle is around the start");
 }
 
+static void test_speed(void)
+{
+    start(0.0f); CHECK(velocity(1, 0, 0, 0) == NO(0), "on the ground");
+    up(0.0f); CHECK(velocity(1, 0, 0, 0) == NO(0), "the pilot did not allow it");
+    const float x = north(), h = S.pl.p[2];
+    const uint8_t cut[4] = { 0 };
+    CHECK(guided(1, 20) == OK && ask(PV2_OP_VELOCITY, cut, 4) == PV2_ACK_INVALID << 8, "cut short");
+    CHECK(drives(1, 0, 0.3f, 0, 4000) == OK, "1 m/s ahead, 0.3 up");
+    if (s_verbose) printf("  1 m/s for 4 s: %.2f m north, %.2f m up\n", (double)(north() - x), (double)(S.pl.p[2] - h));
+    CHECK(fabsf(north() - x - 3.4f) < 1.0f && fabsf(S.pl.p[2] - h - 1.1f) < 0.4f, "%.2f m north, %.2f up", (double)(north() - x), (double)(S.pl.p[2] - h));
+    CHECK(move(1, 1, 0, 0, 0, 0) == PV2_ACK_BUSY << 8, "no order while it moves");
+    go(3000); const float stop = north(), hs = S.pl.p[2]; go(2000);
+    CHECK(state().autom == PV2_AUTO_GUIDED && fabsf(north() - stop) < 0.5f && fabsf(S.pl.p[2] - hs) < 0.2f, "the program is silent: it hovers, still in the mode");
+    CHECK(move(1, 1, 0, 0, 0, 0) == OK && velocity(1, 0, 0, 0) == PV2_ACK_BUSY << 8, "no velocity during an order"); wait_done(20000);
+    CHECK(drives(0, 0, -2.0f, 0, 9000) == OK && fc.v.h - fc.h_ref > 0.25f && state().armed && !G.n[PV2_E_GUIDED_ENDED], "down: stops over the ground, at %.2f m", (double)(fc.v.h - fc.h_ref));
+    stick(500, 0); go(100); stick(0, 0);
+    CHECK(velocity(1, 0, 0, 0) == NO(0) && ended(PV2_GUIDED_STICKS, 0), "the pilot took it back");
+}
+
 /* whatever ends it, the program has no drone any more */
 static void test_ends(void)
 {
@@ -194,7 +265,7 @@ static void test_ends(void)
 int main(int argc, char **argv)
 {
     s_verbose = (uint8_t)(argc > 1 && !strcmp(argv[1], "-v"));
-    test_module(); test_outdoors(); test_refused(); test_ends();
+    test_module(); test_velocity(); test_outdoors(); test_speed(); test_refused(); test_ends();
     printf("guided: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

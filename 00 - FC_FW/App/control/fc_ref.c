@@ -216,6 +216,7 @@ static void ref_height(uint32_t now)
         climbing = (uint8_t)(fc.h_sp > fc.v.h);
         break;
     case PV2_AUTO_GUIDED: {
+        if (fc.gd_up != 0.0f) { fc.ref.vert = CTL_V_CLIMB; fc.ref.vz_sp = fc.gd_vz; climbing = (uint8_t)(fc.gd_vz > 0.0f); break; }
         const float v = fminf(fc.gd.runs ? fc.gd.v : GD_V_DEFAULT, maxc);
         fc.ref.vert = CTL_V_HEIGHT; fc.ref.h_sp = fc.h_sp; fc.ref.vz_up = v; fc.ref.vz_dn = v;
         climbing = (uint8_t)(fc.h_sp > fc.v.h);

@@ -63,6 +63,7 @@
 #define PV2_OP_STAND          0x1Du   /**< ARM magic, axis u8 (0 roll, 1 pitch): one axis on the tuning stand (ADR 0030), firmware 0.57 */
 #define PV2_OP_GUIDED         0x1Eu   /**< on u8, radius u8 (m, 0 = 5): guided mode (ADR 0033), firmware 0.59 */
 #define PV2_OP_MOVE           0x1Fu   /**< id u8 (not 0), forward, left, up i16 cm, turn i16 0.1 deg (+ left), speed u16 cm/s (0 = 50) */
+#define PV2_OP_VELOCITY       0x28u   /**< forward, left, up i16 cm/s, turn i16 0.1 deg/s (+ left): guided mode, holds for 0.5 s, firmware 0.60 */
 #define PV2_OP_PARAM_GET      0x20u
 #define PV2_OP_PARAM_SET      0x21u
 #define PV2_OP_PARAM_SAVE     0x22u

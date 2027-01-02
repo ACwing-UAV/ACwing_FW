@@ -88,6 +88,13 @@ Without the library, the bridge has:
 | `move` | action `acwing_msgs/Move` | m, and **radians** to the left. To cancel it ends the program |
 | `land` | action `acwing_msgs/Land` | |
 | `hold` | service `std_srvs/Trigger` | ends the program, the drone hovers |
+| `cmd_vel` | topic `geometry_msgs/TwistStamped`, frame `base_link` or empty | m/s and rad/s: `linear` x, y, z and `angular.z`. It holds for half a second. The bridge passes on 10 a second at most, and writes a warning when it cannot |
+
+Nav2 sends such a `cmd_vel`, but it also needs the position of the drone, which the bridge does not publish yet. To try it by hand:
+
+```bash
+ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/TwistStamped "{twist: {linear: {x: 0.3}}}"
+```
 
 They need the permission of the pilot, which `flight_state` shows as `automatic` 9 (`AUTO_GUIDED`).
 

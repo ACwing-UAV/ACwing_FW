@@ -83,6 +83,14 @@ void Order::check() const
     within("speed", speed, 0.1, 10);
 }
 
+void Velocity::check() const
+{
+    within("forward", forward, -10, 10);
+    within("left", left, -10, 10);
+    within("up", up, -10, 10);
+    within("turn", turn, -360, 360);
+}
+
 void State::need_permission() const
 {
     if (allowed) return;
@@ -111,6 +119,13 @@ void Drone::move(double forward, double left, double up, double turn)
     const Order o{forward, left, up, turn, speed};
     o.check();
     link_->fly(o);
+}
+
+void Drone::velocity(double forward, double left, double up, double turn)
+{
+    const Velocity v{forward, left, up, turn};
+    v.check();
+    link_->velocity(v);
 }
 
 void Drone::takeoff(double height_m)

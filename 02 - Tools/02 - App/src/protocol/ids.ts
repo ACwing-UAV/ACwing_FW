@@ -66,6 +66,7 @@ export const OP = {
   FIND: 0x1c, // the motors play a siren on the ground, seconds u8 (0 = stop), firmware >= 0.56
   GUIDED: 0x1e, // guided mode (ADR 0033): on u8, radius u8 (m, 0 = 5), firmware >= 0.59
   MOVE: 0x1f, // one order of it: id u8, forward, left, up i16 cm, turn i16 0.1 deg (+ left), speed u16 cm/s
+  VELOCITY: 0x28, // a speed instead, holds for 0.5 s: forward, left, up i16 cm/s, turn i16 0.1 deg/s (+ left), firmware >= 0.60
   PARAM_GET: 0x20,
   PARAM_SET: 0x21,
   PARAM_SAVE: 0x22,
