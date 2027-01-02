@@ -2,7 +2,7 @@
  * @file  sitl_gateway.c
  * @brief What the phone will do for a program on a PC (ADR 0034): it passes on the orders, and only while the pilot allows them.
  *
- * A program writes CMD frames on the virtual port, as on the USB port of the drone. MOVE, VELOCITY, LAND and HOLD go to the firmware as
+ * A program writes CMD frames on the port of the simulator, as on the USB port of the drone. MOVE, VELOCITY, LAND and HOLD go to the firmware as
  * commands of the phone, in the guided mode alone; everything else is refused here. The answer goes back with the number that the
  * program gave. The arming and the guided mode itself belong to the pilot.
  */
@@ -12,8 +12,8 @@
 #include "telemetry.h"
 #include <string.h>
 
-static uint8_t  s_in[6u + PV2_CMD_MAX_LEN];
-static size_t   s_n;
+#define PROGRAMS 4u                             /* each with its own bytes: a half command of one is not finished by another */
+static struct { uint8_t b[6u + PV2_CMD_MAX_LEN]; size_t n; } s_from[PROGRAMS];
 static struct { uint8_t op, phone_seq, seq, open; } s_asked;      /* one at a time, as the programs do */
 
 static void answer(uint8_t op, uint8_t seq, uint8_t result, uint8_t reason)
@@ -49,20 +49,27 @@ void gateway_ack(const pv2_ack_t *a)
     answer(a->op, s_asked.seq, a->result, a->reason);
 }
 
-static void drop(size_t n) { s_n -= n; memmove(s_in, s_in + n, s_n); }
+static void drop(unsigned who, size_t n) { s_from[who].n -= n; memmove(s_from[who].b, s_from[who].b + n, s_from[who].n); }
 
-void gateway_bytes(const uint8_t *b, size_t n)
+/* looks at the first bytes; 0 = more are needed */
+static int frame(unsigned who)
 {
+    const uint8_t *const b = s_from[who].b;
+    const size_t n = s_from[who].n;
+    if ((n && b[0] != 0xA5u) || (n > 1u && b[1] != 0x5Au) || (n > 3u && b[3] > PV2_CMD_MAX_LEN)) { drop(who, 1u); return 1; }     /* noise */
+    if (n < 4u || n < 6u + (size_t)b[3]) return 0;
+    const size_t len = b[3];
+    if (tlm_crc16(b + 2, 2u + len) != pv2_rd_u16(b + 4u + len)) { drop(who, 1u); return 1; }
+    if (b[2] == PV2_FT_CMD && len >= 2u) order(b + 4, (uint8_t)len);
+    drop(who, 6u + len);
+    return 1;
+}
+
+void gateway_bytes(unsigned who, const uint8_t *b, size_t n)
+{
+    if (who >= PROGRAMS) return;
     while (n--) {
-        s_in[s_n++] = *b++;
-        for (;;) {
-            if (s_n && (s_in[0] != 0xA5u || (s_n > 1u && s_in[1] != 0x5Au))) { drop(1u); continue; }
-            if (s_n > 3u && s_in[3] > PV2_CMD_MAX_LEN) { drop(1u); continue; }          /* noise: no command is so long */
-            if (s_n < 4u || s_n < 6u + (size_t)s_in[3]) break;
-            const size_t len = s_in[3];
-            if (tlm_crc16(s_in + 2, 2u + len) != pv2_rd_u16(s_in + 4u + len)) { drop(1u); continue; }
-            if (s_in[2] == PV2_FT_CMD && len >= 2u) order(s_in + 4, (uint8_t)len);
-            drop(6u + len);
-        }
+        s_from[who].b[s_from[who].n++] = *b++;
+        while (frame(who)) { }
     }
 }

@@ -1,4 +1,4 @@
-# The flight code in closed loop with a simulated drone, on the PC (Linux). Objects in build/.
+# The flight code in closed loop with a simulated drone, on the PC (Linux, Windows with MinGW and its make). Objects in build/.
 #   make -j     builds and runs the tests, with AddressSanitizer and UBSan
 #   make sitl   the simulator to fly by hand, for the PC tools and for ROS 2: ./sitl
 # The modules of the firmware are those of the flight loop test: ../host/Makefile, target flight_loop_lists.
@@ -14,14 +14,23 @@ CFLAGS = -std=gnu11 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -DMOTORS_
 SIM    = sitl_world sitl_board sitl_phone sitl_gateway
 OBJ    = $(FW:../../App/%.c=%.o) $(addprefix host/,$(filter-out ../../App/%,$(SRC:.c=.o))) $(addsuffix .o,$(SIM))
 
+# Windows: GCC has no "cc" there, and no sanitizers
+ifeq ($(OS),Windows_NT)
+CC   := gcc
+LIBS := -lm -lws2_32 -static
+else
+SAN  := -fsanitize=address,undefined
+LIBS := -lm -pthread
+endif
+
 run: test_sitl
 	./test_sitl
 test_sitl: $(addprefix build/check/,$(OBJ) test_sitl.o)
-	$(CC) -fsanitize=address,undefined $^ $(WRAP) -lm -o $@
-sitl: $(addprefix build/fast/,$(OBJ) sitl_pilot.o sitl_main.o)
-	$(CC) $^ $(WRAP) -lm -lutil -o $@
+	$(CC) $(SAN) $^ $(WRAP) $(LIBS) -o $@
+sitl: $(addprefix build/fast/,$(OBJ) sitl_pilot.o sitl_os.o sitl_main.o)
+	$(CC) $^ $(WRAP) $(LIBS) -o $@
 
-build/check/%.o: CFLAGS += -O1 -fsanitize=address,undefined
+build/check/%.o: CFLAGS += -O1 $(SAN)
 build/fast/%.o:  CFLAGS += -O2
 define rules
 build/$(1)/%.o: ../../App/%.c ; @mkdir -p $$(@D); $$(CC) $$(CFLAGS) -c $$< -o $$@

@@ -126,7 +126,7 @@ argument is taken as an option.
 
 ## Programs that fly the drone
 
-The library `acwing` has one function for each block of the app ([ADR 0034](../../03%20-%20Docs/decisions/0034-program-libraries.md)). **Today it flies the simulated drone only**, on Linux. Start the simulator in `00 - FC_FW/Tests/sitl`:
+The library `acwing` has one function for each block of the app ([ADR 0034](../../03%20-%20Docs/decisions/0034-program-libraries.md)). **Today it flies the simulated drone only.** On Windows download the [simulator](../../00%20-%20FC_FW/Tests/sitl/README.md) and start `acwing-sim.exe --pilot 3`. On Linux, in `00 - FC_FW/Tests/sitl`:
 
 ```bash
 make -j4 sitl && ./sitl --pilot 3
@@ -137,7 +137,7 @@ then, in another terminal, a program:
 ```python
 from acwing import Drone
 
-drone = Drone()               # the simulator; Drone("/dev/...") or the variable ACWING_PORT for another port
+drone = Drone()               # the simulator; Drone("tcp:127.0.0.1:5771") or the variable ACWING_PORT for another port
 drone.wait_for_pilot()        # the pilot arms, takes off and allows it
 drone.takeoff(1.5)            # to this height
 drone.speed = 0.8             # m/s, from now on
@@ -358,6 +358,7 @@ cd tests/reference && matlab -batch make_reference     # or: octave-cli --eval m
 │   ├── magcalib.py      axis map + hard-iron, sphere fit, calibration check
 │   ├── logio.py         MATLAB-compatible .mat logs
 │   ├── serial_io.py     serial port / file replay sources
+│   ├── tcp_port.py      the simulator, as if it were a serial port
 │   ├── ble_io.py        BLE source (bleak, in a worker process): scan, discovery, TLM notifications, CMD
 │   └── simulate.py      synthetic telemetry stream (USB or BLE: decimated STATE,
 │                        62-byte STATUS, notification cutting)

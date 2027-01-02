@@ -7,7 +7,8 @@
  *   sitl_phone.c  the phone of the pilot: heartbeat, sticks, commands as text, answers of the drone
  *   sitl_gateway.c  the orders of a program on the port, as the phone will pass them on
  *   sitl_pilot.c  a pilot who works alone: arms, takes off, allows the program
- *   sitl_main.c   the program: real time, serial port for the PC tools and for ROS 2
+ *   sitl_main.c   the program: real time, commands, port for the PC tools and for ROS 2
+ *   sitl_os.c     time, keyboard and TCP port of Linux and Windows
  *   test_sitl.c   flights that must go well, and flights with a failure
  *
  * World: x magnetic north, y west, z up, metres. Body: x forward, y left, z up. Everything about the drone is calculated or
@@ -69,7 +70,7 @@ typedef struct {
 extern phone_log_t g_phone;
 
 /* ---- a program on the port (sitl_gateway.c), a pilot alone (sitl_pilot.c) ---- */
-void gateway_bytes(const uint8_t *b, size_t n);          /**< what the program wrote */
+void gateway_bytes(unsigned who, const uint8_t *b, size_t n);  /**< what one of four programs wrote */
 void gateway_ack(const pv2_ack_t *a);                    /**< an answer of the drone to the phone */
 void pilot_start(unsigned radius_m);                     /**< how far the program may go from the take-off point */
 void pilot_step(uint32_t ms);                            /**< every ms */
