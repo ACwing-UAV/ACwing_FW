@@ -23,7 +23,7 @@ export const onTheGround = (s: { transport: Transport["kind"] | null }) => s.tra
 
 /** pages that make no sense over the cable: the connect page takes their place */
 export const needsFlightLink = (page: string, arg?: string) =>
-  page === "cockpit" || page === "preflight" || (page === "calib" && Number(arg) === CalType.MOTORS);
+  page === "cockpit" || page === "preflight" || page === "stand" || (page === "calib" && Number(arg) === CalType.MOTORS);
 
 /** where "back" goes from a page of a session */
 export const homePage = (s: { link: string; transport: Transport["kind"] | null }) =>

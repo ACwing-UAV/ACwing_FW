@@ -107,7 +107,7 @@ function withDeadline<T>(p: Promise<T>, deadline: () => number): Promise<T> {
 }
 
 /** orders that start the motors, or keep them running */
-const START_ORDERS: ReadonlySet<number> = new Set([OP.ARM, OP.TAKEOFF, OP.LAUNCH, OP.FLIP, OP.MOTOR_TEST]);
+const START_ORDERS: ReadonlySet<number> = new Set([OP.ARM, OP.TAKEOFF, OP.LAUNCH, OP.FLIP, OP.MOTOR_TEST, OP.STAND]);
 /** What a stop makes pointless: a late repetition would undo it (HOLD ends a landing, ARM starts the motors again).
  *  A DISARM leaves the others alone: in the air it is refused, and the RTH before it must still arrive. */
 const UNDONE_BY: Readonly<Record<number, ReadonlySet<number>>> = {
@@ -221,6 +221,10 @@ export class Drone implements GuardedDrone {
   /** the firmware knows FIND: since 0.56, as the parameter motorTones. Not over the cable */
   get canFind() {
     return !onTheGround(this.s) && PARAM_BY_KEY.motorTones.id in this.s.params;
+  }
+  /** the firmware knows the tuning stand. Not over the cable */
+  get canStand() {
+    return !onTheGround(this.s) && fwAtLeast(this.s.caps?.fw, [0, 57, 0]);
   }
   /** the drone flies home and keeps the largest distance */
   get goesHome() {
@@ -623,6 +627,8 @@ export class Drone implements GuardedDrone {
   arm = () => this.send((s) => Cmd.arm(s));
   launch = () => this.send((s) => Cmd.launch(s));
   flip = (axis: number) => this.send((s) => Cmd.flip(s, axis));
+  /** One axis on the tuning stand: 0 roll, 1 pitch. Armed on the ACK, disarmed by itself at the end. */
+  stand = (axis: number) => this.send((s) => Cmd.stand(s, axis));
   /** Siren of the motors, 0 = stop. The drone ends it by itself, also without the app. */
   find = (seconds: number) =>
     this.send((s) => Cmd.find(s, seconds)).then((a) => { this.set({ findUntil: seconds ? Date.now() + seconds * 1000 : null }); return a; });

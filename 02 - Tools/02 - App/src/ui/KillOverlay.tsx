@@ -3,6 +3,7 @@
  * App.tsx above every screen, dialog and message.
  *  - cockpit with sticks: one beside each stick, also while disarmed (without action), so that their place is known;
  *  - any other page while armed, and the phone held upright: at the two ends of a bar at the bottom.
+ *    On the tuning stand the button between them stops the test.
  * What belongs to the stop (hold on, confirmation, waiting for the link) is written here, between the two buttons.
  */
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
@@ -10,6 +11,7 @@ import { useT } from "../i18n";
 import { drone, type DroneState } from "../link/drone";
 import { KILL_SEND_MS, KILL_WAIT_MS, type KillState } from "../link/killSwitch";
 import { killRule } from "../link/killRule";
+import { onStand } from "../stand/standTest";
 import { ArmState } from "../protocol/ids";
 import { geometry, upright } from "./cockpitGeometry";
 import { go, useDrone, useRoute, useSettings, useViewport } from "./hooks";
@@ -53,6 +55,7 @@ function FlightBarButtons({ s, inCockpit }: { s: DroneState; inCockpit: boolean 
   const { t } = useT();
   const run = useCommand();
   const inAir = !!s.flight && !!(s.flight.flags & 1);
+  if (onStand(s.flight)) return <button className="act primary" onClick={() => run(drone.disarm())}>{t("stand.stopTest")}</button>;
   return (
     <>
       {!inCockpit && <button className="act primary" onClick={() => go("cockpit")}>{t("flight.backToCockpit")}</button>}
@@ -78,7 +81,7 @@ export function KillOverlay() {
   const beside = inCockpit && !upright(vp);
   const shown = live || (beside && s.link !== "idle");
   // before the CAPS frame the drone is not known: the longer, outdoor rule
-  const rule = killRule(!!s.caps && drone.indoorRules, inAir, st.killConfirm);
+  const rule = killRule(!!s.caps && drone.indoorRules, inAir, st.killConfirm, onStand(s.flight));
   const leftMs = useTimeLeft(s.kill);
   const asking = asked && armed && !active;
 

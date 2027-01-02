@@ -285,6 +285,13 @@ export function Calibration() {
             </a>
           );
         })}
+        {drone.canStand && (
+          <a className="row" href="#/stand">
+            <Dot state="na" />
+            <div className="grow"><span className="label" style={{ fontWeight: 600 }}>{t("stand.title")}</span><span className="hint">{t("stand.entryHint")}</span></div>
+            <span className="btn small" aria-hidden="true" style={{ width: CAL_BTN_W, flexShrink: 0, justifyContent: "center" }}>{t("common.open")}</span>
+          </a>
+        )}
       </section>
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {onTheGround(s) && <div className="banner">{t("ground.noMotors")}</div>}

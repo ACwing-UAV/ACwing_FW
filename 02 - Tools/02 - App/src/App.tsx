@@ -11,6 +11,7 @@ import { HelpScreen } from "./screens/HelpScreen";
 import { MapKeeper } from "./map/CockpitMapLayer";
 import { MapScreen } from "./screens/MapScreen";
 import { FirmwareScreen } from "./screens/FirmwareScreen";
+import { StandScreen } from "./stand/StandScreen";
 import { LogsScreen } from "./screens/LogsScreen";
 import { CalibRoute } from "./calib/wizards";
 import { KillOverlay } from "./ui/KillOverlay";
@@ -60,6 +61,7 @@ export function App() {
     case "help": screen = <HelpScreen />; break;
     case "logs": screen = <LogsScreen sub={arg} arg={arg2} />; break;
     case "map": screen = <MapScreen />; break;
+    case "stand": screen = <StandScreen />; break;
     case "firmware": screen = <FirmwareScreen />; break;
     default: screen = <ConnectScreen />;
   }

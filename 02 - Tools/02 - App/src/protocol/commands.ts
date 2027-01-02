@@ -33,6 +33,8 @@ export const Cmd = {
   launch: (seq: number) => cmd(OP.LAUNCH, seq, (w) => w.raw(ARM_MAGIC)),
   /** axis: 0 roll right, 1 roll left, 2 pitch forward, 3 pitch back */
   flip: (seq: number, axis: number) => cmd(OP.FLIP, seq, (w) => w.u8(axis)),
+  /** one axis on the tuning stand: 0 roll, 1 pitch. It arms by itself */
+  stand: (seq: number, axis: number) => cmd(OP.STAND, seq, (w) => w.raw(ARM_MAGIC).u8(axis)),
   /** siren of the motors, 0 = stop, at most 120 s */
   find: (seq: number, seconds: number) => cmd(OP.FIND, seq, (w) => w.u8(seconds)),
   disarm: (seq: number) => cmd(OP.DISARM, seq),
