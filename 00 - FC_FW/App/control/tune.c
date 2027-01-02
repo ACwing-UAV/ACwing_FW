@@ -10,7 +10,7 @@ void tune_weak(float amp[3]) { amp[0] = amp[1] = 0.006f; amp[2] = 0.012f; }
 tune_result_t tune_amplitude(const tune_sig_t *weak, float rate_hz, float sat, float amp[3])
 {
     static const float accel[3] = { 60.0f, 60.0f, 9.0f };        /* rad/s^2 at the peak of the signal */
-    static const float top[3] = { 0.025f, 0.025f, 0.040f };
+    static const float top[3] = { 0.025f, 0.025f, 0.080f };      /* yaw: guard B doubles its inertia */
     if (!(sat <= TUNE_SAT_MAX)) return TUNE_SATURATED;
     for (uint8_t a = 0; a < 3u; ++a) {
         tune_model_t m = { 0.0f, 0.0f, 0.0f };

@@ -23,14 +23,19 @@ static double gauss(void) { return sqrt(-2.0 * log(uni() + 1e-12)) * cos(2.0 * P
 /* ------------------------------------------------------------------ vehicles */
 typedef struct { double J[3], lag, kappa, delay, k_thrust, noise, vib, wind; } veh_t;
 
-static veh_t draw(int wide)
+/* inertia of the Mech B1 from its CAD model and calculated masses, +-10 %: outdoor, indoor with guard B */
+static const double k_cad[2][3] = { { 4.33e-4, 4.28e-4, 4.75e-4 }, { 5.85e-4, 5.68e-4, 1.05e-3 } };
+enum { B1 = 0, ANY = 1, CAD_OUT = 2, CAD_IN = 3 };
+
+static veh_t draw(int kind)
 {
     veh_t v;
     v.J[0] = 2e-4 + 2e-4 * uni(); v.J[1] = v.J[0] * (0.9 + 0.4 * uni()); v.J[2] = (v.J[0] + v.J[1]) * (0.75 + 0.1 * uni());
     v.lag = 0.020 + 0.020 * uni(); v.kappa = 0.005 + 0.005 * uni();
     v.delay = floor((0.003 + 0.003 * uni()) * 2.0 * FS + 0.5) / (2.0 * FS);
     v.k_thrust = 0.85 + 0.3 * uni(); v.noise = 0.03 + 0.05 * uni(); v.vib = 0.1 + 0.5 * uni(); v.wind = 1.0 + 4.0 * uni();
-    if (wide) { const double k = pow(10.0, -0.6 + uni()); for (int a = 0; a < 3; ++a) v.J[a] /= k; v.lag = 0.012 + 0.05 * uni(); }
+    if (kind >= CAD_OUT) for (int a = 0; a < 3; ++a) v.J[a] = k_cad[kind - CAD_OUT][a] * (0.9 + 0.2 * uni());
+    if (kind == ANY) { const double k = pow(10.0, -0.6 + uni()); for (int a = 0; a < 3; ++a) v.J[a] /= k; v.lag = 0.012 + 0.05 * uni(); }
     return v;
 }
 static tune_model_t truth(const veh_t *v, int a)
@@ -147,7 +152,7 @@ static void put(list_t *l, double x) { l->v[l->n++] = x; }
 static int cmp(const void *a, const void *b) { const double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
 static double at(list_t *l, double q) { if (!l->n) return 0; qsort(l->v, (size_t)l->n, sizeof *l->v, cmp); return l->v[(int)(q * (l->n - 1) + 0.5)]; }
 
-typedef struct { const char *name; int n, wide; double start, wind; } case_t;
+typedef struct { const char *name; int n, kind; double start, wind; } case_t;
 typedef struct { int good, tilted, reason[5]; double ms_max, tilt_max; } sum_t;
 static tune_work_t s_work;
 
@@ -159,7 +164,7 @@ static sum_t many(const case_t *c)
     sum_t r; memset(&r, 0, sizeof r);
     srand(1);
     for (int i = 0; i < c->n; ++i) {
-        veh_t v = draw(c->wide);
+        veh_t v = draw(c->kind);
         if (c->wind > 0) v.wind = c->wind;
         att_gains_t g; att_gains_default(&g);
         tune_model_t m[3]; for (int a = 0; a < 3; ++a) m[a] = truth(&v, a);
@@ -200,46 +205,53 @@ static sum_t many(const case_t *c)
 static void flights(void)
 {
     const case_t c[] = { { "Mech B1", 60, 0, 1.0, 0 }, { "start gains x 1.8", 30, 0, 1.8, 0 }, { "start gains x 0.4", 30, 0, 0.4, 0 },
-                         { "any frame", 60, 1, 1.0, 0 }, { "strong gusts", 30, 0, 1.0, 15 } };
-    sum_t r[5];
-    for (int i = 0; i < 5; ++i) {
+                         { "any frame", 60, 1, 1.0, 0 }, { "strong gusts", 30, 0, 1.0, 15 },
+                         { "CAD, outdoor", 30, CAD_OUT, 1.0, 0 }, { "CAD, guard B", 30, CAD_IN, 1.0, 0 } };
+    sum_t r[7];
+    for (int i = 0; i < 7; ++i) {
         r[i] = many(&c[i]);
         CHECK(r[i].ms_max < 1.75, "%s: accepted gains with Ms %.2f", c[i].name, r[i].ms_max);
         CHECK(r[i].tilt_max <= 12, "%s: tilt %.1f deg", c[i].name, r[i].tilt_max);
     }
     CHECK(r[0].good >= 55, "Mech B1: only %d of 60 accepted", r[0].good);
+    CHECK(r[5].good >= 27 && r[6].good >= 27, "inertia of the CAD model: %d and %d of 30 accepted", r[5].good, r[6].good);
     CHECK(r[4].good <= 10, "strong gusts: %d of 30 accepted", r[4].good);
 }
 
 /* ------------------------------------------------------------------ one axis on a stand */
-typedef struct { const char *name; stand_t st; } rig_t;
+typedef struct { const char *name; stand_t st; int kind; } rig_t;
+/* printed stand of ACwing_Mechs: two hinges of crossed strips. Their spring with gravity, N m/rad, as a distance under the axis */
+#define SPRING(k) ((k) / (0.25 * 9.81))
+#define HUBS 7.6e-5                                          /* inertia of its moving parts */
 
 static void stand(void)
 {
     const rig_t c[] = {
-        { "roll, ideal",                    { 0, 0,      0,    0,      0,     0.03f } },
-        { "roll, +10 % J, 0.2 mNm, 1 mm",   { 0, 3e-5,   2e-4, 0.001,  0.001, 0.03f } },
-        { "roll, friction 0.5 mNm",         { 0, 3e-5,   5e-4, 0.001,  0.001, 0.03f } },
-        { "roll, friction 1 mNm",           { 0, 3e-5,   1e-3, 0.001,  0.001, 0.03f } },
-        { "the same, twice the signal",     { 0, 3e-5,   1e-3, 0.001,  0.001, 0.06f } },
-        { "roll, friction 3 mNm",           { 0, 3e-5,   3e-3, 0.001,  0.001, 0.03f } },
-        { "roll, 5 mm under the axis",      { 0, 3e-5,   2e-4, 0.005,  0.001, 0.03f } },
-        { "roll, 5 mm over the axis",       { 0, 3e-5,   2e-4, -0.005, 0.001, 0.03f } },
-        { "roll, ball joint 50 mm below",   { 0, 6.1e-4, 2e-4, -0.050, 0.001, 0.03f } },
-        { "yaw, friction 0.05 mNm",         { 2, 3e-5,   5e-5, 0,      0,     0.04f } },
-        { "yaw, friction 0.2 mNm",          { 2, 3e-5,   2e-4, 0,      0,     0.04f } },
-        { "the same, twice the signal",     { 2, 3e-5,   2e-4, 0,      0,     0.08f } },
-        { "yaw, friction 1 mNm",            { 2, 3e-5,   1e-3, 0,      0,     0.08f } },
+        { "roll, ideal",                    { 0, 0,      0,    0,      0,     0.03f }, B1 },
+        { "roll, +10 % J, 0.2 mNm, 1 mm",   { 0, 3e-5,   2e-4, 0.001,  0.001, 0.03f }, B1 },
+        { "roll, friction 0.5 mNm",         { 0, 3e-5,   5e-4, 0.001,  0.001, 0.03f }, B1 },
+        { "roll, friction 1 mNm",           { 0, 3e-5,   1e-3, 0.001,  0.001, 0.03f }, B1 },
+        { "the same, twice the signal",     { 0, 3e-5,   1e-3, 0.001,  0.001, 0.06f }, B1 },
+        { "roll, friction 3 mNm",           { 0, 3e-5,   3e-3, 0.001,  0.001, 0.03f }, B1 },
+        { "roll, 5 mm under the axis",      { 0, 3e-5,   2e-4, 0.005,  0.001, 0.03f }, B1 },
+        { "roll, 5 mm over the axis",       { 0, 3e-5,   2e-4, -0.005, 0.001, 0.03f }, B1 },
+        { "roll, ball joint 50 mm below",   { 0, 6.1e-4, 2e-4, -0.050, 0.001, 0.03f }, B1 },
+        { "yaw, friction 0.05 mNm",         { 2, 3e-5,   5e-5, 0,      0,     0.04f }, B1 },
+        { "yaw, friction 0.2 mNm",          { 2, 3e-5,   2e-4, 0,      0,     0.04f }, B1 },
+        { "the same, twice the signal",     { 2, 3e-5,   2e-4, 0,      0,     0.08f }, B1 },
+        { "yaw, friction 1 mNm",            { 2, 3e-5,   1e-3, 0,      0,     0.08f }, B1 },
+        { "printed stand, outdoor",         { 0, HUBS,   1e-5, SPRING(0.027), 0.0016, 0.03f }, CAD_OUT },
+        { "printed stand, guard B",         { 0, HUBS,   1e-5, SPRING(0.048), 0.0016, 0.03f }, CAD_IN },
     };
     if (s_verbose) printf("stand, 30 vehicles: error of the gain referred to the whole inertia, lag, delay (95 %%), error of the fit (median)\n");
     for (unsigned i = 0; i < sizeof c / sizeof *c; ++i) {
-        if (!s_verbose && i != 1 && i != 3 && i != 5) continue;      /* the others only for the table */
+        if (!s_verbose && i != 1 && i != 3 && i != 5 && i < 13) continue;      /* the others only for the table */
         static list_t eb, bias, el, ed, ef, ti; eb.n = bias.n = el.n = ed.n = ef.n = ti.n = 0;
         const int a = c[i].st.axis;
         int fitted = 0;
         srand(2);
         for (int k = 0; k < 30; ++k) {
-            veh_t v = draw(0); v.wind = 1;                  /* indoors, but in its own air */
+            veh_t v = draw(c[i].kind); v.wind = 1;                  /* indoors, but in its own air */
             att_gains_t g; att_gains_default(&g);
             static sim_t s; static tune_sig_t sig;
             sim_init(&s, &v, &g, &c[i].st);
@@ -258,6 +270,8 @@ static void stand(void)
                               c[i].name, at(&eb, 0.95), at(&bias, 0.5), at(&el, 0.95), at(&ed, 0.95), at(&ef, 0.5), fitted, at(&ti, 1));
         if (i == 3) CHECK(at(&bias, 0.5) < -5, "friction 1 mNm: gain %+.1f %%, the documents say that it comes out too low", at(&bias, 0.5));
         if (i == 5) CHECK(fitted == 0, "friction 3 mNm: %d of 30 accepted", fitted);
+        if (i >= 13) CHECK(fitted == 30 && at(&eb, 0.95) < 15 && at(&bias, 0.5) > 0, "%s: %d accepted, gain %.1f %%, median %+.1f %%", c[i].name, fitted,
+                           at(&eb, 0.95), at(&bias, 0.5));
         if (i == 1) CHECK(fitted == 30 && at(&eb, 0.95) < 10 && at(&el, 0.95) < 4, "good stand: gain %.1f %%, lag %.1f ms", at(&eb, 0.95), at(&el, 0.95));
     }
 }

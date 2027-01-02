@@ -18,6 +18,16 @@ All of this is uncertain on the Mech B1: inertia 2 to 4·10⁻⁴ kg m², motor 
 So they are **a usable start for the Mech B1, not a safe setting for every build of it**. On frames from 4 times less to 2.5 times more
 reactive, 10 of 300 are unstable.
 
+**The inertia of the CAD model** (2027-01-02, calculated masses, without battery cable and screws) is higher than the 2.8·10⁻⁴ that the simulations assume:
+
+| | Roll, pitch | Yaw | Factory gains, $M_s$ median / worst | Autotuning accepted |
+|---|---|---|---|---|
+| Outdoor | 4.3·10⁻⁴ kg m² | 4.75·10⁻⁴ | 1.43 / 1.63 | 30 of 30 |
+| Indoor, guard B | 5.9 and 5.7·10⁻⁴ | 10.5·10⁻⁴ | 1.33 / 1.55 | 27 of 30 |
+
+If it is right, one unit of roll torque gives about 1900 rad/s² outdoors and 1400 with guard B, not 3000: the factory gains have more margin than the first table says, and answer more slowly.
+With guard B the first version refused 17 of 30, because the yaw signal was too weak: its limit is now 0.08 instead of 0.04. The plant of the other tests (`plant6.h`) still has the assumed value.
+
 What the loop must know is one small model for each axis, from torque command to body rate:
 
 $$
@@ -107,18 +117,21 @@ What matters is how the drone is held. Same simulation, 30 vehicles, one axis:
 | Friction 3 mNm | 65 % (−49 %) | 26 ms | 0 |
 | Centre of mass 5 mm under the axis | 2 % | 2 ms | 30 |
 | Centre of mass 5 mm over the axis | 10 % (−6 %) | 4 ms | 30 |
+| **Printed stand, outdoor** (spring 27 mNm/rad with gravity) | 8 % (+6 %) | 2 ms | 30 |
+| **Printed stand, guard B** (48 mNm/rad) | 12 % (+9 %) | 4 ms | 30 |
 | Ball joint 50 mm below the drone | falls over, 45° in the test | – | – |
 | Yaw, friction 0.2 mNm, twice the signal | 6 % (−2 %) | 5 ms | 30 |
 | Yaw, friction 1 mNm, twice the signal | 33 % (−18 %) | 19 ms | 3 |
 
 - **Friction is the dangerous one.** It makes the drone look less reactive than it is, so the gains come out too high, and at 1 mNm the error of the fit does not show it.
-  The friction must be checked before each session: **1 g at 20 mm from the axis must make the balanced drone turn** (0.2 mNm).
+  Before each session the drone must swing freely, motors off: many swings, even to both sides. A swing that dies at once means that something rubs.
 - **One axis, two positions:** drone along the axis for roll, turned by 90° for pitch. A gimbal with three axes adds the inertia of its rings, different on each
   axis. A ball joint under the drone makes it a pendulum upside down.
 - **The axis goes between the propellers**, where the Mech B1 leaves 32 mm in both directions, through the centre of mass or up to 5 mm over it. Parts close to the axis add almost no inertia.
-- **Steel or carbon for the axis, printed parts for the rest.** On a span of 270 mm with up to 13.7 N of thrust, a printed 12 mm bar would vibrate near 30 Hz, inside the test signal; a steel
-  one of 8 mm near 100 Hz (hand calculation). Ball bearings without seals, washed and with light oil.
-- Stops at ±25°, base clamped to the table, at least 270 mm (three propeller diameters) of free air below, nobody in the plane of the propellers.
+- **No bearing and no steel axis: a hinge of two thin printed strips that cross** ([tuning stand, ACwing_Mechs](https://github.com/ACwing-UAV/ACwing_Mechs/pull/27)).
+  It bends instead of sliding, so the friction is gone and a spring takes its place. The spring hides less and can be measured, and its error goes the harmless way:
+  the drone looks more reactive than it is, the gains come out lower. This replaces the steel axis with ball bearings of the first version of this text.
+- Stops at ±25°, base clamped to the table, the axis 200 mm above it (more than four propeller radii), nobody in the plane of the propellers.
 - **The gain must be corrected for the inertia that the stand adds**, lag and delay must not. Both inertias come from the stand itself with the motors off: a known weight
   on a known arm below the axis, and the period of the swing read from the gyro.
 - The yaw has little torque and the friction weighs more. It stays for the flight.
@@ -143,7 +156,7 @@ Order of the work:
 
 1. Identification and design as pure logic, with this comparison as a host test. **Done.**
 2. Excitation and the mode for the stand, with aborts at every moment in the simulation.
-3. The stand: friction, inertia, then roll and pitch.
+3. The stand ([design](https://github.com/ACwing-UAV/ACwing_Mechs/pull/27), not printed yet): free swing, spring, inertia, then roll and pitch.
 4. The action in flight, protocol and app.
 5. Flight: after the first hovers and the filters. The test repeated three times: the results should agree within 10 %.
 
