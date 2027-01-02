@@ -22,6 +22,7 @@ the tests that run without a board, and what each one proves.
 | Autotuning, calculations only | same `make` (`tune_test`) | 329 | test signal, model of each axis and gains on the real attitude control and mixer with random vehicles: 270 tests in hover (light wind, wrong start gains, other frames, gusts, inertia of the CAD model) and 150 on a stand (friction, and the printed one); refused tests leave the gains alone. `tune_test -v` prints the tables ([ADR 0030](../decisions/0030-attitude-autotune.md)) |
 | Tuning stand | same `make` (`stand_test`) | 9200 | flight core, cascade law and control loop on a drone held by the printed stand (**assumed**): the whole test on roll and pitch against the true model, refused starts, 15 reasons to stop at 11 moments each, motors off in time and no result from half a test, a second test after an abort, stand turned the wrong way, gains that oscillate. `stand_test -v` prints the times |
 | Flight loop | same `make` (`flight_loop_test`) | 143 | the loop of the ImuTask on a simulated board, down to the motor values: 43 s with take-off, position hold, landing, bus errors, a FIFO overrun, the IMU lost and found. Order, times and rates of every call against a reference taken from the loop before it was moved ([below](#flight-loop)); the loop alone at 960 and 1920 gyro steps/s |
+| Simulated flights | `make -j` in `00 - FC_FW/Tests/sitl` | 11 flights | the real firmware in closed loop with a simulated Mech B1: hold, sticks, wind, landing, and eight failures ([below](#simulated-flights)) |
 | Optical flow | same `make` (`flow_test`) | 40 | from the raw counts of a geometric camera to the ground speed: slides at three heights, tilts in place, `flowScale`; the position hold on it with four sizes of a count ([page](sensors.md#from-counts-to-speed)) |
 | Attitude IEKF, cold start | same `make` (`iekf_test`) | 32 | the production estimator pipeline (`app_est_config()`) re-initialised 30°–179° off, static and moving, with and without the tangential innovation ([Cold start](../theory/iekf-embedded.md#cold-start-and-re-initialisation)) |
 | Attitude IEKF, covariance | same `make` (`cov_test`) | 4 | the 3×3 block algebra against the full matrices in double precision: 20,000 random steps, 10 min of filter, P symmetric and positive |
@@ -182,6 +183,30 @@ reference must be written again. Say in the pull request why it changes:
 
 To prove that a change of the code alters nothing, compare the full record of the two builds, about 240 000 calls with every
 float bit by bit: `./flight_loop_test --trace FILE` with each of them, then `cmp`.
+
+## Simulated flights
+
+`make -j` in `00 - FC_FW/Tests/sitl` closes the loop: the same code on a simulated board, but the sensors follow a simulated Mech B1 that
+its motor values move. Eleven flights, each judged as a pilot would: where the drone is, how hard it lands, what it told the phone.
+
+| Flight | Must |
+|---|---|
+| position hold for 19 s, landing | stay within 15 cm and 3°, touch the floor below 0.6 m/s |
+| forward, then stop | go north, stop, keep the height |
+| wind of 4.5 m/s | come back to its point |
+| phone silent for 0.4 s, phone lost | go on; land and say why |
+| ToF lost, battery critical | land and say why |
+| optical flow lost | keep height and attitude |
+| one motor stopped | stop the others |
+| KILL | motors off at once |
+| no ToF before the take-off | refuse to arm |
+
+The same code is a program to fly by hand, to use with the PC tools or with ROS 2, and to break something in flight:
+[README](https://github.com/ACwing-UAV/ACwing_FW/blob/main/00%20-%20FC_FW/Tests/sitl/README.md). The numbers of the drone are calculated or
+assumed, so the limits are wide: these flights show a loop that does not close or a failsafe that does not act, not the tuning.
+
+They found their first defect at once: the position hold oscillated and grew, because the attitude filter trusted the accelerometer
+[in flight](../theory/iekf-embedded.md#in-flight) as on the ground.
 
 ## Instructions of the flight loop
 

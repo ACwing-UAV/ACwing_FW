@@ -188,11 +188,52 @@ static void test_odr_trim(void)
     CHECK(fabsf(imu_odr_trimmed(960.0f, 76) - 960.0f * 1.0988f) < 0.1f, "9.88 %% kept");
 }
 
+/* A quadrotor that swings in roll by +-10 deg, as in a position hold. Its accelerometer shows the thrust only: "level". Returns
+ * the largest error of the estimate, deg */
+static double swing(uint8_t flying, double hz)
+{
+    est_config_t ec;
+    app_est_config(&ec);
+    const float I3[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+    memcpy(ec.mag_map, I3, sizeof I3);
+    static est_t e;
+    est_init(&e, &ec, NULL, NULL, NULL);
+    const double amp = 10.0 * D2R, w = 2.0 * M_PI * hz, t0 = 4.0;
+    double worst = 0.0, next_mag = 0.0;
+    for (long k = 0; k * DT < 24.0; ++k) {
+        const double t = k * DT, a = t < t0 ? 0.0 : amp * sin(w * (t - t0)), da = t < t0 ? 0.0 : amp * w * cos(w * (t - t0));
+        if (t >= t0) est_flight(&e, flying);
+        imu_event_t ev[3] = { { .type = IMU_EV_GYRO, .v = { (float)(da + 0.001 * grand()), 0, 0 } },
+                              { .type = IMU_EV_ACC, .v = { (float)(0.002 * grand()), (float)(0.002 * grand()), 1.0f } } };
+        size_t n = 2u;
+        const double R[9] = { 1, 0, 0, 0, cos(a), -sin(a), 0, sin(a), cos(a) };
+        if (t >= next_mag) {
+            double m[3];
+            next_mag += 1.0 / MAG_HZ;
+            dtvec(R, s_m_w, m);
+            ev[n].type = IMU_EV_MAG;
+            for (int i = 0; i < 3; ++i) ev[n].v[i] = (float)m[i];
+            ++n;
+        }
+        est_process(&e, ev, n, (float)DT);
+        if (t > t0) worst = fmax(worst, att_err_deg(R, e.f.R));
+    }
+    return worst;
+}
+static void test_flight_tilt(void)
+{
+    const double ground = swing(0u, 0.37), flight = swing(1u, 0.37);
+    printf("swing of 10 deg at 0.37 Hz with an accelerometer that says level: error %.1f deg on the ground setting, %.1f in flight\n", ground, flight);
+    CHECK(ground > 4.0, "the case shows nothing (%.1f deg)", ground);
+    CHECK(flight < 0.5 * ground, "the estimate follows the thrust: %.1f deg", flight);
+}
+
 int main(void)
 {
     test_odr_trim();
     const double dip = 58.0 * D2R;
     s_m_w[0] = 48.0 * cos(dip); s_m_w[1] = 0.0; s_m_w[2] = -48.0 * sin(dip);
+    test_flight_tilt();
 
     static const double AX[6][3] = { {1,0,0}, {0,1,0}, {0,0,1}, {1,1,1}, {1,-1,0.5}, {-0.3,0.8,-1} };
     const double ERR[4] = { 30, 90, 150, 179 };

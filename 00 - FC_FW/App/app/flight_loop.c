@@ -591,6 +591,7 @@ static void flight_service(void)
     fc_setpoint(&sp);
     if (sp.armed && !s.was_armed) s.acc_clip = 0u;   /* SYSTEM.accClip counts since arm */
     s.was_armed = sp.armed;
+    est_flight(&s_est, sp.armed);                    /* the accelerometer shows the thrust, not the vertical */
     s_alt.flying = sp.in_air;
     compass_choice(now, sp.armed);
     log_records(now, q, &v, &sp);                    /* the attitude / rate loops read sp in ctrl_loop.c */

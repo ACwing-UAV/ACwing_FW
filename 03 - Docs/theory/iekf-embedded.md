@@ -193,6 +193,32 @@ correlation to the attitude: a field turned by iron before the arming leaves an 
 correct in flight ([numbers](../firmware/flight-core.md#heading-indoors)). The filter trace for MATLAB does not contain
 this step: record traces disarmed or outdoors.
 
+## In flight
+
+A quadrotor pushes along its own $z$ axis, so its accelerometer shows the **thrust**: "level", whatever the tilt (only the air drag
+adds a little). The swings of a position hold are slow, 0.3 to 0.4 Hz, and about 0.1 rad: too small for the NIS inflation above. With
+the noise measured at rest ($\sigma_a$ = 0.01) the estimate went back to level in about 0.4 s: at 0.37 Hz it showed 60 % of the tilt, 48° early. The
+velocity loop on top of it oscillated and grew ([simulated flights](../firmware/testing.md#simulated-flights)).
+
+From ARM to DISARM the filter therefore adds the error of the model to the noise, `est_flight()`, firmware 0.58.0:
+
+$$\sigma_{a,flight}^2 = \sigma_a^2 + \sigma_{model}^2,\qquad \sigma_{model} = 0.15\ \text{rad}$$
+
+| $\sigma_{model}$ | Speed left in the position hold after 9 s, rms |
+|---|---|
+| 0 (before) | 0.49 m/s, growing |
+| 0.03 | 0.17 m/s, growing |
+| 0.05 | 0.07 m/s, growing |
+| 0.1 | 0.01 m/s |
+| **0.15** | chosen: in the middle of the flat part |
+| 0.2, 0.4 | 0.01 m/s |
+
+- On the ground nothing changes: start, stillness detector, recovery.
+- In flight a true error of the attitude lasts longer, some seconds. Above about 25° the lockout protection still acts.
+- Simulation with a calculated drone. The value is to be confirmed with the first flight logs
+  ([#195](https://github.com/ACwing-UAV/ACwing_FW/issues/195)). A thrust model in the measurement equation would be better than a larger noise.
+- The filter trace for MATLAB does not contain this step, as for the heading indoors: record traces disarmed.
+
 ## Tangential innovation
 
 `IEKF_TANGENT_INNOV` (on by default) keeps only the part of $y - \hat y$

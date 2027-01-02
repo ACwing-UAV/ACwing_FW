@@ -144,13 +144,16 @@ void board_loop(void)
 
 static void motor_test(uint8_t m, float duty) { motors_test(ml_output(ml_now(), m), duty); }
 
+__attribute__((weak)) void bd_fc_config(fc_config_t *c) { (void)c; }
+
 void board_start(void)
 {
     static const float H[3] = { -31.61f, -16.44f, 26.23f };             /* uT, its offset */
     motors_init();
     (void)app_task_boot(H);
-    const fc_config_t fc = { .sensors = 0u, .n_motors = ml_boot(MOTORS_N)->layout->n, .motors_built = 1,
+    fc_config_t fc = { .sensors = 0u, .n_motors = ml_boot(MOTORS_N)->layout->n, .motors_built = 1,
                              .motors_arm = motors_arm, .motor_test = motor_test, .on_event = logf_event, .kill_take = appl_kill_take };
+    bd_fc_config(&fc);
     fc_init(&fc);
     logf_set_clock(bd_now_ms);
 }

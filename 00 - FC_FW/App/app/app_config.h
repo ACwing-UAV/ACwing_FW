@@ -32,6 +32,10 @@
 #define IEKF_SIGMA_GYRO        (0.5f * DEG2RAD_F)
 #define IEKF_SIGMA_BIAS        1e-4f
 #define IEKF_SIGMA_VEC_MIN     0.01f
+/* In flight the accelerometer does not show the vertical but the thrust: "level", whatever the tilt (03 - Docs/theory/
+ * iekf-embedded.md, "In flight"). Model error of the direction, rad, added to the noise measured at rest. With the noise
+ * alone (0.01) the estimate goes back to level in 0.4 s, and the position hold oscillates and diverges (Tests/sitl). */
+#define IEKF_SIGMA_ACC_FLIGHT  0.15f
 #define IEKF_ACC_TOL           0.08f
 #define IEKF_MAG_TOL           0.08f
 #define IEKF_P0_ATT            ((2.0f * DEG2RAD_F) * (2.0f * DEG2RAD_F))

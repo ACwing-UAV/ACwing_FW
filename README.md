@@ -60,6 +60,7 @@ GitHub. The [API reference](https://acwing-uav.github.io/ACwing_FW/api/fc/) (Dox
 |---|---|
 | build and flash the FC firmware | `make flash BOARD=nucleo_h743` in `04 - FC_H7_FW`: [Building and flashing](03%20-%20Docs/firmware/build.md) |
 | see the attitude live | MATLAB `acwingLiveViewer` or `acwing-tools viewer`: [PC tools](03%20-%20Docs/tools/pc-tools.md) |
+| fly the firmware on the PC, with a simulated drone | [`00 - FC_FW/Tests/sitl`](00%20-%20FC_FW/Tests/sitl/README.md) |
 | run the host tests | `make` in `00 - FC_FW/Tests/host`, `make check` in `04 - FC_H7_FW` and `05 - BRIDGE_FW`, `make test` in `01 - FLOW_FW`: [Testing](03%20-%20Docs/firmware/testing.md) |
 | build the documentation | `pip install -r "03 - Docs/requirements.txt"`, `mkdocs serve`: [Writing the documentation](03%20-%20Docs/project/documentation.md) |
 
