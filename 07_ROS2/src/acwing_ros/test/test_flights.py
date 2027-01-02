@@ -1,0 +1,67 @@
+"""Programs through ROS 2, on the simulator with the real firmware: program, acwing_ros, acwing_bridge, firmware."""
+import os
+import re
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+import acwing_ros
+import pytest
+import rclpy
+from acwing import Ended, Refused
+from acwing_msgs.action import Move
+from rclpy.action import ActionClient
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", ".."))
+SITL = os.path.join(ROOT, "00 - FC_FW", "Tests", "sitl")
+
+
+@pytest.fixture
+def sim(tmp_path, monkeypatch):
+    """The simulated drone with its pilot, and the bridge."""
+    monkeypatch.setenv("ROS_DOMAIN_ID", str(os.getpid() % 100 + 1))
+    port, out = str(tmp_path / "drone"), tmp_path / "out.txt"
+    with open(out, "w") as f:
+        drone = subprocess.Popen([SITL + "/sitl", "--port", port, "--speed", "4", "--pilot", "3"], stdin=subprocess.PIPE, stdout=f, text=True)
+    bridge = subprocess.Popen([sys.executable, "-c", "from acwing_bridge.node import main; main()", "--ros-args", "-p", f"port:={port}"])
+    drone.flown = lambda: [[float(x) for x in p] for p in re.findall(r"north (\S+) west (\S+) up (\S+) m", out.read_text())]
+    yield drone
+    bridge.send_signal(signal.SIGINT)
+    drone.kill()
+    assert bridge.wait(timeout=10) == 0
+
+
+def square(flown):
+    for axis in (0, 1):
+        assert max(p[axis] for p in flown) == pytest.approx(1, abs=0.2) and min(p[axis] for p in flown) > -0.3
+    assert flown[-1][:2] == pytest.approx([0, 0], abs=0.25) and max(p[2] for p in flown) == pytest.approx(1.5, abs=0.2)
+
+
+@pytest.mark.parametrize("program", ["square.py", "square"])
+def test_a_square(sim, program):
+    from ament_index_python.packages import get_package_prefix
+    subprocess.run([os.path.join(get_package_prefix("acwing_ros"), "lib", "acwing_ros", program)], check=True, timeout=50)
+    square(sim.flown())
+
+
+def test_errors_and_cancel(sim):
+    drone = acwing_ros.connect()
+    drone.wait_for_pilot(30)
+    with pytest.raises(Refused, match="circle"):
+        drone.forward(5)
+    with pytest.raises(Refused, match="speed"):                     # what the library would not let through
+        drone.link._act(drone.link._moves, Move.Goal(forward=1.0, speed=99.0))
+    drone.up(0.3)
+    assert drone.height == pytest.approx(1.3, abs=0.1) and 50 < drone.battery <= 100
+    handle = drone.link._wait(ActionClient(drone.link._node, Move, "move").send_goal_async(Move.Goal(forward=2.5)))
+    time.sleep(0.3)
+    threading.Thread(target=handle.cancel_goal_async).start()
+    r = drone.link._wait(handle.get_result_async()).result
+    assert (r.outcome, r.reason) == (Move.Result.ENDED, 1)
+    with pytest.raises(Ended):
+        drone.forward(1)
+    assert max(p[0] for p in sim.flown()) < 1.5
+    drone.close()
+    assert not rclpy.ok()

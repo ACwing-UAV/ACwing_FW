@@ -1,4 +1,4 @@
-"""The node: one thread reads the drone and publishes."""
+"""The node: one thread reads the drone and publishes. With a port it also takes the orders of programs (orders.py)."""
 import threading
 import time
 
@@ -8,7 +8,7 @@ from acwing_tools import proto_v2 as v2
 from acwing_tools.telemetry import TYPE_STATE, TYPE_STATUS, status_diagnosis
 from diagnostic_msgs.msg import DiagnosticArray
 from geometry_msgs.msg import TwistStamped
-from rclpy.executors import ExternalShutdownException
+from rclpy.executors import ExternalShutdownException, MultiThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import QoSDurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from rclpy.time import Time
@@ -18,6 +18,7 @@ from tf2_ros import TransformBroadcaster
 
 from . import convert, demo, link
 from .clock import DroneClock
+from .orders import OrderServer
 
 SENSOR = qos_profile_sensor_data
 KEEP = QoSProfile(depth=20, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)   # late subscribers see the last events
@@ -41,6 +42,7 @@ class Bridge(Node):
             v2.POWER: self.on_power, v2.NAV: self.on_nav, v2.MOTORS: self.on_motors, v2.SYSTEM: self.on_system,
             v2.EVENT: self.on_event,
         }
+        self.orders = None
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._read, args=(self._source(),), daemon=True)
         self._thread.start()
@@ -64,13 +66,17 @@ class Bridge(Node):
             raise ValueError("give the parameter 'port' (a drone on USB) or 'file' (a capture), one of the two")
         if path:
             return link.file_frames(path, speed, loop, self._stop.is_set)
-        return link.serial_frames(port, self._stop.is_set, self.get_logger().info)
+        self.orders = OrderServer(self)
+        return link.serial_frames(port, self._stop.is_set, self.get_logger().info, self.orders.port)
 
     def _read(self, source):
         for kind, data in source:
             if not rclpy.ok(context=self.context):
                 return
-            self.handlers[kind](data)
+            if self.orders:
+                self.orders.link.feed(kind, data)
+            if kind in self.handlers:
+                self.handlers[kind](data)
         if not self._stop.is_set():
             self.get_logger().info("end of the file")
 
@@ -135,7 +141,9 @@ def main():
     rclpy.init()
     bridge = Bridge()
     try:
-        rclpy.spin(bridge)
+        run = MultiThreadedExecutor(num_threads=4)     # an order lasts for seconds, a cancel must not wait for its end
+        run.add_node(bridge)
+        run.spin()
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:

@@ -7,6 +7,10 @@ on:
     paths: &paths
       - "07_ROS2/**"
       - "02 - Tools/01 - Python/acwing_tools/**"
+      - "02 - Tools/01 - Python/acwing/**"
+      - "00 - FC_FW/Tests/sitl/**"
+      - "00 - FC_FW/App/telemetry/proto_v2.h"
+      - "00 - FC_FW/App/control/*guided*"
       - "00 - FC_FW/Tests/host/plant6.h"
       - ".github/workflows/ros2.yml"
   pull_request:
@@ -33,5 +37,8 @@ jobs:
           manifest-path: 07_ROS2/pixi.toml
           environments: ci
           locked: true
+      - name: The simulator, for the programs that fly
+        run: make -j4 sitl
+        working-directory: "00 - FC_FW/Tests/sitl"
       - run: pixi run -e ci test
         working-directory: 07_ROS2

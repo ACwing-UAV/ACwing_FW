@@ -1,4 +1,4 @@
-"""Bytes of the drone to decoded frames: serial port with reconnection, or a recorded file. It never writes."""
+"""Bytes of the drone to decoded frames: serial port with reconnection, or a recorded file."""
 import time
 
 from acwing_tools import proto_v2 as v2
@@ -8,8 +8,8 @@ from acwing_tools.telemetry import TYPE_REPLAY, TYPE_STATE, TYPE_STATUS, decode_
 DECODERS = {TYPE_STATE: decode_state, TYPE_STATUS: decode_status, **v2.DECODERS}
 
 
-def serial_frames(port, stopped, log, retry_s=1.0):
-    """Frames of the port. When the cable goes, it waits for it."""
+def serial_frames(port, stopped, log, opened=lambda source: None, retry_s=1.0):
+    """Frames of the port. When the cable goes, it waits for it. ``opened``: called with the open port, and with None."""
     quiet = False
     while not stopped():
         try:
@@ -22,12 +22,14 @@ def serial_frames(port, stopped, log, retry_s=1.0):
             continue
         log(f"{port} open")
         quiet = False
+        opened(source)
         try:
             yield from frames(source, stopped)
         except OSError as e:
             log(f"{port} lost: {e}")
             time.sleep(retry_s)
         finally:
+            opened(None)
             source.close()
 
 

@@ -1,8 +1,8 @@
 # ACwing – ROS 2
 
-ROS 2 Lyrical on a Linux PC: the telemetry of the drone as topics, its model, RViz. Why it is made this way: [ADR 0031](../03%20-%20Docs/decisions/0031-ros2.md).
+ROS 2 Lyrical on a Linux PC: the telemetry of the drone as topics, its model, RViz, and programs in Python and C++. Why it is made this way: [ADR 0031](../03%20-%20Docs/decisions/0031-ros2.md), [ADR 0034](../03%20-%20Docs/decisions/0034-program-libraries.md).
 
-**It only reads.** Nothing here can arm or fly the drone. Tested with made-up data, never with a drone.
+**Nothing here can arm the drone**, and programs fly the simulated one only. Tested with made-up data and with the simulator, never with a drone.
 
 ## Start
 
@@ -52,7 +52,44 @@ ros2 bag record -a
 ros2 launch acwing_bridge drone.launch.py file:=/path/to/capture.bin
 ```
 
-`pixi run test` builds and runs the tests.
+`pixi run test` builds and runs the tests. Those of `acwing_ros` fly: build the simulator first, `make -j4 sitl` in `00 - FC_FW/Tests/sitl`.
+
+## Programs
+
+Start the [simulator](../00%20-%20FC_FW/Tests/sitl/README.md) with its pilot, `./sitl --pilot 3`, then the bridge:
+
+```bash
+pixi run drone /tmp/acwing-sim
+```
+
+and, in a shell of the workspace, one of the two examples, a square of 1 m:
+
+```bash
+ros2 run acwing_ros square.py
+```
+
+```bash
+ros2 run acwing_ros square
+```
+
+The words are those of the [Python library](../02%20-%20Tools/01%20-%20Python/README.md#programs-that-fly-the-drone), with the same errors:
+
+| | Python | C++ |
+|---|---|---|
+| ROS 2 | `acwing_ros.connect()` | `acwing::run(program, acwing_ros::open())`, [example](src/acwing_ros/examples/square.cpp) |
+| without ROS | `acwing.Drone()` | `acwing::run(program)`, [example](src/acwing_cpp/examples/square.cpp), plain CMake in `src/acwing_cpp` |
+
+`connect(node)` and `open(node)` use a node of yours: spin it in another thread, because each order waits for its end.
+
+Without the library, the bridge has:
+
+| | Type | |
+|---|---|---|
+| `move` | action `acwing_msgs/Move` | m, and **radians** to the left. To cancel it ends the program |
+| `land` | action `acwing_msgs/Land` | |
+| `hold` | service `std_srvs/Trigger` | ends the program, the drone hovers |
+
+They need the permission of the pilot, which `flight_state` shows as `automatic` 9 (`AUTO_GUIDED`).
 
 ## Topics
 
@@ -88,6 +125,8 @@ ros2 launch acwing_bridge drone.launch.py file:=/path/to/capture.bin
 |---|---|
 | `src/acwing_msgs` | messages that have no standard |
 | `src/acwing_description` | Mech B1: mass, inertia, motors, sensors. The shape is a sketch |
-| `src/acwing_bridge` | `link` reads, `convert` makes the messages, `axes` and `clock` hold the mathematics, `node` publishes |
+| `src/acwing_cpp` | C++ library, without ROS |
+| `src/acwing_ros` | the way through ROS 2 for the Python and the C++ library |
+| `src/acwing_bridge` | `orders` takes the moves, `link` reads, `convert` makes the messages, `axes` and `clock` hold the mathematics, `node` publishes |
 
 The frames are decoded by `acwing_tools` (`02 - Tools/01 - Python`), from the same source as the other PC tools.

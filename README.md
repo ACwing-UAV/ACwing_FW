@@ -37,7 +37,7 @@ versions that belong together. This repository holds the software:
 | [`04 - FC_H7_FW`](04%20-%20FC_H7_FW) | **firmware of the flight controller** (STM32H743), for the flight board and the NUCLEO-H753ZI: drivers, tasks, bootloader; compiles the code of `00 - FC_FW` |
 | [`05 - BRIDGE_FW`](05%20-%20BRIDGE_FW) | firmware of the Bluetooth module of the flight board (STM32WB5MMG) |
 | [`06 - ESC_FW`](06%20-%20ESC_FW) | AM32 for the ACwing ESC (AT32F421): target, settings and build |
-| [`07_ROS2`](07_ROS2) | ROS 2 workspace for a Linux PC: the telemetry as topics, model of the drone, RViz. It only reads |
+| [`07_ROS2`](07_ROS2) | ROS 2 workspace for a Linux PC: the telemetry as topics, model of the drone, RViz, programs in Python and C++ |
 
 ## Documentation
 
@@ -62,6 +62,7 @@ GitHub. The [API reference](https://acwing-uav.github.io/ACwing_FW/api/fc/) (Dox
 | build and flash the FC firmware | `make flash BOARD=nucleo_h743` in `04 - FC_H7_FW`: [Building and flashing](03%20-%20Docs/firmware/build.md) |
 | see the attitude live | MATLAB `acwingLiveViewer` or `acwing-tools viewer`: [PC tools](03%20-%20Docs/tools/pc-tools.md) |
 | fly the firmware on the PC, with a simulated drone | [`00 - FC_FW/Tests/sitl`](00%20-%20FC_FW/Tests/sitl/README.md) |
+| write a program that flies it, in Python or C++ | [`acwing`](02%20-%20Tools/01%20-%20Python/README.md#programs-that-fly-the-drone), [ROS 2](07_ROS2/README.md#programs) |
 | run the host tests | `make` in `00 - FC_FW/Tests/host`, `make check` in `04 - FC_H7_FW` and `05 - BRIDGE_FW`, `make test` in `01 - FLOW_FW`: [Testing](03%20-%20Docs/firmware/testing.md) |
 | build the documentation | `pip install -r "03 - Docs/requirements.txt"`, `mkdocs serve`: [Writing the documentation](03%20-%20Docs/project/documentation.md) |
 
