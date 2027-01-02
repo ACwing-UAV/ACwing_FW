@@ -36,6 +36,7 @@ record replaces the old one, and the old one is marked *Superseded*.
 | [0027](0027-return-to-home.md) | Return to home and largest distance | Accepted |
 | [0028](0028-app-map.md) | Map in the app | Accepted |
 | [0029](0029-left-handed-compass.md) | The axes of the compass are left-handed | Accepted |
+| [0030](0030-attitude-autotune.md) | Autotuning of the attitude control | Proposed |
 
 **New record.** Copy the template below to `NNNN-short-title.md`, add it to
 this table and to `nav` in `mkdocs.yml`.

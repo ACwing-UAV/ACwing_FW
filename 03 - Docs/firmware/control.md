@@ -308,8 +308,9 @@ by at most 2.8 %; a 1 m/s climb by 0.3 %.
 
 ## Tuning
 
-The starting gains come from the vehicle model: one unit of roll torque is about 1100 rad/s² on the 75 g frame, and
-the rate loop crosses over near 20 rad/s, below the motor pole. They are parameters 90–99 (HANDOVER_FW §8), applied
+The starting gains come from the model of the 75 g bench frame, which is not flown any more: one unit of roll torque is about 1100 rad/s² there, and
+the rate loop crosses over near 20 rad/s, below the motor pole. On the Mech B1 it is about 3000 rad/s² and 45 rad/s, above the motor pole: a usable start, with
+little margin on some builds ([ADR 0030](../decisions/0030-attitude-autotune.md), assumed numbers). They are parameters 90–99 (HANDOVER_FW §8), applied
 at once, armed too, and shown in the app under Settings › Controls › Flight tuning.
 
 1. Props off, armed on the bench: the motor outputs (MOTORS frame) react to the tilt with the right signs.
