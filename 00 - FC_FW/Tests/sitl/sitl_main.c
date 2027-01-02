@@ -2,10 +2,10 @@
  * @file  sitl_main.c
  * @brief The simulator as a program: real time, commands from the keyboard or from a file, telemetry on a virtual serial port.
  *
- *   ./sitl [--port /tmp/acwing-sim] [--speed 1] [--script file]
+ *   ./sitl [--port /tmp/acwing-sim] [--speed 1] [--script file] [--pilot 3]
  *
  * The port carries the frames of the USB link, so that the PC tools and the ROS 2 bridge read it as a drone. One difference: the
- * firmware does not know of it, or it would refuse to arm (ADR 0009). It only sends: what is written to it is thrown away.
+ * firmware does not know of it, or it would refuse to arm (ADR 0009). The orders of a program go in through sitl_gateway.c.
  * A script has one command per line with its time in seconds before it: "5.0 takeoff 1.5". It ends with "quit".
  */
 #define _GNU_SOURCE
@@ -59,10 +59,10 @@ void sitl_frame(const uint8_t *f, size_t n)
     s_part_n = n - (size_t)w;
     memcpy(s_part, f + w, s_part_n);
 }
-static void empty_input(void)
+static void read_port(void)
 {
     uint8_t b[256];
-    while (read(s_master, b, sizeof b) > 0) { }
+    for (ssize_t n; (n = read(s_master, b, sizeof b)) > 0; ) gateway_bytes(b, (size_t)n);
 }
 
 /* ------------------------------------------------------------ commands */
@@ -123,7 +123,8 @@ void sitl_every_ms(uint32_t ms)
 {
     if (ms == 1u) g_phone.verbose = 1u;
     if (s_script) script(ms);
-    if (ms % 20u == 0u) { keyboard(); empty_input(); }
+    if (ms % 20u == 0u) { keyboard(); read_port(); }
+    pilot_step(ms);
     if (ms % 1000u == 0u && !g_world.ground)
         printf("%8.2f  north %+.2f west %+.2f up %.2f m, tilt %.1f deg, %.2f V per cell\n", ms * 1e-3, (double)g_world.p.p[0],
                (double)g_world.p.p[1], (double)g_world.p.p[2], (double)sw_tilt_deg(), (double)g_world.vcell);
@@ -133,7 +134,8 @@ void sitl_every_ms(uint32_t ms)
 
 static int usage(void)
 {
-    fputs("sitl [--port link] [--speed factor, 0 = as fast as it can] [--script file]\n", stderr);
+    fputs("sitl [--port link] [--speed factor, 0 = as fast as it can] [--script file]\n"
+          "     [--pilot metres: arms, takes off and lets a program fly so far, again and again]\n", stderr);
     return 2;
 }
 int main(int argc, char **argv)
@@ -143,6 +145,7 @@ int main(int argc, char **argv)
         if (!strcmp(argv[i], "--port")) s_port = argv[i + 1];
         else if (!strcmp(argv[i], "--speed")) s_speed = atof(argv[i + 1]);
         else if (!strcmp(argv[i], "--script")) { if (!(s_script = fopen(argv[i + 1], "r"))) { perror(argv[i + 1]); return 1; } }
+        else if (!strcmp(argv[i], "--pilot") && atoi(argv[i + 1]) > 0) pilot_start((unsigned)atoi(argv[i + 1]));
         else return usage();
     }
     open_port();

@@ -18,6 +18,14 @@ make -j sitl
 
 Then type `arm`, `takeoff 1.5`, `sticks 0 0 0.3 0`, `sticks`, `land`. `guided 1` and then `move 1 0 0 90` fly an order of a program: 1 m ahead while turning left by 90°. `help` lists the commands, among them the failures: phone, ToF, optical flow, compass, a motor, battery, wind. `--script file` reads them from a file, one per line with its time in front (`6.0 takeoff 1.5`), and `--speed 0` runs as fast as the PC can.
 
+**To try a program** ([ADR 0034](../../../03%20-%20Docs/decisions/0034-program-libraries.md)), let a pilot who works alone arm, take off and allow it within 3 m of the take-off point, again after each landing:
+
+```bash
+./sitl --pilot 3
+```
+
+Then start a program of the [`acwing` library](../../../02%20-%20Tools/01%20-%20Python/README.md#programs-that-fly-the-drone).
+
 **With ROS 2 or the PC tools:** `/tmp/acwing-sim` is a virtual serial port with the telemetry of the USB link. In `07_ROS2`:
 
 ```bash
@@ -29,6 +37,8 @@ pixi run drone /tmp/acwing-sim
 | `sitl_world.c` | the drone: rigid body of `../host/plant6.h`, thrust curve, wind, floor, battery |
 | `sitl_board.c` | sensors, motor outputs, time, the other tasks |
 | `sitl_phone.c` | the phone: heartbeat, sticks, commands as text |
+| `sitl_gateway.c` | the orders of a program on the port, as the phone will pass them on |
+| `sitl_pilot.c` | the pilot who works alone |
 | `sitl_main.c` | real time, keyboard, virtual port |
 | `test_sitl.c` | the flights of the CI |
 
