@@ -94,7 +94,7 @@ is the **NUCLEO-H753ZI**. It has no Bluetooth, so everything that needs the phon
 
 ## ROS 2
 
-Workspace, messages, model of the Mech B1 and a bridge that only reads are written ([ADR 0031](../decisions/0031-ros2.md)), tested with made-up data. Next: the flight code on the PC in closed loop with a simulated drone, then the flight logs as `rosbag2` recordings.
+Workspace, messages, model of the Mech B1 and bridge are written ([ADR 0031](../decisions/0031-ros2.md)), tested with made-up data and with the flight code on a simulated drone. Programs in Python and C++ fly the simulated drone, with and without ROS 2 ([ADR 0034](../decisions/0034-program-libraries.md)). Next: the app that passes on the orders of a PC, so that they can fly the real one; the flight logs as `rosbag2` recordings.
 
 ## Control
 

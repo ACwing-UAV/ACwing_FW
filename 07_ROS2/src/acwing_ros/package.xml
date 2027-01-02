@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>acwing_ros</name>
+  <version>0.1.0</version>
+  <description>Programs that fly the ACwing drone through ROS 2, in Python and in C++.</description>
+  <maintainer email="noreply@github.com">ACwing</maintainer>
+  <license>GPL-3.0-only</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+  <depend>acwing_cpp</depend>
+  <depend>acwing_msgs</depend>
+  <depend>rclcpp</depend>
+  <depend>rclcpp_action</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_srvs</depend>
+  <exec_depend>rclpy</exec_depend>
+  <test_depend>acwing_bridge</test_depend>
+  <test_depend>ament_cmake_pytest</test_depend>
+  <export><build_type>ament_cmake</build_type></export>
+</package>

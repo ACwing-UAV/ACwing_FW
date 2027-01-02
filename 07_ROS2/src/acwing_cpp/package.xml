@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>acwing_cpp</name>
+  <version>0.1.0</version>
+  <description>C++ library for programs that fly the ACwing drone. It does not need ROS.</description>
+  <maintainer email="noreply@github.com">ACwing</maintainer>
+  <license>GPL-3.0-only</license>
+  <buildtool_depend>cmake</buildtool_depend>
+  <export><build_type>cmake</build_type></export>
+</package>

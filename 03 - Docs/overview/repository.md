@@ -84,7 +84,7 @@ ACwing_FW/
 │   ├── app/, ble/, bsp/            pipe between phone and serial link; GATT service; clocks and serial port
 │   └── vendor/                     BLE stack of ST and the files it needs
 ├── 06 - ESC_FW/                    AM32 for the ACwing ESC (AT32F421): target, settings, build; see its README
-├── 07_ROS2/                        ROS 2 workspace (Linux): messages, model of the Mech B1, bridge from the telemetry, RViz; no spaces in the
+├── 07_ROS2/                        ROS 2 workspace (Linux): messages, model of the Mech B1, bridge, RViz, programs in C++ and Python; no spaces in the
 │                                   name because ROS 2 does not start with them (ADR 0031); see its README
 ├── .github/workflows/docs.yml      CI: Doxygen + mkdocs build --strict, publish to GitHub Pages
 ├── .github/workflows/app-native.yml  CI: Android APK of the app (artifact)

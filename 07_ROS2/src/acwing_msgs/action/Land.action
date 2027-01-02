@@ -1,0 +1,6 @@
+# Lands here. It ends the program. outcome, reason: as in Move
+---
+uint8 outcome
+uint8 reason
+string message
+---

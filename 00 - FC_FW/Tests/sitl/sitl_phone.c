@@ -39,13 +39,15 @@ static uint8_t second_byte(uint8_t op)
     return ++s_seq;
 }
 
-static void send(uint8_t op, const void *p, uint8_t n)
+uint8_t phone_send(uint8_t op, const void *p, uint8_t n)
 {
     uint8_t b[APPL_CMD_MAX] = { op, second_byte(op) };
-    if (!s_link) return;
+    if (!s_link) return b[1];
     if (n) memcpy(b + 2, p, n);
     appl_on_cmd_write(b, (uint16_t)(2u + n), sitl_ms());
+    return b[1];
 }
+static void send(uint8_t op, const void *p, uint8_t n) { (void)phone_send(op, p, n); }
 
 void phone_step(uint32_t ms)
 {
@@ -64,6 +66,7 @@ void phone_frame(const uint8_t *f, size_t n)
     if (f[2] == PV2_FT_ACK) {
         pv2_ack_t a;
         memcpy(&a, p, sizeof a);
+        gateway_ack(&a);
         g_phone.ack_op = a.op; g_phone.ack_result = a.result; g_phone.ack_reason = a.reason;
         if (g_phone.verbose) printf("%8.2f  command 0x%02x: %s, reason %u\n", sitl_ms() * 1e-3, a.op, a.result ? "REFUSED" : "ok", a.reason);
     }

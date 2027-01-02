@@ -1,4 +1,4 @@
-"""The node on a virtual serial port: what it publishes, a lost cable, and that it never writes."""
+"""The node on a virtual serial port: what it publishes, a lost cable, and that it writes nothing by itself. Orders: test_flights.py of acwing_ros."""
 import os
 import select
 import signal

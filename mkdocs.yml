@@ -118,6 +118,7 @@ nav:
       - decisions/0031-ros2.md
       - decisions/0032-computer-on-board.md
       - decisions/0033-guided-mode.md
+      - decisions/0034-program-libraries.md
   - Project:
       - Lessons learned: project/lessons-learned.md
       - Roadmap: project/roadmap.md

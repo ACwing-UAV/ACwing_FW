@@ -1,4 +1,4 @@
-"""Frames 0x05..0x0B of protocol v2, drone -> PC: the flight data that the app shows.
+"""Frames 0x05..0x0B and the ACK of protocol v2, drone -> PC: the flight data that the app shows.
 
 Layouts: the packed structs of ``App/telemetry/proto_v2.h``, in SI units.
 ``NaN`` where the drone says "not available".
@@ -11,6 +11,7 @@ import struct
 from .common import Struct
 
 CAPS, FLIGHT, POWER, NAV, MOTORS, SYSTEM, EVENT = 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B
+ACK, CMD = 0x0E, 0x20                      # the answer to a command, and the command of a PC
 
 #: struct formats, little-endian, as in proto_v2.h
 CAPS_FMT = "<B3BBBHBBB16s12s"
@@ -80,5 +81,9 @@ def decode_event(p: bytes) -> Struct:
     return Struct(level=level, code=code, arg=arg, text=p[8:8 + n].decode("ascii", "replace"))
 
 
+def decode_ack(p: bytes) -> Struct:
+    return Struct(op=p[0], seq=p[1], result=p[2], reason=p[3])
+
+
 DECODERS = {CAPS: decode_caps, FLIGHT: decode_flight, POWER: decode_power, NAV: decode_nav,
-            MOTORS: decode_motors, SYSTEM: decode_system, EVENT: decode_event}
+            MOTORS: decode_motors, SYSTEM: decode_system, EVENT: decode_event, ACK: decode_ack}

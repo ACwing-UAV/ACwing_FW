@@ -5,6 +5,8 @@
  *   sitl_world.c  the drone: rigid body, motors, floor, battery. No firmware inside
  *   sitl_board.c  the hardware seen by the flight loop: samples of the sensors, motor outputs, time, the other tasks
  *   sitl_phone.c  the phone of the pilot: heartbeat, sticks, commands as text, answers of the drone
+ *   sitl_gateway.c  the orders of a program on the port, as the phone will pass them on
+ *   sitl_pilot.c  a pilot who works alone: arms, takes off, allows the program
  *   sitl_main.c   the program: real time, serial port for the PC tools and for ROS 2
  *   test_sitl.c   flights that must go well, and flights with a failure
  *
@@ -18,6 +20,7 @@
 #include <stdint.h>
 #include "ext_sens.h"
 #include "plant6.h"
+#include "proto_v2.h"
 
 #define SITL_MOTORS 4u
 
@@ -56,6 +59,7 @@ void phone_step(uint32_t ms);                            /**< every ms */
 /** one line, as "takeoff 1.5"; 0 = understood. phone_help() lists them */
 int  phone_command(const char *line);
 const char *phone_help(void);
+uint8_t phone_send(uint8_t op, const void *p, uint8_t n);  /**< a command; gives its number */
 void phone_frame(const uint8_t *frame, size_t n);        /**< a frame that the drone sent to the phone */
 typedef struct {
     uint16_t events[80];                                 /**< how many of each PV2_E_ */
@@ -63,6 +67,12 @@ typedef struct {
     uint8_t  verbose;                                    /**< prints answers and events */
 } phone_log_t;
 extern phone_log_t g_phone;
+
+/* ---- a program on the port (sitl_gateway.c), a pilot alone (sitl_pilot.c) ---- */
+void gateway_bytes(const uint8_t *b, size_t n);          /**< what the program wrote */
+void gateway_ack(const pv2_ack_t *a);                    /**< an answer of the drone to the phone */
+void pilot_start(unsigned radius_m);                     /**< how far the program may go from the take-off point */
+void pilot_step(uint32_t ms);                            /**< every ms */
 
 /* ---- given by the program or by the test ---- */
 void sitl_every_ms(uint32_t ms);

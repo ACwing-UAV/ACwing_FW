@@ -11,14 +11,14 @@ comma := ,
 WRAP  := $(addprefix -Wl$(comma)--wrap=,imu_init imu_fifo_level imu_temperature)
 
 CFLAGS = -std=gnu11 -g -Wall -Wextra -Wno-unused-parameter -DHOST_TEST -DMOTORS_ENABLE=1 -DAPP_BLE_STATE_DECIM_DEFAULT=4 -MMD $(INC)
-SIM    = sitl_world sitl_board sitl_phone
+SIM    = sitl_world sitl_board sitl_phone sitl_gateway
 OBJ    = $(FW:../../App/%.c=%.o) $(addprefix host/,$(filter-out ../../App/%,$(SRC:.c=.o))) $(addsuffix .o,$(SIM))
 
 run: test_sitl
 	./test_sitl
 test_sitl: $(addprefix build/check/,$(OBJ) test_sitl.o)
 	$(CC) -fsanitize=address,undefined $^ $(WRAP) -lm -o $@
-sitl: $(addprefix build/fast/,$(OBJ) sitl_main.o)
+sitl: $(addprefix build/fast/,$(OBJ) sitl_pilot.o sitl_main.o)
 	$(CC) $^ $(WRAP) -lm -lutil -o $@
 
 build/check/%.o: CFLAGS += -O1 -fsanitize=address,undefined
