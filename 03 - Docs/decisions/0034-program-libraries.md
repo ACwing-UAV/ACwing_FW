@@ -26,7 +26,7 @@ drone.land()
 
 1. **Each function returns when the drone says that it is done**, or it raises an error that says why: `Refused` (the next order can be different), `Ended` (the program is over), `NotAllowed`, `LinkLost`.
 2. **The pilot stays in charge.** A program cannot arm, take off from the floor, or allow itself. `takeoff` only corrects the height, as the block does. After `Ended` the pilot has to allow it again.
-3. **A program that stops gives the drone back**: it hovers and waits for the pilot. If the program or the PC dies at once, the drone ends its order and hovers, and the mode stays on until the pilot moves a stick.
+3. **A program that stops gives the drone back**: it hovers and waits for the pilot. An error and Ctrl+C do the same; in C++ it is `acwing::run()` that does it. If the program is killed or the PC dies, the drone ends its order and hovers, and the mode stays on until the pilot moves a stick.
 4. **The simulator plays the phone.** It takes `MOVE`, `LAND` and `HOLD` from the virtual port, in the guided mode alone, and refuses everything else with `OTHER_LINK`. The phone has to follow the same rules when it passes on the orders of a PC.
 5. **In ROS 2 the bridge holds the port**: actions `move` and `land`, service `hold`. Angles there are radians, as in ROS; the libraries keep degrees, as the blocks. Without a program the bridge sends nothing.
 

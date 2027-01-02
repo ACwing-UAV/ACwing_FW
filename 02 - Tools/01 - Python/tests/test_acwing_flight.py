@@ -1,6 +1,7 @@
 """Programs on the simulator with the real firmware: 00 - FC_FW/Tests/sitl. Linux only."""
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -123,14 +124,43 @@ def test_a_program_cannot_arm(tmp_path):
     s.close()
 
 
-def test_the_same_square_in_cpp(sim, tmp_path):
+def interrupt(sim, command):
+    """Ctrl+C after the first move. Gives the exit code: by then the drone must be back with the pilot."""
+    p = subprocess.Popen(command, env={**os.environ, "ACWING_PORT": sim.port}, stderr=subprocess.DEVNULL,
+                         preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+    while "event 62" not in sim.out.read_text():
+        assert p.poll() is None
+        time.sleep(0.05)
+    time.sleep(0.5)
+    p.send_signal(signal.SIGINT)
+    code = p.wait(timeout=10)
+    time.sleep(0.5)
+    assert "event 63" in sim.out.read_text()
+    return code
+
+
+def test_ctrl_c_gives_the_drone_back(sim):
+    code = "from acwing import Drone\nd = Drone()\nd.wait_for_pilot()\nd.takeoff(1.5)\nd.forward(2)\nd.land()"
+    assert interrupt(sim, [sys.executable, "-c", code]) != 0
+
+
+@pytest.fixture(scope="session")
+def square(tmp_path_factory):
     """07_ROS2/src/acwing_cpp, built without CMake and without ROS."""
     root = os.path.join(SITL, "..", "..", "..")
     cpp = os.path.join(root, "07_ROS2", "src", "acwing_cpp")
-    program = str(tmp_path / "square")
+    program = str(tmp_path_factory.mktemp("cpp") / "square")
     subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", cpp + "/include", "-I", root + "/00 - FC_FW/App/telemetry",
                     cpp + "/src/drone.cpp", cpp + "/src/serial.cpp", cpp + "/examples/square.cpp", "-pthread", "-o", program], check=True)
-    done = subprocess.run([program], env={**os.environ, "ACWING_PORT": sim.port}, capture_output=True, text=True, timeout=60)
+    return program
+
+
+def test_ctrl_c_in_cpp(sim, square):
+    assert interrupt(sim, [square]) == 130
+
+
+def test_the_same_square_in_cpp(sim, square):
+    done = subprocess.run([square], env={**os.environ, "ACWING_PORT": sim.port}, capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr
     flight = sim.out.read_text()
     far = [float(x) for x in re.findall(r"north (\S+) west", flight)]

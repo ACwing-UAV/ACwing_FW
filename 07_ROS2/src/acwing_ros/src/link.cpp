@@ -40,7 +40,9 @@ public:
         if (node) return;
         run_ = std::make_unique<rclcpp::executors::SingleThreadedExecutor>();
         run_->add_node(node_);
-        thread_ = std::thread([this] { run_->spin(); });
+        thread_ = std::thread([this] {
+            try { run_->spin(); } catch (const std::exception &) { }        /* ROS was shut down: the silence tells the program */
+        });
     }
     ~RosLink() override
     {
@@ -51,6 +53,7 @@ public:
 
     acwing::State state() override
     {
+        acwing::check_interrupt();
         Lock k(m_);
         const auto known = [this] { return heard_ && battery_ >= 0; };          /* the battery too: a program may decide on it at once */
         if (!known()) news_.wait_for(k, 2 * SILENCE, known);                     /* ROS has to find the bridge */
@@ -95,7 +98,7 @@ private:
     /** the thread that spins the node is another one. A bridge that is no more gives no answer */
     template <typename Future> auto wait(Future f) -> decltype(f.get())
     {
-        while (f.wait_for(500ms) != std::future_status::ready) (void)state();
+        while (f.wait_for(100ms) != std::future_status::ready) (void)state();
         return f.get();
     }
     template <typename Action> void act(rclcpp_action::Client<Action> &client, const typename Action::Goal &goal)

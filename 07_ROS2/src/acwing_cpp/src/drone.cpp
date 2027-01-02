@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <csignal>
 #include <cstdio>
 #include <thread>
 
@@ -11,6 +12,26 @@ using Clock = std::chrono::steady_clock;
 using Seconds = std::chrono::duration<double>;
 
 namespace {
+volatile std::sig_atomic_t s_stop;
+extern "C" void on_signal(int) { s_stop = 1; }
+
+/** SIGINT and SIGTERM for the life of this object */
+class Signals {
+public:
+    Signals()
+    {
+        struct sigaction a = {};
+        a.sa_handler = on_signal;
+        s_stop = 0;
+        sigaction(SIGINT, &a, &before_[0]);
+        sigaction(SIGTERM, &a, &before_[1]);
+    }
+    ~Signals() { sigaction(SIGINT, &before_[0], nullptr); sigaction(SIGTERM, &before_[1], nullptr); }
+
+private:
+    struct sigaction before_[2];
+};
+
 constexpr double SAME_HEIGHT = 0.12;                /* m: closer than this it is already at the height of a take-off */
 
 std::string why_ended(int r)                        /* PV2_GUIDED_* */
@@ -45,6 +66,13 @@ void within(const char *name, double v, double low, double high)
 NotAllowed::NotAllowed() : DroneError("the pilot has not allowed the program: call wait_for_pilot() first") {}
 Refused::Refused(int r, const std::string &m) : DroneError("order refused: " + (m.empty() ? why_refused(r) : m), r) {}
 Ended::Ended(int r) : DroneError("the program is over: " + why_ended(r), r) {}
+
+void check_interrupt()
+{
+    if (!s_stop) return;
+    s_stop = 0;
+    throw Interrupted();
+}
 
 void Order::check() const
 {
@@ -104,10 +132,13 @@ void Drone::hover(double seconds)
 
 int run(const std::function<void(Drone &)> &program, std::unique_ptr<Link> link)
 {
+    const Signals handler;
     try {
         Drone drone(link ? std::move(link) : open_serial());
         program(drone);
         return 0;
+    } catch (const Interrupted &) {
+        return 130;
     } catch (const std::exception &e) {
         std::fprintf(stderr, "%s\n", e.what());
         return 1;

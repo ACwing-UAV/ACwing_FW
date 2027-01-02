@@ -37,6 +37,11 @@ struct Ended : DroneError { explicit Ended(int reason); };
 /** nothing arrives from the drone. It ends the order that it has, then hovers */
 struct LinkLost : DroneError { using DroneError::DroneError; };
 
+/** Ctrl+C, in a program started by run(). Not a DroneError: a program that goes on after an error does not go on after this */
+struct Interrupted : std::runtime_error { Interrupted() : std::runtime_error("stopped") {} };
+/** for a Link: to be called while it waits. Throws Interrupted once for each Ctrl+C */
+void check_interrupt();
+
 /** one move from the goal of the move before. Metres, degrees to the left, m/s */
 struct Order {
     double forward = 0, left = 0, up = 0, turn = 0, speed = 0.5;
@@ -100,8 +105,9 @@ private:
     std::unique_ptr<Link> link_;
 };
 
-/** Flies a program and tells why it stopped: 0 = it came to its end. An exception that nobody catches would leave the drone in the
- *  hands of a program that is no more. */
+/** Flies a program and tells why it stopped: 0 = it came to its end, 130 = Ctrl+C, 1 = an error. In every case the pilot gets the drone
+ *  back: an exception that nobody catches, or a Ctrl+C that ends the process, would leave it in the hands of a program that is no more.
+ *  With ROS 2: after rclcpp::init(), whose answer to Ctrl+C it replaces. */
 int run(const std::function<void(Drone &)> &program, std::unique_ptr<Link> link = nullptr);
 
 }  // namespace acwing

@@ -165,6 +165,7 @@ private:
     bool guided() const { return flight_.arm == 1 && flight_.autom == PV2_AUTO_GUIDED; }
     State now(Lock &k)
     {
+        check_interrupt();
         const auto known = [this] { return heard_ && battery_ >= 0; };          /* the battery too: a program may decide on it at once */
         if (!known()) news_.wait_for(k, SILENCE, [&] { return known() || broken_; });
         if (broken_) throw LinkLost("the drone is not connected any more");

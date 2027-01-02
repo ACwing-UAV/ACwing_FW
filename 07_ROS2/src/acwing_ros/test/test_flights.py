@@ -10,6 +10,7 @@ import time
 import acwing_ros
 import pytest
 import rclpy
+from ament_index_python.packages import get_package_prefix
 from acwing import Ended, Refused
 from acwing_msgs.action import Move
 from rclpy.action import ActionClient
@@ -27,6 +28,7 @@ def sim(tmp_path, monkeypatch):
         drone = subprocess.Popen([SITL + "/sitl", "--port", port, "--speed", "4", "--pilot", "3"], stdin=subprocess.PIPE, stdout=f, text=True)
     bridge = subprocess.Popen([sys.executable, "-c", "from acwing_bridge.node import main; main()", "--ros-args", "-p", f"port:={port}"])
     drone.flown = lambda: [[float(x) for x in p] for p in re.findall(r"north (\S+) west (\S+) up (\S+) m", out.read_text())]
+    drone.out = out
     yield drone
     bridge.send_signal(signal.SIGINT)
     drone.kill()
@@ -39,11 +41,27 @@ def square(flown):
     assert flown[-1][:2] == pytest.approx([0, 0], abs=0.25) and max(p[2] for p in flown) == pytest.approx(1.5, abs=0.2)
 
 
+def path(program):
+    return os.path.join(get_package_prefix("acwing_ros"), "lib", "acwing_ros", program)
+
+
 @pytest.mark.parametrize("program", ["square.py", "square"])
 def test_a_square(sim, program):
-    from ament_index_python.packages import get_package_prefix
-    subprocess.run([os.path.join(get_package_prefix("acwing_ros"), "lib", "acwing_ros", program)], check=True, timeout=50)
+    subprocess.run([path(program)], check=True, timeout=50)
     square(sim.flown())
+
+
+@pytest.mark.parametrize("program", ["square.py", "square"])
+def test_ctrl_c_gives_the_drone_back(sim, program):
+    p = subprocess.Popen([path(program)], stderr=subprocess.PIPE, text=True, preexec_fn=lambda: signal.signal(signal.SIGINT, signal.default_int_handler))
+    while "event 62" not in sim.out.read_text():
+        assert p.poll() is None
+        time.sleep(0.05)
+    time.sleep(0.5)
+    p.send_signal(signal.SIGINT)
+    _, err = p.communicate(timeout=10)
+    time.sleep(0.5)
+    assert "event 63" in sim.out.read_text() and p.returncode == (130 if program == "square" else -signal.SIGINT), err
 
 
 def test_errors_and_cancel(sim):

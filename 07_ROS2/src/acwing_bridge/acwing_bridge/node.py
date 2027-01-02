@@ -76,7 +76,12 @@ class Bridge(Node):
             if self.orders:
                 self.orders.link.feed(kind, data)
             if kind in self.handlers:
-                self.handlers[kind](data)
+                try:
+                    self.handlers[kind](data)
+                except Exception:
+                    if rclpy.ok(context=self.context):
+                        raise
+                    return                     # Ctrl+C came between the check and the message
         if not self._stop.is_set():
             self.get_logger().info("end of the file")
 
