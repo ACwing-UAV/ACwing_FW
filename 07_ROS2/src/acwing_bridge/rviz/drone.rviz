@@ -1,0 +1,24 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Global Options: {Background Color: 24; 26; 36, Fixed Frame: local_enu, Frame Rate: 60}
+  Displays:
+    - {Class: rviz_default_plugins/Grid, Name: Grid, Enabled: true, Cell Size: 0.05, Plane Cell Count: 12, Color: 70; 76; 98, Offset: {X: 0, Y: 0, Z: -0.1}}
+    - Class: rviz_default_plugins/RobotModel
+      Name: Mech B1
+      Enabled: true
+      Description Source: Topic
+      Description Topic: {Value: /robot_description, Durability Policy: Transient Local, Reliability Policy: Reliable, History Policy: Keep Last, Depth: 1}
+    - Class: rviz_default_plugins/TF
+      Name: Axes
+      Enabled: true
+      Marker Scale: 0.15
+      Show Names: false
+      Frames: {All Enabled: false, base_link: {Value: true}, local_enu: {Value: true}}
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current: {Class: rviz_default_plugins/Orbit, Name: Current View, Distance: 0.45, Yaw: -2.2, Pitch: 0.95, Focal Point: {X: 0, Y: 0, Z: 0}, Target Frame: local_enu}
+Window Geometry: {Width: 1200, Height: 800}

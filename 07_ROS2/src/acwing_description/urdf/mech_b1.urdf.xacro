@@ -1,0 +1,65 @@
+<?xml version="1.0"?>
+<!-- ACwing Mech B1. Axes of base_link: x forward, y left, z up (REP 103), origin in the centre of mass.
+     Numbers: 03 - Docs/theory/vehicle-model.md. Nothing is measured yet. Shapes: a sketch, not the CAD. -->
+<robot name="acwing_mech_b1" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:property name="mass" value="0.243"/>       <!-- kg, from the parts list -->
+  <xacro:property name="jxy" value="2.8e-4"/>       <!-- kg m2, ASSUMED (2e-4 to 4e-4) -->
+  <xacro:property name="jz" value="4.5e-4"/>        <!-- kg m2, ASSUMED -->
+  <xacro:property name="lever" value="0.0605"/>     <!-- m, motor to centre along x and along y -->
+  <xacro:property name="prop_r" value="0.04445"/>   <!-- m, 3.5 inch propeller -->
+
+  <material name="frame"><color rgba="0.30 0.33 0.42 1"/></material>
+  <material name="front"><color rgba="1.0 0.48 0.24 0.8"/></material>
+  <material name="rear"><color rgba="0.60 0.64 0.74 0.8"/></material>
+
+  <!-- base_link is a bare frame: the solver of ROS takes no inertia in the root -->
+  <link name="base_link"/>
+  <joint name="body_mount" type="fixed"><parent link="base_link"/><child link="body"/></joint>
+  <link name="body">
+    <inertial>
+      <mass value="${mass}"/>
+      <inertia ixx="${jxy}" iyy="${jxy}" izz="${jz}" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+    <visual><geometry><box size="0.085 0.042 0.030"/></geometry><material name="frame"/></visual>
+    <xacro:macro name="beam" params="yaw">
+      <visual>
+        <origin rpy="0 0 ${yaw}"/>
+        <geometry><box size="${2 * lever * sqrt(2)} 0.010 0.005"/></geometry>
+        <material name="frame"/>
+      </visual>
+    </xacro:macro>
+    <xacro:beam yaw="${pi / 4}"/>
+    <xacro:beam yaw="${-pi / 4}"/>
+    <collision><geometry><cylinder radius="${lever * sqrt(2) + prop_r}" length="0.04"/></geometry></collision>
+  </link>
+
+  <!-- order and side as control/mixer.h -->
+  <xacro:macro name="motor" params="n x y look">
+    <link name="motor_${n}">
+      <visual><geometry><cylinder radius="0.008" length="0.014"/></geometry><material name="frame"/></visual>
+    </link>
+    <!-- a link of its own: RViz gives one material to all the shapes of a link -->
+    <link name="propeller_${n}">
+      <visual><geometry><cylinder radius="${prop_r}" length="0.002"/></geometry><material name="${look}"/></visual>
+    </link>
+    <joint name="propeller_${n}_mount" type="fixed">
+      <parent link="motor_${n}"/><child link="propeller_${n}"/>
+      <origin xyz="0 0 0.010"/>
+    </joint>
+    <joint name="motor_${n}_mount" type="fixed">
+      <parent link="base_link"/><child link="motor_${n}"/>
+      <origin xyz="${x * lever} ${y * lever} 0.008"/>
+    </joint>
+  </xacro:macro>
+  <xacro:motor n="1" x="-1" y="-1" look="rear"/>
+  <xacro:motor n="2" x="1" y="-1" look="front"/>
+  <xacro:motor n="3" x="-1" y="1" look="rear"/>
+  <xacro:motor n="4" x="1" y="1" look="front"/>
+
+  <!-- x axis along the beam: down. The place under the body is approximate. -->
+  <link name="tof_link"/>
+  <joint name="tof_mount" type="fixed">
+    <parent link="base_link"/><child link="tof_link"/>
+    <origin xyz="0 0 -0.020" rpy="0 ${pi / 2} 0"/>
+  </joint>
+</robot>

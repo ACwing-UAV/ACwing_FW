@@ -37,6 +37,7 @@ The first target is a **quadcopter with brushless motors on the frame [Mech B1](
 | **ESC firmware** | AM32 with the target and the settings of the ACwing ESC | `06 - ESC_FW` |
 | **Flow firmware** | STM32C011 bridge: PMW3901 optical flow → I²C target for the FC | `01 - FLOW_FW` |
 | **PC tools** | live viewer, capture, calibration, validation, in MATLAB and Python | `02 - Tools/00 - Matlab`, `02 - Tools/01 - Python` |
+| **ROS 2** | the telemetry as ROS 2 topics, model of the drone, RViz, on a Linux PC; it only reads | `07_ROS2` |
 | **ACwing Pilot** | flight, telemetry, settings and calibration app (web/PWA, iOS, Android) | `02 - Tools/02 - App` |
 
 ## The system at a glance
@@ -102,6 +103,7 @@ USB. The normal image has no motor outputs (`MOTORS_ENABLE = 0`).
 | see how the firmware is organised | [Architecture](firmware/architecture.md), API reference of the [FC](https://acwing-uav.github.io/ACwing_FW/api/fc/) and [Flow](https://acwing-uav.github.io/ACwing_FW/api/flow/) firmware |
 | build and flash | [Building and flashing](firmware/build.md); for the Flow board, [ACwing Flow bridge](firmware/flow-bridge.md) |
 | see the attitude live, record logs | [PC tools and live viewer](tools/pc-tools.md) |
+| use the drone from ROS 2 | [`07_ROS2`](https://github.com/ACwing-UAV/ACwing_FW/blob/main/07_ROS2/README.md), [ADR 0031](decisions/0031-ros2.md) |
 | calibrate the magnetometer | [Magnetometer calibration](tools/mag-calibration.md) |
 | validate the embedded filter | [Validation against the reference](tools/validation.md) |
 | use BLE | [BLE telemetry](firmware/ble.md) |

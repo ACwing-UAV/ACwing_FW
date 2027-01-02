@@ -1,0 +1,42 @@
+# ROS 2 Lyrical (LTS until May 2031) from RoboStack. One file for the PC, the CI and a future computer on the drone.
+[workspace]
+name = "acwing-ros2"
+channels = ["https://conda.anaconda.org/robostack-lyrical", "conda-forge"]
+platforms = ["linux-64", "linux-aarch64"]
+
+[dependencies]
+ros-lyrical-ros-base = "*"
+ros-lyrical-xacro = "*"
+ros-lyrical-robot-state-publisher = "*"
+ros-lyrical-diagnostic-msgs = "*"
+colcon-common-extensions = "*"
+compilers = "*"
+cmake = "*"
+ninja = "*"
+pytest = "*"
+# the packages of acwing_tools, from conda so that there is one copy of numpy
+numpy = "*"
+scipy = "*"
+matplotlib-base = "*"
+pyserial = "*"
+
+[activation.env]
+PYTHONPATH = "$PIXI_PROJECT_ROOT/../02 - Tools/01 - Python:$PYTHONPATH"
+
+[feature.gui.dependencies]
+ros-lyrical-rviz2 = "*"
+ros-lyrical-rviz-default-plugins = "*"
+
+[environments]
+default = { features = ["gui"], solve-group = "all" }
+ci = { features = [], solve-group = "all" }
+
+[tasks]
+build = "colcon build --event-handlers console_cohesion+"
+test = { cmd = "colcon test --event-handlers console_cohesion+ && colcon test-result --verbose", depends-on = ["build"] }
+demo = { cmd = "bash -c '. install/setup.bash && ros2 launch acwing_bridge drone.launch.py demo:=true'", depends-on = ["build"] }
+
+[tasks.drone]
+args = [{ arg = "port", default = "/dev/ttyACM0" }]
+cmd = "bash -c '. install/setup.bash && ros2 launch acwing_bridge drone.launch.py port:={{ port }}'"
+depends-on = ["build"]

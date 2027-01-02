@@ -115,6 +115,7 @@ nav:
       - decisions/0028-app-map.md
       - decisions/0029-left-handed-compass.md
       - decisions/0030-attitude-autotune.md
+      - decisions/0031-ros2.md
   - Project:
       - Lessons learned: project/lessons-learned.md
       - Roadmap: project/roadmap.md
