@@ -82,10 +82,11 @@ static void cmd(uint8_t op, const void *p, uint8_t n) { fc_cmd_t c; memset(&c, 0
 static void set(uint8_t id, float v) { uint8_t why; CHECK(params_set(id, v, &why) == PV2_ACK_OK, "parameter %u = %g", id, (double)v); }
 static fc_state_t state(void) { fc_state_t st; fc_snapshot(&st); return st; }
 
+static uint8_t s_no_rc;                                     /* the app sends its heartbeat, but no sticks */
 static void app_send(void)
 {
     uint8_t b[11] = { PV2_OP_HEARTBEAT, 0 };
-    if (!S.sticks && !state().in_air) { appl_on_cmd_write(b, 2, S.t); return; }
+    if (s_no_rc || (!S.sticks && !state().in_air)) { appl_on_cmd_write(b, 2, S.t); return; }
     b[0] = PV2_OP_RC;
     if (S.sticks) memcpy(&b[2], S.rc, 8);
     appl_on_cmd_write(b, sizeof b, S.t);

@@ -100,6 +100,7 @@ is the **NUCLEO-H753ZI**. It has no Bluetooth, so everything that needs the phon
   closed loop (`ctrl_test`); to be tuned on the bench and the first flights.
 - **Done too:** the hover-thrust estimate of ADR 0010.
 - Next: the thrust stand and the first tethered hover.
+- **Guided mode** ([ADR 0033](../decisions/0033-guided-mode.md), firmware 0.59.0): moves and turns asked by a program, in simulation only. On it: blocks in the app, a Python library, actions of ROS 2.
 - A **thrust model** in the estimators: rejecting sustained accelerations in
   the IEKF acc update, and as an input of the altitude filter.
 - On the first flight logs (c4dynamics review, 2026-11), compare for the IEKF

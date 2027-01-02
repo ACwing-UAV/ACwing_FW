@@ -37,6 +37,7 @@ record replaces the old one, and the old one is marked *Superseded*.
 | [0028](0028-app-map.md) | Map in the app | Accepted |
 | [0029](0029-left-handed-compass.md) | The axes of the compass are left-handed | Accepted |
 | [0030](0030-attitude-autotune.md) | Autotuning of the attitude control | Proposed |
+| [0033](0033-guided-mode.md) | Guided mode: the drone flies the orders of a program | Accepted |
 
 **New record.** Copy the template below to `NNNN-short-title.md`, add it to
 this table and to `nav` in `mkdocs.yml`.

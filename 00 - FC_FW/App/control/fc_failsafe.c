@@ -91,7 +91,7 @@ void fci_app_link_failsafe(uint32_t now)
 void fci_no_sticks_failsafe(uint32_t dt)
 {
     const rcg_in_t in = { (uint8_t)(fc.armed && fc.in_air && !fc.radio_ctrl), (uint8_t)(fc.silence < FC_LINK_BACK_MS),
-                          fc.rc_stale, fc.autom, dt, PARAM(P_FS_HOVER_TIME) };
+                          fc.rc_stale, (fc.autom == PV2_AUTO_GUIDED) ? PV2_AUTO_NONE : fc.autom, dt, PARAM(P_FS_HOVER_TIME) };
     switch (rcg_step(&fc.rcg, &in)) {
     case RCG_HOLD: fs_start(PV2_AUTO_HOLD); break;
     case RCG_LAND: fs_start(PV2_AUTO_LAND); fr_cause(&fc.rec, FR_NO_STICKS); break;

@@ -89,6 +89,7 @@
 /** after a latched KILL: ARM, TAKEOFF, LAUNCH, FLIP and MOTOR_TEST are refused until the KILL comes out of the command queue
  *  (all that was queued before it is older), at most for this long (the queue was full, or the KILL is a repetition) */
 #define FC_KILL_WAIT_MS      1000u
+#define FC_GUIDED_RADIUS     5u      /**< m: how far a guided flight may go when the app does not say */
 #define FC_INDOOR_HSPEED     2.0f    /**< m/s: maxHSpeed cap of the indoor models (HANDOVER_FW §8) */
 
 /* ---- battery (§6): signals from the BattTask ---- */

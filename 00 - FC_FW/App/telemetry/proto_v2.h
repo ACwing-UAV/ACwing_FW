@@ -61,6 +61,8 @@
 #define PV2_OP_FLIP           0x1Bu   /**< axis u8: autonomous flip (ADR 0012), firmware 0.13 */
 #define PV2_OP_FIND           0x1Cu   /**< seconds u8, 0 = stop: the motors play a siren, disarmed (firmware 0.56) */
 #define PV2_OP_STAND          0x1Du   /**< ARM magic, axis u8 (0 roll, 1 pitch): one axis on the tuning stand (ADR 0030), firmware 0.57 */
+#define PV2_OP_GUIDED         0x1Eu   /**< on u8, radius u8 (m, 0 = 5): guided mode (ADR 0033), firmware 0.59 */
+#define PV2_OP_MOVE           0x1Fu   /**< id u8 (not 0), forward, left, up i16 cm, turn i16 0.1 deg (+ left), speed u16 cm/s (0 = 50) */
 #define PV2_OP_PARAM_GET      0x20u
 #define PV2_OP_PARAM_SET      0x21u
 #define PV2_OP_PARAM_SAVE     0x22u
@@ -119,14 +121,15 @@ enum {
     PV2_R_FW_UPDATE = 28,       /**< a firmware update is running: only its commands, KILL, DISARM and the reads       */
     PV2_R_FW_UNCONFIRMED = 29,  /**< FW_BEGIN: the running firmware is on trial and still needs the previous one       */
     PV2_R_RADIO_KILL = 30,      /**< ARM, LAUNCH: the KILL switch of the radio is on (parameter rcKillSw)               */
-    PV2_R_WRONG_BOARD = 31      /**< ARM, LAUNCH, TAKEOFF, MOTOR_TEST: firmware for another revision of the board       */
+    PV2_R_WRONG_BOARD = 31,     /**< ARM, LAUNCH, TAKEOFF, MOTOR_TEST: firmware for another revision of the board       */
+    PV2_R_STICKS = 32           /**< GUIDED: a stick is not at the centre, or the app sends none                     */
 };
 
 /* ---------------- enums and bit masks ---------------- */
 enum { PV2_MODE_ACRO = 0, PV2_MODE_ANGLE = 1, PV2_MODE_ALT_HOLD = 2, PV2_MODE_POS_HOLD = 3 };
 enum { PV2_AUTO_NONE = 0, PV2_AUTO_TAKEOFF = 1, PV2_AUTO_LAND = 2, PV2_AUTO_RTH = 3,
        PV2_AUTO_HOLD = 4, PV2_AUTO_FAILSAFE = 5, PV2_AUTO_LAUNCH = 6, PV2_AUTO_FLIP = 7,
-       PV2_AUTO_STAND = 8 };
+       PV2_AUTO_STAND = 8, PV2_AUTO_GUIDED = 9 };
 enum { PV2_INPUT_NONE = 0, PV2_INPUT_APP = 1, PV2_INPUT_ELRS = 2 };
 
 #define PV2_FS_APP_LINK   (1u << 0)
@@ -200,6 +203,8 @@ enum {
     PV2_E_COMPASS = 56,              /**< firmware 0.38: the compass in use stopped in flight; arg PV2_COMPASS_*, level WARN, ERROR, INFO */
     PV2_E_CALIB_DONE = 50, PV2_E_CALIB_FAILED = 51,
     PV2_E_RTH_STOPPED = 61,          /**< firmware 0.49 (ERROR): the return cannot go on, landing on the spot; arg: rth.h 1 no position, 2 not getting closer, 3 no height, 4 away from home */
+    PV2_E_GUIDED_DONE = 62,          /**< firmware 0.59 (INFO): the order is done; arg = its id */
+    PV2_E_GUIDED_ENDED = 63,         /**< firmware 0.59: guided mode over; arg = PV2_GUIDED_* << 8 | id of the order cut short, 0 = none */
     PV2_E_PARAMS_SAVED = 60, PV2_E_MOTOR_KILLED = 70
 };
 
@@ -217,6 +222,15 @@ enum {
     PV2_DISARM_CONTROL    = 9,  /**< firmware 0.27: the control gave a number that is not one         */
     PV2_DISARM_MOTOR      = 10, /**< firmware 0.41: a motor does not turn, on the ground              */
     PV2_DISARM_STAND      = 11  /**< firmware 0.57: end of a test on the tuning stand, or its abort   */
+};
+
+/** EVENT GUIDED_ENDED arg >> 8 */
+enum {
+    PV2_GUIDED_COMMAND     = 1, /**< GUIDED off: hovering                                          */
+    PV2_GUIDED_STICKS      = 2, /**< the pilot moved a stick, or the radio has control             */
+    PV2_GUIDED_OTHER       = 3, /**< another command, a failsafe, a disarm, a motor lost           */
+    PV2_GUIDED_NO_POSITION = 4, /**< hovering                                                      */
+    PV2_GUIDED_STUCK       = 5  /**< the drone does not get closer to the goal: hovering           */
 };
 
 /** EVENT GPS_LOST arg (firmware 0.48) */

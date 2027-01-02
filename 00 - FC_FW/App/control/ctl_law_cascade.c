@@ -139,6 +139,8 @@ static void horizontal(const ctl_ref_t *r, float dt)
     in.v_max = r->v_max;
     in.stick_fwd = (r->v_max > 0.0f) ? r->vel_sp[0] / r->v_max : 0.0f;    /* pos_ctrl works in stick fractions */
     in.stick_left = (r->v_max > 0.0f) ? r->vel_sp[1] / r->v_max : 0.0f;
+    in.exact = r->vel_exact;
+    in.acc[0] = r->acc_ff[0]; in.acc[1] = r->acc_ff[1];
     in.tilt_max = r->tilt_max;
     in.dt = dt;
     pc_step(&s_pc, &in, &s_roll, &s_pitch);

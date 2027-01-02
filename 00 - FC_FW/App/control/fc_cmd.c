@@ -222,6 +222,40 @@ static void cmd_motor_test(const fc_cmd_t *c, uint32_t now)
     ok(c);
 }
 
+/* the pilot lets a program fly, or takes the drone back */
+static void cmd_guided(const fc_cmd_t *c)
+{
+    if (c->len < 2u || c->p[0] > 1u) { invalid(c, PV2_R_NONE); return; }
+    if (!c->p[0]) { fci_guided_stop(); ok(c); return; }
+    if (fc.gd_on) { ok(c); return; }                                /* asked twice: the first answer was lost */
+    const uint8_t why = fci_guided_refusal();
+    if (why || fci_guided_busy()) { reject(c, why); return; }
+    ok(c);
+    fci_guided_start(c->p[1]);
+}
+
+static int16_t rd_i16(const uint8_t *p) { return (int16_t)pv2_rd_u16(p); }
+
+static void cmd_move(const fc_cmd_t *c)
+{
+    const uint8_t *p = c->p;
+    if (c->len < 11u || !p[0]) { invalid(c, PV2_R_NONE); return; }
+    if (!fc.gd_on) { reject(c, PV2_R_NONE); return; }
+    if (p[0] == fc.gd_last) {                                       /* sent again: not flown twice */
+        ok(c);
+        if (!fc.gd_id) fci_event(PV2_EV_INFO, PV2_E_GUIDED_DONE, p[0]);
+        return;
+    }
+    if (fc.gd_id) { fci_result(c, PV2_ACK_BUSY, PV2_R_NONE); return; }
+    const uint16_t cms = pv2_rd_u16(p + 9);
+    const gd_order_t o = { (float)rd_i16(p + 1) * 0.01f, (float)rd_i16(p + 3) * 0.01f, (float)rd_i16(p + 5) * 0.01f,
+                           (float)rd_i16(p + 7) * 0.1f, cms ? fmaxf((float)cms * 0.01f, GD_V_MIN) : GD_V_DEFAULT };
+    if (fabsf(o.turn) > GD_TURN_MAX) { invalid(c, PV2_R_OUT_OF_RANGE); return; }
+    const uint8_t why = fci_guided_order(p[0], &o);
+    if (why) { reject(c, why); return; }
+    ok(c);
+}
+
 static void cmd_find(const fc_cmd_t *c, uint32_t now)
 {
     if (c->len < 1u || c->p[0] > FC_FIND_MAX_S) { invalid(c, c->len ? PV2_R_OUT_OF_RANGE : PV2_R_NONE); return; }
@@ -298,6 +332,8 @@ static void exec(const fc_cmd_t *c, uint32_t now, uint8_t est_running)
     case PV2_OP_KILL:        cmd_kill(c); return;
     case PV2_OP_SET_MODE:    cmd_set_mode(c); return;
     case PV2_OP_MOTOR_TEST:  cmd_motor_test(c, now); return;
+    case PV2_OP_GUIDED:      cmd_guided(c); return;
+    case PV2_OP_MOVE:        cmd_move(c); return;
     case PV2_OP_FIND:        cmd_find(c, now); return;
     case FC_OP_MOTOR_STOP:   return;                 /* fci_test_stop() done above */
     default:                 fci_result(c, PV2_ACK_UNSUPPORTED, PV2_R_NONE); return;

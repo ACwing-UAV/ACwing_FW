@@ -69,6 +69,9 @@ typedef struct {
 
     uint8_t horiz;          /**< ctl_horiz_kind_t                                                               */
     float   vel_sp[2];      /**< m/s, heading frame (x forward, y left), CTL_H_VELOCITY                         */
+    uint8_t vel_exact;      /**< 1: follow vel_sp however small, and hold no point: the flight manager closes the position
+                                 (guided mode)                                                                  */
+    float   acc_ff[2];      /**< m/s^2, heading frame: acceleration that vel_sp is about to have, 0 = not known  */
     float   v_max;          /**< m/s: largest horizontal speed                                                  */
     float   tilt_max;       /**< rad: largest tilt the law may ask (every mode)                                 */
 } ctl_ref_t;

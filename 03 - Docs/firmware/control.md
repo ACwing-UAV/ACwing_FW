@@ -14,6 +14,7 @@ the same task as the estimator and the flight core, so there are no locks betwee
 | `App/control/pos_ctrl.c` | default law | 250 Hz | horizontal position hold from the optical flow |
 | `App/control/att_ctrl.c` | default law | 240 Hz / 960 Hz | tilt loop (P) and body-rate loops (PID), gyro filters |
 | `App/control/tune*.c`, `stand.c`, `fc_stand.c` | tool, only on the tuning stand | 960 Hz, 250 Hz | autotuning: test signal, model of one axis; the gains in use do not change ([ADR 0030](../decisions/0030-attitude-autotune.md)) |
+| `App/control/guided.c`, `fc_guided.c` | outer, only in guided mode | 250 Hz | moving point of an order: velocity, its acceleration, yaw rate ([ADR 0033](../decisions/0033-guided-mode.md)) |
 | `App/control/mixer.c` | actuators | 960 Hz | mixer of the motor layout: priorities, airmode, thrust curve, battery compensation |
 | `App/app/ctrl_loop.c` | actuators | 240 / 960 Hz | hooks, allocation, `motors_set()`, motors_off, stall watchdog |
 

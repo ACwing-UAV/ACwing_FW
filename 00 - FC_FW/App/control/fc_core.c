@@ -74,6 +74,7 @@ uint8_t fc_is_core_op(uint8_t op)
     case PV2_OP_ARM: case PV2_OP_DISARM: case PV2_OP_TAKEOFF: case PV2_OP_LAND:
     case PV2_OP_RTH: case PV2_OP_HOLD: case PV2_OP_KILL: case PV2_OP_SET_MODE:
     case PV2_OP_MOTOR_TEST: case FC_OP_MOTOR_STOP: case PV2_OP_LAUNCH: case PV2_OP_FLIP: case PV2_OP_FIND: case PV2_OP_STAND:
+    case PV2_OP_GUIDED: case PV2_OP_MOVE:
         return 1u;
     default:
         return 0u;
@@ -229,6 +230,7 @@ void fc_service(uint32_t now, uint8_t est_running, const fc_vert_t *v)
     fci_fence_service();
     fci_rth_service(dt);
     fci_stick_cancel();
+    fci_guided_service(dt);
     fci_auto_disarm(now);
     if (fc.armed && fc.in_air) fc.flight_ms += dt;
     fr_landing(&fc.rec, (uint8_t)(fc.autom == PV2_AUTO_LAND || fc.autom == PV2_AUTO_RTH));

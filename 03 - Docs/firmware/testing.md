@@ -22,7 +22,7 @@ the tests that run without a board, and what each one proves.
 | Autotuning, calculations only | same `make` (`tune_test`) | 329 | test signal, model of each axis and gains on the real attitude control and mixer with random vehicles: 270 tests in hover (light wind, wrong start gains, other frames, gusts, inertia of the CAD model) and 150 on a stand (friction, and the printed one); refused tests leave the gains alone. `tune_test -v` prints the tables ([ADR 0030](../decisions/0030-attitude-autotune.md)) |
 | Tuning stand | same `make` (`stand_test`) | 9200 | flight core, cascade law and control loop on a drone held by the printed stand (**assumed**): the whole test on roll and pitch against the true model, refused starts, 15 reasons to stop at 11 moments each, motors off in time and no result from half a test, a second test after an abort, stand turned the wrong way, gains that oscillate. `stand_test -v` prints the times |
 | Flight loop | same `make` (`flight_loop_test`) | 143 | the loop of the ImuTask on a simulated board, down to the motor values: 43 s with take-off, position hold, landing, bus errors, a FIFO overrun, the IMU lost and found. Order, times and rates of every call against a reference taken from the loop before it was moved ([below](#flight-loop)); the loop alone at 960 and 1920 gyro steps/s |
-| Simulated flights | `make -j` in `00 - FC_FW/Tests/sitl` | 11 flights | the real firmware in closed loop with a simulated Mech B1: hold, sticks, wind, landing, and eight failures ([below](#simulated-flights)) |
+| Simulated flights | `make -j` in `00 - FC_FW/Tests/sitl` | 17 flights | the real firmware in closed loop with a simulated Mech B1: hold, sticks, wind, landing, orders of a program, and failures ([below](#simulated-flights)) |
 | Optical flow | same `make` (`flow_test`) | 40 | from the raw counts of a geometric camera to the ground speed: slides at three heights, tilts in place, `flowScale`; the position hold on it with four sizes of a count ([page](sensors.md#from-counts-to-speed)) |
 | Attitude IEKF, cold start | same `make` (`iekf_test`) | 32 | the production estimator pipeline (`app_est_config()`) re-initialised 30°–179° off, static and moving, with and without the tangential innovation ([Cold start](../theory/iekf-embedded.md#cold-start-and-re-initialisation)) |
 | Attitude IEKF, covariance | same `make` (`cov_test`) | 4 | the 3×3 block algebra against the full matrices in double precision: 20,000 random steps, 10 min of filter, P symmetric and positive |
@@ -41,6 +41,7 @@ the tests that run without a board, and what each one proves.
 | Failsafes in closed loop | same `make` (`failsafe_test`) | 271 | same simulation: the app sends HEARTBEAT but no sticks (climbing, hovering, descending, indoors and outdoors), the ToF lost, a landing on a floor 0.5 m lower to 1 m higher with a jump of the barometer, an SBUS receiver that sends its presets |
 | Position from the GNSS | same `make` (`gnss_pos_test`) | 871 | estimator, flight core, cascade law and control loop on a 6-DOF plant with a simulated receiver (**assumed**): wind, late, wrong, missing and inaccurate solutions, every `fsGpsLost`, compass wrong by 15° to 180° and a good one in hard flying, home, indoors, silent app ([results](../theory/control-loops.md)) |
 | Return to home, largest distance | same `make` (`return_test`) | 861 | the same simulation: wind, every way to start and to cancel the return, position lost, headwind too strong, compass wrong on the way, height limit, `gfMaxDist` in three modes, every `gfAction` |
+| Guided mode | same `make` (`guided_test`) | 387 | the module with a drone that follows late: ten squares, turns of more than half a turn, a wall, no sensor, a position that jumps; the flight core outdoors: orders, refusals, ten ways to end it ([ADR 0033](../decisions/0033-guided-mode.md)) |
 | Loading of the flow board | same `make` (`flow_load_test`) | 22 | the loader under ExtTask on a model of the STM32C011 and its ROM bootloader: supply cut and restart of the flight controller at every transaction, faults, another chip, arming half way ([ADR 0022](../decisions/0022-flow-board-update.md#validation)) |
 | Flow bridge | `make test` in `01 - FLOW_FW` | 26 | register map against the FC driver, I²C target protocol, PMW3901 sequences |
 | Frames vs app decoders | `frames.bin` and `power_frames.bin` from the FC host tests, decoded by the app (`src/protocol`) | every v2 frame | byte-for-byte layout of CAPS, FLIGHT, POWER, NAV, MOTORS, SYSTEM, EVENT, PARAM, CALIB (battery too), ACK, CHECKS |
@@ -187,7 +188,7 @@ float bit by bit: `./flight_loop_test --trace FILE` with each of them, then `cmp
 ## Simulated flights
 
 `make -j` in `00 - FC_FW/Tests/sitl` closes the loop: the same code on a simulated board, but the sensors follow a simulated Mech B1 that
-its motor values move. Eleven flights, each judged as a pilot would: where the drone is, how hard it lands, what it told the phone.
+its motor values move. Seventeen flights, each judged as a pilot would: where the drone is, how hard it lands, what it told the phone.
 
 | Flight | Must |
 |---|---|
@@ -197,6 +198,9 @@ its motor values move. Eleven flights, each judged as a pilot would: where the d
 | phone silent for 0.4 s, phone lost | go on; land and say why |
 | ToF lost, battery critical | land and say why |
 | optical flow lost | keep height and attitude |
+| program: a square of 1 m, up, a full turn | close within 15 cm, every order reported |
+| program: 2 m in the wind | arrive within 15 cm |
+| program: the pilot moves a stick; phone, flow, battery lost | end the guided mode, and do what the failure asks |
 | one motor stopped | stop the others |
 | KILL | motors off at once |
 | no ToF before the take-off | refuse to arm |

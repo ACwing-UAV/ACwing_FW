@@ -63,6 +63,12 @@ static float collective(float stick)
     return (st <= 0.0f) ? (st + 1.0f) * fc.hover : fc.hover + st * (1.0f - fc.hover);
 }
 
+float fci_speed_max(void)
+{
+    const float v = PARAM(P_MAX_HSPEED) * ((fc.autom == PV2_AUTO_RTH) ? 1.0f : beginner_k());
+    return (fc.area_indoor && v > FC_INDOOR_HSPEED) ? FC_INDOOR_HSPEED : v;
+}
+
 /* what the drone must do, not how: fc.ref for the control law (ctl_api.h), fc.ref_sp for the app and the log */
 static void ref_start(void)
 {
@@ -103,6 +109,13 @@ static void ref_sticks(void)
     fc.ref_sp.yaw_rate   = ml_yaw() ? -fc.stick[1] * yawr : 0.0f;            /* stick right = clockwise = -z (FLU) */
     fc.ref.att = (uint8_t)((fc.mode == PV2_MODE_ACRO && fc.autom == PV2_AUTO_NONE) ? CTL_ATT_RATE : CTL_ATT_ANGLE);
     fc.ref.tilt_max = tilt;
+}
+
+/* a program flies: the sticks at the centre ask for nothing, the turn is its own */
+static void ref_guided(void)
+{
+    fc.ref_sp.roll = fc.ref_sp.pitch = 0.0f;
+    fc.ref_sp.yaw_rate = fc.gd.yaw_rate;
 }
 
 /* hand launch (launch.c): motors stopped in the hand, then thrust and level attitude */
@@ -202,6 +215,12 @@ static void ref_height(uint32_t now)
         fc.ref.vert = CTL_V_HEIGHT; fc.ref.h_sp = fc.h_sp; fc.ref.vz_up = maxc; fc.ref.vz_dn = land;
         climbing = (uint8_t)(fc.h_sp > fc.v.h);
         break;
+    case PV2_AUTO_GUIDED: {
+        const float v = fminf(fc.gd.runs ? fc.gd.v : GD_V_DEFAULT, maxc);
+        fc.ref.vert = CTL_V_HEIGHT; fc.ref.h_sp = fc.h_sp; fc.ref.vz_up = v; fc.ref.vz_dn = v;
+        climbing = (uint8_t)(fc.h_sp > fc.v.h);
+        break;
+    }
     default:                                 /* ALT_HOLD / POS_HOLD, pilot: climb rate */
         if (fabsf(fc.stick[0]) < 0.05f) {
             fc.ref.vert = CTL_V_HEIGHT; fc.ref.h_sp = fc.h_sp; fc.ref.vz_up = maxc; fc.ref.vz_dn = land;
@@ -239,7 +258,10 @@ void fci_setpoints(uint32_t now)
         if (fc.autom == PV2_AUTO_LAUNCH)    ref_launch();
         else if (fc.autom == PV2_AUTO_FLIP) ref_flip();
         else if (fc.autom == PV2_AUTO_STAND) fci_stand_ref();
-        else                                ref_flight(now);
+        else {
+            if (fc.autom == PV2_AUTO_GUIDED) ref_guided();
+            ref_flight(now);
+        }
     }
     fc.ref.roll = fc.ref_sp.roll; fc.ref.pitch = fc.ref_sp.pitch;
     fc.ref.rate[0] = fc.ref_sp.roll_rate; fc.ref.rate[1] = fc.ref_sp.pitch_rate; fc.ref.rate[2] = fc.ref_sp.yaw_rate;
@@ -249,7 +271,7 @@ void fci_setpoints(uint32_t now)
 static uint8_t auto_holds_position(void)
 {
     return (uint8_t)(fc.autom == PV2_AUTO_TAKEOFF || fc.autom == PV2_AUTO_LAND || fc.autom == PV2_AUTO_RTH ||
-                     fc.autom == PV2_AUTO_HOLD);
+                     fc.autom == PV2_AUTO_HOLD || fc.autom == PV2_AUTO_GUIDED);
 }
 
 /* The GNSS measures on the ground too, but there a tilt only pushes the drone over: not before the lift-off, nor when
@@ -267,8 +289,8 @@ void fci_horizontal_ref(void)
     fc.ref_sp.pos_hold = (uint8_t)(fc.armed && fc.in_air && fc.ref_sp.alt_ctrl && wanted && (gnss_holds() || flow_holds()));
     if (!fc.ref_sp.pos_hold) { r->horiz = CTL_H_NONE; return; }
     const uint8_t home = (uint8_t)(fc.autom == PV2_AUTO_RTH);
-    float vmax = PARAM(P_MAX_HSPEED) * (home ? 1.0f : beginner_k());
-    if (fc.area_indoor && vmax > FC_INDOOR_HSPEED) vmax = FC_INDOOR_HSPEED;
+    const uint8_t guided = (uint8_t)(fc.autom == PV2_AUTO_GUIDED);
+    const float vmax = fci_speed_max();
     /* the pilot moves the drone only in POS_HOLD; an automatic action holds the point */
     const uint8_t pilot = (uint8_t)(fc.autom == PV2_AUTO_NONE && !fc.rc_stale);
     r->horiz = CTL_H_VELOCITY;
@@ -278,7 +300,9 @@ void fci_horizontal_ref(void)
     r->vel_sp[0] = pilot ? fwd * vmax : 0.0f;                  /* pitch stick + forward  */
     r->vel_sp[1] = pilot ? -right * vmax : 0.0f;         /* roll stick + right = -y */
     if (home) fci_rth_velocity(r->vel_sp);
-    if (pilot) fci_fence_cut(r->vel_sp);
+    r->vel_exact = guided;
+    if (guided) { r->vel_sp[0] = fc.gd.vel[0]; r->vel_sp[1] = fc.gd.vel[1]; r->acc_ff[0] = fc.gd.acc[0]; r->acc_ff[1] = fc.gd.acc[1]; }
+    if (pilot || guided) fci_fence_cut(r->vel_sp);
 }
 
 /* ================================================================ control law */

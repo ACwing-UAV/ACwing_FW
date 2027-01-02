@@ -16,7 +16,7 @@ make -j sitl
 ./sitl
 ```
 
-Then type `arm`, `takeoff 1.5`, `sticks 0 0 0.3 0`, `sticks`, `land`. `help` lists the commands, among them the failures: phone, ToF, optical flow, compass, a motor, battery, wind. `--script file` reads them from a file, one per line with its time in front (`6.0 takeoff 1.5`), and `--speed 0` runs as fast as the PC can.
+Then type `arm`, `takeoff 1.5`, `sticks 0 0 0.3 0`, `sticks`, `land`. `guided 1` and then `move 1 0 0 90` fly an order of a program: 1 m ahead while turning left by 90°. `help` lists the commands, among them the failures: phone, ToF, optical flow, compass, a motor, battery, wind. `--script file` reads them from a file, one per line with its time in front (`6.0 takeoff 1.5`), and `--speed 0` runs as fast as the PC can.
 
 **With ROS 2 or the PC tools:** `/tmp/acwing-sim` is a virtual serial port with the telemetry of the USB link. In `07_ROS2`:
 

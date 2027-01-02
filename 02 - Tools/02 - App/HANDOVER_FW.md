@@ -163,7 +163,7 @@ is merely supported: the app hides every feature whose sensor bit is 0.
 |---|---|---|---|
 | 0 | u8 | arm | `0` disarmed, `1` armed |
 | 1 | u8 | mode | `0` ACRO, `1` ANGLE, `2` ALT_HOLD, `3` POS_HOLD |
-| 2 | u8 | auto | `0` none, `1` TAKEOFF, `2` LAND, `3` RTH, `4` HOLD (pause), `5` FAILSAFE, `6` LAUNCH (firmware 0.11), `7` FLIP (firmware 0.13), `8` STAND (firmware 0.57) |
+| 2 | u8 | auto | `0` none, `1` TAKEOFF, `2` LAND, `3` RTH, `4` HOLD (pause), `5` FAILSAFE, `6` LAUNCH (firmware 0.11), `7` FLIP (firmware 0.13), `8` STAND (firmware 0.57), `9` GUIDED (firmware 0.59) |
 | 3 | u8 | failsafe | bits: `0` APP_LINK, `1` RADIO, `2` BATTERY, `3` GEOFENCE, `4` GPS, `5` FLOW |
 | 4 | u16 | flags | bits: `0` IN_AIR, `1` LANDED, `2` HOME_SET, `3` GEOFENCE_ON, `4` BEGINNER, `5` ARM_BLOCKED (checks not ready and `armRequireChecks`=1) |
 | 6 | u8 | input | who commands the sticks: `0` none, `1` APP, `2` ELRS |
@@ -306,7 +306,7 @@ wires of that motor must be swapped; firmware 0.16.4); `23` INDOOR (ACRO, LAUNCH
 apply) and `24` NO_TOF (ARM indoors without a ToF that answers), firmware 0.18.0, `flightArea` in §8; `25` NO_BRIDGE (ARM, LAUNCH, TAKEOFF,
 MOTOR_TEST while the Bluetooth module does not answer), firmware 0.25.0, only on boards with a separate module; `26` NO_FRAME (ARM, LAUNCH: no frame profile chosen, `battCells` 0, or more than
 4.5 V per cell) and `27` MOTOR_LAYOUT (ARM, LAUNCH, MOTOR_TEST, PARAM_SET: motor layout or outputs not possible on this board, or changed and
-not restarted, firmware 0.30.0; or an ESC stopped in the last flight, 0.33.0), `30` RADIO_KILL (0.50.0, §6), `31` WRONG_BOARD (ARM, LAUNCH, TAKEOFF, MOTOR_TEST: firmware built for another revision of the board, 0.55.0), `frame` and `motorLayout` in §8. The app translates each reason into the user's language
+not restarted, firmware 0.30.0; or an ESC stopped in the last flight, 0.33.0), `30` RADIO_KILL (0.50.0, §6), `31` WRONG_BOARD (ARM, LAUNCH, TAKEOFF, MOTOR_TEST: firmware built for another revision of the board, 0.55.0), `32` STICKS (GUIDED: a stick out of the centre, or no RC, 0.59.0), `frame` and `motorLayout` in §8. The app translates each reason into the user's language
 ("Not done: throttle is not at minimum").
 
 ### 0x0F CHECKS (2 + 4·n B)
@@ -358,6 +358,8 @@ INIT) and `0x02 N` (STATE decimation) keep their phase-2 format without seq.
 | `0x1A` | LAUNCH | `0xA5 0x5A` | hand launch (§7.7, firmware 0.11): `INDOOR` indoors; the ARM checks, then `SENSOR_MISSING` without an altitude estimate, `THRUST_LOW` below T/W 1.5 now (1.7 with `launchDrop`) or without a battery reading, `REJECTED/NONE` with `beginner`=1 or from the radio; refused over USB |
 | `0x1C` | FIND | `seconds u8` | the motors play a siren on the ground (firmware 0.56.0), 0 = stop; `INVALID/OUT_OF_RANGE` > 120; `ARMED`, `CALIBRATING`, `RADIO_KILL`, `FW_UPDATE`, `USB_CONNECTED`, `MOTORS_DISABLED`, `NO_BRIDGE`, `CHECKS_FAILING` (ESCs not ready). ARM and KILL end it. The drone ends it by itself, also if the link is lost. Not over USB |
 | `0x1D` | STAND | `0xA5 0x5A`, `axis u8` | one axis on the tuning stand (ADR 0030, firmware 0.57.0): `0` roll, `1` pitch; `INVALID` without the two bytes or > 1. **It arms and the motors start at once.** The ARM checks, then `OUT_OF_RANGE` tilted > 10°, `NOT_STILL`, `CHECKS_FAILING` without attitude or while the last result is calculated, `REJECTED/NONE` with another control law; refused over USB. 14 s in all, then it disarms by itself. Any stick out of the centre, LAND, HOLD, RTH, TAKEOFF and SET_MODE end it (LAND and HOLD answer OK, the others `REJECTED/NONE`). IN_AIR stays 0. Page `#/stand` of the app |
+| `0x1E` | GUIDED | `on u8`, `radius u8` | guided mode (ADR 0033, firmware 0.59.0). `1`: the pilot lets a program fly, at most `radius` m from here (`0` = 5). In the air, sticks at the centre and RC arriving. Refused: `NOT_ARMED`, `RADIO_OVERRIDE`, `BATTERY_LOW` from critical, `SENSOR_MISSING` without a position, `STICKS`, `NONE` during another automatic action or without a motor. The mode becomes POS_HOLD, `auto` 9. `0`: hover. Keep sending RC with the sticks at the centre: a stick moved by 30 % takes the drone back |
+| `0x1F` | MOVE | `id u8`, `forward i16`, `left i16`, `up i16` cm, `turn i16` 0.1°, `speed u16` cm/s | one order, only in guided mode. `id` 1–255, a new one each time; the same again is answered, not flown again. `turn` + to the left, ±720°. `speed` 0 = 50, at least 10. `BUSY` while one runs, `OUT_OF_RANGE` outside the radius, under 0.4 m or over the height limit − 0.2 m. The end is EVENT 62, or 63 when it is cut short |
 | `0x20` | PARAM_GET | `id u16` | answer PARAM frame; `INVALID/UNKNOWN_PARAM` |
 | `0x21` | PARAM_SET | `id u16, value f32` | `INVALID/OUT_OF_RANGE` outside min…max; RAM only (flag dirty), answer PARAM |
 | `0x22` | PARAM_SAVE | – | write all params to flash, EVENT 60, then PARAM for every id (dirty cleared). Allowed armed? **No** → `REJECTED/ARMED` recommended (flash write stalls) — the app only saves from Settings |
@@ -1053,6 +1055,8 @@ once (the receiver input uses it from its next frame) and at every boot; a stick
 | 52 | ERROR | FC_RESTARTED | reason << 24 \| address | the previous run ended badly: 1 fault, 2 failed check, 3 stack overflow, 4 no memory, 5 watchdog, 6 reset while armed. Address from the start of the flash, 0 = not known. Sent at every connection until the first ARM — firmware 0.27.0 |
 | 60 | INFO | PARAMS_SAVED | – | |
 | 61 | ERROR | RTH_STOPPED | 1 no position, 2 not getting closer, 3 no height, 4 away from home | the return cannot go on: LAND on the spot. With 4 the position is not used until the disarm and the drone drifts with the wind — firmware 0.49.0 |
+| 62 | INFO | GUIDED_DONE | id | the order of MOVE is done (0.59.0) |
+| 63 | INFO, WARN | GUIDED_ENDED | reason << 8 \| id | guided mode over; id of the order cut short, 0 = none. Reason 1 GUIDED off, 2 sticks or radio, 3 another command, a failsafe, a disarm, 4 no position, 5 not getting closer. With 1, 4 and 5 the drone hovers (0.59.0) |
 | 70 | CRITICAL | MOTOR_KILLED | – | KILL |
 
 The app turns events into a toast, a spoken message in the user's language

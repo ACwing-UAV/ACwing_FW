@@ -64,6 +64,8 @@ export const OP = {
   FLIP: 0x1b, // autonomous flip (ADR 0012), axis u8, firmware >= 0.13
   STAND: 0x1d, // one axis on the tuning stand: ARM magic, axis u8 (0 roll, 1 pitch), firmware >= 0.57
   FIND: 0x1c, // the motors play a siren on the ground, seconds u8 (0 = stop), firmware >= 0.56
+  GUIDED: 0x1e, // guided mode (ADR 0033): on u8, radius u8 (m, 0 = 5), firmware >= 0.59
+  MOVE: 0x1f, // one order of it: id u8, forward, left, up i16 cm, turn i16 0.1 deg (+ left), speed u16 cm/s
   PARAM_GET: 0x20,
   PARAM_SET: 0x21,
   PARAM_SAVE: 0x22,
@@ -156,6 +158,7 @@ export enum Reason {
   FW_UNCONFIRMED = 29, // firmware 0.46: the running firmware is still on trial, no update yet
   RADIO_KILL = 30, // firmware 0.50: the KILL switch of the radio is on (rcKillSw)
   WRONG_BOARD = 31, // firmware 0.55: built for another revision of the board
+  STICKS = 32, // firmware 0.59: GUIDED with a stick out of the centre, or without RC
 }
 
 /** phases of a firmware update on the drone (FW frame) */
@@ -186,6 +189,8 @@ export enum AutoAction {
   FLIP = 7,
   /** one axis on the tuning stand (ADR 0030) */
   STAND = 8,
+  /** a program flies (ADR 0033) */
+  GUIDED = 9,
 }
 
 /** FLIGHT.failsafe bits */
@@ -331,6 +336,8 @@ export enum EventCode {
   CALIB_FAILED = 51,
   FC_RESTARTED = 52, // firmware 0.27 (ERROR): the previous run ended badly; arg = reason << 24 | address (restart.h)
   RTH_STOPPED = 61, // firmware 0.49: the return cannot go on, landing here; arg 1 no position, 2 not getting closer, 3 no height, 4 away from home
+  GUIDED_DONE = 62, // firmware 0.59 (INFO): the order is done; arg = its id
+  GUIDED_ENDED = 63, // firmware 0.59: arg = reason << 8 | id cut short; reason 1 off, 2 sticks, 3 another command or failsafe, 4 no position, 5 not getting closer
   PARAMS_SAVED = 60,
   MOTOR_KILLED = 70,
 }
